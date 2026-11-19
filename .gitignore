@@ -1,0 +1,14 @@
+node_modules
+dist
+test-results
+playwright-report
+.vercel
+dist-app
+
+# macOS
+.DS_Store
+
+# iOS build output and loose screenshots
+ios/App/build
+ios/App/Pods
+Screenshot*.png

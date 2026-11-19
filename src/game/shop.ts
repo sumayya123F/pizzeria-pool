@@ -1,0 +1,362 @@
+// Shop game: customers line up at your counter (or phone in a pickup or delivery
+// order), ask for a pizza, and you build it and hand it over. Pure logic only.
+import { DRINK_BY, DRINKS } from '../data/drinks';
+import { SIDE_BY, SIDES } from '../data/sides';
+import { CHEESE_BY, CRUST_BY, ING, ING_BY, NEW_PIZZA, SAUCE_BY, SIZE_BY, type CheeseId, type CrustId, type SauceId, type SizeId } from '../data/ingredients';
+import { calculateTotals, portionsOf } from '../lib/pricing';
+import { r2, type Rnd } from '../lib/svg';
+import type { Pizza } from '../lib/types';
+
+export type OrderKind = 'counter' | 'pickup' | 'delivery';
+
+export interface Look { skin: string; hair: string; hairStyle: 0 | 1 | 2 | 3; shirt: string }
+
+export interface Ticket {
+  id: string;
+  name: string;
+  kind: OrderKind;
+  size: SizeId;
+  crust: CrustId;
+  sauce: SauceId;
+  cheese: CheeseId;
+  /** ingredient id → portions wanted */
+  toppings: Record<string, number>;
+  /** drink id → how many wanted */
+  drinks: Record<string, number>;
+  /** side id → how many wanted (wedges, garlic bread, extra sauces…) */
+  sides: Record<string, number>;
+  /** a first-time customer: give them the Pizzeria Pool mini gift bag */
+  firstVisit: boolean;
+  /** ordered the new pizza off the chalkboard by name */
+  special?: string;
+  /** seconds the customer will wait */
+  patience: number;
+  look: Look;
+  /** details the customer leaves out until you ask */
+  vague: Question[];
+  pays: 'cash' | 'card';
+}
+
+/** Things you can ask a customer. */
+export type Question = 'size' | 'crust' | 'drinks';
+export const QUESTIONS: { id: Question | 'repeat'; label: string }[] = [
+  { id: 'size', label: 'What size?' },
+  { id: 'crust', label: 'Which crust?' },
+  { id: 'drinks', label: 'Anything to drink?' },
+  { id: 'repeat', label: 'Say that again?' },
+];
+/** Patience (seconds) each question costs; repeating yourself is free. */
+export const ASK_COST = 3;
+
+export const CUSTOMERS_PER_SHIFT = 5;
+
+const NAMES = ['Rosa', 'Milo', 'Juniper', 'Ari', 'Noor', 'Theo', 'Lena', 'Kai', 'Sami', 'Ines', 'Omar', 'Bea', 'Yuki', 'Dev', 'Mara', 'Leo', 'Zara', 'Hugo', 'Nia', 'Pablo'];
+const SKIN = ['#F5D0B0', '#E8B48F', '#C98E62', '#A06A42', '#7A4B2C', '#5A3520'];
+const HAIR = ['#2B2118', '#5A3A22', '#A0652A', '#D9A441', '#B23A2A', '#6B6B6B'];
+const SHIRT = ['#3B6FB6', '#C42F20', '#6E7F21', '#8E4FA3', '#E08A1E', '#2A8C88', '#2B2118'];
+
+const pick = <T,>(list: readonly T[], rnd: Rnd): T => list[Math.floor(rnd() * list.length)];
+
+/** Makes a customer's order. Later days ask for more toppings and wait less. */
+export function generateTicket(day: number, rnd: Rnd, id: string): Ticket {
+  const k = rnd();
+  const kind: OrderKind = k < 0.6 ? 'counter' : k < 0.8 ? 'pickup' : 'delivery';
+  const maxTops = Math.min(5, 2 + Math.floor(day / 2));
+  const nTops = 1 + Math.floor(rnd() * maxTops);
+  const pool = ING.map((i) => i.id).sort(() => rnd() - 0.5);
+  const toppings: Record<string, number> = {};
+  for (const id of pool.slice(0, nTops)) toppings[id] = day >= 2 && rnd() < 0.25 ? 2 : 1;
+  const drinks: Record<string, number> = {};
+  if (rnd() < 0.55) drinks[pick(DRINKS, rnd).id] = rnd() < 0.2 ? 2 : 1;
+  const sides: Record<string, number> = {};
+  if (rnd() < 0.4) {
+    const n = rnd() < 0.3 ? 2 : 1;
+    for (const d of SIDES.slice().sort(() => rnd() - 0.5).slice(0, n)) sides[d.id] = 1;
+  }
+  const firstVisit = rnd() < 0.3;
+  const base = { counter: 80, pickup: 95, delivery: 105 }[kind];
+  // From day 1 some customers forget to say things; later days, more of them do.
+  const vague = (['size', 'crust', 'drinks'] as const).filter(() => rnd() < Math.min(0.55, 0.3 + day * 0.05));
+  // about 1 in 5 customers points at the chalkboard and orders the new pizza by name
+  if (rnd() < 0.2) {
+    const tops: Record<string, number> = {};
+    for (const id of NEW_PIZZA.tops) tops[id] = (tops[id] ?? 0) + 1;
+    return {
+      vague: vague.filter((q) => q === 'drinks'), pays: rnd() < 0.5 ? 'cash' : 'card', id, name: pick(NAMES, rnd), kind,
+      ...NEW_PIZZA.base, toppings: tops, drinks, sides, firstVisit, special: NEW_PIZZA.name,
+      patience: Math.max(45, base - (day - 1) * 6 + 18),
+      look: { skin: pick(SKIN, rnd), hair: pick(HAIR, rnd), hairStyle: Math.floor(rnd() * 4) as Look['hairStyle'], shirt: pick(SHIRT, rnd) },
+    };
+  }
+  return {
+    vague,
+    pays: rnd() < 0.5 ? 'cash' : 'card',
+    id,
+    name: pick(NAMES, rnd),
+    kind,
+    size: pick(['S', 'M', 'M', 'L'] as const, rnd),
+    crust: pick(['classic', 'classic', 'thin', 'stuffed', 'gluten-free'] as const, rnd),
+    sauce: pick(['tomato', 'tomato', 'bbq', 'white-garlic', 'pesto'] as const, rnd),
+    cheese: pick(['regular', 'regular', 'light', 'extra', 'none'] as const, rnd),
+    toppings,
+    drinks,
+    sides,
+    firstVisit,
+    patience: Math.max(45, base - (day - 1) * 6 + nTops * 6),
+    look: { skin: pick(SKIN, rnd), hair: pick(HAIR, rnd), hairStyle: Math.floor(rnd() * 4) as Look['hairStyle'], shirt: pick(SHIRT, rnd) },
+  };
+}
+
+const lower = (s: string) => s.toLowerCase().replace(/\bbbq\b/, 'BBQ');
+const listJoin = (xs: string[]) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
+
+const sizeWords = (t: Ticket) => lower(SIZE_BY[t.size].name);
+const crustWords = (t: Ticket) => (t.crust === 'classic' ? 'classic' : `${lower(CRUST_BY[t.crust].label)}${t.crust === 'stuffed' ? '' : ' crust'}`);
+const sideWords = (t: Ticket) => Object.entries(t.sides).map(([id, n]) => {
+  const name = lower(SIDE_BY[id].name);
+  return n > 1 ? `${n} ${name}` : SIDE_BY[id].kind !== 'dip' ? name : `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
+});
+const drinkWords = (t: Ticket) => Object.entries(t.drinks).map(([id, n]) => (n > 1 ? `${n} ${lower(DRINK_BY[id].name)}s` : `a ${lower(DRINK_BY[id].name)}`));
+
+/** Has the player got this detail yet (said up front, or asked about)? */
+export const knows = (t: Ticket, q: Question, asked: readonly Question[]) => !t.vague.includes(q) || asked.includes(q);
+
+/** What the customer says out loud. Details they leave out are only said once you ask. */
+export function ticketSpeech(t: Ticket, asked: readonly Question[] = []): string {
+  const size = knows(t, 'size', asked) ? `${sizeWords(t)} ` : '';
+  const crust = knows(t, 'crust', asked) && t.crust !== 'classic' ? `${crustWords(t)} ` : '';
+  const sauce = t.sauce === 'none' ? 'no sauce' : `${lower(SAUCE_BY[t.sauce].label)} sauce`;
+  const cheese = t.cheese === 'regular' ? '' : t.cheese === 'none' ? ' and no cheese' : ` and ${t.cheese} cheese`;
+  const tops = Object.entries(t.toppings).map(([id, n]) => (n > 1 ? `double ${lower(ING_BY[id].name)}` : lower(ING_BY[id].name)));
+  const extras = [...(knows(t, 'drinks', asked) ? drinkWords(t) : []), ...sideWords(t)];
+  const opener = { counter: 'Hi! Can I get', pickup: 'Phone order for pickup:', delivery: 'Delivery order, please:' }[t.kind];
+  const first = t.firstVisit ? (t.kind === 'counter' ? ' It’s my first time here!' : ' It’s my first time ordering from you!') : '';
+  if (t.special) {
+    const plus = extras.length ? ` Plus ${listJoin(extras)}.` : '';
+    const ask = {
+      counter: `Hi! Can I get ${t.special}, that new one on the chalkboard?`,
+      pickup: `Phone order for pickup: ${t.special}, the new one on your menu, please.`,
+      delivery: `Delivery order, please: ${t.special}, the new one on your menu.`,
+    }[t.kind];
+    return `${ask}${plus}${first}`;
+  }
+  return `${opener} a ${size}${crust}pizza with ${sauce}${cheese}, ${tops.length ? `topped with ${listJoin(tops)}` : 'no toppings'}${extras.length ? `, plus ${listJoin(extras)}` : ''}.${first}`;
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The customer's reply to a question. `already` = they told you before. */
+export function answerFor(t: Ticket, q: Question | 'repeat', already: boolean): string {
+  if (q === 'repeat') return `Sure! ${ticketSpeech(t)}`;
+  const said = already ? 'Like I said, ' : '';
+  if (q === 'size') return `${said}${already ? '' : 'Oh, '}${sizeWords(t)}, please${t.size === 'L' ? ', I’m starving!' : '.'}`;
+  if (q === 'crust') return cap(`${said}${crustWords(t)}${t.crust === 'classic' ? ', nothing fancy.' : ', please.'}`);
+  const d = listJoin(drinkWords(t));
+  if (!d) return already ? 'Like I said, no drinks, thanks.' : 'No drinks, thanks.';
+  return already ? `Like I said, ${d}, please.` : `Yes! ${d[0].toUpperCase()}${d.slice(1)}, please.`;
+}
+
+/* ---------- typed conversation ---------- */
+
+const SIZE_WORDS: Record<string, SizeId> = { small: 'S', '10': 'S', medium: 'M', regular: 'M', '12': 'M', large: 'L', big: 'L', '14': 'L' };
+const CRUST_WORDS: Record<string, CrustId> = { thin: 'thin', classic: 'classic', normal: 'classic', thick: 'classic', stuffed: 'stuffed', gluten: 'gluten-free' };
+
+const has = (text: string, re: RegExp) => re.test(text);
+
+export interface Reply {
+  text: string;
+  /** details the player now knows */
+  learned: Question[];
+  /** patience it cost the customer (seconds) */
+  cost: number;
+}
+
+/**
+ * Reads what the player typed and answers like a customer would. Understands
+ * questions about size, crust, drinks, sauce, cheese and toppings (including
+ * yes/no ones like "Do you want a large?"), greetings, thanks and "say that again".
+ */
+export function replyTo(t: Ticket, raw: string, asked: readonly Question[]): Reply {
+  const text = ` ${raw.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9?\s-]/g, ' ')} `;
+  const parts: string[] = [];
+  const learned: Question[] = [];
+  let questions = 0;
+
+  const greet = has(text, /\b(hi|hello|hey|welcome|good (morning|afternoon|evening)|howdy)\b/);
+  const thanks = has(text, /\b(thanks|thank you|cheers|grazie)\b/);
+  const repeat = has(text, /\b(again|repeat|pardon|come again|didnt (hear|catch)|what was (your|the) order|whats your order|your order)\b/);
+
+  // "small or large?" offers a choice: answer it plainly instead of yes/no
+  const choice = has(text, /\bor\b/);
+
+  // size
+  const sizesSaid = Object.keys(SIZE_WORDS).filter((w) => has(text, new RegExp(`\\b${w}\\b`)));
+  const sizeSaid = sizesSaid.length === 1 && !choice ? sizesSaid[0] : undefined;
+  if (has(text, /\b(size|how big|inch|inches)\b/) || (sizesSaid.length && !has(text, /\b(cheese)\b/))) {
+    questions++;
+    const already = knows(t, 'size', asked);
+    if (!sizeSaid && sizesSaid.length) parts.push(`A ${sizeWords(t)}, please.`);
+    else if (sizeSaid && SIZE_WORDS[sizeSaid] !== t.size) parts.push(`No, ${already ? 'I said ' : ''}a ${sizeWords(t)}, please.`);
+    else if (sizeSaid) parts.push(`Yes, a ${sizeWords(t)}!`);
+    else parts.push(answerFor(t, 'size', already));
+    learned.push('size');
+  }
+
+  // crust
+  const crustsSaid = Object.keys(CRUST_WORDS).filter((w) => has(text, new RegExp(`\\b${w}\\b`)));
+  const crustSaid = crustsSaid.length === 1 && !choice ? crustsSaid[0] : undefined;
+  if (has(text, /\b(crust|base|dough)\b/) || crustsSaid.length) {
+    questions++;
+    const already = knows(t, 'crust', asked);
+    if (!crustSaid && crustsSaid.length) parts.push(`${cap(crustWords(t))}, please.`);
+    else if (crustSaid && CRUST_WORDS[crustSaid] !== t.crust) parts.push(`No, ${crustWords(t)}, please.`);
+    else if (crustSaid) parts.push(`Yes, ${crustWords(t)}!`);
+    else parts.push(answerFor(t, 'crust', already));
+    learned.push('crust');
+  }
+
+  // drinks
+  const drinkSaid = DRINKS.find((d) => has(text, new RegExp(`\\b${d.name.toLowerCase().split(' ').pop()}\\b`)) || (d.id === 'cola' && has(text, /\bcoke\b/)));
+  if (has(text, /\b(drink|drinks|thirsty|beverage|soda|pop)\b/) || drinkSaid) {
+    questions++;
+    const already = knows(t, 'drinks', asked);
+    const wants = Object.keys(t.drinks);
+    if (drinkSaid && !wants.length) parts.push(`No ${lower(drinkSaid.name)}, thanks. No drinks for me.`);
+    else if (drinkSaid && !t.drinks[drinkSaid.id]) parts.push(`No, ${listJoin(drinkWords(t))}, please.`);
+    else if (drinkSaid) parts.push(`Yes! ${cap(listJoin(drinkWords(t)))}, please.`);
+    else parts.push(answerFor(t, 'drinks', already));
+    learned.push('drinks');
+  }
+
+  // sides and extra sauces (said up front)
+  const sideSaid = SIDES.find((d) => {
+    if (d.kind === 'dip') return has(text, new RegExp(`\\b(extra|dip|dipping|side of)\\b.*\\b${d.name.toLowerCase().split(' ')[1]}\\b|\\b${d.name.toLowerCase().split(' ')[1]} (dip|dipping)\\b`));
+    return has(text, { wedges: /\b(wedges?|potato(es)?|fries|chips)\b/, bread: /\bgarlic bread\b/, wings: /\bwings?\b/, sticks: /\b(mozzarella )?sticks?\b/ }[d.kind as 'wedges']);
+  });
+  const askSides = has(text, /\b(sides?|snacks?|extra sauces?|dips?|dipping|starters?|appetizers?)\b/) || !!sideSaid;
+  if (askSides) {
+    questions++;
+    const words = sideWords(t);
+    if (sideSaid && t.sides[sideSaid.id]) parts.push(`Yes, ${lower(sideSaid.name)}, please!`);
+    else if (sideSaid) parts.push(words.length ? `No ${lower(sideSaid.name)}, thanks. Just ${listJoin(words)}.` : `No ${lower(sideSaid.name)}, thanks.`);
+    else parts.push(words.length ? `${cap(listJoin(words))}, please.` : 'No sides for me, thanks.');
+  }
+  // things they already said: sauce, cheese, toppings
+  if (!askSides && has(text, /\b(sauce|tomato sauce|bbq|pesto|garlic)\b/)) {
+    questions++;
+    parts.push(t.sauce === 'none' ? 'No sauce at all, please.' : `${cap(lower(SAUCE_BY[t.sauce].label))} sauce, please.`);
+  }
+  if (has(text, /\bcheese\b/) && !has(text, /\bstuffed\b/)) {
+    questions++;
+    parts.push(t.cheese === 'none' ? 'No cheese for me.' : `${cap(t.cheese)} cheese, please.`);
+  }
+  const topSaid = ING.find((i) => has(text, new RegExp(`\\b${i.name.toLowerCase().split(' ').pop()!.replace(/s$/, '')}s?\\b`)));
+  if (has(text, /\b(topping|toppings|on it|on top|meat|veggie|vegetable)\b/) || topSaid) {
+    questions++;
+    if (topSaid && !t.toppings[topSaid.id]) parts.push(`No ${lower(topSaid.name)}, thanks!`);
+    else if (topSaid) parts.push(`Yes, ${t.toppings[topSaid.id] > 1 ? 'double ' : ''}${lower(topSaid.name)}!`);
+    else {
+      const tops = Object.entries(t.toppings).map(([id, n]) => (n > 1 ? `double ${lower(ING_BY[id].name)}` : lower(ING_BY[id].name)));
+      parts.push(`${cap(listJoin(tops))}, please.`);
+    }
+  }
+  if (has(text, /\b(anything else|something else|is that all|thats all|all good)\b/)) {
+    questions++;
+    parts.push(knows(t, 'drinks', asked) || !Object.keys(t.drinks).length ? 'That’s all, thanks!' : `Oh! ${cap(listJoin(drinkWords(t)))} too, please.`);
+    if (!knows(t, 'drinks', asked)) learned.push('drinks');
+  }
+  if (has(text, /\b(pickup|pick up|delivery|deliver|eat here|take away|takeaway|to go)\b/)) {
+    questions++;
+    parts.push({ counter: 'I’ll take it right here, thanks.', pickup: 'I’ll pick it up.', delivery: 'Delivery, please!' }[t.kind]);
+  }
+  if (repeat && !questions) parts.push(`Sure! ${ticketSpeech(t, asked).replace(/^Hi! /, '')}`);
+  if (greet && !parts.length) parts.push(`Hi there! ${ticketSpeech(t, asked).replace(/^(Hi! )/, '')}`);
+  else if (greet) parts.unshift('Hi!');
+  if (thanks && !questions) parts.push('You’re welcome!');
+  if (!parts.length) parts.push(has(text, /\?/) ? 'Sorry, I don’t understand. Can you ask about the size, crust or drinks?' : 'Hmm? I’m just here for a pizza.');
+
+  return { text: parts.join(' '), learned: [...new Set(learned)], cost: Math.min(questions, 3) * ASK_COST };
+}
+
+export interface Check { key: string; label: string; ok: boolean }
+
+/** The order ticket as the player sees it: things not asked about yet show as "?". */
+export function ticketLines(p: Pizza, t: Ticket, asked: readonly Question[]): (Check & { unknown?: boolean })[] {
+  const g = gradeOrder(p, t, asked).checks;
+  const out: (Check & { unknown?: boolean })[] = [];
+  let drinksShown = false;
+  for (const c of g) {
+    if (c.key === 'size' && !knows(t, 'size', asked)) out.push({ key: 'size', label: 'Size: ?', ok: false, unknown: true });
+    else if (c.key === 'crust' && !knows(t, 'crust', asked)) out.push({ key: 'crust', label: 'Crust: ?', ok: false, unknown: true });
+    else if (c.key.startsWith('d-') && !knows(t, 'drinks', asked)) {
+      if (!drinksShown) out.push({ key: 'drinks', label: 'Drinks: ?', ok: false, unknown: true });
+      drinksShown = true;
+    } else if (c.key === 'extra' && !knows(t, 'drinks', asked) && !drinksShown) {
+      out.push({ key: 'drinks', label: 'Drinks: ?', ok: false, unknown: true }, c);
+      drinksShown = true;
+    } else out.push(c);
+  }
+  return out;
+}
+export interface Grade { checks: Check[]; correct: number; stars: 0 | 1 | 2 | 3; mistake: string }
+
+/** Compares what you built with what was ordered. Used live (ticks on the ticket) and when you serve. */
+export function gradeOrder(p: Pizza, t: Ticket, asked: readonly Question[] = ['size', 'crust', 'drinks']): Grade {
+  const have: Record<string, number> = {};
+  for (const x of portionsOf(p.pieces)) have[x.id] = x.count;
+  const checks: Check[] = [
+    { key: 'size', label: SIZE_BY[t.size].label, ok: p.size === t.size },
+    { key: 'crust', label: `${CRUST_BY[t.crust].label} crust`, ok: p.crust === t.crust },
+    { key: 'sauce', label: t.sauce === 'none' ? 'No sauce' : `${SAUCE_BY[t.sauce].label} sauce`, ok: p.sauce === t.sauce },
+    { key: 'cheese', label: t.cheese === 'none' ? 'No cheese' : `${CHEESE_BY[t.cheese].label} cheese`, ok: p.cheese === t.cheese },
+    ...Object.entries(t.toppings).map(([id, n]) => ({ key: 't-' + id, label: `${ING_BY[id].name}${n > 1 ? ' ×' + n : ''}`, ok: (have[id] ?? 0) === n })),
+    ...Object.entries(t.sides).map(([id, n]) => ({ key: 's-' + id, label: `${SIDE_BY[id].name}${n > 1 ? ' ×' + n : ''}`, ok: (p.sides?.[id] ?? 0) === n })),
+    ...Object.entries(t.drinks).map(([id, n]) => ({ key: 'd-' + id, label: `${DRINK_BY[id].name}${n > 1 ? ' ×' + n : ''}`, ok: (p.drinks[id] ?? 0) === n })),
+  ];
+  const extraTops = Object.keys(have).filter((id) => !t.toppings[id]);
+  const extraDrinks = Object.keys(p.drinks).filter((id) => p.drinks[id] > 0 && !t.drinks[id]);
+  const extraSides = Object.keys(p.sides ?? {}).filter((id) => p.sides[id] > 0 && !t.sides[id]);
+  checks.push({ key: 'extra', label: 'Nothing extra', ok: !extraTops.length && !extraDrinks.length && !extraSides.length });
+
+  const correct = checks.filter((c) => c.ok).length;
+  const ratio = correct / checks.length;
+  const stars = ratio === 1 ? 3 : ratio >= 0.75 ? 2 : ratio >= 0.5 ? 1 : 0;
+
+  let mistake = '';
+  const miss = checks.find((c) => !c.ok && c.key !== 'extra');
+  const unasked = (q: Question) => !knows(t, q, asked);
+  if (miss) {
+    if (miss.key === 'size' && unasked('size')) mistake = `You never asked! I wanted a ${sizeWords(t)}.`;
+    else if (miss.key === 'crust' && unasked('crust')) mistake = `You never asked! I wanted ${crustWords(t)}.`;
+    else if (miss.key.startsWith('d-') && unasked('drinks')) mistake = `You didn’t ask if I wanted a drink!`;
+    else if (miss.key.startsWith('t-')) {
+      const id = miss.key.slice(2);
+      mistake = (have[id] ?? 0) === 0 ? `You forgot the ${lower(ING_BY[id].name)}.` : `Wrong amount of ${lower(ING_BY[id].name)}.`;
+    } else if (miss.key.startsWith('s-')) mistake = `Where ${SIDE_BY[miss.key.slice(2)].kind === 'dip' || SIDE_BY[miss.key.slice(2)].kind === 'bread' ? 'is my' : 'are my'} ${lower(SIDE_BY[miss.key.slice(2)].name)}?`;
+    else if (miss.key.startsWith('d-')) mistake = `Where’s my ${lower(DRINK_BY[miss.key.slice(2)].name)}?`;
+    else mistake = `I asked for ${lower(miss.label)}.`;
+  } else if (extraTops.length) mistake = `I didn’t order ${lower(ING_BY[extraTops[0]].name)}.`;
+  else if (extraDrinks.length) mistake = `I didn’t order a ${lower(DRINK_BY[extraDrinks[0]].name)}.`;
+  else if (extraSides.length) mistake = `I didn’t order ${lower(SIDE_BY[extraSides[0]].name)}.`;
+
+  return { checks, correct, stars, mistake };
+}
+
+/** What the order is worth on the menu. */
+export function ticketPrice(t: Ticket): number {
+  const pieces = Object.entries(t.toppings).flatMap(([id, n]) =>
+    Array.from({ length: n }, (_, i) => ({ id: `${id}${i}`, ingredientId: id, portionId: `${id}-${i}`, x: 0, y: 0, rotation: 0, scale: 1 })),
+  );
+  return calculateTotals({ size: t.size, crust: t.crust, cheese: t.cheese, pieces, quantity: 1, drinks: t.drinks, sides: t.sides }, 'pickup').subtotal;
+}
+
+/** Coins earned: nothing for a bad pizza, part price for a so-so one, full price plus a speed tip for a perfect one. */
+export function coinsFor(
+  t: Ticket, stars: number, patienceLeftFraction: number,
+  boost: { tipMult?: number; deliveryBonus?: number } = {},
+): { pay: number; tip: number } {
+  const price = ticketPrice(t);
+  const pay = stars === 0 ? 0 : r2(price * [0, 0.5, 0.8, 1][stars] + (t.kind === 'delivery' ? boost.deliveryBonus ?? 0 : 0));
+  const tip = stars === 3 ? r2(price * 0.25 * Math.max(0, Math.min(1, patienceLeftFraction)) * (boost.tipMult ?? 1)) : 0;
+  return { pay, tip };
+}

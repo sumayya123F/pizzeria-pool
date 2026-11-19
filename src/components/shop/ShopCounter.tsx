@@ -1,0 +1,343 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { CUSTOMERS_PER_SHIFT, knows, ticketLines, ticketSpeech } from '../../game/shop';
+import { usePizzaBuilder } from '../../state/usePizzaBuilder';
+import { NEW_PIZZA } from '../../data/ingredients';
+import { COUNTER_THINGS } from '../../game/market';
+import { calculateTotals } from '../../lib/pricing';
+import { buildPieces } from '../../lib/scatter';
+import { fmt, seeded } from '../../lib/svg';
+import { Customer, KIND_LABEL, KindIcon } from './Customer';
+import { ItemIcon } from './MarketTrip';
+import { GiftBag } from '../GiftBag';
+
+export const CoinIcon = ({ size = 20 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="10" fill="#FFC94A" stroke="#8A5A00" strokeWidth="1.5" />
+    <path d="M12 7v10M9.5 9.5h3.75a1.75 1.75 0 0 1 0 3.5h-2.5a1.75 1.75 0 0 0 0 3.5H14.5" stroke="#8A5A00" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+  </svg>
+);
+
+/** A Pizzeria Pool takeaway box. */
+export function PizzaBox({ size = 96 }: { size?: number }) {
+  return (
+    <svg width={size} height={size * 0.62} viewBox="0 0 100 62" aria-hidden="true">
+      <path d="M6 22h88v34a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" fill="#D9A066" />
+      <path d="M2 14l8-10h80l8 10v10H2z" fill="#E8BC82" />
+      <path d="M2 24h96" stroke="#B9844C" strokeWidth="2" />
+      <circle cx="50" cy="40" r="11" fill="#C42F20" />
+      <circle cx="50" cy="40" r="7" fill="#FFC94A" />
+      <circle cx="47" cy="38" r="2" fill="#B3302A" /><circle cx="53" cy="42" r="2" fill="#B3302A" />
+      <text x="50" y="16" textAnchor="middle" fontFamily="Fredoka, sans-serif" fontWeight="700" fontSize="9" fill="#7A4A1E">PIZZERIA POOL</text>
+    </svg>
+  );
+}
+
+/** You, the chef, seen over your shoulder behind the counter. */
+function Chef({ giving }: { giving: boolean }) {
+  return (
+    <div className={'chef' + (giving ? ' giving' : '')} aria-hidden="true">
+      <svg viewBox="0 0 160 130" width="160" height="130">
+        <path d="M30 70h22l-8 40H22zM108 70h22l8 40h-22z" fill="#F3EEE6" className="chef-arms" />
+        <path d="M10 130c0-40 30-66 70-66s70 26 70 66z" fill="#FFFFFF" stroke="#E4DCCF" strokeWidth="2" />
+        <path d="M80 66v64" stroke="#E4DCCF" strokeWidth="2" />
+        <path d="M66 70q14 10 28 0" fill="none" stroke="#C42F20" strokeWidth="6" strokeLinecap="round" />
+        <circle cx="80" cy="44" r="24" fill="#2B2118" />
+        <path d="M58 30V14a12 12 0 0 1 10-12 14 14 0 0 1 24 0 12 12 0 0 1 10 12v16z" fill="#FFFFFF" stroke="#E4DCCF" strokeWidth="2" />
+        <rect x="58" y="26" width="44" height="9" rx="3" fill="#FFFFFF" stroke="#E4DCCF" strokeWidth="2" />
+        <circle cx="56" cy="48" r="5" fill="#E8B48F" /><circle cx="104" cy="48" r="5" fill="#E8B48F" />
+      </svg>
+    </div>
+  );
+}
+
+/** The pizza box going from your hands to the customer (or onto the delivery scooter). */
+function Handoff({ kind, leaving, gift }: { kind: 'counter' | 'pickup' | 'delivery'; leaving: boolean; gift: boolean }) {
+  return (
+    <>
+      <div className={`handoff to-${kind}${leaving ? ' gone' : ''}`} aria-hidden="true"><PizzaBox size={84} />{gift && <span className="handoff-gift"><GiftBag size={44} /></span>}</div>
+      {kind === 'delivery' && (
+        <div className={'handoff-scooter' + (leaving ? ' gone' : '')} aria-hidden="true">
+          <svg viewBox="0 0 110 70" width="110" height="70"><circle cx="20" cy="56" r="11" fill="#2B2118" /><circle cx="88" cy="56" r="11" fill="#2B2118" /><path d="M14 48h44l10-18h12l8 24H72L62 48" fill="#E63B2E" /><rect x="12" y="22" width="30" height="24" rx="4" fill="#FFC94A" /><path d="M80 30l6-16h8" stroke="#2B2118" strokeWidth="4" strokeLinecap="round" fill="none" /><circle cx="60" cy="14" r="8" fill="#E63B2E" /><path d="M56 22l-4 18h14l-2-18z" fill="#2B2118" /></svg>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Toys and flowers from the market, sitting on the counter. */
+function CounterThings({ owned }: { owned: string[] }) {
+  const things = COUNTER_THINGS.filter((id) => owned.includes(id));
+  if (!things.length) return null;
+  return (
+    <div className="counter-things" aria-hidden="true">
+      {things.map((id) => <span key={id} className="counter-thing"><ItemIcon id={id} /></span>)}
+    </div>
+  );
+}
+
+/** Cash notes or a card, shown on the counter while the customer pays. */
+function Money({ pays, amount }: { pays: 'cash' | 'card'; amount: string }) {
+  return (
+    <div className="money" aria-hidden="true">
+      {pays === 'cash' ? (
+        <svg width="74" height="46" viewBox="0 0 74 46">
+          <rect x="6" y="2" width="64" height="36" rx="5" fill="#5E9C5A" transform="rotate(-6 37 20)" />
+          <rect x="2" y="8" width="64" height="36" rx="5" fill="#7DBB72" stroke="#3F7A3B" strokeWidth="2" />
+          <circle cx="34" cy="26" r="9" fill="none" stroke="#3F7A3B" strokeWidth="2" />
+          <text x="34" y="30" textAnchor="middle" fontSize="11" fontWeight="800" fill="#2F5E2C">$</text>
+        </svg>
+      ) : (
+        <svg width="70" height="46" viewBox="0 0 70 46">
+          <rect x="2" y="2" width="66" height="42" rx="7" fill="#3B6FB6" />
+          <rect x="2" y="10" width="66" height="7" fill="#24497E" />
+          <rect x="10" y="24" width="12" height="9" rx="2" fill="#FFC94A" />
+          <path d="M44 22a8 8 0 0 1 0 12M48 19a12 12 0 0 1 0 18" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" />
+        </svg>
+      )}
+      <span>{amount}</span>
+    </div>
+  );
+}
+
+/** Type anything to the customer; they answer in the chat. */
+function ChatBox({ name, chat, hint, onSend }: { name: string; chat: { from: 'you' | 'them'; text: string }[]; hint: string; onSend: (text: string) => void }) {
+  const [text, setText] = useState('');
+  const log = useRef<HTMLDivElement>(null);
+  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }); }, [chat.length]);
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    onSend(text);
+    setText('');
+  };
+  return (
+    <div className="chat">
+      {chat.length > 0 && (
+        <div className="chat-log" ref={log} aria-label={`Conversation with ${name}`}>
+          {chat.map((m, i) => (
+            <p key={i} className={'chat-msg ' + m.from}><span className="vh">{m.from === 'you' ? 'You: ' : `${name}: `}</span>{m.text}</p>
+          ))}
+        </div>
+      )}
+      <form className="chat-form" onSubmit={send}>
+        <label htmlFor="chat-in" className="vh">Say something to {name}</label>
+        <input id="chat-in" className="chat-in" type="text" value={text} onChange={(e) => setText(e.target.value)} placeholder={hint} autoComplete="off" maxLength={200} />
+        <button type="submit" className="btn btn-primary btn-sm" disabled={!text.trim()}>Ask</button>
+      </form>
+    </div>
+  );
+}
+
+const BURST =
+  '100,0 115.3,13.3 134.2,6 144,23.8 164.3,23.4 167.4,43.4 186.6,50 182.7,69.9 198.5,82.6 188,100 198.5,117.4 182.7,130.1 186.6,150 167.4,156.6 164.3,176.6 144,176.2 134.2,194 115.3,186.7 100,200 84.7,186.7 65.8,194 56,176.2 35.7,176.6 32.6,156.6 13.4,150 17.3,130.1 1.5,117.4 12,100 1.5,82.6 17.3,69.9 13.4,50 32.6,43.4 35.7,23.4 56,23.8 65.8,6 84.7,13.3';
+
+/** The chalkboard menu on the shop wall: the newest pizza, drawn in chalk, with a NEW sticker. */
+export function MenuBoard({ className = 'dc-chalk' }: { className?: string }) {
+  const price = calculateTotals({ ...NEW_PIZZA.base, pieces: buildPieces(NEW_PIZZA.tops, seeded(3)), quantity: 1 }, 'pickup').unit;
+  const chalk = { fill: 'none', stroke: '#F3EEDD', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+  return (
+    <svg className={className} viewBox="0 0 200 150" role="img" aria-label={`Chalkboard menu: new on the menu, ${NEW_PIZZA.name}, ${fmt(price)}`}>
+      <rect x="4" y="4" width="192" height="142" rx="6" fill="#2F3B33" stroke="#A0652A" strokeWidth="8" />
+      <rect x="8" y="8" width="184" height="134" rx="3" fill="none" stroke="rgba(255,255,255,.05)" strokeWidth="6" />
+      {/* chalk smudges */}
+      <path d="M20 120q30-6 60 0M120 30q20-4 40 2" stroke="rgba(243,238,221,.08)" strokeWidth="10" fill="none" strokeLinecap="round" />
+      <text x="84" y="27" textAnchor="middle" fontFamily="Caveat, 'Comic Sans MS', cursive" fontWeight="700" fontSize="16" fill="#F3EEDD" letterSpacing="1">New on the menu</text>
+      <path d="M34 33q50 5 100 0" {...chalk} strokeWidth="1.6" opacity=".7" />
+      {/* the pizza, drawn in chalk */}
+      <g transform="translate(62 84)">
+        <circle r="34" {...chalk} strokeWidth="3" />
+        <circle r="28" fill="none" stroke="#9FD38A" strokeWidth="2.4" strokeDasharray="5 3" opacity=".9" />
+        <circle r="26" fill="rgba(159,211,138,.12)" />
+        {[[-11, -10], [10, -6], [-4, 12], [14, 12]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="5.5" fill="none" stroke="#F49A8E" strokeWidth="2.2" />)}
+        {[[2, -16, 20], [-16, 4, -30], [6, 2, 60]].map(([x, y, r], i) => <path key={i} d="M-5 0q5-5 10 0q-5 5-10 0z" transform={`translate(${x} ${y}) rotate(${r})`} fill="none" stroke="#7BD394" strokeWidth="1.8" />)}
+        {[[-14, 18], [18, -16], [-20, -4], [0, 22]].map(([x, y], i) => <rect key={i} x={x - 2.5} y={y - 2.5} width="5" height="5" fill="none" stroke="#F3EEDD" strokeWidth="1.6" transform={`rotate(15 ${x} ${y})`} />)}
+        {[[-6, -2], [8, 18], [20, 2], [-12, -18]].map(([x, y], i) => <path key={i} d={`M${x} ${y}l3 1`} stroke="#FF8A6B" strokeWidth="2" strokeLinecap="round" />)}
+        <path d="M-40 -30l6 6M40 -30l-6 6M-42 30l6-5" {...chalk} strokeWidth="1.5" opacity=".6" />
+      </g>
+      {/* name and price */}
+      <text x="140" y="70" textAnchor="middle" fontFamily="Caveat, 'Comic Sans MS', cursive" fontWeight="700" fontSize="18" fill="#FFE29A">The Pool</text>
+      <text x="140" y="88" textAnchor="middle" fontFamily="Caveat, 'Comic Sans MS', cursive" fontWeight="700" fontSize="18" fill="#FFE29A">Party</text>
+      <text x="140" y="104" textAnchor="middle" fontFamily="Caveat, 'Comic Sans MS', cursive" fontSize="11" fill="#F3EEDD">pesto · tomato · feta</text>
+      <text x="140" y="126" textAnchor="middle" fontFamily="Caveat, 'Comic Sans MS', cursive" fontWeight="700" fontSize="19" fill="#F3EEDD">{fmt(price)}</text>
+      <path d="M122 130q18 4 36 0" {...chalk} strokeWidth="1.4" opacity=".7" />
+      {/* the NEW! sticker */}
+      <g transform="translate(150 2) rotate(14 25 25)">
+        <g transform="scale(.25)"><polygon points={BURST} fill="#c00000" /></g>
+        <text x="25" y="31" textAnchor="middle" fontFamily="Anton, Impact, 'Arial Narrow', sans-serif" fontSize="15" fill="#f6ede6">NEW!</text>
+      </g>
+    </svg>
+  );
+}
+
+/** Things bought at the market, shown in the shop. */
+function Decor({ owned }: { owned: string[] }) {
+  const has = (id: string) => owned.includes(id);
+  return (
+    <div aria-hidden="true">
+      {has('lights') && (
+        <svg className="dc-lights" viewBox="0 0 400 30" preserveAspectRatio="none">
+          <path d="M0 6 Q100 26 200 6 T400 6" stroke="#2B2118" strokeWidth="1.5" fill="none" />
+          {Array.from({ length: 13 }, (_, i) => <circle key={i} cx={15 + i * 30} cy={10 + Math.abs(Math.sin((i + 0.5) / 13 * Math.PI * 2)) * 8} r="5" fill={['#FFC94A', '#F26B5B', '#7BD394', '#8DB6FF'][i % 4]} className="bulb" />)}
+        </svg>
+      )}
+      <MenuBoard />
+      {has('neon') && (
+        <svg className="dc-neon" viewBox="0 0 70 70"><path d="M35 8L62 58H8z" fill="none" stroke="#FF5FA2" strokeWidth="4" strokeLinejoin="round" />
+          <circle cx="32" cy="40" r="4" fill="#FF5FA2" /><circle cx="42" cy="48" r="3" fill="#FF5FA2" /><path d="M8 58q27 10 54 0" stroke="#FFC94A" strokeWidth="4" fill="none" /></svg>
+      )}
+      {has('plants') && (
+        <svg className="dc-plants" viewBox="0 0 60 60"><path d="M18 40h24l-3 18H21z" fill="#B5552E" />
+          <path d="M30 40c-12-6-16-18-8-26 4 8 8 12 8 26zm0 0c12-6 16-18 8-26-4 8-8 12-8 26zm0 0c0-12-2-20 0-30 2 10 0 18 0 30z" fill="#2F8F46" /></svg>
+      )}
+      {has('tip-jar') && (
+        <svg className="dc-jar" viewBox="0 0 40 48"><path d="M10 6h20v5c4 3 5 6 5 11v18a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5V22c0-5 1-8 5-11z" fill="#CFE8F2" stroke="#7FA8BA" strokeWidth="1.5" />
+          <circle cx="15" cy="36" r="5" fill="#FFC94A" stroke="#8A5A00" /><circle cx="25" cy="38" r="5" fill="#FFC94A" stroke="#8A5A00" />
+          <rect x="9" y="18" width="22" height="9" rx="1.5" fill="#fff" /><text x="20" y="25" textAnchor="middle" fontSize="7" fontWeight="800" fill="#2B2118">TIPS</text></svg>
+      )}
+      {has('brick-oven') && (
+        <svg className="dc-oven" viewBox="0 0 90 70"><path d="M5 70V36a40 32 0 0 1 80 0v34z" fill="#B5552E" />
+          <path d="M5 46h80M5 58h80M25 36v10M45 30v16M65 36v10M15 58v12M35 58v12M55 58v12M75 58v12" stroke="#8E3F1F" strokeWidth="2" />
+          <path d="M27 70V50a18 14 0 0 1 36 0v20z" fill="#2B1810" /><path d="M32 70c3-10 7-7 9-14 3 8 6 5 8 14z" fill="#FF8A2A" className="flame" /></svg>
+      )}
+      {has('bench') && (
+        <svg className="dc-bench" viewBox="0 0 90 40"><rect x="2" y="14" width="86" height="8" rx="3" fill="#A0652A" /><rect x="2" y="4" width="86" height="7" rx="3" fill="#B8783A" />
+          <path d="M10 22v16M80 22v16" stroke="#6B4320" strokeWidth="5" strokeLinecap="round" /></svg>
+      )}
+    </div>
+  );
+}
+
+/** The shop: the customer in front of you, the line behind them, and their order ticket. */
+export function ShopCounter() {
+  const { s, store } = usePizzaBuilder();
+  const sh = s.shop;
+  if (!sh || sh.over) return null;
+  const t = sh.queue[0];
+  const r = sh.reaction;
+  const lines = ticketLines(s.pizza, t, sh.asked);
+  const known = lines.filter((l) => !l.unknown);
+  const done = known.filter((l) => l.ok).length;
+  const unknown = lines.filter((l) => l.unknown).length;
+  const frac = sh.patienceLeft / t.patience;
+  const barColor = frac > 0.5 ? '#6E7F21' : frac > 0.25 ? '#D89A00' : '#C42F20';
+  const served = sh.results.length + (sh.pending ? 1 : 0);
+  const owed = r && !r.collected ? r.pay + r.tip : 0;
+  const lastRes = sh.results[sh.results.length - 1];
+  const walkedOut = !sh.pending && !!lastRes && lastRes.ticket.id === t.id && lastRes.walkedOut;
+  const lastReply =[...sh.chat].reverse().find((m) => m.from === 'them')?.text ?? '';
+  const missing = (['size', 'crust', 'drinks'] as const).filter((q) => !knows(t, q, sh.asked));
+  const unknownHint = missing.length ? `e.g. “What ${missing[0] === 'drinks' ? 'would you like to drink' : missing[0] + ' would you like'}?”` : 'Type a message…';
+
+  return (
+    <div className="shop" aria-labelledby="shop-h">
+      <div className="shop-top">
+        <h3 id="shop-h" className="shop-day">Day {sh.day} · Customer {Math.min(served + (r ? 0 : 1), CUSTOMERS_PER_SHIFT)} of {CUSTOMERS_PER_SHIFT}</h3>
+        <button type="button" className="btn btn-soft btn-sm register-btn" onClick={store.openRegister} aria-haspopup="dialog">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2" /><path d="M6 11V6h9v5M15 8h3l2 3" /><path d="M7 15h2M11 15h2M15 15h2M7 18h10" /></svg>
+          Cash register
+          <span className="register-amt"><CoinIcon size={18} />{fmt(sh.coins)}</span>
+        </button>
+        <button type="button" className="btn btn-sm btn-drinks" onClick={store.goToMarket}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 16v-4l2-5h11l4 5h1v4z" /><circle cx="7" cy="17" r="2" /><circle cx="17" cy="17" r="2" /></svg>
+          Close up &amp; go to market
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={store.exitShop}>Exit game</button>
+      </div>
+
+      <MenuBoard className="board-mobile" />
+      <div className={'shop-scene' + (s.owned.includes('green-awning') ? ' awning-green' : '')}>
+        <Decor owned={s.owned} />
+        <div className="shop-line" aria-hidden="true">
+          {sh.queue.slice(1, 4).reverse().map((q) => (
+            <div key={q.id} className="shop-wait"><Customer look={q.look} size={58} /></div>
+          ))}
+        </div>
+        <div className={'shop-front' + (r && r.collected ? ' leaving-' + r.kind : '')}>
+          {t.kind === 'counter' ? (
+            <Customer look={t.look} mood={r ? r.mood : frac < 0.25 ? 'upset' : 'waiting'} size={118} />
+          ) : (
+            <div className="shop-phone" aria-hidden="true">
+              <Customer look={t.look} mood={r ? r.mood : frac < 0.25 ? 'upset' : 'waiting'} size={78} />
+              <span className="shop-phone-badge"><KindIcon kind={t.kind} /></span>
+            </div>
+          )}
+        </div>
+        {owed > 0 && <Money pays={t.pays} amount={fmt(owed)} />}
+        <div className="shop-bubble" aria-live="polite">
+          <p className="shop-who"><KindIcon kind={t.kind} /> {t.name} · {KIND_LABEL[t.kind]}{t.firstVisit && <span className="first-badge">First visit</span>}</p>
+          {r ? (
+            <>
+              <p className={'shop-say mood-' + r.mood}>{r.text}</p>
+              {owed > 0 && (
+                <p className="shop-pay">
+                  {t.pays === 'cash' ? 'Pays cash' : 'Pays by card'}: {fmt(r.pay)}{r.tip ? ` + ${fmt(r.tip)} tip` : ''}
+                </p>
+              )}
+              {r.collected && r.pay + r.tip > 0 && <p className="shop-earn">+{fmt(r.pay + r.tip)} in the till</p>}
+            </>
+          ) : (
+            <>
+              <p className="shop-say">“{ticketSpeech(t, sh.asked)}”</p>
+              {lastReply && <p className="shop-answer">“{lastReply}”</p>}
+            </>
+          )}
+        </div>
+        <div className="shop-counter" aria-hidden="true" />
+        <CounterThings owned={s.owned} />
+        {r && !walkedOut && <Handoff kind={t.kind} leaving={r.collected} gift={t.firstVisit && sh.gifted} />}
+        <Chef giving={!!r && !walkedOut} />
+      </div>
+
+      <div className="shop-ticket">
+        <div className="shop-ticket-h">
+          <span>Order ticket</span>
+          <span className="muted">{unknown ? `${unknown} to ask about` : `${done}/${known.length} done`}</span>
+        </div>
+        <ul className="shop-checks">
+          {lines.map((c) => (
+            <li key={c.key} className={c.unknown ? 'ask' : c.ok ? 'ok' : ''}>
+              <span className="tick" aria-hidden="true">{c.unknown ? '?' : c.ok ? '✓' : ''}</span>
+              {c.label}
+              <span className="vh">{c.unknown ? ' (ask the customer)' : c.ok ? ' (done)' : ' (not yet)'}</span>
+            </li>
+          ))}
+        </ul>
+
+        {!r && <ChatBox name={t.name} chat={sh.chat} hint={unknownHint} onSend={store.talk} />}
+        {!r && t.firstVisit && (
+          <div className={'gift-row' + (sh.gifted ? ' given' : '')}>
+            <GiftBag size={46} />
+            <div>
+              <p className="gift-t">{sh.gifted ? 'Gift bag given!' : `${t.name} is new here`}</p>
+              <p className="gift-s">{sh.gifted ? 'A mini brownie or Swiss roll inside.' : 'Welcome them with the Pizzeria Pool mini gift bag.'}</p>
+            </div>
+            {!sh.gifted && <button type="button" className="btn btn-primary btn-sm" onClick={store.giveGift} disabled={s.supplies.brownies <= 0}>{s.supplies.brownies > 0 ? `Give gift bag (${s.supplies.brownies} left)` : 'Out of brownies'}</button>}
+          </div>
+        )}
+        {!r && (
+          <button type="button" className="btn btn-soft btn-sm candy-btn" onClick={store.giveCandy} disabled={s.candies <= 0 || sh.sweetened}>
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l3 1-1 3zM21 16l-3-1 1-3z" fill="#E0508A" /><circle cx="12" cy="12" r="6" fill="#FF7AA8" /><path d="M9 10q3 4 6 0" stroke="#fff" strokeWidth="1.6" fill="none" /></svg>
+            {sh.sweetened ? `${t.name} has a candy` : s.candies > 0 ? `Give a candy (${s.candies} left)` : 'No candies: buy some at the market'}
+          </button>
+        )}
+
+        <div className="patience" role="progressbar" aria-label={`${t.name}’s patience`} aria-valuemin={0} aria-valuemax={t.patience} aria-valuenow={Math.ceil(sh.patienceLeft)}>
+          <span style={{ width: `${Math.max(0, frac * 100)}%`, background: barColor }} />
+        </div>
+        <p className="patience-l">
+          {r ? (owed > 0 ? `${t.name} is waiting for you to take the money.` : 'Next customer coming up…') : `${Math.ceil(sh.patienceLeft)}s before ${t.name} gives up · each question costs 3s`}
+        </p>
+
+        {owed > 0 ? (
+          <button type="button" className="btn btn-lg btn-collect" onClick={store.collect}>
+            <CoinIcon size={24} /> Collect {fmt(owed)}
+          </button>
+        ) : (
+          <button type="button" className="btn btn-primary btn-lg shop-serve" onClick={store.serve} disabled={!!r}>
+            {t.kind === 'counter' ? `Hand it to ${t.name}` : t.kind === 'pickup' ? 'Bag it for pickup' : 'Send out for delivery'}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
