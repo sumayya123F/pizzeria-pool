@@ -1,6 +1,6 @@
 // The game-only app (the version for the App Store). No real ordering here: the
 // app links to the website for that. Built with `npm run build:app`.
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Logo } from './components/art';
 import { Overlays } from './components/builder/DragGhost';
 import { PizzaBuilder } from './components/builder/PizzaBuilder';
@@ -22,6 +22,8 @@ import { levelOf } from './game/kitchen';
 import { BuilderStore, DAY_KEY, SITE_NAME } from './state/store';
 import { StoreContext, usePizzaBuilder } from './state/usePizzaBuilder';
 
+const MultiplayerHub = lazy(() => import('./components/mp/Multiplayer').then((m) => ({ default: m.MultiplayerHub })));
+
 export const WEBSITE_URL = 'https://pizzeria-pool.vercel.app';
 
 /** The title screen: play (or continue), and a link to order real pizza on the website. */
@@ -30,6 +32,7 @@ function TitleScreen() {
   const day = Math.max(1, Number(lsGet(DAY_KEY)) || 1);
   const returning = day > 1 || s.shopEarned > 0;
   const [challenges, setChallenges] = useState(false);
+  const [party, setParty] = useState(false);
   return (
     <main className="title">
       <div className="title-art" aria-hidden="true">
@@ -50,6 +53,7 @@ function TitleScreen() {
         <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>
         {returning ? `Continue · Day ${day}` : 'Play'}
       </button>
+      <button type="button" className="btn btn-ghost btn-lg title-order" onClick={() => setParty(true)}>👥 Play with friends</button>
       <button type="button" className="btn btn-ghost btn-lg title-order" onClick={() => setChallenges(true)}>🏆 Chef Challenges</button>
       <div className="title-row">
         <button type="button" className="btn btn-soft btn-sm" onClick={() => store.openBook('levels')}>📖 Chef’s book · Lv {levelOf(s.profile.rep).n}</button>
@@ -57,6 +61,7 @@ function TitleScreen() {
         <button type="button" className="btn btn-soft btn-sm" onClick={store.toggleSound} aria-pressed={s.soundOn}>{s.soundOn ? '🔊 Sound on' : '🔇 Sound off'}</button>
       </div>
       {challenges && <ChallengesHub onClose={() => setChallenges(false)} />}
+      {party && <Suspense fallback={null}><MultiplayerHub onClose={() => setParty(false)} /></Suspense>}
       {returning && (
         <p className="title-stats">
           <span>Money <strong>{fmt(s.wallet)}</strong></span>
