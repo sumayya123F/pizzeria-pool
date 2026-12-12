@@ -2,6 +2,7 @@
 // regulars' loyalty and how the shop is decorated. Kept in localStorage, read defensively.
 import { lsGet, lsSet } from '../lib/storage';
 import { emptyStats, MAX_HEARTS, type Season, type Stats } from './kitchen';
+import { sanitizeMenu, sanitizeReviews, type MenuPizza, type Review } from './menu';
 
 export const PROFILE_KEY = 'pp-profile';
 
@@ -25,10 +26,14 @@ export interface Profile {
   counterOrder: string[];
   /** sound effects on/off; null = not chosen yet */
   sound: boolean | null;
+  /** your own pizzas on the menu board */
+  menu: MenuPizza[];
+  /** what customers said about their visit, newest last */
+  reviews: Review[];
 }
 
 export const emptyProfile = (): Profile => ({
-  rep: 0, stats: emptyStats(), achievements: {}, recipes: [], hearts: {}, visits: {}, season: 'auto', hidden: [], counterOrder: [], sound: null,
+  rep: 0, stats: emptyStats(), achievements: {}, recipes: [], hearts: {}, visits: {}, season: 'auto', hidden: [], counterOrder: [], sound: null, menu: [], reviews: [],
 });
 
 const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -60,6 +65,8 @@ export function loadProfile(): Profile {
     hidden: strs(raw.hidden),
     counterOrder: strs(raw.counterOrder),
     sound: typeof raw.sound === 'boolean' ? raw.sound : null,
+    menu: sanitizeMenu(raw.menu),
+    reviews: sanitizeReviews(raw.reviews),
   };
 }
 

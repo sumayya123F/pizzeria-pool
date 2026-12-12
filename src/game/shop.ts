@@ -7,6 +7,7 @@ import { calculateTotals, portionsOf } from '../lib/pricing';
 import { r2, type Rnd } from '../lib/svg';
 import { REGULAR_BY, type Regular, type SliceCount } from './kitchen';
 import type { Pizza } from '../lib/types';
+import type { MenuPizza } from './menu';
 
 export type OrderKind = 'counter' | 'pickup' | 'delivery';
 
@@ -46,6 +47,10 @@ export interface Ticket {
   usual?: boolean;
   /** delivery orders: the house to drive to */
   houseId?: string;
+  /** ordered one of your own menu pizzas (MenuPizza id); `special` holds its name */
+  menuItem?: string;
+  /** family or friends who came along (counter orders): they sit down with the customer */
+  party?: Look[];
 }
 
 /** Options for a day's tickets. */
@@ -56,6 +61,8 @@ export interface TicketOpts {
   deliveryShare?: number;
   /** picks a delivery address */
   house?: (rnd: Rnd) => string;
+  /** your own menu pizzas; some customers order them by name */
+  menu?: readonly MenuPizza[];
 }
 
 /** A sensible number of slices for a size: little pizzas get 4 or 6, big ones 8. */
@@ -100,8 +107,24 @@ export function generateTicket(day: number, rnd: Rnd, id: string, opts: TicketOp
   const k = rnd();
   const ds = opts.deliveryShare ?? 0.2;
   const kind: OrderKind = k < ds ? 'delivery' : k < ds + (1 - ds) * 0.25 ? 'pickup' : 'counter';
-  const t = makeTicket(day, rnd, id, kind, opts);
-  return kind === 'delivery' && opts.house ? { ...t, houseId: opts.house(rnd) } : t;
+  let t = makeTicket(day, rnd, id, kind, opts);
+  if (kind === 'delivery' && opts.house) t = { ...t, houseId: opts.house(rnd) };
+  // families and friends: about a third of counter customers bring 1–3 people who sit down with them
+  if (kind === 'counter' && rnd() < 0.35) {
+    const n = 1 + Math.floor(rnd() * 3);
+    t = { ...t, party: Array.from({ length: n }, () => randomLook(rnd)) };
+  }
+  return t;
+}
+
+/** A random customer look. */
+export function randomLook(rnd: Rnd): Look {
+  return { skin: pick(SKIN, rnd), hair: pick(HAIR, rnd), hairStyle: Math.floor(rnd() * 4) as Look['hairStyle'], shirt: pick(SHIRT, rnd) };
+}
+
+/** A ticket for one of your own menu pizzas, ordered by name. */
+function menuTicket(m: MenuPizza, base: Omit<Ticket, 'size' | 'crust' | 'sauce' | 'cheese' | 'toppings' | 'slices'>, rnd: Rnd): Ticket {
+  return { ...base, size: m.size, crust: m.crust, sauce: m.sauce, cheese: m.cheese, toppings: { ...m.toppings }, slices: slicesFor(m.size, rnd), special: m.name, menuItem: m.id };
 }
 
 function makeTicket(day: number, rnd: Rnd, id: string, kind: OrderKind, opts: TicketOpts): Ticket {
@@ -123,6 +146,14 @@ function makeTicket(day: number, rnd: Rnd, id: string, kind: OrderKind, opts: Ti
   const vague = (['size', 'crust', 'drinks'] as const).filter(() => rnd() < Math.min(0.55, 0.3 + day * 0.05));
   // about 1 in 5 customers points at the chalkboard and orders the new pizza by name, and about 1 in 4 asks for today's special
   const roll = rnd();
+  // your own menu pizzas are popular: about 1 in 4 customers orders one when you have some
+  if (opts.menu?.length && rnd() < 0.25) {
+    const m = pick(opts.menu, rnd);
+    return menuTicket(m, {
+      vague: vague.filter((q) => q === 'drinks'), pays: rnd() < 0.5 ? 'cash' : 'card', id, name: pick(NAMES, rnd), kind, drinks, sides, firstVisit,
+      patience: Math.max(45, base - (day - 1) * 6 + 18), look: randomLook(rnd),
+    }, rnd);
+  }
   const named = roll < 0.2 ? NEW_PIZZA : roll < 0.45 && opts.special ? opts.special : null;
   if (named) {
     const tops: Record<string, number> = {};
@@ -187,7 +218,11 @@ export function ticketSpeech(t: Ticket, asked: readonly Question[] = []): string
   }
   if (t.special) {
     const plus = extras.length ? ` Plus ${listJoin(extras)}.` : '';
-    const ask = t.daily ? {
+    const ask = t.menuItem ? {
+      counter: `Hi! I saw ${t.special} on your menu board. One of those, please!`,
+      pickup: `Phone order for pickup: ${t.special} from your menu, please.`,
+      delivery: `Delivery order, please: ${t.special}, from your menu.`,
+    }[t.kind] : t.daily ? {
       counter: `Hi! Is today’s special still on? I’ll have ${t.special}!`,
       pickup: `Phone order for pickup: today’s special, ${t.special}, please.`,
       delivery: `Delivery order, please: today’s special, ${t.special}.`,
@@ -196,11 +231,14 @@ export function ticketSpeech(t: Ticket, asked: readonly Question[] = []): string
       pickup: `Phone order for pickup: ${t.special}, the new one on your menu, please.`,
       delivery: `Delivery order, please: ${t.special}, the new one on your menu.`,
     }[t.kind];
-    return `${ask}${cut}${plus}${first}`;
+    return `${ask}${cut}${plus}${first}${tableWords(t)}`;
   }
   const intro = t.regular ? `${REGULAR_BY[t.regular]?.hello ?? ''} I’m new around here, but I’ll be back! ` : '';
-  return `${intro}${opener} a ${size}${crust}pizza with ${sauce}${cheese}, ${tops.length ? `topped with ${listJoin(tops)}` : 'no toppings'}${extras.length ? `, plus ${listJoin(extras)}` : ''}.${cut}${first}`;
+  return `${intro}${opener} a ${size}${crust}pizza with ${sauce}${cheese}, ${tops.length ? `topped with ${listJoin(tops)}` : 'no toppings'}${extras.length ? `, plus ${listJoin(extras)}` : ''}.${cut}${first}${tableWords(t)}`;
 }
+
+/** Families say how many of them there are. */
+const tableWords = (t: Ticket) => (t.party?.length ? ` We’re a table for ${t.party.length + 1}!` : '');
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 

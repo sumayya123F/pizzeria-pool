@@ -508,7 +508,7 @@ export class BuilderStore {
     const lv = levelPerks(levelOf(this.state.profile.rep).n);
     const special = dailySpecial(day);
     const total = lv.customers + evp.extraCustomers;
-    const opts = { special, deliveryShare: evp.deliveryShare, house: pickHouse };
+    const opts = { special, deliveryShare: evp.deliveryShare, house: pickHouse, menu: this.state.profile.menu };
     const queue: Ticket[] = Array.from({ length: total }, (_, i) => generateTicket(day, rnd, uid('tk' + i), opts));
     // regulars drop by once the shop is a neighbourhood spot
     if (lv.regulars) {
