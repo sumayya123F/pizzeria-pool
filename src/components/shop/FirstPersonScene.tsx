@@ -3,16 +3,36 @@
 // counter, the fridge with the brownies is at your side, and your hands hand over the pizza box.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Look, Ticket } from '../../game/shop';
-import { Customer, KindIcon, type Mood } from './Customer';
+import { Customer, CustomerBody, KindIcon, type Mood } from './Customer';
 import { GiftBag } from '../GiftBag';
 import './fp.css';
 
 /** A spot in the scene, in % of its width (x) and height (y), feet at (x, y). */
 type Spot = { x: number; y: number; w: number };
 
-const DOOR: Spot = { x: 88, y: 56, w: 5 };
-const FRONT: Spot = { x: 55, y: 81, w: 19 };
-const QUEUE: Spot[] = [{ x: 74, y: 64, w: 9.5 }, { x: 81, y: 61, w: 8.4 }, { x: 88, y: 59, w: 7.6 }];
+const DOOR: Spot = { x: 88, y: 53, w: 6.2 };
+const QUEUE: Spot[] = [{ x: 73, y: 67, w: 8.6 }, { x: 79.5, y: 63, w: 7.8 }, { x: 85, y: 59.5, w: 7.1 }];
+/** A standing customer is this many times taller than wide (CustomerBody's viewBox). */
+const TALL = 152 / 60;
+/** At the counter: so close that only their top half shows over it. Placed by where the head is, so it looks
+ *  the same in the wide scene and the 4:3 phone scene. */
+function frontSpot(narrow: boolean): Spot {
+  const w = 22;
+  const h = (TALL * w) / (narrow ? 0.75 : 0.5625); // % of the scene's height
+  return { x: 55, y: 46 - (8 / 152) * h + h, w };
+}
+function useNarrow(): boolean {
+  const q = '(max-width: 700px)';
+  const [n, setN] = useState(() => typeof matchMedia === 'function' && matchMedia(q).matches);
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const m = matchMedia(q);
+    const on = () => setN(m.matches);
+    m.addEventListener?.('change', on);
+    return () => m.removeEventListener?.('change', on);
+  }, []);
+  return n;
+}
 const TABLES: { x: number; y: number; s: number }[] = [{ x: 13, y: 70, s: 1 }, { x: 35, y: 66, s: 0.86 }, { x: 22, y: 58, s: 0.7 }];
 const SEAT_GAP = 5;
 const EAT_MS = 32_000;
@@ -21,29 +41,52 @@ export interface SeatGroup { id: string; table: number; looks: Look[]; eating: b
 
 function seatSpot(table: number, i: number, n: number, kid: boolean): Spot {
   const t = TABLES[table];
-  const x = t.x + (i - (n - 1) / 2) * SEAT_GAP * t.s;
-  return { x, y: t.y - 3.6 * t.s, w: (kid ? 5.6 : 7.2) * t.s };
+  const x = t.x + (i - (n - 1) / 2) * SEAT_GAP * 1.15 * t.s;
+  // hips just behind the table top, so the table hides their lap
+  return { x, y: t.y + 6 * t.s, w: (kid ? 6.5 : 8.3) * t.s };
 }
 
-/** Someone who walks from `from` to `to` (left/top/width transitions). */
-function Walker({ to, from, z, className = '', children }: { to: Spot; from?: Spot; z: number; className?: string; children: ReactNode }) {
+/** Someone who walks from `from` to `to` (left/top/width transitions). Coming in from the door, they fade in. */
+function Walker({ to, from, z, className = '', walkMs = 1800, children }: { to: Spot; from?: Spot; z: number; className?: string; walkMs?: number; children: ReactNode | ((moving: boolean) => ReactNode) }) {
   const [at, setAt] = useState<Spot>(from ?? to);
-  const first = useRef(true);
+  const [moving, setMoving] = useState(false);
+  const [shown, setShown] = useState(from !== DOOR);
+  const atRef = useRef(at);
+  // two frames later, so the browser has drawn the starting spot and the move is animated
   useLayoutEffect(() => {
-    if (first.current && from) {
-      first.current = false;
-      const id = requestAnimationFrame(() => requestAnimationFrame(() => setAt(to)));
-      return () => cancelAnimationFrame(id);
-    }
-    first.current = false;
-    setAt(to);
+    let r2 = 0;
+    let stop = 0;
+    const r1 = requestAnimationFrame(() => {
+      r2 = requestAnimationFrame(() => {
+        const a = atRef.current;
+        if (a.x !== to.x || a.y !== to.y || a.w !== to.w) {
+          setMoving(true);
+          stop = window.setTimeout(() => setMoving(false), walkMs);
+        }
+        atRef.current = to;
+        setAt(to);
+        setShown(true);
+      });
+    });
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); clearTimeout(stop); };
   }, [to.x, to.y, to.w]); // eslint-disable-line react-hooks/exhaustive-deps
-  const moving = at.x !== to.x || at.y !== to.y;
   return (
-    <div className={'fp-person ' + className + (moving ? ' walking' : '')} style={{ left: `${at.x}%`, top: `${at.y}%`, width: `${at.w}cqw`, zIndex: z }}>
-      {children}
+    <div className={'fp-person ' + className + (moving ? ' walking' : '')} style={{ left: `${at.x}%`, top: `${at.y}%`, width: `${at.w}cqw`, zIndex: z, opacity: shown ? undefined : 0 }}>
+      {typeof children === 'function' ? children(moving) : children}
     </div>
   );
+}
+
+/** The door opens for a moment: someone is coming in or going out. */
+function useDoor() {
+  const [open, setOpen] = useState(false);
+  const timers = useRef<number[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const swing = (delay: number, ms: number) => {
+    timers.current.push(window.setTimeout(() => setOpen(true), delay));
+    timers.current.push(window.setTimeout(() => setOpen(false), delay + ms));
+  };
+  return [open, swing] as const;
 }
 
 function Table({ table, eating, reserved, z }: { table: number; eating: boolean; reserved: boolean; z: number }) {
@@ -172,9 +215,12 @@ export interface FirstPersonSceneProps {
 
 export function FirstPersonScene(p: FirstPersonSceneProps) {
   const { t } = p;
+  const narrow = useNarrow();
+  const FRONT = frontSpot(narrow);
   const [groups, setGroups] = useState<SeatGroup[]>([]);
   const [giftAnim, setGiftAnim] = useState(false);
   const [giving, setGiving] = useState(false);
+  const [doorOpen, swingDoor] = useDoor();
   useEffect(() => {
     if (!p.served || p.walkedOut) return;
     setGiving(true);
@@ -183,47 +229,74 @@ export function FirstPersonScene(p: FirstPersonSceneProps) {
   }, [p.served, p.walkedOut, t.id]);
   const prevGift = useRef({ id: t.id, gifted: p.gifted });
 
-  // a family sits down as soon as they come in; the one ordering joins them with the pizza
+  // who is in the shop right now: the one at the counter (or on the phone) and the people waiting
+  const present = [...(p.empty ? [] : [t]), ...p.waiting];
+  const presentKey = present.map((x) => x.id).join(',');
+  const seenIds = useRef(new Set<string>());
+  const atCounterBefore = useRef(new Set<string>());
+  // someone new walks in: the door swings open
   useEffect(() => {
-    if (t.kind !== 'counter' || !t.party?.length) return;
+    const fresh = present.filter((x) => !seenIds.current.has(x.id));
+    fresh.forEach((x) => seenIds.current.add(x.id));
+    if (fresh.some((x) => x.kind === 'counter')) swingDoor(0, 2000);
+  }, [presentKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a family sits down as soon as they come in; the one ordering waits in line and joins them with the pizza
+  useEffect(() => {
+    const families = present.filter((x) => x.kind === 'counter' && x.party?.length);
+    if (!families.length) return;
     setGroups((gs) => {
-      if (gs.some((g) => g.id === t.id)) return gs;
-      const table = freeTable(gs);
-      const list = table === null ? evictOldest(gs) : gs;
-      const tb = table ?? freeTable(list);
-      if (tb === null) return gs;
-      return [...list, { id: t.id, table: tb, looks: t.party!, eating: false, until: Infinity }];
+      let list = gs;
+      for (const f of families) {
+        if (list.some((g) => g.id === f.id)) continue;
+        let tb = freeTable(list);
+        if (tb === null) { list = evictOldest(list); tb = freeTable(list); }
+        if (tb === null) continue;
+        list = [...list, { id: f.id, table: tb, looks: f.party!, eating: false, until: Infinity }];
+      }
+      return list;
     });
-  }, [t.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [presentKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!p.served) return;
-    if (p.walkedOut) { setGroups((gs) => gs.map((g) => (g.id === t.id ? { ...g, leaving: true, until: Date.now() + 1200 } : g))); return; }
-    if (!p.collected || t.kind !== 'counter') return;
+    if (p.walkedOut) {
+      setGroups((gs) => gs.map((g) => (g.id === t.id ? { ...g, leaving: true, until: Date.now() + 1200 } : g)));
+      swingDoor(1200, 1600);
+      return;
+    }
+    if (!p.collected) return;
+    if (t.kind !== 'counter') return;
+    let sits = false;
     setGroups((gs) => {
       const mine = gs.find((g) => g.id === t.id);
-      if (mine) return gs.map((g) => (g.id === t.id ? { ...g, looks: [...g.looks, t.look], eating: true, until: Date.now() + EAT_MS } : g));
+      if (mine) { sits = true; return gs.map((g) => (g.id === t.id ? { ...g, looks: [...g.looks, t.look], eating: true, until: Date.now() + EAT_MS } : g)); }
+      // some take their pizza to a free table, some take it home
       const tb = freeTable(gs);
-      if (tb === null) return gs;
+      if (tb === null || hash(t.id) % 3 === 0) return gs;
+      sits = true;
       return [...gs, { id: t.id, table: tb, looks: [t.look], eating: true, until: Date.now() + EAT_MS * 0.7 }];
     });
+    if (!sits) swingDoor(1100, 1600);
   }, [p.served, p.collected, p.walkedOut, t.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // finished eating: wave goodbye and go
   useEffect(() => {
     const id = setInterval(() => {
       const now = Date.now();
+      let leaving = false;
       setGroups((gs) => {
         let changed = false;
         const next = gs.flatMap((g) => {
-          if (g.until <= now) { changed = true; return g.leaving ? [] : [{ ...g, leaving: true, until: now + 1200 }]; }
+          if (g.until <= now) { changed = true; if (!g.leaving) leaving = true; return g.leaving ? [] : [{ ...g, leaving: true, until: now + 2000 }]; }
           return [g];
         });
         return changed ? next : gs;
       });
+      if (leaving) swingDoor(1200, 1600);
     }, 500);
     return () => clearInterval(id);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const prev = prevGift.current;
@@ -237,15 +310,23 @@ export function FirstPersonScene(p: FirstPersonSceneProps) {
   }, [t.id, p.gifted]);
 
   const mine = groups.find((g) => g.id === t.id);
-  const goSit = p.collected && t.kind === 'counter' && !p.walkedOut;
-  const frontTo: Spot = goSit && mine ? seatSpot(mine.table, mine.looks.length, mine.looks.length + 1, false)
+  const goSit = p.collected && t.kind === 'counter' && !p.walkedOut && !!mine?.eating;
+  // the one at the counter: walks up from the line (or straight from the door if nobody was waiting)
+  const cameFrom = atCounterBefore.current.has(t.id) ? QUEUE[0] : DOOR;
+  const frontTo: Spot = goSit && mine ? seatSpot(mine.table, mine.looks.length - 1, mine.looks.length, false)
     : p.collected ? DOOR : FRONT;
+  const line = p.waiting.filter((q) => q.kind === 'counter');
+  const onHold = p.waiting.length - line.length;
+  useEffect(() => { atCounterBefore.current = new Set(line.slice(0, 1).map((q) => q.id)); });
 
   return (
     <div className={'fp-scene ' + (p.className ?? '')} role="img" aria-label={sceneLabel(p, groups.length)}>
       <div className="fp-wall" aria-hidden="true">
         <div className="fp-window"><span className="fp-sun" /><span className="fp-hill" /></div>
-        <div className={'fp-door' + (p.collected || p.waiting.length ? ' busy' : '')}><span className="fp-door-glass" /><span className="fp-door-sign">OPEN</span></div>
+        <div className={'fp-door' + (doorOpen ? ' open' : '')}>
+          <span className="fp-door-out" />
+          <span className="fp-door-leaf"><span className="fp-door-glass" /><span className="fp-door-sign">OPEN</span></span>
+        </div>
         <div className="fp-pictures"><span>🍕</span><span>🌊</span></div>
         {p.decor}
       </div>
@@ -257,28 +338,33 @@ export function FirstPersonScene(p: FirstPersonSceneProps) {
       })}
       {groups.map((g) => g.looks.map((look, i) => {
         const orderer = g.eating ? g.looks.length - 1 : -1;
+        // the one who ordered is still walking over from the counter (drawn below)
+        if (g.id === t.id && goSit && i === orderer) return null;
         const kid = i !== orderer && i % 2 === 1;
-        const n = g.looks.length + (g.id === t.id && !g.eating ? 1 : 0);
+        const n = g.looks.length;
         return (
-          <Walker key={`${g.id}-${i}`} from={g.id === t.id && !g.eating ? DOOR : undefined} to={g.leaving ? DOOR : seatSpot(g.table, i, n, kid)}
+          <Walker key={`${g.id}-${i}`} from={g.eating ? undefined : DOOR} to={g.leaving ? DOOR : seatSpot(g.table, i, n, kid)}
             z={Math.round(TABLES[g.table].y * 10)} className={'seated' + (g.leaving ? ' leaving' : '')}>
-            <Customer look={look} mood={g.eating ? 'happy' : 'waiting'} size={60} />
+            {(moving) => <CustomerBody look={look} mood={g.eating ? 'happy' : 'waiting'} pose={moving || g.leaving ? 'stand' : 'sit'} />}
           </Walker>
         );
       }))}
 
-      {p.waiting.slice(0, 3).map((q, i) => (
+      {line.slice(0, QUEUE.length).map((q, i) => (
         <Walker key={q.id} from={DOOR} to={QUEUE[i]} z={600 - i} className="queued">
           {p.waitingTags?.[q.id]}
-          <Customer look={q.look} size={60} />
+          <CustomerBody look={q.look} />
         </Walker>
       ))}
+      {line.length > QUEUE.length && <span className="fp-more" aria-hidden="true">+{line.length - QUEUE.length}</span>}
 
       {p.empty ? null : t.kind === 'counter' ? (
-        <Walker key={t.id} from={QUEUE[0]} to={frontTo} z={goSit ? 700 : 760} className={'front' + (p.collected ? ' going' : '')}>
-          {p.frontTag}
-          {!p.collected && !p.frontTag && <span className="thought fp-thought" aria-hidden="true">{p.thought}</span>}
-          <div className={'cust-anim' + p.anim}><Customer look={t.look} mood={p.mood} size={120} /></div>
+        <Walker key={t.id} from={cameFrom} to={frontTo} z={goSit ? 700 : 760} walkMs={p.collected ? 2000 : 1800} className={'front' + (p.collected ? ' going' : '') + (p.collected && !goSit ? ' out' : '')}>
+          {(moving) => (<>
+            {p.frontTag}
+            {!p.collected && !p.frontTag && !moving && <span className="thought fp-thought" aria-hidden="true">{p.thought}</span>}
+            <div className={'cust-anim' + (moving ? '' : p.anim)}><CustomerBody look={t.look} mood={p.mood} pose={goSit && !moving ? 'sit' : 'stand'} /></div>
+          </>)}
         </Walker>
       ) : (
         <div className={'fp-call' + (p.collected ? ' done' : '')} aria-hidden="true">
@@ -290,6 +376,7 @@ export function FirstPersonScene(p: FirstPersonSceneProps) {
 
       <div className="fp-counter" aria-hidden="true"><span className="fp-counter-top" /></div>
       {!p.empty && t.kind !== 'counter' && <div className={'fp-phone' + (p.served ? '' : ' ringing')} aria-hidden="true">📞</div>}
+      {onHold > 0 && <div className="fp-hold" aria-hidden="true">📞 {onHold} on hold</div>}
       {giftAnim && <Fridge open />}
       <CounterMenu items={p.menu} onOpen={p.onOpenMenu} />
       <div className="fp-register" aria-hidden="true">
@@ -304,6 +391,8 @@ export function FirstPersonScene(p: FirstPersonSceneProps) {
   );
 }
 
+const hash = (id: string) => [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+
 function freeTable(gs: SeatGroup[]): number | null {
   for (let i = 0; i < TABLES.length; i++) if (!gs.some((g) => g.table === i)) return i;
   return null;
@@ -314,6 +403,7 @@ function evictOldest(gs: SeatGroup[]): SeatGroup[] {
 }
 
 function sceneLabel(p: FirstPersonSceneProps, tables: number): string {
+  if (p.empty) return `Your pizzeria, seen from behind the counter. Nobody at the counter yet. ${p.waiting.length} waiting. ${tables} table${tables === 1 ? '' : 's'} taken.`;
   const who = p.t.kind === 'counter' ? `${p.t.name} is at the counter${p.t.party?.length ? ` with ${p.t.party.length} more, who sat down at a table` : ''}` : `${p.t.name} is on the phone`;
   return `Your pizzeria, seen from behind the counter. ${who}. ${p.waiting.length} waiting in line. ${tables} table${tables === 1 ? '' : 's'} taken.`;
 }

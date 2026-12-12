@@ -13,10 +13,14 @@
 .fp-hill{position:absolute;left:-20%;right:-20%;bottom:-30%;height:60%;border-radius:50%;background:#8CC46B}
 .ev-rain .fp-window{background:linear-gradient(#8A9BAA,#B7C3CC)}.ev-rain .fp-sun{display:none}
 .ev-outage .fp-window{background:linear-gradient(#1E2A44,#3A4766)}.ev-outage .fp-sun{background:#F3EEDD;box-shadow:none;width:2.6cqw;height:2.6cqw}
-.fp-door{position:absolute;left:82%;top:14%;width:12%;height:72%;background:#A0652A;border-radius:8px 8px 0 0;box-shadow:inset 0 0 0 .5cqw #6B4320}
+.fp-door{position:absolute;left:82%;top:14%;width:12%;height:72%;border-radius:8px 8px 0 0;background:#6B4320;padding:.5cqw .5cqw 0;box-sizing:border-box;perspective:30cqw}
+.fp-door-out{position:absolute;inset:.5cqw .5cqw 0;border-radius:6px 6px 0 0;background:linear-gradient(#BFE6F7 0 55%,#9FD38A 55% 80%,#C9B79C 80%)}
+.fp-door-leaf{position:absolute;inset:.5cqw .5cqw 0;border-radius:6px 6px 0 0;background:#A0652A;box-shadow:inset 0 0 0 .3cqw #8A5524;transform-origin:0 50%;transition:transform .6s cubic-bezier(.3,.7,.3,1)}
+.fp-door.open .fp-door-leaf{transform:rotateY(62deg)}
+.fp-door-leaf::after{content:"";position:absolute;right:10%;top:60%;width:1cqw;height:1cqw;border-radius:50%;background:#FFC94A}
 .fp-door-glass{position:absolute;left:16%;right:16%;top:8%;height:46%;border-radius:6px;background:linear-gradient(#CFEAF7,#9FD3F0)}
 .fp-door-sign{position:absolute;left:50%;top:58%;transform:translateX(-50%) rotate(-4deg);padding:.2cqw .8cqw;border-radius:4px;background:#FFF4E0;color:#C42F20;font:800 1.3cqw Nunito,sans-serif;white-space:nowrap}
-.fp-door::after{content:"";position:absolute;right:10%;top:60%;width:1cqw;height:1cqw;border-radius:50%;background:#FFC94A}
+
 .fp-pictures{position:absolute;left:33%;top:18%;display:flex;gap:4cqw}
 .fp-pictures span{display:grid;place-items:center;width:7cqw;height:5.4cqw;border:.6cqw solid #A0652A;background:#FFF4E0;font-size:2.8cqw;border-radius:3px;box-shadow:0 .4cqw .8cqw rgba(0,0,0,.12)}
 
@@ -25,9 +29,9 @@
 .fp-person.walking>*{animation:fp-step .42s ease-in-out infinite alternate}
 @keyframes fp-step{from{transform:translateY(0) rotate(-1.5deg)}to{transform:translateY(-6%) rotate(1.5deg)}}
 .fp-person.queued{filter:saturate(.92)}
-.fp-person.leaving{opacity:0}
+.fp-person.leaving{opacity:0;transition:left 1.7s ease-in-out,top 1.7s ease-in-out,width 1.7s ease-in-out,opacity .5s ease 1.3s}
 .fp-person.front.going{transition-duration:2s}
-.fp-person.front.going[style*="88%"]{opacity:0;transition:left 1.8s ease-in,top 1.8s ease-in,width 1.8s ease-in,opacity 1.8s ease-in}
+.fp-person.front.out{opacity:0;transition:left 1.8s ease-in,top 1.8s ease-in,width 1.8s ease-in,opacity .6s ease-in 1.3s}
 .fp-thought{left:-6%;top:-8%;width:3.6em;height:3.2em}
 .fp-table{position:absolute;transform:translate(-50%,-20%);overflow:visible}
 
@@ -105,3 +109,18 @@
 .fp-wall .dc-chalk{display:none}
 .fp-overlay .snowman{right:auto;left:31%;bottom:14%;width:6cqw}
 .fp-overlay .pumpkin{width:6cqw}
+
+/* full-body customers: legs and arms swing while they walk */
+.fp-person .cust-body .leg,.fp-person .cust-body .arm{transform-box:fill-box;transform-origin:50% 0}
+.fp-person.walking .cust-body .leg-l,.fp-person.walking .cust-body .arm-r{animation:fp-swing .42s ease-in-out infinite alternate}
+.fp-person.walking .cust-body .leg-r,.fp-person.walking .cust-body .arm-l{animation:fp-swing .42s ease-in-out infinite alternate-reverse}
+@keyframes fp-swing{from{transform:rotate(-13deg)}to{transform:rotate(13deg)}}
+.fp-person.seated:not(.walking) svg.sitting{animation:fp-sitdown .35s ease-out both}
+@keyframes fp-sitdown{from{transform:translateY(-8%)}to{transform:none}}
+.fp-more{position:absolute;left:92%;top:44%;z-index:610;padding:.3cqw .9cqw;border-radius:99px;background:rgba(43,33,24,.75);color:#FFF4E0;font:800 1.5cqw Nunito,sans-serif}
+.fp-hold{position:absolute;left:46%;bottom:16%;z-index:850;padding:.4cqw 1cqw;border-radius:99px;background:#FFF4E0;color:#2B2118;font:800 1.5cqw Nunito,sans-serif;box-shadow:0 .4cqw 1cqw rgba(0,0,0,.18);animation:fp-ring 1.2s ease-in-out infinite}
+@keyframes fp-ring{0%,100%{transform:rotate(0)}10%{transform:rotate(-6deg)}20%{transform:rotate(6deg)}30%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){
+  .fp-door-leaf{transition:none}
+  .fp-person.walking .cust-body .leg,.fp-person.walking .cust-body .arm,.fp-hold,.fp-person.seated svg.sitting{animation:none}
+}

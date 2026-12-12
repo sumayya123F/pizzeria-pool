@@ -491,3 +491,26 @@ export function coinsFor(
   const tip = stars === 3 ? r2(price * 0.25 * Math.max(0, Math.min(1, patienceLeftFraction)) * (boost.tipMult ?? 1)) : 0;
   return { pay, tip };
 }
+
+/* ---------- customers coming in ---------- */
+
+/** At most this many customers are in the shop at once (in line or at the counter). */
+export const MAX_IN_SHOP = 4;
+
+/** How many customers come today: it changes from day to day, around the shop's usual number. */
+export function customersToday(usual: number, rnd: () => number = Math.random): number {
+  const swing = [-2, -1, -1, 0, 0, 1, 1, 2][Math.floor(rnd() * 8)];
+  return Math.max(3, usual + swing);
+}
+
+/** How many walk in together: usually one, sometimes two friends at once. */
+export function arrivalGroup(left: number, rnd: () => number = Math.random): number {
+  return Math.max(0, Math.min(left, rnd() < 0.35 ? 2 : 1));
+}
+
+/** Seconds until the next customer comes in. Quick when nobody is here, slower when the shop is busy. */
+export function arrivalGap(inShop: number, rnd: () => number = Math.random): number {
+  if (inShop <= 0) return 1.5 + rnd() * 2.5;
+  if (inShop >= MAX_IN_SHOP) return 16 + rnd() * 10;
+  return 5 + rnd() * 13;
+}

@@ -19,6 +19,7 @@ import { HOUSE_BY } from '../../game/drive';
 import { DriveMap } from '../drive/DriveMap';
 import { FirstPersonScene, type BoardItem } from './FirstPersonScene';
 import { MenuBoardDialog, type MenuLine } from './MenuBoardDialog';
+import { RoomButton } from '../room';
 import type { MenuPizza } from '../../game/menu';
 import type { Preset } from '../../data/ingredients';
 
@@ -240,6 +241,8 @@ export function ShopCounter() {
   if (!sh || sh.over) return null;
   const t = sh.queue[0];
   const r = sh.reaction;
+  const here = sh.arrived > 0;
+  const inLine = sh.queue.slice(1, Math.max(1, sh.arrived));
   const lines = ticketLines(s.pizza, t, sh.asked);
   const known = lines.filter((l) => !l.unknown);
   const done = known.filter((l) => l.ok).length;
@@ -274,8 +277,9 @@ export function ShopCounter() {
   return (
     <div className={`shop ev-${sh.event}`} aria-labelledby="shop-h">
       <div className="shop-top">
-        <h3 id="shop-h" className="shop-day">Day {sh.day} · Customer {Math.min(served + (r ? 0 : 1), sh.total)} of {sh.total}</h3>
+        <h3 id="shop-h" className="shop-day">Day {sh.day} · {here || r ? `Customer ${Math.min(served + (r ? 0 : 1), sh.total)} of ${sh.total}` : `${served} of ${sh.total} served`}</h3>
         <button type="button" className="btn btn-soft btn-sm" onClick={store.toggleSound} aria-pressed={s.soundOn} aria-label={s.soundOn ? 'Sound on. Turn sound off' : 'Sound off. Turn sound on'}>{s.soundOn ? '🔊' : '🔇'}</button>
+        <RoomButton size="sm" />
         <button type="button" className="btn btn-soft btn-sm" onClick={() => store.openBook('levels')} aria-haspopup="dialog">📖 Chef’s book</button>
         <button type="button" className="btn btn-soft btn-sm register-btn" onClick={store.openRegister} aria-haspopup="dialog">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2" /><path d="M6 11V6h9v5M15 8h3l2 3" /><path d="M7 15h2M11 15h2M15 15h2M7 18h10" /></svg>
@@ -300,7 +304,7 @@ export function ShopCounter() {
 
       <div className={'shop-scene-wrap' + (s.owned.includes('green-awning') && !s.profile.hidden.includes('green-awning') ? ' awning-green' : '') + ` season-${season}`}>
         <FirstPersonScene
-          t={t} waiting={sh.queue.slice(1, 4)} mood={mood} anim={anim} thought={thought(t, frac, r ? r.mood : null)}
+          t={t} waiting={inLine} empty={!here} mood={mood} anim={anim} thought={thought(t, frac, r ? r.mood : null)}
           served={!!r} collected={!!r?.collected} walkedOut={walkedOut} gifted={sh.gifted}
           menu={boardItems} onOpenMenu={() => setMenuOpen(true)}
           decor={<Decor owned={s.owned} hidden={s.profile.hidden} />}
@@ -310,6 +314,12 @@ export function ShopCounter() {
           box={<><PizzaBox size={120} />{t.firstVisit && sh.gifted && <span className="handoff-gift"><GiftBag size={44} /></span>}</>}
         />
           <div className="shop-bubble" aria-live="polite">
+          {!here ? (
+            <>
+              <p className="shop-who">🚪 {served ? 'Nobody at the counter' : 'The shop is open!'}</p>
+              <p className="shop-say">{served ? 'The counter is empty for a moment. Someone will come in soon…' : 'Waiting for the first customer to come in…'}</p>
+            </>
+          ) : (<>
           <p className="shop-who"><KindIcon kind={t.kind} /> {t.name} · {KIND_LABEL[t.kind]}{t.firstVisit && <span className="first-badge">First visit</span>}{reg && <span className="first-badge regular-badge">Regular <Hearts n={hearts} /></span>}{t.daily && <span className="first-badge special-badge">Special</span>}</p>
           {r ? (
             <>
@@ -328,10 +338,18 @@ export function ShopCounter() {
               {lastReply && <p className="shop-answer">“{lastReply}”</p>}
             </>
           )}
+          </>)}
         </div>
       </div>
-      {menuOpen && <MenuBoardDialog items={boardDetails} onClose={() => setMenuOpen(false)} />}
+      {menuOpen && <MenuBoardDialog items={boardDetails} onClose={() => setMenuOpen(false)} onWrite={() => { setMenuOpen(false); store.openRoom('menu'); }} />}
 
+      {!here ? (
+        <div className="shop-ticket shop-ticket-wait">
+          <div className="shop-ticket-h"><span>Order ticket</span><span className="muted">{sh.total - served} still to come</span></div>
+          <p className="wait-door" aria-hidden="true">🚪🚶</p>
+          <p className="patience-l">No order yet. When a customer comes in, their order shows up here. Customers come in one or two at a time, and the phone rings for pickup and delivery orders.</p>
+        </div>
+      ) : (
       <div className="shop-ticket">
         <div className="shop-ticket-h">
           <span>{t.usual ? 'The usual' : 'Order ticket'}</span>
@@ -396,6 +414,7 @@ export function ShopCounter() {
         {!r && step === 'build' && <p className="patience-l">Build it, then bake it, slice it and hand it over.</p>}
         {!r && step === 'ready' && <button type="button" className="btn btn-ghost btn-sm" onClick={store.openPhoto}>📸 Take a photo first</button>}
       </div>
+      )}
     </div>
   );
 }

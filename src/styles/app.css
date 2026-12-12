@@ -658,3 +658,4 @@ textarea.in{min-height:72px;resize:vertical}
 .drinks-foot{position:sticky;bottom:0;z-index:2;padding:12px 28px;background:var(--surface);border-top:1px solid var(--line)}
 .drinks-foot .btn{width:100%}
 @media (max-width:767px){.drinks-foot{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}}
+.shop-ticket-wait .wait-door{margin:6px 0 0;font-size:44px;text-align:center;letter-spacing:6px}

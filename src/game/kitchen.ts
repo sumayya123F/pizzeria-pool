@@ -168,13 +168,13 @@ export const loyaltyTipMult = (hearts: number) => 1 + hearts * 0.1;
 
 export interface Level { n: number; name: string; at: number; perk: string }
 export const LEVELS: Level[] = [
-  { n: 1, name: 'Corner kiosk', at: 0, perk: '5 customers a day.' },
+  { n: 1, name: 'Corner kiosk', at: 0, perk: 'About 5 customers a day.' },
   { n: 2, name: 'Neighbourhood spot', at: 12, perk: 'Regular customers start coming by. The pizza peel is in the market.' },
-  { n: 3, name: 'Local favourite', at: 30, perk: '6 customers a day. The pizza wheel is in the market.' },
+  { n: 3, name: 'Local favourite', at: 30, perk: 'About 6 customers a day. The pizza wheel is in the market.' },
   { n: 4, name: 'Town gem', at: 60, perk: 'Tips are 10% bigger. The sports car is in the market.' },
-  { n: 5, name: 'Famous pizzeria', at: 100, perk: '7 customers a day. The disco ball is in the market.' },
+  { n: 5, name: 'Famous pizzeria', at: 100, perk: 'About 7 customers a day. The disco ball is in the market.' },
   { n: 6, name: 'Pizza legend', at: 150, perk: 'Tips are 20% bigger.' },
-  { n: 7, name: 'Pizza royalty', at: 220, perk: '8 customers a day. You made it, chef!' },
+  { n: 7, name: 'Pizza royalty', at: 220, perk: 'About 8 customers a day. You made it, chef!' },
 ];
 /** Your level from your reputation (every star you've earned). */
 export function levelOf(rep: number): Level {

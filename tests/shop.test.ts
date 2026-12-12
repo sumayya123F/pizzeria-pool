@@ -182,3 +182,27 @@ describe('the new pizza on the chalkboard', () => {
     expect(ticketSpeech({ ...t, kind: 'counter', drinks: {}, sides: {}, firstVisit: false })).toMatch(/^Hi! Can I get The Pool Party, that new one on the chalkboard\? (Cut it in 4 big slices!|Cut into [68] slices, please\.)$/);
   });
 });
+
+describe('customers coming in', () => {
+  it('a different number of customers each day, never fewer than 3', async () => {
+    const { customersToday } = await import('../src/game/shop');
+    const seen = new Set<number>();
+    for (let i = 0; i < 8; i++) seen.add(customersToday(5, () => i / 8 + 0.01));
+    expect(seen.size).toBeGreaterThan(2);
+    expect(Math.min(...seen)).toBeGreaterThanOrEqual(3);
+    expect(customersToday(3, () => 0)).toBe(3);
+  });
+  it('people come in one or two at a time, and never more than are left', async () => {
+    const { arrivalGroup } = await import('../src/game/shop');
+    expect(arrivalGroup(5, () => 0.1)).toBe(2);
+    expect(arrivalGroup(5, () => 0.9)).toBe(1);
+    expect(arrivalGroup(1, () => 0.1)).toBe(1);
+    expect(arrivalGroup(0, () => 0.1)).toBe(0);
+  });
+  it('the next customer comes quickly when the shop is empty and slowly when it is full', async () => {
+    const { arrivalGap, MAX_IN_SHOP } = await import('../src/game/shop');
+    expect(arrivalGap(0, () => 1)).toBeLessThanOrEqual(4);
+    expect(arrivalGap(MAX_IN_SHOP, () => 0)).toBeGreaterThanOrEqual(16);
+    expect(arrivalGap(2, () => 0.5)).toBeGreaterThan(arrivalGap(0, () => 0.5));
+  });
+});
