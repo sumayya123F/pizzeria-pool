@@ -4,7 +4,8 @@ import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { OvenGame } from './OvenGame';
 import { PrepGame } from './PrepGame';
 import { SliceGame } from './SliceGame';
-import { DeliveryDrive } from '../drive/DeliveryDrive';
+import { useEffect } from 'react';
+import { DeliveryDrive, preloadDrive3D } from '../drive/DeliveryDrive';
 import { perks } from '../../game/market';
 
 /** The shop game's kitchen steps: the oven, the cutting board and side prep, shown over the shop. */
@@ -13,6 +14,9 @@ export function ShopKitchen() {
   const sh = s.shop;
   const sfx = store.sfx.bind(store);
   const prepSide = s.prep ? SIDE_BY[s.prep] : null;
+  // a delivery is in the oven: start fetching the 3D town now, so the drive starts right away
+  const delivery = !!sh && !sh.over && sh.arrived > 0 && sh.queue[0]?.kind === 'delivery' && sh.step !== 'build';
+  useEffect(() => { if (delivery) preloadDrive3D().catch(() => {}); }, [delivery]);
   if (prepSide?.prep) return <PrepGame key={s.prep} side={prepSide} sfx={sfx} onDone={store.finishPrep} />;
   if (!sh || sh.over || sh.reaction) return null;
   if (sh.step === 'oven') {
