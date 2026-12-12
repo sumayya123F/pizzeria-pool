@@ -136,7 +136,10 @@ describe('typing to customers', () => {
     expect(r.cost).toBe(6);
     expect(replyTo(vague, 'thank you', []).cost).toBe(0);
     expect(replyTo(vague, 'Can you say that again?', []).text).toMatch(/^Sure! Can I get a pizza with BBQ sauce/);
-    expect(replyTo(vague, 'nice weather', [])).toEqual({ text: 'Hmm? I’m just here for a pizza.', learned: [], cost: 0 });
+    const chat = replyTo(vague, 'nice weather', []);
+    expect(chat).toMatchObject({ learned: [], cost: 0 });
+    expect(chat.text).not.toMatch(/just here for a pizza|Can you ask about/);
+    expect(replyTo(vague, 'hbjhebfcljhbdk jh', []).text).toMatch(/didn’t catch that/);
   });
 });
 

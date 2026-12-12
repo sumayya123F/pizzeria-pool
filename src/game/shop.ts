@@ -8,6 +8,9 @@ import { r2, type Rnd } from '../lib/svg';
 import { REGULAR_BY, type Regular, type SliceCount } from './kitchen';
 import type { Pizza } from '../lib/types';
 import type { MenuPizza } from './menu';
+import { converse, type TalkContext, type TalkEffect } from './talk';
+
+export { applyEffects, effectNote, type TalkContext, type TalkEffect } from './talk';
 
 export type OrderKind = 'counter' | 'pickup' | 'delivery';
 
@@ -186,17 +189,17 @@ function makeTicket(day: number, rnd: Rnd, id: string, kind: OrderKind, opts: Ti
   };
 }
 
-const lower = (s: string) => s.toLowerCase().replace(/\bbbq\b/, 'BBQ');
-const listJoin = (xs: string[]) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
+export const lower = (s: string) => s.toLowerCase().replace(/\bbbq\b/, 'BBQ');
+export const listJoin = (xs: string[]) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
 
-const sizeWords = (t: Ticket) => lower(SIZE_BY[t.size].name);
-const crustWords = (t: Ticket) => (t.crust === 'classic' ? 'classic' : `${lower(CRUST_BY[t.crust].label)}${t.crust === 'stuffed' ? '' : ' crust'}`);
-const sideWords = (t: Ticket) => Object.entries(t.sides).map(([id, n]) => {
+export const sizeWords = (t: Ticket) => lower(SIZE_BY[t.size].name);
+export const crustWords = (t: Ticket) => (t.crust === 'classic' ? 'classic' : `${lower(CRUST_BY[t.crust].label)}${t.crust === 'stuffed' ? '' : ' crust'}`);
+export const sideWords = (t: Ticket) => Object.entries(t.sides).map(([id, n]) => {
   const name = lower(SIDE_BY[id].name);
   return n > 1 ? `${n} ${name}` : SIDE_BY[id].kind !== 'dip' ? name : `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
 });
 const sliceWords = (t: Ticket) => (t.slices === 4 ? 'Cut it in 4 big slices!' : `Cut into ${t.slices} slices, please.`);
-const drinkWords = (t: Ticket) => Object.entries(t.drinks).map(([id, n]) => (n > 1 ? `${n} ${lower(DRINK_BY[id].name)}s` : `a ${lower(DRINK_BY[id].name)}`));
+export const drinkWords = (t: Ticket) => Object.entries(t.drinks).map(([id, n]) => (n > 1 ? `${n} ${lower(DRINK_BY[id].name)}s` : `a ${lower(DRINK_BY[id].name)}`));
 
 /** Has the player got this detail yet (said up front, or asked about)? */
 export const knows = (t: Ticket, q: Question, asked: readonly Question[]) => !t.vague.includes(q) || asked.includes(q);
@@ -240,7 +243,7 @@ export function ticketSpeech(t: Ticket, asked: readonly Question[] = []): string
 /** Families say how many of them there are. */
 const tableWords = (t: Ticket) => (t.party?.length ? ` We’re a table for ${t.party.length + 1}!` : '');
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** The customer's reply to a question. `already` = they told you before. */
 export function answerFor(t: Ticket, q: Question | 'repeat', already: boolean): string {
@@ -259,7 +262,8 @@ const SIZE_WORDS: Record<string, SizeId> = { small: 'S', '10': 'S', medium: 'M',
 const CRUST_WORDS: Record<string, CrustId> = { thin: 'thin', classic: 'classic', normal: 'classic', thick: 'classic', stuffed: 'stuffed', gluten: 'gluten-free' };
 
 const has = (text: string, re: RegExp) => re.test(text);
-const SIDE_WORDS: Record<string, RegExp> = {
+/** Words for each kind of side (dips are matched by their sauce name). */
+export const SIDE_WORDS: Record<string, RegExp> = {
   wedges: /\b(wedges?|potato(es)?|fries|chips)\b/, bread: /\bgarlic bread\b/, wings: /\bwings?\b/, sticks: /\b(mozzarella )?sticks?\b/,
   knots: /\b(garlic )?knots?\b/, salad: /\b(caesar )?salad\b/, cannoli: /\bcannolis?\b/, tiramisu: /\btiramisu\b/,
 };
@@ -270,14 +274,38 @@ export interface Reply {
   learned: Question[];
   /** patience it cost the customer (seconds) */
   cost: number;
+  /** changes to the order (or the customer's patience) from what was said; apply with `applyEffects` */
+  effects?: TalkEffect[];
 }
 
 /**
  * Reads what the player typed and answers like a customer would. Understands
- * questions about size, crust, drinks, sauce, cheese and toppings (including
- * yes/no ones like "Do you want a large?"), greetings, thanks and "say that again".
+ * questions about the order (size, crust, drinks, sauce, cheese, toppings, sides,
+ * slices…), small talk, offers of another pizza and "sorry, X is sold out".
+ * Pure: the same ticket, text and context always give the same answer.
  */
-export function replyTo(t: Ticket, raw: string, asked: readonly Question[]): Reply {
+export function replyTo(t: Ticket, raw: string, asked: readonly Question[], ctx: TalkContext = {}): Reply {
+  return converse(t, raw, asked, ctx);
+}
+
+/** What the order-question part of a message said. */
+export interface OrderAnswer {
+  parts: string[];
+  learned: Question[];
+  /** order questions asked (each costs a little patience) */
+  questions: number;
+  greet: boolean;
+  thanks: boolean;
+  /** asked to hear the order again (or asked what they want) */
+  repeat: boolean;
+}
+
+/**
+ * Answers the order questions in a message: size, crust, drinks, sauce, cheese and
+ * toppings (including yes/no ones like "Do you want a large?"), sides, slices,
+ * pickup or delivery. Greetings, thanks and "say that again" are only flagged.
+ */
+export function orderReply(t: Ticket, raw: string, asked: readonly Question[]): OrderAnswer {
   const text = ` ${raw.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9?\s-]/g, ' ')} `;
   const parts: string[] = [];
   const learned: Question[] = [];
@@ -285,7 +313,7 @@ export function replyTo(t: Ticket, raw: string, asked: readonly Question[]): Rep
 
   const greet = has(text, /\b(hi|hello|hey|welcome|good (morning|afternoon|evening)|howdy)\b/);
   const thanks = has(text, /\b(thanks|thank you|cheers|grazie)\b/);
-  const repeat = has(text, /\b(again|repeat|pardon|come again|didnt (hear|catch)|what was (your|the) order|whats your order|your order)\b/);
+  const repeat = has(text, /\b(again|repeat|pardon|come again|didnt (hear|catch)|what was (your|the) order|whats your order|your order|which pizza|what (kind of )?pizza (do|would) you|what (would|do) you (want|like)|what can i (get|make) (for )?you|how can i help|ready to order|take your order)\b/);
 
   // "small or large?" offers a choice: answer it plainly instead of yes/no
   const choice = has(text, /\bor\b/);
@@ -378,13 +406,7 @@ export function replyTo(t: Ticket, raw: string, asked: readonly Question[]): Rep
     questions++;
     parts.push({ counter: 'I’ll take it right here, thanks.', pickup: 'I’ll pick it up.', delivery: 'Delivery, please!' }[t.kind]);
   }
-  if (repeat && !questions) parts.push(`Sure! ${ticketSpeech(t, asked).replace(/^Hi! /, '')}`);
-  if (greet && !parts.length) parts.push(`Hi there! ${ticketSpeech(t, asked).replace(/^(Hi! )/, '')}`);
-  else if (greet) parts.unshift('Hi!');
-  if (thanks && !questions) parts.push('You’re welcome!');
-  if (!parts.length) parts.push(has(text, /\?/) ? 'Sorry, I don’t understand. Can you ask about the size, crust or drinks?' : 'Hmm? I’m just here for a pizza.');
-
-  return { text: parts.join(' '), learned: [...new Set(learned)], cost: Math.min(questions, 3) * ASK_COST };
+  return { parts, learned: [...new Set(learned)], questions, greet, thanks, repeat };
 }
 
 export interface Check { key: string; label: string; ok: boolean }

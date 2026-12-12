@@ -2,7 +2,7 @@ import { submitOrder } from '../api/order';
 import { DRINK_BY, MAX_PER_DRINK } from '../data/drinks';
 import { MAX_PER_SIDE, SIDE_BY } from '../data/sides';
 import { CANDY_PATIENCE, CANDY_TIP, GIFT_TIP, cartTotal, MARKET_BY, PACK_SIZE, packPrice, perks, START_STOCK, START_SUPPLY, SUPPLY_IDS, sideSupply, supplyUse, type Cart, type SupplyId } from '../game/market';
-import { coinsFor, generateTicket, gradeOrder, regularTicket, replyTo, type OrderKind, type Question, type Ticket } from '../game/shop';
+import { applyEffects, coinsFor, effectNote, generateTicket, gradeOrder, regularTicket, replyTo, type OrderKind, type Question, type Ticket } from '../game/shop';
 import {
   bakeResult, dailySpecial, eventFor, eventPerks, finalStars, levelOf, levelPerks, loyaltyTipMult, newAchievements, nextHearts, PREP_TIP, prepQuality,
   REGULARS, sliceResult, SPECIAL_BONUS, type BakeResult, type EventId, type Level, type PrepQuality, type SliceCount, type SliceResult, type Stats,
@@ -556,12 +556,20 @@ export class BuilderStore {
     const text = message.trim().slice(0, 200);
     if (!sh || sh.over || sh.reaction || !text) return;
     const t = sh.queue[0];
-    const r = replyTo(t, text, sh.asked);
+    const r = replyTo(t, text, sh.asked, {
+      menu: this.state.profile.menu, special: sh.special, locked: sh.step !== 'build', event: sh.event,
+      earlier: sh.chat.filter((m) => m.from === 'you').map((m) => m.text),
+    });
+    // what was said can change the order: a different pizza, something that ran out, a little patience
+    const fx = applyEffects(t, r.effects);
+    const queue = fx.ticket === t ? sh.queue : [fx.ticket, ...sh.queue.slice(1)];
     const asked = [...new Set([...sh.asked, ...r.learned])];
-    const patienceLeft = Math.max(1, sh.patienceLeft - r.cost);
+    const patienceLeft = Math.max(1, Math.min(Math.max(t.patience, sh.patienceLeft), sh.patienceLeft - r.cost + fx.patience));
     const chat = [...sh.chat, { from: 'you' as const, text }, { from: 'them' as const, text: r.text }].slice(-8);
-    this.setState({ shop: { ...sh, asked, chat, patienceLeft, questions: sh.questions + (r.cost > 0 ? 1 : 0) } });
-    this.say(`${t.name}: ${r.text}`);
+    this.setState({ shop: { ...sh, queue, asked, chat, patienceLeft, questions: sh.questions + (r.cost > 0 ? 1 : 0) } });
+    const note = effectNote(r.effects);
+    if (note) this.toast(note);
+    this.say(`${t.name}: ${r.text}${note ? ` ${note}` : ''}`);
   };
   /* ---------- oven, knife and delivery ---------- */
   /** Is the pizza past the build step? Then it can't be changed any more. */
