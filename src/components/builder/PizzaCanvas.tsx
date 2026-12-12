@@ -1,5 +1,7 @@
 import { CRUST_BY, SIZE_BY, shapeVM } from '../../data/ingredients';
 import { describe } from '../../lib/combos';
+import { bakeTint } from '../../game/kitchen';
+import { CutLines } from '../kitchen/BakedPizza';
 import { pieceTf, sortByLayer } from '../../lib/scatter';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { PizzaBase } from '../art';
@@ -31,6 +33,8 @@ export function PizzaCanvas() {
               </g>
             );
           })}
+          {s.shop?.bake && <circle r={CRUST_BY[pz.crust].r} fill={bakeTint(s.shop.bake.heat).color} opacity={bakeTint(s.shop.bake.heat).opacity} style={{ mixBlendMode: 'multiply', pointerEvents: 'none' }} />}
+          {s.shop && s.shop.cuts.length > 0 && <CutLines angles={s.shop.cuts} r={CRUST_BY[pz.crust].r - 1} />}
           {glow && <circle className="glow" r={CRUST_BY[pz.crust].r + 3} />}
         </svg>
         {empty && (
@@ -72,6 +76,7 @@ export function PizzaTools() {
         Redo
       </button>
       <button type="button" className="btn btn-soft btn-sm" onClick={store.surprise}>Surprise Me 🎲</button>
+      <button type="button" className="btn btn-soft btn-sm" onClick={store.openPhoto} aria-haspopup="dialog">📸 Photo</button>
       {s.confirmClear ? (
         <span className="confirm" role="group" aria-label="Confirm clear">
           Clear the whole pizza?
@@ -81,7 +86,7 @@ export function PizzaTools() {
       ) : (
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => store.setState({ confirmClear: true })} disabled={!s.pizza.pieces.length}>Clear pizza</button>
       )}
-      <button type="button" className="btn btn-ghost btn-sm" aria-pressed={s.soundOn} onClick={() => store.setState({ soundOn: !s.soundOn }, () => store.sfx('plop'))}>
+      <button type="button" className="btn btn-ghost btn-sm" aria-pressed={s.soundOn} onClick={store.toggleSound}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M4 9h4l5-4v14l-5-4H4z" />
           {s.soundOn ? <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /> : <path d="M17 9l5 6M22 9l-5 6" />}

@@ -1,4 +1,4 @@
-// Chef Challenges: the hub and the four games. Rules and scoring live in ./logic.
+// Chef Challenges: the hub and the six games. Rules and scoring live in ./logic.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Customer } from '../components/shop/Customer';
 import { seeded, type Rnd } from '../lib/svg';
@@ -6,10 +6,14 @@ import {
   BUDGET, castVotes, DASH_SECONDS, dashRoad, dashScore, EXTRAS, GOODS, harmonyScore, LANES, LIVES, makeBake, MAX_TOPPINGS, missing,
   emptyBasket, ovenScore, ovenVerdict, pickDiners, pickQuiz, PLAYER_ID, PLAYER_LOOK, QUESTION_SECONDS, QUESTIONS_PER_GAME, quizPoints,
   rank, RIVALS, rivalBake, SLOTS, spent, tally, timingScore, tossScore, tossSpeed, TOSSES, type Basket, type Standing, type Thing,
+  bestPantry, BLIND_OPTIONS, BLIND_ROUNDS, BLIND_SECONDS, blindPoints, blindStandings, canAddPantry, EXTRA_BY, hasGlue, mainTaste,
+  makeBlindTest, makeMysteryBake, MYSTERY_SIZE, mysteryHarmony, PANTRY_BUDGET, PANTRY_PICKS, pantryCost, pantryFor, pairNotes,
+  pickMysteryBasket, rivalGuess, rivalMystery, TASTES, type Guess, type Taste,
 } from './logic';
 import {
   Chef, type ChallengeId, Intro, loadCabinet, loadName, PizzaArt, recordResult, saveName, Standings, ToppingIcon, useFrame, Verdict,
 } from './ui';
+import './challenges-extra.css';
 
 /** Every game ends by handing back the final standings and the player's own score. */
 interface GameProps { name: string; onDone: (list: Standing[], score: number) => void }
@@ -329,6 +333,246 @@ function DashGame({ name, onDone }: GameProps) {
   );
 }
 
+/* ---------- 5. Mystery basket ---------- */
+
+type MysteryPhase = 'intro' | 'basket' | 'oven' | 'judge';
+const TASTE_TAG: Record<Taste, string> = { cheesy: '🧀 cheesy', spicy: '🌶️ spicy', fresh: '🌿 fresh', sweet: '🍯 sweet', crispy: '🥖 crispy' };
+const nameOf = (id: string) => EXTRA_BY[id].name;
+
+function PairList({ ids }: { ids: string[] }) {
+  const pairs = pairNotes(ids);
+  return (
+    <ul className="chx-pairs" aria-label="How the toppings get on">
+      {pairs.map((p) => (
+        <li key={p.a + p.b} className={p.score >= 1 ? 'good' : p.score < 0 ? 'bad' : ''}>
+          <span aria-hidden="true">{p.score >= 1 ? '👍' : p.score < 0 ? '👎' : '👌'}</span>
+          <span><b>{nameOf(p.a)} + {nameOf(p.b)}</b> <small>{p.note}{p.score < 0 && hasGlue(ids) ? ' (cheese helps)' : ''}</small></span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function MysteryGame({ name, onDone }: GameProps) {
+  const rnd = useMemo(newRnd, []);
+  const basket = useMemo(() => pickMysteryBasket(rnd), [rnd]);
+  const [phase, setPhase] = useState<MysteryPhase>('intro');
+  const [picks, setPicks] = useState<string[]>([]);
+  const [heat, setHeat] = useState(0);
+  const [ovenDone, setOvenDone] = useState<number | null>(null);
+  const [result, setResult] = useState<{ votes: ReturnType<typeof castVotes>; list: Standing[]; mine: number; harmony: number } | null>(null);
+  const all = [...basket, ...picks];
+  const harmony = mysteryHarmony(all);
+  const left = PANTRY_BUDGET - pantryCost(picks);
+
+  const toggle = (id: string) => {
+    if (picks.includes(id)) setPicks(picks.filter((p) => p !== id));
+    else if (canAddPantry(picks, id)) setPicks([...picks, id]);
+  };
+
+  useFrame((t) => { if (ovenDone === null) setHeat(Math.min(100, t * 22)); }, phase === 'oven');
+  useEffect(() => { if (phase === 'oven' && heat >= 100 && ovenDone === null) setOvenDone(100); }, [phase, heat, ovenDone]);
+  const finishOven = () => {
+    const h = ovenDone ?? heat;
+    setOvenDone(h);
+    const mine = makeMysteryBake(PLAYER_ID, name, basket, picks, ovenScore(h));
+    const bakes = [mine, ...RIVALS.map((r) => rivalMystery(r, basket, rnd))];
+    const votes = castVotes(bakes, pickDiners(rnd), rnd);
+    const list = tally(votes, bakes);
+    setResult({ votes, list, mine: list.find((s) => s.id === PLAYER_ID)!.score, harmony: mine.harmony });
+    setPhase('judge');
+  };
+
+  if (phase === 'intro') {
+    return <Intro emoji="🧺" title="Mystery Basket" lead="Open the basket. Cook what’s inside. No excuses!"
+      rules={[`Every chef gets the same ${MYSTERY_SIZE} mystery toppings, and you must use them all.`, `Add up to ${PANTRY_PICKS} more from the pantry, within ${money(PANTRY_BUDGET)}.`, 'Pick toppings that get on: some baskets are tricky!', 'Bake it golden, then the judges vote.']}
+      cta="Open the basket" onStart={() => setPhase('basket')} />;
+  }
+
+  if (phase === 'basket') {
+    const tip = harmony >= 75 ? 'Delicious harmony!' : harmony >= 60 ? 'Pretty tasty.' : harmony >= 45 ? 'Hmm, a bit of a clash.' : 'Ouch, these fight!';
+    return (
+      <div className="ch-stage">
+        <h3 className="chx-center">Your mystery basket</h3>
+        <ul className="chx-basket" aria-label="Mystery ingredients you must use">
+          {basket.map((id) => (
+            <li key={id}><ToppingIcon id={id} size={40} /><b>{nameOf(id)}</b><small>{TASTE_TAG[mainTaste(id)]}</small></li>
+          ))}
+        </ul>
+        <div className="chx-preview">
+          <PizzaArt extras={all} seed={7} size={150} />
+          <div className="chx-harmony">
+            <p className="ch-hint" role="status" aria-live="polite">Harmony <strong>{harmony}</strong>/100 · {tip}</p>
+            <div className={'ch-timer chx-hbar' + (harmony >= 75 ? ' good' : harmony >= 60 ? ' ok' : '')} aria-hidden="true"><i style={{ width: harmony + '%' }} /></div>
+          </div>
+        </div>
+        <p className="ch-purse" role="status">Pantry: <strong>{money(left)}</strong> left of {money(PANTRY_BUDGET)} · {picks.length}/{PANTRY_PICKS} picks</p>
+        <fieldset className="ch-aisle">
+          <legend>🥫 The pantry (optional)</legend>
+          <div className="ch-goods tops">
+            {pantryFor(basket).map((e) => {
+              const on = picks.includes(e.id);
+              return (
+                <button key={e.id} type="button" className={'ch-good' + (on ? ' on' : '')} aria-pressed={on} disabled={!on && !canAddPantry(picks, e.id)} onClick={() => toggle(e.id)}>
+                  <ToppingIcon id={e.id} /><b>{e.name}</b><small>{TASTE_TAG[mainTaste(e.id)]}</small><span>{money(e.price)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+        <PairList ids={all} />
+        <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase('oven')}>To the oven!</button>
+      </div>
+    );
+  }
+
+  if (phase === 'oven') {
+    const h = ovenDone ?? heat;
+    return (
+      <div className="ch-stage center">
+        <h3>The oven</h3>
+        <p className="ch-hint" role="status">{ovenDone === null ? 'Take it out when the crust is golden!' : ovenVerdict(h)}</p>
+        <PizzaArt extras={all} seed={7} heat={h} size={200} />
+        <div className="ch-meter heat" aria-hidden="true"><i className="zone" style={{ left: '75%', width: '10%' }} /><b style={{ left: h + '%' }} /></div>
+        {ovenDone === null
+          ? <button type="button" className="btn btn-primary btn-lg ch-big" onClick={finishOven} autoFocus>Take it out!</button>
+          : <button type="button" className="btn btn-primary btn-lg" onClick={finishOven} autoFocus>Serve the judges</button>}
+      </div>
+    );
+  }
+
+  const r = result!;
+  const best = bestPantry(basket);
+  const chefName = (id: string) => r.list.find((s) => s.id === id)!.name;
+  return (
+    <div className="ch-stage">
+      <h3 className="chx-center">The judges taste…</h3>
+      <p className="ch-hint chx-center">Your harmony: <strong>{r.harmony}</strong>/100. {best.harmony > r.harmony
+        ? <>Chef’s tip: {best.picks.length ? `picking ${best.picks.map(nameOf).join(' + ')}` : 'skipping the pantry'} would have scored {best.harmony}.</>
+        : <>That’s the best this basket can do. 👨‍🍳</>}</p>
+      <ul className="ch-votes">
+        {r.votes.map((v) => (
+          <li key={v.diner.id}>
+            <Customer look={v.diner.look} mood={v.winner === PLAYER_ID ? 'happy' : 'ok'} size={54} />
+            <span><b>{v.diner.name}</b> votes for <b>{chefName(v.winner)}</b><br /><small>“{v.line.replace('You’re the best baking chef', `${chefName(v.winner)} cracked the basket`)}”</small></span>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="btn btn-primary btn-lg" onClick={() => onDone(r.list, r.mine)}>See the results</button>
+    </div>
+  );
+}
+
+/* ---------- 6. Blind taste test ---------- */
+
+const TASTE_ICON: Record<Taste, string> = { cheesy: '🧀', spicy: '🌶️', fresh: '🌿', sweet: '🍯', crispy: '🥖' };
+const amount = (v: number) => (v < 0.05 ? 'none' : v < 0.3 ? 'a little' : v < 0.55 ? 'some' : v < 0.85 ? 'lots' : 'maximum');
+const comboName = (c: string[]) => c.map(nameOf).join(' + ');
+
+function Cloche({ open, combo }: { open: boolean; combo: string[] }) {
+  return (
+    <div className={'chx-cloche' + (open ? ' open' : '')}>
+      <div className="chx-slice">{open ? <PizzaArt extras={combo} seed={combo.length * 5 + 3} size={120} /> : <span aria-hidden="true">🙈</span>}</div>
+      <svg className="chx-dome" viewBox="0 0 160 100" aria-hidden="true">
+        <rect x="72" y="6" width="16" height="10" rx="5" fill="#B9BEC6" />
+        <path d="M10 92a70 76 0 0 1 140 0z" fill="#D7DBE1" stroke="#9AA1AB" strokeWidth="3" />
+        <path d="M34 70a48 52 0 0 1 30-40" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" opacity=".7" />
+        <rect x="4" y="88" width="152" height="8" rx="4" fill="#B9BEC6" />
+      </svg>
+    </div>
+  );
+}
+
+function BlindGame({ name, onDone }: GameProps) {
+  const rnd = useMemo(newRnd, []);
+  const test = useMemo(() => makeBlindTest(rnd), [rnd]);
+  const [started, setStarted] = useState(false);
+  const [i, setI] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [me, setMe] = useState({ score: 0, right: 0 });
+  const [rivals, setRivals] = useState(() => RIVALS.map((r) => ({ r, score: 0, right: 0 })));
+  const [guesses, setGuesses] = useState<Guess[]>([]);
+  const clock = useRef(0);
+  const locked = useRef(false); // one answer per slice, even if two frames race
+  const q = test[i];
+
+  const answer = useCallback((opt: number, used: number) => {
+    if (picked !== null || locked.current) return;
+    locked.current = true;
+    setPicked(opt);
+    const ok = opt === q.answer;
+    setMe((m) => ({ score: m.score + blindPoints(ok, used), right: m.right + (ok ? 1 : 0) }));
+    const gs = RIVALS.map((r) => rivalGuess(r, q, rnd));
+    setGuesses(gs);
+    setRivals((rs) => rs.map((x, k) => ({ ...x, score: x.score + gs[k].points, right: x.right + (gs[k].correct ? 1 : 0) })));
+  }, [picked, q, rnd]);
+  useFrame((t) => { clock.current = t; setElapsed(t); if (t >= BLIND_SECONDS) answer(-1, t); }, started && picked === null);
+  useEffect(() => {
+    if (!started || picked !== null) return;
+    const key = (e: KeyboardEvent) => {
+      const n = Number(e.key);
+      if (n >= 1 && n <= BLIND_OPTIONS && !(e.target instanceof HTMLInputElement)) answer(n - 1, clock.current);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [started, picked, answer]);
+  const next = () => {
+    if (i + 1 >= test.length) return onDone(blindStandings({ name, ...me }, rivals), me.score);
+    setI(i + 1); setPicked(null); setElapsed(0); clock.current = 0; locked.current = false; setGuesses([]);
+  };
+
+  if (!started) {
+    return <Intro emoji="🙈" title="Blind Taste Test" lead="The slice is covered. Trust your taste buds!"
+      rules={[`${BLIND_ROUNDS} covered slices, ${BLIND_SECONDS} seconds each.`, 'Read the taste bars and the hint, then pick the topping combo.', 'Quick right answers earn the most. Tip: press 1 to 4.', 'The rival chefs are tasting too!']}
+      cta="Lift the napkin" onStart={() => setStarted(true)} />;
+  }
+  const real = q.options[q.answer];
+  return (
+    <div className="ch-stage center">
+      <p className="ch-hint" role="status">Slice {i + 1} of {test.length} · {Math.round(me.score)} pts</p>
+      <div className="ch-timer" aria-hidden="true"><i style={{ width: Math.max(0, 100 - (elapsed / BLIND_SECONDS) * 100) + '%' }} /></div>
+      <div className="chx-blind">
+        <Cloche open={picked !== null} combo={real} />
+        <ul className="chx-bars" aria-label="Taste profile of the covered slice">
+          {TASTES.map((t) => (
+            <li key={t}>
+              <span className="chx-tl"><span aria-hidden="true">{TASTE_ICON[t]}</span> {t[0].toUpperCase() + t.slice(1)}<span className="vh">: {amount(q.profile[t])}</span></span>
+              <span className="chx-track" aria-hidden="true"><i className={'t-' + t} style={{ width: q.profile[t] * 100 + '%' }} /></span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="chx-sense">👃 {q.hint}</p>
+      <div className="ch-opts chx-opts">
+        {q.options.map((o, k) => {
+          const state = picked === null ? '' : k === q.answer ? ' right' : k === picked ? ' wrong' : '';
+          return (
+            <button key={o.join()} type="button" className={'ch-opt' + state} disabled={picked !== null} onClick={() => answer(k, elapsed)} aria-label={`${k + 1}: ${comboName(o)}`}>
+              <span className="chx-k" aria-hidden="true">{k + 1}</span>
+              <span className="chx-icons" aria-hidden="true">{o.map((id) => <ToppingIcon key={id} id={id} size={28} />)}</span>
+              <span className="chx-names">{comboName(o)}</span>
+            </button>
+          );
+        })}
+      </div>
+      {picked !== null && (
+        <>
+          <p className="ch-result" role="status">{picked === q.answer ? 'Correct! 🎉' : picked === -1 ? `Time’s up! It was ${comboName(real)}.` : `Not quite. It was ${comboName(real)}.`}</p>
+          <ul className="chx-rivals" aria-label="Rival answers">
+            {guesses.map((g) => (
+              <li key={g.id} className={g.correct ? 'good' : 'bad'}>
+                <b>{RIVALS.find((r) => r.id === g.id)!.name}</b> {g.correct ? `✓ ${g.seconds}s` : '✗'}
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="btn btn-primary btn-lg" onClick={next} autoFocus>{i + 1 >= test.length ? 'See results' : 'Next slice'}</button>
+        </>
+      )}
+    </div>
+  );
+}
+
 /* ---------- the hub ---------- */
 
 const GAMES: { id: ChallengeId; emoji: string; title: string; blurb: string; unit: string; Game: (p: GameProps) => JSX.Element }[] = [
@@ -336,6 +580,8 @@ const GAMES: { id: ChallengeId; emoji: string; title: string; blurb: string; uni
   { id: 'toss', emoji: '🌀', title: 'Dough Toss', blurb: 'Time your catch.', unit: 'pts', Game: TossGame },
   { id: 'taste', emoji: '🔍', title: 'Taste Detective', blurb: 'Guess the ingredient.', unit: 'pts', Game: TasteGame },
   { id: 'dash', emoji: '🛵', title: 'Delivery Dash', blurb: 'Dodge cones, grab boxes.', unit: 'pts', Game: DashGame },
+  { id: 'basket', emoji: '🧺', title: 'Mystery Basket', blurb: 'Cook with what you’re given.', unit: 'votes', Game: MysteryGame },
+  { id: 'blind', emoji: '🙈', title: 'Blind Taste Test', blurb: 'Name the combo by taste.', unit: 'pts', Game: BlindGame },
 ];
 
 export function ChallengesHub({ onClose }: { onClose: () => void }) {
@@ -401,7 +647,7 @@ export function ChallengesHub({ onClose }: { onClose: () => void }) {
                     <span className="ch-emoji" aria-hidden="true">{g.emoji}</span>
                     <b>{g.title}</b>
                     <small>{g.blurb}</small>
-                    <em>{cab.wins[g.id] ? `🏆 ${cab.wins[g.id]} · ` : ''}{cab.best[g.id] != null ? `Best ${cab.best[g.id]}` : 'Not played yet'}</em>
+                    <em>{cab.wins[g.id] ? `🏆 ${cab.wins[g.id]} · ` : ''}{cab.best[g.id] != null ? `Best ${cab.best[g.id]} · ${cab.played[g.id] ?? 0} played` : 'Not played yet'}</em>
                   </button>
                 </li>
               ))}

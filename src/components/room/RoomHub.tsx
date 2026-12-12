@@ -1,0 +1,174 @@
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { ChallengesHub } from '../../challenges/Challenges';
+import { levelOf } from '../../game/kitchen';
+import { reviewSummary } from '../../game/reviews';
+import { fmt } from '../../lib/svg';
+import type { RoomTab } from '../../state/store';
+import { usePizzaBuilder } from '../../state/usePizzaBuilder';
+import { trapFocus } from '../checkout/ReviewDialog';
+import { MenuWriter } from './MenuWriter';
+import { Photos } from './Photos';
+import { Reviews } from './Reviews';
+import { HomeButton } from './RoomButton';
+import { RoomScene, type Spot } from './RoomScene';
+import { getGallery } from './gallery';
+import './room.css';
+
+const MultiplayerHub = lazy(() => import('../mp/Multiplayer').then((m) => ({ default: m.MultiplayerHub })));
+
+const PAGES: Record<Exclude<RoomTab, 'hub'>, { title: string; emoji: string; blurb: string }> = {
+  reviews: { title: 'Customer reviews', emoji: '⭐', blurb: 'What people said about their visit' },
+  photos: { title: 'Photo album', emoji: '📸', blurb: 'Every photo you took in Photo mode' },
+  menu: { title: 'Write a new menu', emoji: '✏️', blurb: 'Your own pizzas, on the menu board' },
+};
+
+/** How many photos are in the album (for the tile), kept up to date. */
+function usePhotoCount(active: boolean) {
+  const [n, setN] = useState<number | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    let off = () => {};
+    getGallery().then((g) => {
+      if (!live) return;
+      const load = () => g.list().then((l) => { if (live) setN(l.length); });
+      off = g.subscribe(load);
+      load();
+    });
+    return () => { live = false; off(); };
+  }, [active]);
+  return n;
+}
+
+function Tile({ emoji, title, sub, onClick, tone, pressed, id }: { emoji: string; title: string; sub?: ReactNode; onClick: () => void; tone: string; pressed?: boolean; id?: string }) {
+  return (
+    <button type="button" className={'rm-tile ' + tone} onClick={onClick} aria-pressed={pressed} data-tile={id}>
+      <span className="rm-tile-e" aria-hidden="true">{emoji}</span>
+      <span className="rm-tile-t">{title}</span>
+      {sub && <span className="rm-tile-s">{sub}</span>}
+    </button>
+  );
+}
+
+/**
+ * The shop's back room: a cosy hub with doors to reviews, the market, the photo album,
+ * the menu writer, Chef Challenges, the Chef's book, decorating and playing with friends.
+ * Mounted once per app; opened with store.openRoom() (see RoomButton).
+ */
+export function RoomHub() {
+  const { s, store } = usePizzaBuilder();
+  const tab = s.room;
+  const open = tab !== null;
+  const [challenges, setChallenges] = useState(false);
+  const [party, setParty] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const opener = useRef<Element | null>(null);
+  const lastTile = useRef<string>('');
+  const photos = usePhotoCount(open);
+
+  // remember what opened the room, lock the page scroll, and give focus back on close
+  useEffect(() => {
+    if (!open) return;
+    opener.current = document.activeElement;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+      const el = opener.current as HTMLElement | null;
+      if (el && document.contains(el)) el.focus({ preventScroll: true });
+    };
+  }, [open]);
+  // each page starts at the top with its heading focused; back on the hub, focus the tile you came from
+  useEffect(() => {
+    if (!tab) return;
+    box.current?.scrollTo?.(0, 0);
+    if (tab === 'hub' && lastTile.current) box.current?.querySelector<HTMLElement>(`[data-tile="${lastTile.current}"]`)?.focus();
+    else heading.current?.focus({ preventScroll: true });
+  }, [tab]);
+
+  // back from the market, the Chef's book, decorating or photo mode: focus the tile you used
+  const away = !!s.trip || !!s.book || s.decorOpen || s.photoOpen;
+  useEffect(() => {
+    if (!open || away) return;
+    const a = document.activeElement;
+    if (a && a !== document.body && box.current?.contains(a)) return;
+    const t = box.current?.querySelector<HTMLElement>(`[data-tile="${lastTile.current}"]`);
+    (t ?? heading.current)?.focus({ preventScroll: true });
+  }, [away]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!tab) return null;
+  const sub = tab !== 'hub' ? PAGES[tab] : null;
+  const inShop = !!s.shop && !s.shop.over;
+  const goto = (t: RoomTab) => { if (tab === 'hub') lastTile.current = t; store.setRoomTab(t); };
+  const fromTile = (id: string, fn: () => void) => () => { lastTile.current = id; fn(); };
+  const back = () => (tab === 'hub' ? store.closeRoom() : store.setRoomTab('hub'));
+  const nested = challenges || party;
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => { if (!nested) trapFocus(e, back); };
+  const sum = reviewSummary(s.profile.reviews);
+  const spots: Record<Spot, () => void> = {
+    reviews: () => goto('reviews'),
+    photos: () => goto('photos'),
+    menu: () => goto('menu'),
+    market: fromTile('market', store.openRoomMarket),
+    trophy: fromTile('challenges', () => setChallenges(true)),
+  };
+
+  return (
+    <>
+      <div className="rm-bd" ref={box} role="dialog" aria-modal="true" aria-labelledby="rm-h" onKeyDown={onKey} aria-hidden={nested || undefined}>
+        <div className="rm-wrap">
+          <div className="rm-top">
+            <button type="button" className="btn btn-soft btn-sm rm-back" onClick={back}>
+              ← {tab !== 'hub' ? 'Room' : inShop ? 'Back to the shop' : 'Back'}
+            </button>
+            <span className="rm-wallet" aria-label={`You have ${fmt(s.wallet)}`}>🪙 {fmt(s.wallet)}</span>
+            <HomeButton className="btn btn-ghost btn-sm" />
+          </div>
+
+          {tab === 'hub' ? (
+            <>
+              <div className="rm-title">
+                <p className="eyebrow">Staff only · come on in!</p>
+                <h2 id="rm-h" ref={heading} tabIndex={-1}>The back room</h2>
+                {inShop && <p className="rm-paused" role="note">⏸️ The shop clock is paused while you’re in here.</p>}
+              </div>
+              <RoomScene onSpot={(k) => spots[k]()} reviews={s.profile.reviews.length} menu={s.profile.menu} />
+              <nav className="rm-tiles" aria-label="Back room">
+                <Tile id="reviews" tone="t-cork" emoji="⭐" title="Reviews" onClick={() => goto('reviews')}
+                  sub={sum.count ? `${sum.avg.toFixed(1)} ★ · ${sum.count} ${sum.count === 1 ? 'review' : 'reviews'}` : 'See what people say'} />
+                <Tile id="market" tone="t-market" emoji="🛒" title="Market" onClick={spots.market} sub={`Shop with ${fmt(s.wallet)}`} />
+                <Tile id="photos" tone="t-photo" emoji="📸" title="Photos" onClick={() => goto('photos')}
+                  sub={photos === null ? 'Your photo album' : photos ? `${photos} ${photos === 1 ? 'photo' : 'photos'}` : 'No photos yet'} />
+                <Tile id="menu" tone="t-chalk" emoji="✏️" title="Write a new menu" onClick={() => goto('menu')}
+                  sub={s.profile.menu.length ? `${s.profile.menu.length} of your pizzas` : 'Invent your own pizza'} />
+                <Tile id="challenges" tone="t-gold" emoji="🏆" title="Chef Challenges" onClick={fromTile('challenges', () => setChallenges(true))} sub="Race other chefs" />
+                <Tile id="book" tone="t-book" emoji="📖" title="Chef’s book" onClick={fromTile('book', () => store.openBook('levels'))} sub={`Level ${levelOf(s.profile.rep).n} · stickers`} />
+                <Tile id="decor" tone="t-paint" emoji="🎨" title="Decorate" onClick={fromTile('decor', store.openDecor)} sub="Themes & toys" />
+                <Tile id="friends" tone="t-friends" emoji="👥" title="Play with friends" onClick={fromTile('friends', () => setParty(true))} sub="Cook together" />
+                <Tile id="sound" tone="t-sound" emoji={s.soundOn ? '🔊' : '🔇'} title={s.soundOn ? 'Sound on' : 'Sound off'} onClick={fromTile('sound', store.toggleSound)} pressed={s.soundOn} sub="Tap to switch" />
+              </nav>
+            </>
+          ) : (
+            <>
+              <div className="rm-title rm-title-sub">
+                <span className="rm-title-e" aria-hidden="true">{sub!.emoji}</span>
+                <div>
+                  <h2 id="rm-h" ref={heading} tabIndex={-1}>{sub!.title}</h2>
+                  <p className="muted">{sub!.blurb}</p>
+                </div>
+              </div>
+              <div className="rm-page">
+                {tab === 'reviews' && <Reviews />}
+                {tab === 'photos' && <Photos />}
+                {tab === 'menu' && <MenuWriter />}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+      {challenges && <ChallengesHub onClose={() => { setChallenges(false); setTimeout(() => box.current?.querySelector<HTMLElement>('[data-tile="challenges"]')?.focus(), 0); }} />}
+      {party && <Suspense fallback={null}><MultiplayerHub onClose={() => { setParty(false); setTimeout(() => box.current?.querySelector<HTMLElement>('[data-tile="friends"]')?.focus(), 0); }} /></Suspense>}
+    </>
+  );
+}

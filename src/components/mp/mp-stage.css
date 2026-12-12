@@ -1,0 +1,72 @@
+/* Multiplayer stage: the shop from each player's side, speech bubbles and the room chat. */
+.mps{display:grid;gap:10px;margin-bottom:14px}
+.mps-tag{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;margin-bottom:2px;pointer-events:none;z-index:5;width:max-content;max-width:min(240px,40cqw)}
+.mps-name{padding:2px 8px;border-radius:999px;background:rgba(43,33,24,.78);color:#FFF4E0;font:800 12px Nunito,sans-serif;white-space:nowrap}
+.mps-name.you{background:var(--tomato)}
+.mps-name.small{font-size:11px;padding:1px 6px}
+.mps-say{position:relative;display:block;padding:6px 10px;border-radius:14px;background:#fff;color:#2B2118;font:600 13px/1.3 Fredoka,Nunito,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.18);text-align:center;animation:mps-pop .25s cubic-bezier(.3,1.5,.5,1) both;white-space:normal}
+.mps-say::after{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);border:7px solid transparent;border-top-color:#fff;border-bottom:0}
+.mps-say.small{font-size:11px;padding:4px 8px;max-width:150px}
+@keyframes mps-pop{from{opacity:0;transform:scale(.6) translateY(6px)}to{opacity:1;transform:none}}
+.fp-person .mps-tag{max-width:30cqw}
+
+.mps-team{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;padding:14px 14px 8px;background:var(--surface);border-radius:20px;box-shadow:var(--shadow)}
+.mps-team-h{font-weight:800;font-size:14px;color:var(--ink-2,#6b5a4a)}
+.mps-teammate{display:flex;align-items:center;gap:6px}
+.mps-teammate .mps-who{display:grid;justify-items:center;gap:2px}
+.mps-teammate .mps-say{max-width:220px}
+.mps-teammate .mps-say::after{left:-6px;top:50%;bottom:auto;transform:translateY(-50%);border:6px solid transparent;border-right-color:#fff;border-left:0}
+.mps-chefface{position:relative;display:inline-block}
+.mps-chefface .cust{display:block;width:100%;height:auto}
+.mps-hat{position:absolute;left:50%;top:-3%;width:54%;transform:translateX(-50%);z-index:1}
+
+/* customer's view: across the counter into the kitchen */
+.cpov{position:relative;container-type:inline-size;aspect-ratio:16/9;border-radius:28px;overflow:hidden;box-shadow:var(--shadow);background:#EDE4D6}
+.cpov-wall{position:absolute;inset:0 0 30% 0;background:linear-gradient(90deg,rgba(255,255,255,.5) 1px,transparent 1px) 0 0/5cqw 5cqw,linear-gradient(rgba(255,255,255,.5) 1px,transparent 1px) 0 0/5cqw 5cqw,#DCEEF0}
+.cpov-floor{position:absolute;left:0;right:0;bottom:0;height:30%;background:#C9B79C}
+.cpov-oven{position:absolute;left:4%;top:16%;width:24%;height:58%;border-radius:50% 50% 6px 6px/40% 40% 6px 6px;background:#B5552E;box-shadow:inset 0 -2cqw 0 #8E3F1F}
+.cpov-oven-mouth{position:absolute;left:22%;right:22%;bottom:10%;height:42%;border-radius:50% 50% 0 0/70% 70% 0 0;background:#2B1810;overflow:hidden}
+.cpov-fire{position:absolute;left:20%;right:20%;bottom:0;height:40%;border-radius:50% 50% 0 0;background:radial-gradient(#FFD45A,#FF8A2A 60%,transparent 70%);opacity:.5;transition:opacity .4s,height .4s}
+.cpov-oven.hot .cpov-fire{opacity:1;height:80%;animation:cpov-flicker .3s ease-in-out infinite alternate}
+.cpov-oven.hot{box-shadow:inset 0 -2cqw 0 #8E3F1F,0 0 4cqw rgba(255,140,40,.6)}
+@keyframes cpov-flicker{to{transform:scaleY(1.12) translateY(-4%)}}
+.cpov-oven-sign{position:absolute;left:50%;top:14%;transform:translateX(-50%);color:#FFE29A;font:800 1.6cqw Nunito,sans-serif;letter-spacing:.2em}
+.cpov-board{position:absolute;right:4%;top:10%;width:26%;padding:1.2cqw 1.6cqw;border:.8cqw solid #6B4320;border-radius:1cqw;background:#2F3B33;color:#F3EEDD;font-family:Caveat,'Comic Sans MS',cursive;display:grid;gap:.2cqw}
+.cpov-board strong{font-size:2.6cqw;color:#FFE29A;text-align:center}
+.cpov-board span{display:flex;justify-content:space-between;gap:1cqw;font-size:1.7cqw}
+.cpov-board em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpov-board b{color:#FFE29A}
+.cpov-shelf{position:absolute;left:34%;top:14%;display:flex;gap:2cqw;padding:0 1cqw .6cqw;border-bottom:.8cqw solid #A0652A;font-size:3cqw}
+.cpov-chefs{position:absolute;inset:0}
+.cpov-empty{position:absolute;left:50%;top:44%;transform:translateX(-50%);margin:0;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.85);font-weight:800}
+.cpov-chef{position:absolute;bottom:25%;transform:translateX(-50%);width:21cqw;transition:left .6s ease}
+.cpov-chef .mps-chefface{width:100%!important}
+.cpov-chef.busy .mps-chefface{animation:cpov-work .5s ease-in-out infinite alternate}
+@keyframes cpov-work{to{transform:translateY(-3%) rotate(2deg)}}
+.cpov-counter{position:absolute;left:0;right:0;bottom:0;height:26%;background:linear-gradient(#C42F20,#9E2418);box-shadow:inset 0 -.6cqw 0 rgba(0,0,0,.2)}
+.cpov-counter::after{content:"";position:absolute;inset:30% 0 0 0;background:repeating-linear-gradient(90deg,transparent 0 6cqw,rgba(255,255,255,.12) 6cqw 7cqw)}
+.cpov-counter-top{position:absolute;left:-2%;right:-2%;top:-10%;height:26%;border-radius:1cqw 1cqw 0 0;background:linear-gradient(#F3EEE6,#D9CFC0)}
+.cpov-mine{position:absolute;left:50%;bottom:11%;width:17cqw;transform:translateX(-50%);z-index:3;display:grid;place-items:center}
+.cpov-mine.flat svg{transform:scaleY(.58);transform-origin:50% 100%}
+.cpov-mine svg{width:100%;height:auto;display:block;filter:drop-shadow(0 .8cqw .8cqw rgba(0,0,0,.25))}
+.cpov-away{padding:8px 14px;border-radius:999px;background:#fff;font-weight:800;white-space:nowrap}
+.cpov-other{position:absolute;bottom:-2%;width:11cqw;z-index:4}
+.cpov-other svg.cust{width:100%;height:auto;display:block}
+.cpov-me{position:absolute;left:3%;bottom:4%;display:flex;align-items:center;gap:6px;z-index:6;max-width:45%}
+.cpov-me .mps-say::after{display:none}
+
+.mps-chat{display:grid;gap:8px;background:var(--surface);border-radius:20px;padding:12px 14px;box-shadow:var(--shadow)}
+.mps-log{max-height:140px;overflow:auto;display:grid;gap:4px;font-size:14px}
+.mps-log p{margin:0;padding:4px 10px;border-radius:12px;background:var(--surface-2);justify-self:start;max-width:90%}
+.mps-log p.me{justify-self:end;background:var(--chip-on)}
+.mps-quick{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.mps-quick .chip{flex:none;min-height:36px;font-size:13px}
+.mps-form{display:flex;gap:8px}
+.mps-form .chat-in{flex:1;min-width:0}
+
+@media (max-width:700px){
+  .cpov{aspect-ratio:4/3;border-radius:20px}
+  .mps-say{font-size:12px}
+  .cpov-chef{width:24cqw}
+}
+@media (prefers-reduced-motion:reduce){.mps-say,.cpov-chef.busy .mps-chefface,.cpov-oven.hot .cpov-fire{animation:none}}

@@ -8,7 +8,7 @@ import type { Pizza } from '../src/lib/types';
 const ticket = (o: Partial<Ticket> = {}): Ticket => ({
   id: 't1', name: 'Rosa', kind: 'counter', size: 'L', crust: 'thin', sauce: 'bbq', cheese: 'regular',
   toppings: { chicken: 1, 'red-onion': 1 }, drinks: { cola: 1 }, patience: 80,
-  look: { skin: '#F5D0B0', hair: '#2B2118', hairStyle: 0, shirt: '#3B6FB6' }, vague: [], pays: 'cash', sides: {}, firstVisit: false, ...o,
+  look: { skin: '#F5D0B0', hair: '#2B2118', hairStyle: 0, shirt: '#3B6FB6' }, vague: [], pays: 'cash', sides: {}, firstVisit: false, slices: 8, ...o,
 });
 const built = (o: Partial<Pizza> & { tops?: string[] } = {}): Pizza => ({
   ...defaultPizza(), size: 'L', crust: 'thin', sauce: 'bbq', cheese: 'regular', drinks: { cola: 1 },
@@ -78,7 +78,7 @@ describe('orders and coins', () => {
   });
 
   it('reads the order out naturally', () => {
-    expect(ticketSpeech(ticket())).toBe('Hi! Can I get a large thin crust pizza with BBQ sauce, topped with grilled chicken and red onion, plus a cola.');
+    expect(ticketSpeech(ticket())).toBe('Hi! Can I get a large thin crust pizza with BBQ sauce, topped with grilled chicken and red onion, plus a cola. Cut into 8 slices, please.');
   });
 });
 
@@ -86,7 +86,7 @@ describe('asking customers', () => {
   const vague = ticket({ vague: ['size', 'drinks'] });
 
   it('leaves out what the customer forgot to say', () => {
-    expect(ticketSpeech(vague)).toBe('Hi! Can I get a thin crust pizza with BBQ sauce, topped with grilled chicken and red onion.');
+    expect(ticketSpeech(vague)).toBe('Hi! Can I get a thin crust pizza with BBQ sauce, topped with grilled chicken and red onion. Cut into 8 slices, please.');
     expect(ticketSpeech(vague, ['size', 'drinks'])).toBe(ticketSpeech(ticket()));
   });
 
@@ -136,7 +136,10 @@ describe('typing to customers', () => {
     expect(r.cost).toBe(6);
     expect(replyTo(vague, 'thank you', []).cost).toBe(0);
     expect(replyTo(vague, 'Can you say that again?', []).text).toMatch(/^Sure! Can I get a pizza with BBQ sauce/);
-    expect(replyTo(vague, 'nice weather', [])).toEqual({ text: 'Hmm? I’m just here for a pizza.', learned: [], cost: 0 });
+    const chat = replyTo(vague, 'nice weather', []);
+    expect(chat).toMatchObject({ learned: [], cost: 0 });
+    expect(chat.text).not.toMatch(/just here for a pizza|Can you ask about/);
+    expect(replyTo(vague, 'hbjhebfcljhbdk jh', []).text).toMatch(/didn’t catch that/);
   });
 });
 
@@ -144,7 +147,7 @@ describe('sides and first-time customers', () => {
   const withSides = ticket({ sides: { wedges: 1, 'dip-garlic': 1 }, drinks: {}, firstVisit: true });
 
   it('orders sides out loud and says it’s their first visit', () => {
-    expect(ticketSpeech(withSides)).toBe('Hi! Can I get a large thin crust pizza with BBQ sauce, topped with grilled chicken and red onion, plus potato wedges and an extra garlic sauce. It’s my first time here!');
+    expect(ticketSpeech(withSides)).toBe('Hi! Can I get a large thin crust pizza with BBQ sauce, topped with grilled chicken and red onion, plus potato wedges and an extra garlic sauce. Cut into 8 slices, please. It’s my first time here!');
   });
 
   it('checks the sides you hand over', () => {
@@ -176,6 +179,30 @@ describe('the new pizza on the chalkboard', () => {
     expect(t.special).toBe('The Pool Party');
     expect([t.size, t.crust, t.sauce, t.cheese]).toEqual(['L', 'thin', 'pesto', 'regular']);
     expect(Object.keys(t.toppings)).toEqual(['tomato', 'spinach', 'feta', 'chili-flakes']);
-    expect(ticketSpeech({ ...t, kind: 'counter', drinks: {}, sides: {}, firstVisit: false })).toBe('Hi! Can I get The Pool Party, that new one on the chalkboard?');
+    expect(ticketSpeech({ ...t, kind: 'counter', drinks: {}, sides: {}, firstVisit: false })).toMatch(/^Hi! Can I get The Pool Party, that new one on the chalkboard\? (Cut it in 4 big slices!|Cut into [68] slices, please\.)$/);
+  });
+});
+
+describe('customers coming in', () => {
+  it('a different number of customers each day, never fewer than 3', async () => {
+    const { customersToday } = await import('../src/game/shop');
+    const seen = new Set<number>();
+    for (let i = 0; i < 8; i++) seen.add(customersToday(5, () => i / 8 + 0.01));
+    expect(seen.size).toBeGreaterThan(2);
+    expect(Math.min(...seen)).toBeGreaterThanOrEqual(3);
+    expect(customersToday(3, () => 0)).toBe(3);
+  });
+  it('people come in one or two at a time, and never more than are left', async () => {
+    const { arrivalGroup } = await import('../src/game/shop');
+    expect(arrivalGroup(5, () => 0.1)).toBe(2);
+    expect(arrivalGroup(5, () => 0.9)).toBe(1);
+    expect(arrivalGroup(1, () => 0.1)).toBe(1);
+    expect(arrivalGroup(0, () => 0.1)).toBe(0);
+  });
+  it('the next customer comes quickly when the shop is empty and slowly when it is full', async () => {
+    const { arrivalGap, MAX_IN_SHOP } = await import('../src/game/shop');
+    expect(arrivalGap(0, () => 1)).toBeLessThanOrEqual(4);
+    expect(arrivalGap(MAX_IN_SHOP, () => 0)).toBeGreaterThanOrEqual(16);
+    expect(arrivalGap(2, () => 0.5)).toBeGreaterThan(arrivalGap(0, () => 0.5));
   });
 });

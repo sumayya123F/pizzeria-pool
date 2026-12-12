@@ -5,7 +5,7 @@ import { coinsFor, type Ticket } from '../src/game/shop';
 const ticket = (o: Partial<Ticket> = {}): Ticket => ({
   id: 't1', name: 'Rosa', kind: 'counter', size: 'L', crust: 'thin', sauce: 'bbq', cheese: 'regular',
   toppings: { chicken: 1, 'red-onion': 1 }, drinks: { cola: 1 }, patience: 80,
-  look: { skin: '#F5D0B0', hair: '#2B2118', hairStyle: 0, shirt: '#3B6FB6' }, vague: [], pays: 'cash', sides: {}, firstVisit: false, ...o,
+  look: { skin: '#F5D0B0', hair: '#2B2118', hairStyle: 0, shirt: '#3B6FB6' }, vague: [], pays: 'cash', sides: {}, firstVisit: false, slices: 8, ...o,
 });
 
 describe('market', () => {
@@ -15,8 +15,8 @@ describe('market', () => {
   });
 
   it('upgrades change the game only once bought', () => {
-    expect(perks([])).toEqual({ patienceMult: 1, counterBonus: 0, tipMult: 1, deliveryBonus: 0 });
-    expect(perks(['brick-oven', 'bench', 'tip-jar', 'scooter', 'plants'])).toEqual({ patienceMult: 1.15, counterBonus: 10, tipMult: 1.5, deliveryBonus: 2 });
+    expect(perks([])).toEqual({ patienceMult: 1, counterBonus: 0, tipMult: 1, deliveryBonus: 0, fastCar: false });
+    expect(perks(['brick-oven', 'bench', 'tip-jar', 'scooter', 'plants'])).toEqual({ patienceMult: 1.15, counterBonus: 10, tipMult: 1.5, deliveryBonus: 2, fastCar: false });
   });
 
   it('tip jar makes tips bigger and the scooter pays extra on deliveries', () => {

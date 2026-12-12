@@ -1,0 +1,55 @@
+/* Kitchen mini-games: oven, slicing, side prep. Prefix kt-. */
+.kt-bd{z-index:95}
+.kt-dlg{max-width:560px;padding:24px 24px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+.kt-dark{background:#1B1410;color:#FBEEDB}
+.kt-h{font:600 28px Fredoka,sans-serif}
+.kt-sub{color:var(--muted);font-weight:700;font-size:15px;max-width:440px}
+.kt-dark .kt-sub{color:#D6BEA6}
+.kt-verdict{min-height:26px;font:600 20px Fredoka,sans-serif}
+.kt-verdict.good{color:var(--basil-ink)}.kt-verdict.meh{color:#B07A00}.kt-verdict.bad{color:var(--tomato-ink)}
+.kt-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.kt-go{min-width:240px}
+.kt-keys{font-size:13px;color:var(--muted)}
+
+/* oven */
+.oven{position:relative;width:min(100%,360px);aspect-ratio:300/220}
+.oven-bricks{position:absolute;inset:0;width:100%;height:100%}
+.oven-pizza{position:absolute;left:31%;width:38%;top:52%;transition:transform .9s cubic-bezier(.3,1.3,.5,1)}
+.oven-pizza svg{width:100%;display:block;filter:drop-shadow(0 4px 6px rgba(0,0,0,.4))}
+.oven-glow{position:absolute;left:20%;right:20%;top:48%;bottom:0;border-radius:50% 50% 0 0;background:radial-gradient(ellipse at 50% 90%,rgba(255,160,60,.65),transparent 70%);pointer-events:none;mix-blend-mode:screen}
+.flames path{transform-origin:50% 100%;transform-box:fill-box;animation:flick .5s ease-in-out infinite alternate}
+.flames path:nth-child(2){animation-delay:.2s}.flames path:nth-child(3){animation-delay:.35s}
+@keyframes flick{from{transform:scaleY(.85) skewX(-3deg)}to{transform:scaleY(1.12) skewX(3deg)}}
+.gauge{position:relative;width:min(100%,420px);height:26px;margin:18px 0 22px;border-radius:999px;background:linear-gradient(90deg,#F7E7B4,#F0C25A 50%,#B5552E 80%,#2B1608);box-shadow:inset 0 2px 4px rgba(0,0,0,.25)}
+.gauge-gold{position:absolute;top:-4px;bottom:-4px;border:3px solid #23753A;border-radius:10px;background:rgba(123,211,148,.35)}
+.gauge-burn{position:absolute;top:0;bottom:0;right:0;border-radius:0 999px 999px 0;background:repeating-linear-gradient(45deg,rgba(0,0,0,.18) 0 6px,transparent 6px 12px)}
+.gauge-needle{position:absolute;top:-10px;width:6px;height:46px;margin-left:-3px;border-radius:3px;background:var(--charcoal);box-shadow:0 0 0 2px #fff}
+.kt-dark .gauge-needle{background:#fff;box-shadow:0 0 0 2px #2B2118}
+.gauge-l{position:absolute;top:30px;font-size:12px;font-weight:800;color:var(--muted);transform:translateX(-50%)}
+.gauge-l.raw{left:4%;transform:none}.gauge-l.burnt{right:2%;left:auto;transform:none}.gauge-l.gold{color:var(--basil-ink)}
+
+/* slicing */
+.board-cut{width:min(100%,380px)}
+.cut-svg{width:100%;display:block;touch-action:none;cursor:crosshair;user-select:none}
+.cut-guide{stroke:#fff;stroke-width:2;stroke-dasharray:6 5;opacity:.85;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
+.cut-trail{stroke:#E8F4FF;stroke-width:4;stroke-linecap:round;filter:drop-shadow(0 0 4px rgba(120,180,255,.9))}
+.cuts .cut line{animation:cutIn .25s ease-out}
+@keyframes cutIn{from{opacity:0}to{opacity:1}}
+
+/* prep */
+.kt-prep{max-width:520px}
+.prep-top{display:flex;gap:14px;align-items:center;text-align:left}
+.prep-bar{position:relative;width:min(100%,420px);height:40px;border-radius:999px;background:var(--surface-2);box-shadow:inset 0 2px 4px rgba(0,0,0,.12)}
+.prep-zone{position:absolute;left:40%;width:20%;top:0;bottom:0;background:rgba(47,143,70,.3);border:3px solid var(--basil);border-radius:12px}
+.prep-marker{position:absolute;top:4px;width:32px;height:32px;margin-left:-16px;border-radius:50%;background:#E8B45A;border:3px solid #B9782A}
+.prep-marker.layer{border-radius:6px;width:56px;margin-left:-28px;background:#E9D7B4;border-color:#8A5A3A}
+.prep-tube{position:relative;width:90px;height:200px;border-radius:44px;background:#D9963A;border:4px solid #A86A26;overflow:hidden}
+.prep-lines{position:absolute;left:0;right:0;bottom:72%;height:16%;border-top:3px dashed var(--basil);border-bottom:3px dashed var(--basil);background:rgba(47,143,70,.15);z-index:1}
+.prep-cream{position:absolute;left:10px;right:10px;bottom:0;background:#FFF8E8;border-radius:30px 30px 0 0;transition:height .05s linear}
+.prep-toss{display:flex;flex-direction:column;align-items:center;gap:8px}
+.prep-bowl{font-size:84px;line-height:1;transition:transform .08s}
+.prep-count{font:600 20px Fredoka,sans-serif}
+
+/* the oven colour and slices on the builder pizza */
+.pz-baked{position:absolute;inset:0;pointer-events:none}
+@media (prefers-reduced-motion: reduce){.flames path,.cuts .cut line{animation:none}.oven-pizza{transition:none}}

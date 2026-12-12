@@ -6,8 +6,12 @@ import { DrinksPicker } from './components/drinks/DrinksPicker';
 import { SidesPicker } from './components/drinks/SidesPicker';
 import { CashRegister } from './components/shop/CashRegister';
 import { MarketTrip } from './components/shop/MarketTrip';
+import { ShopKitchen } from './components/kitchen/ShopKitchen';
+import { PhotoMode } from './components/PhotoMode';
+import { ChefBook, DecorateDialog, ProgressPopups } from './components/progress/ChefBook';
 import { ShiftResults } from './components/shop/ShiftResults';
 import { Footer } from './components/Footer';
+import { RoomHub } from './components/room';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { HowItWorks } from './components/HowItWorks';
@@ -58,6 +62,12 @@ export default function App() {
         <ShiftResults />
         <CashRegister />
         <MarketTrip />
+      <ShopKitchen />
+      <PhotoMode />
+      <ChefBook />
+      <DecorateDialog />
+      <ProgressPopups />
+      <RoomHub />
       </div>
     </StoreContext.Provider>
   );

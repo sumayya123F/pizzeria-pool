@@ -133,8 +133,8 @@ export function OrderSummary() {
               Collect {fmt(s.shop.pending.pay + s.shop.pending.tip)}
             </button>
           ) : (
-            <button type="button" className="btn btn-primary btn-lg" style={{ width: '100%' }} onClick={store.serve} disabled={!!s.shop.reaction || s.shop.over}>
-              Serve {s.shop.queue[0]?.name ?? 'customer'} →
+            <button type="button" className="btn btn-primary btn-lg" style={{ width: '100%' }} onClick={store.serve} disabled={!!s.shop.reaction || s.shop.over || !s.shop.arrived}>
+              {s.shop.arrived ? `Serve ${s.shop.queue[0]?.name ?? 'customer'} →` : 'Waiting for a customer…'}
             </button>
           )
         ) : (

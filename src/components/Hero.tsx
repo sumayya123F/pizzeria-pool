@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { ChallengesHub } from '../challenges/Challenges';
 import { BLOBS_REG, shapeVM } from '../data/ingredients';
 import { makePortion, pieceTf, sortByLayer } from '../lib/scatter';
@@ -6,6 +6,9 @@ import { seeded, wobble } from '../lib/svg';
 import type { PlacedPiece } from '../lib/types';
 import { usePizzaBuilder } from '../state/usePizzaBuilder';
 import { Shape } from './art';
+import { RoomButton } from './room';
+
+const MultiplayerHub = lazy(() => import('./mp/Multiplayer').then((m) => ({ default: m.MultiplayerHub })));
 
 // Decorative hero pizza, built once with a fixed seed so it looks the same on every visit.
 const HERO = (() => {
@@ -25,6 +28,7 @@ const HERO = (() => {
 export function Hero() {
   const { store } = usePizzaBuilder();
   const [challenges, setChallenges] = useState(false);
+  const [party, setParty] = useState(false);
   return (
     <section aria-labelledby="hero-h">
       <div className="wrap hero">
@@ -37,7 +41,11 @@ export function Hero() {
           <div className="hero-ctas">
             <button type="button" className="btn btn-primary btn-lg" onClick={() => store.scrollToId('build')}>Start Building 🍕</button>
             <button type="button" className="btn btn-ghost btn-lg" onClick={() => store.startShift(1)}>Play the Shop Game</button>
-            <button type="button" className="btn btn-ghost btn-lg" onClick={() => setChallenges(true)}>🏆 Chef Challenges</button>
+            <button type="button" className="btn btn-ghost btn-lg" onClick={() => setParty(true)}>👥 Play with friends</button>
+          </div>
+          <div className="hero-ctas hero-play">
+            <RoomButton size="lg" />
+            <button type="button" className="btn btn-drinks btn-lg" onClick={() => setChallenges(true)}>🏆 Chef Challenges</button>
           </div>
           <p className="trust">
             <span>
@@ -77,6 +85,7 @@ export function Hero() {
         </div>
       </div>
       {challenges && <ChallengesHub onClose={() => setChallenges(false)} />}
+      {party && <Suspense fallback={null}><MultiplayerHub onClose={() => setParty(false)} /></Suspense>}
     </section>
   );
 }

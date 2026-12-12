@@ -1,0 +1,31 @@
+import { SIDE_BY } from '../../data/sides';
+import { eventPerks } from '../../game/kitchen';
+import { usePizzaBuilder } from '../../state/usePizzaBuilder';
+import { OvenGame } from './OvenGame';
+import { PrepGame } from './PrepGame';
+import { SliceGame } from './SliceGame';
+import { DeliveryDrive } from '../drive/DeliveryDrive';
+import { perks } from '../../game/market';
+
+/** The shop game's kitchen steps: the oven, the cutting board and side prep, shown over the shop. */
+export function ShopKitchen() {
+  const { s, store } = usePizzaBuilder();
+  const sh = s.shop;
+  const sfx = store.sfx.bind(store);
+  const prepSide = s.prep ? SIDE_BY[s.prep] : null;
+  if (prepSide?.prep) return <PrepGame key={s.prep} side={prepSide} sfx={sfx} onDone={store.finishPrep} />;
+  if (!sh || sh.over || sh.reaction) return null;
+  if (sh.step === 'oven') {
+    const ev = eventPerks(sh.event);
+    return <OvenGame pizza={s.pizza} slow={ev.ovenSlow} zone={s.owned.includes('pizza-peel') ? 4 : 0} dark={sh.event === 'outage'} sfx={sfx} onDone={store.finishBake}
+      title={sh.event === 'outage' ? 'Into the oven (by candlelight)' : 'Into the oven!'} />;
+  }
+  if (sh.step === 'drive') {
+    const t = sh.queue[0];
+    const car = { color: s.owned.includes('car-yellow') ? '#F2C230' : '#C42F20', roofSign: s.owned.includes('car-roof'), fast: perks(s.owned).fastCar };
+    return <DeliveryDrive key={t.id} customerName={t.name} houseId={t.houseId ?? ''} car={car} weather={eventPerks(sh.event).weather}
+      reducedMotion={store.reduced()} sfx={sfx} onDone={store.finishDrive} />;
+  }
+  if (sh.step === 'slice') return <SliceGame pizza={s.pizza} heat={sh.bake?.heat ?? null} wanted={sh.queue[0].slices} sfx={sfx} onDone={store.finishSlice} reduced={store.reduced()} />;
+  return null;
+}
