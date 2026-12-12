@@ -4,7 +4,7 @@ import { buildPieces, makePortion } from '../src/lib/scatter';
 import { defaultPizza } from '../src/lib/storage';
 import { seeded } from '../src/lib/svg';
 import type { PlacedPiece, Pizza } from '../src/lib/types';
-import { CODE_ALPHABET, MAX_OPEN_TICKETS, MAX_PLAYERS, MSG_BUDGET, MSG_MAX } from '../src/mp/config';
+import { CALL_WAIT_MS, CODE_ALPHABET, MAX_OPEN_TICKETS, MAX_PLAYERS, MSG_BUDGET, MSG_MAX } from '../src/mp/config';
 import { applyPizzaOps, compactOps, diffPizza, packPizza, sanitizeOps, unpackPizza, type PizzaOp } from '../src/mp/pizzaOps';
 import type { OrderSpec, Player, RoomState, RosterPlayer, StateMsg, TransportStatus } from '../src/mp/protocol';
 import {
@@ -184,6 +184,50 @@ describe('room helpers', () => {
     expect(s.feed.length).toBeLessThanOrEqual(20);
   });
 
+  it('numbers orders and calls them before handing them over', () => {
+    const leo = player('leo', 'Leo', 'customer', 1);
+    const mia = player('mia', 'Mia', 'customer', 2);
+    const ana = player('ana', 'Ana', 'chef', 3);
+    let s = newRoomState('BXQK', 'ana');
+    s = reduceRoom(s, { k: 'order', spec: SPEC }, leo, 1000);
+    s = reduceRoom(s, { k: 'order', spec: { ...SPEC, kind: 'delivery', houseId: 'h1' } }, mia, 1001);
+    const [a, b] = s.tickets;
+    expect([a.no, b.no, s.nextNo]).toEqual([21, 22, 23]);
+    expect(s.feed[0].text).toMatch(/\(No\. 21\)$/);
+    const same = (msg: Parameters<typeof reduceRoom>[1], from: Player, at = 2000) => expect(reduceRoom(s, msg, from, at)).toBe(s);
+    same({ k: 'call', tid: a.id }, ana); // not baked yet
+    s = reduceRoom(s, { k: 'stage', tid: a.id, stage: 'baking', bakeHeat: 0.5 }, ana, 1500);
+    same({ k: 'call', tid: a.id }, leo); // customers don't call numbers
+    same({ k: 'here', tid: a.id }, leo); // nobody called it yet
+    same({ k: 'serve', tid: a.id, stars: 3 }, ana); // call it first
+    s = reduceRoom(s, { k: 'call', tid: a.id }, ana, 2000);
+    expect(s.tickets[0]).toMatchObject({ called: 'coming', calledAt: 2000 });
+    expect(s.nowServing).toBe(21);
+    same({ k: 'call', tid: a.id }, ana, 2500); // just called
+    same({ k: 'here', tid: a.id }, mia); // not her number
+    same({ k: 'serve', tid: a.id, stars: 3 }, ana, 9000); // Leo hasn't come up yet
+    // nobody answers for a while: the chef can hand it over anyway
+    expect(reduceRoom(s, { k: 'serve', tid: a.id, stars: 3 }, ana, 2000 + CALL_WAIT_MS).tickets[0].stage).toBe('served');
+    s = reduceRoom(s, { k: 'here', tid: a.id }, leo, 3000);
+    expect(s.tickets[0].called).toBe('here');
+    expect(last(s.feed)!.text).toBe('Leo came up for number 21');
+    s = reduceRoom(s, { k: 'serve', tid: a.id, stars: 3 }, ana, 3100);
+    expect(s.tickets[0].stage).toBe('served');
+    expect(last(s.feed)!.text).toBe('Ana gave order 21 to Leo ★★★');
+    // deliveries ring the doorbell instead: no call
+    s = reduceRoom(s, { k: 'stage', tid: b.id, stage: 'delivering', drive: { seconds: 40, bumps: 0, stars: 3 } }, ana, 4000);
+    same({ k: 'call', tid: b.id }, ana, 5000);
+    s = reduceRoom(s, { k: 'serve', tid: b.id, stars: 3 }, ana, 5000);
+    expect(last(s.feed)!.text).toBe("Ana delivered Mia's pizza ★★★");
+  });
+
+  it('wraps order numbers after 99', () => {
+    let s: RoomState = { ...newRoomState('BXQK', 'ana'), nextNo: 99 };
+    s = reduceRoom(s, { k: 'order', spec: SPEC }, player('a', 'A', 'customer', 1), 1);
+    s = reduceRoom(s, { k: 'order', spec: SPEC }, player('b', 'B', 'customer', 1), 2);
+    expect(s.tickets.map((t) => t.no)).toEqual([99, 1]);
+  });
+
   it('keeps only the last 8 rated tickets', () => {
     let s = newRoomState('BXQK', 'ana');
     const ana = player('ana', 'Ana', 'chef', 0);
@@ -192,6 +236,8 @@ describe('room helpers', () => {
       s = reduceRoom(s, { k: 'order', spec: SPEC }, c, i * 10);
       const tid = last(s.tickets)!.id;
       s = reduceRoom(s, { k: 'stage', tid, stage: 'baking' }, ana, i * 10 + 1);
+      s = reduceRoom(s, { k: 'call', tid }, ana, i * 10 + 1);
+      s = reduceRoom(s, { k: 'here', tid }, c, i * 10 + 2);
       s = reduceRoom(s, { k: 'serve', tid, stars: 2 }, ana, i * 10 + 2);
       s = reduceRoom(s, { k: 'rate', tid, rating: 4, tip: 1.5 }, c, i * 10 + 3);
     }
@@ -270,8 +316,22 @@ describe('room sessions (memory hub)', () => {
     await tick();
     const grade = gradeRoomTicket(ticketOf(ben, tid));
     expect(grade.stars).toBe(3);
+    // Ben calls Leo's number, Leo comes up, Ben gives him his order
+    expect(ticketOf(leo, tid).no).toBe(21);
     ben.s.send({ k: 'serve', tid, stars: grade.stars });
     await tick();
+    expect(ticketOf(leo, tid).stage).toBe('slicing'); // not called yet
+    ben.s.send({ k: 'call', tid });
+    await tick();
+    expect(ticketOf(leo, tid)).toMatchObject({ called: 'coming' });
+    expect(leo.s.getState()!.nowServing).toBe(21);
+    expect(last(leo.s.getState()!.feed)!.text).toBe('Ben called number 21!');
+    leo.s.send({ k: 'here', tid });
+    await tick();
+    expect(ticketOf(ana, tid).called).toBe('here');
+    ben.s.send({ k: 'serve', tid, stars: grade.stars });
+    await tick();
+    expect(leo.s.getState()!.feed.map((f) => f.text)).toContain('Ben gave order 21 to Leo ★★★');
     expect(ticketOf(leo, tid)).toMatchObject({ stage: 'served', stars: 3, slices: { count: 8, evenness: 0.9 } });
 
     // only Leo can rate his pizza
@@ -338,6 +398,7 @@ describe('room sessions (memory hub)', () => {
     expect(st.tickets.map((t) => t.id)).toEqual([t1, t2]);
     expect(ticketOf(ben, t1).chefs).toEqual(['ben']); // Ana released
     expect(ticketOf(leo, t1).pizza.pieces.length).toBeGreaterThan(0);
+    expect(st.nextNo).toBe(23); // order numbers carry on
 
     // the room keeps working under the new host
     chefEdit(ben, t1, (p) => ({ ...p, pieces: [...p.pieces, ...portion('ham', p.pieces, 22)] }));

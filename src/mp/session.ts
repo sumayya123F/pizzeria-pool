@@ -72,6 +72,8 @@ const toMeta = (s: RoomState): MetaSnapshot => ({
   feed: s.feed,
   team: s.team,
   acks: s.acks,
+  ...(s.nextNo !== undefined ? { nextNo: s.nextNo } : {}),
+  ...(s.nowServing !== undefined ? { nowServing: s.nowServing } : {}),
 });
 
 /**
@@ -109,7 +111,11 @@ const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 
 function readMeta(m: unknown): MetaSnapshot | null {
   if (!isObj(m) || !Array.isArray(m.tickets) || !Array.isArray(m.feed) || !isObj(m.team)) return null;
   const tickets = m.tickets.filter((t): t is TicketMeta => isObj(t) && typeof t.id === 'string' && typeof t.stage === 'string' && isObj(t.spec) && Array.isArray(t.chefs));
-  return { tickets, feed: m.feed as MetaSnapshot['feed'], team: m.team as unknown as MetaSnapshot['team'], acks: isObj(m.acks) ? (m.acks as Record<string, number>) : {} };
+  const no = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 99 ? v : undefined);
+  const out: MetaSnapshot = { tickets, feed: m.feed as MetaSnapshot['feed'], team: m.team as unknown as MetaSnapshot['team'], acks: isObj(m.acks) ? (m.acks as Record<string, number>) : {} };
+  if (no(m.nextNo)) out.nextNo = no(m.nextNo);
+  if (no(m.nowServing)) out.nowServing = no(m.nowServing);
+  return out;
 }
 
 /* ---------- the session ---------- */
@@ -301,7 +307,7 @@ export function createRoomSession(o: RoomSessionOptions): RoomSession {
     if (meta) {
       const prevTickets = new Map((auth?.tickets ?? []).map((t) => [t.id, t]));
       auth = {
-        code, hostId: msg.hostId, v: msg.v, feed: meta.feed, team: meta.team, acks: meta.acks,
+        code, hostId: msg.hostId, v: msg.v, feed: meta.feed, team: meta.team, acks: meta.acks, nextNo: meta.nextNo, nowServing: meta.nowServing,
         tickets: meta.tickets.map((m) => ({ ...m, pizza: pizzaCache.get(m.id)?.pizza ?? prevTickets.get(m.id)?.pizza ?? defaultPizza() })),
       };
       const ids = new Set(meta.tickets.map((t) => t.id));

@@ -54,6 +54,21 @@
 .cpov-other svg.cust{width:100%;height:auto;display:block}
 .cpov-me{position:absolute;left:3%;bottom:4%;display:flex;align-items:center;gap:6px;z-index:6;max-width:45%}
 .cpov-me .mps-say::after{display:none}
+/* order numbers: the "now serving" sign on the wall, your paper ticket, and the call */
+.cpov-now{position:absolute;left:62%;top:5%;transform:translateX(-50%);display:grid;justify-items:center;gap:.2cqw;padding:.6cqw 1.4cqw;border-radius:.8cqw;background:#1E1A17;border:.4cqw solid #3E3A36;box-shadow:0 .6cqw 1cqw rgba(0,0,0,.25);animation:cpov-now-flash 1s ease-out}
+.cpov-now small{color:#FFC94A;font:800 1cqw Nunito,sans-serif;letter-spacing:.12em}
+.cpov-now b{color:#FF5A3C;font:700 3.6cqw/1 'Courier New',monospace;text-shadow:0 0 .8cqw rgba(255,90,60,.8);letter-spacing:.1em}
+.cpov-now.me{outline:.5cqw solid #FFC94A;outline-offset:.4cqw}
+@keyframes cpov-now-flash{0%,30%,60%{filter:brightness(1.8)}15%,45%,100%{filter:none}}
+.cpov-ticket{position:absolute;right:3%;bottom:4%;z-index:6;display:grid;justify-items:center;min-width:9cqw;padding:.6cqw 1.2cqw;border-radius:.6cqw;background:#FFFDF6;border:2px dashed #C9B79C;box-shadow:0 .6cqw 1cqw rgba(0,0,0,.2);transform:rotate(-5deg);color:#2B2118}
+.cpov-ticket small{font:800 1.2cqw Nunito,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#8A7A66}
+.cpov-ticket b{font:800 4.4cqw/1 Fredoka,Nunito,sans-serif;color:#C42F20}
+.cpov-ticket.called{animation:cpov-wave .6s ease-in-out infinite alternate}
+@keyframes cpov-wave{from{transform:rotate(-5deg)}to{transform:rotate(4deg) translateY(-6%)}}
+.cpov-call{position:absolute;left:50%;bottom:30%;transform:translateX(-50%);z-index:7;display:flex;align-items:center;gap:10px;padding:6px 8px 6px 16px;border-radius:999px;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.2);white-space:nowrap;animation:cpov-pop .3s ease-out}
+.cpov-call p{margin:0;font-weight:800}
+@keyframes cpov-pop{from{transform:translate(-50%,-30%);opacity:0}}
+@media (prefers-reduced-motion:reduce){.cpov-now,.cpov-ticket.called,.cpov-call{animation:none}}
 
 .mps-chat{display:grid;gap:8px;background:var(--surface);border-radius:20px;padding:12px 14px;box-shadow:var(--shadow)}
 .mps-log{max-height:140px;overflow:auto;display:grid;gap:4px;font-size:14px}
@@ -68,5 +83,10 @@
   .cpov{aspect-ratio:4/3;border-radius:20px}
   .mps-say{font-size:12px}
   .cpov-chef{width:24cqw}
+  .cpov-now small{font-size:1.6cqw}
+  .cpov-ticket small{font-size:1.8cqw}
+  .cpov-call{bottom:28%;font-size:14px}
 }
 @media (prefers-reduced-motion:reduce){.mps-say,.cpov-chef.busy .mps-chefface,.cpov-oven.hot .cpov-fire{animation:none}}
+/* a player's name tag sits over their head: their order number card goes beside it */
+.fp-person .mps-tag ~ .fp-no{left:auto;right:-1.5cqw;bottom:88%;transform:rotate(6deg)}

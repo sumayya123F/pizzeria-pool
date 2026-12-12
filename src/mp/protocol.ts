@@ -64,6 +64,11 @@ export interface RoomTicket extends StageResults {
   /** pizza revision: bumped by the host on every applied edit */
   pv: number;
   stage: Stage;
+  /** order number (1 … 99) the host gave it when it was placed */
+  no?: number;
+  /** a chef called the number: the customer is on their way up ('coming') or at the counter ('here') */
+  called?: 'coming' | 'here';
+  calledAt?: number;
   /** ids of chefs working on it */
   chefs: string[];
   /** a chef holding it at a station (oven, cutting board, car); others can't move its stage meanwhile */
@@ -90,6 +95,10 @@ export interface RoomState {
   team: TeamStats;
   /** player id → highest edit sequence number the host has processed (lets clients drop optimistic edits) */
   acks: Record<string, number>;
+  /** the next order number to give out */
+  nextNo?: number;
+  /** the last order number a chef called */
+  nowServing?: number;
 }
 
 /* ---------- client → host requests ---------- */
@@ -104,8 +113,12 @@ export interface EditMsg { k: 'edit'; tid: string; ops: PizzaOp[]; n?: number }
 export interface StageMsg extends StageResults { k: 'stage'; tid: string; stage: Stage; busy?: boolean }
 export interface ServeMsg { k: 'serve'; tid: string; stars: number }
 export interface RateMsg { k: 'rate'; tid: string; rating: number; tip: number }
+/** A chef calls the ticket's order number ("Number 26!"); counter and pickup orders only, once it's ready. */
+export interface CallMsg { k: 'call'; tid: string }
+/** The ticket's customer answers the call ("That's me!") and comes up to the counter. */
+export interface HereMsg { k: 'here'; tid: string }
 
-export type RequestMsg = OrderMsg | CancelMsg | ClaimMsg | UnclaimMsg | EditMsg | StageMsg | ServeMsg | RateMsg;
+export type RequestMsg = OrderMsg | CancelMsg | ClaimMsg | UnclaimMsg | EditMsg | StageMsg | ServeMsg | RateMsg | CallMsg | HereMsg;
 
 /**
  * Ask for the full state. `need`: sent by a newly elected host that has no state yet (asks for a handover);
@@ -125,7 +138,7 @@ export interface SayMsg { k: 'say'; text: string }
 
 export type TicketMeta = Omit<RoomTicket, 'pizza'>;
 export interface PizzaUpdate { tid: string; pv: number; p: PackedPizza }
-export interface MetaSnapshot { tickets: TicketMeta[]; feed: FeedLine[]; team: TeamStats; acks: Record<string, number> }
+export interface MetaSnapshot { tickets: TicketMeta[]; feed: FeedLine[]; team: TeamStats; acks: Record<string, number>; nextNo?: number; nowServing?: number }
 /**
  * Room state from the host. A change goes out as one or more messages with the same `v`: pizza updates
  * first, then the meta snapshot (always a complete list of tickets, without pizzas). `full` marks a snapshot
@@ -140,8 +153,8 @@ export type WireMsg = ClientMsg | StateMsg;
 
 export type TransportStatus = 'connecting' | 'online' | 'offline' | 'full';
 
-const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'sync', 'car', 'emote', 'say', 'st']);
-const NEEDS_TID = new Set<WireMsg['k']>(['cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'car']);
+const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'sync', 'car', 'emote', 'say', 'st']);
+const NEEDS_TID = new Set<WireMsg['k']>(['cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'car']);
 
 /** Cheap shape check for anything received; deep validation happens in the reducer. */
 export function parseWire(x: unknown): WireMsg | null {
