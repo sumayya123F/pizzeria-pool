@@ -654,3 +654,72 @@ export function driveScore({ seconds, bumps, par }: { seconds: number; bumps: nu
     : 'Cold pizza, sorry!';
   return { stars, tipMult, label };
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Boost pads: a few glowing strips across long, straight roads. Drive forwards over one for a short burst of speed.
+
+export interface BoostPad extends Rect {
+  id: number;
+  /** True when the road runs left-right (the pad's chevrons point along it). */
+  horizontal: boolean;
+}
+
+/** How long a boost lasts (s), and how much it raises the top speed. */
+export const BOOST_SECONDS = 1.6;
+export const BOOST_MULT = 1.35;
+/** A boost eases off over its last this-many seconds, so the car doesn't brake hard when it ends. */
+const BOOST_FADE = 0.6;
+const PAD_LEN = 44;
+/** Keep pads this far from any house's stopping spot and from the junctions. */
+const PAD_CLEAR = 150;
+
+/** Pads on Pepper Street (just past the first junction from the pizzeria), Garlic Lane, Oregano Street and Crust Boulevard. */
+function buildPads(town: Town): BoostPad[] {
+  const want: [number, number, number, number][] = [[1, 2, 1, 3], [2, 0, 2, 1], [3, 1, 4, 1], [2, 4, 3, 4]];
+  const pads: BoostPad[] = [];
+  for (const [i1, j1, i2, j2] of want) {
+    const a = town.nodes[j1 * (COLS + 1) + i1], b = town.nodes[j2 * (COLS + 1) + i2];
+    if (!a || !b) continue;
+    const horizontal = a.y === b.y;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    for (const t of [0.5, 0.4, 0.6, 0.3, 0.7]) {
+      const c = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      if (t * len < town.road + PAD_LEN || (1 - t) * len < town.road + PAD_LEN) continue;
+      if (town.houses.some((h) => Math.hypot(h.curb.x - c.x, h.curb.y - c.y) < PAD_CLEAR)) continue;
+      const across = town.road - 12;
+      pads.push(horizontal
+        ? { id: pads.length, horizontal, x: c.x - PAD_LEN / 2, y: c.y - across / 2, w: PAD_LEN, h: across }
+        : { id: pads.length, horizontal, x: c.x - across / 2, y: c.y - PAD_LEN / 2, w: across, h: PAD_LEN });
+      break;
+    }
+  }
+  return pads;
+}
+
+export const BOOST_PADS: BoostPad[] = buildPads(TOWN);
+
+/** The pad under a point, if any. */
+export function boostPadAt(p: Pt, pads: readonly BoostPad[] = BOOST_PADS): BoostPad | null {
+  for (const pad of pads) if (inRect(p, pad)) return pad;
+  return null;
+}
+
+/** Top speed while `left` seconds of a boost remain (eases back to normal at the end). */
+export function boostTop(topSpeed: number, left: number): number {
+  if (left <= 0) return topSpeed;
+  return topSpeed * (1 + (BOOST_MULT - 1) * Math.min(1, left / BOOST_FADE));
+}
+
+/**
+ * The car rolls onto a pad: give it a push forwards (at least `speed`), keeping any sideways slide.
+ * Only when it's going forwards; returns true if it got the push.
+ */
+export function kickCar(car: CarState, speed: number): boolean {
+  const fx = Math.cos(car.a), fy = Math.sin(car.a);
+  const vF = car.vx * fx + car.vy * fy, vR = -car.vx * fy + car.vy * fx;
+  if (vF < 20) return false;
+  const nf = Math.max(vF, speed);
+  car.vx = fx * nf - fy * vR;
+  car.vy = fy * nf + fx * vR;
+  return true;
+}
