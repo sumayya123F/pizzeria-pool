@@ -1,0 +1,157 @@
+// Wire types for online rooms. Customers and chefs send requests to the elected host; the host owns the
+// authoritative RoomState and broadcasts it (ticket meta snapshots plus packed pizzas only for tickets whose
+// pizza changed). `car` and `emote` go straight from peer to peer.
+import type { CheeseId, CrustId, SauceId, SizeId } from '../data/ingredients';
+import type { Look, OrderKind } from '../game/shop';
+import type { Pizza } from '../lib/types';
+import type { PackedPizza, PizzaOp } from './pizzaOps';
+
+export type Role = 'chef' | 'customer';
+
+export interface Player {
+  id: string;
+  name: string;
+  role: Role;
+  look: Look;
+  /** ms timestamp of joining; the oldest chef is the host */
+  joinedAt: number;
+}
+
+/** A roster entry as the session hands it to the UI. */
+export interface RosterPlayer extends Player {
+  /** display name, unique in the room ("Sam #2") */
+  shown: string;
+  host: boolean;
+  self: boolean;
+}
+
+export interface OrderSpec {
+  size: SizeId;
+  crust: CrustId;
+  sauce: SauceId;
+  cheese: CheeseId;
+  /** ingredient id → portions wanted */
+  toppings: Record<string, number>;
+  drinks: Record<string, number>;
+  sides: Record<string, number>;
+  slices: 4 | 6 | 8;
+  kind: OrderKind;
+  houseId?: string;
+}
+
+export type Stage = 'queued' | 'cooking' | 'baking' | 'slicing' | 'delivering' | 'served' | 'rated';
+export const STAGES: readonly Stage[] = ['queued', 'cooking', 'baking', 'slicing', 'delivering', 'served', 'rated'];
+
+/** Results a chef reports while moving a ticket along. */
+export interface StageResults {
+  /** oven doneness, 0 (raw) … 1 (burnt) */
+  bakeHeat?: number;
+  /** bake quality, 0 … 3 */
+  bakeScore?: number;
+  /** count = slices cut, evenness 0 … 1 */
+  slices?: { count: number; evenness: number };
+  /** delivery run: seconds, bumps, stars 0 … 3 */
+  drive?: { seconds: number; bumps: number; stars: number };
+}
+
+export interface RoomTicket extends StageResults {
+  id: string;
+  customerId: string;
+  customerName: string;
+  look: Look;
+  spec: OrderSpec;
+  pizza: Pizza;
+  /** pizza revision: bumped by the host on every applied edit */
+  pv: number;
+  stage: Stage;
+  /** ids of chefs working on it */
+  chefs: string[];
+  /** a chef holding it at a station (oven, cutting board, car); others can't move its stage meanwhile */
+  busyBy?: string;
+  /** 0 … 3, set by the serving chef */
+  stars?: number;
+  /** 1 … 5 from the customer */
+  rating?: number;
+  tip?: number;
+  createdAt: number;
+  servedAt?: number;
+}
+
+export interface FeedLine { at: number; text: string }
+export interface TeamStats { served: number; stars: number; ratings: number; ratingSum: number; tips: number }
+
+export interface RoomState {
+  code: string;
+  hostId: string;
+  /** bumped on every change; clients ignore older state from the same host */
+  v: number;
+  tickets: RoomTicket[];
+  feed: FeedLine[];
+  team: TeamStats;
+  /** player id → highest edit sequence number the host has processed (lets clients drop optimistic edits) */
+  acks: Record<string, number>;
+}
+
+/* ---------- client → host requests ---------- */
+
+export interface OrderMsg { k: 'order'; spec: OrderSpec }
+export interface CancelMsg { k: 'cancel'; tid: string }
+export interface ClaimMsg { k: 'claim'; tid: string }
+export interface UnclaimMsg { k: 'unclaim'; tid: string }
+/** `n` is filled in by the session (edit sequence number). */
+export interface EditMsg { k: 'edit'; tid: string; ops: PizzaOp[]; n?: number }
+/** Move a ticket to a stage (forward only) and/or report results. `busy` true holds the ticket, false releases it. */
+export interface StageMsg extends StageResults { k: 'stage'; tid: string; stage: Stage; busy?: boolean }
+export interface ServeMsg { k: 'serve'; tid: string; stars: number }
+export interface RateMsg { k: 'rate'; tid: string; rating: number; tip: number }
+
+export type RequestMsg = OrderMsg | CancelMsg | ClaimMsg | UnclaimMsg | EditMsg | StageMsg | ServeMsg | RateMsg;
+
+/**
+ * Ask for the full state. `need`: sent by a newly elected host that has no state yet (asks for a handover);
+ * `none`: the reply of a player who has no state to hand over either.
+ */
+export interface SyncMsg { k: 'sync'; need?: boolean; none?: boolean }
+
+/* ---------- peer → peer (not through the host) ---------- */
+
+/** Delivery car position (~5 Hz): x, y in map units, a = heading in radians. */
+export interface CarMsg { k: 'car'; tid: string; x: number; y: number; a: number }
+export interface EmoteMsg { k: 'emote'; e: string }
+
+/* ---------- host → all ---------- */
+
+export type TicketMeta = Omit<RoomTicket, 'pizza'>;
+export interface PizzaUpdate { tid: string; pv: number; p: PackedPizza }
+export interface MetaSnapshot { tickets: TicketMeta[]; feed: FeedLine[]; team: TeamStats; acks: Record<string, number> }
+/**
+ * Room state from the host. A change goes out as one or more messages with the same `v`: pizza updates
+ * first, then the meta snapshot (always a complete list of tickets, without pizzas). `full` marks a snapshot
+ * whose preceding messages carried every pizza.
+ */
+export interface StateMsg { k: 'st'; v: number; hostId: string; pz?: PizzaUpdate[]; meta?: MetaSnapshot; full?: boolean }
+
+/** Anything the UI may send through a session. */
+export type ClientMsg = RequestMsg | SyncMsg | CarMsg | EmoteMsg;
+/** Anything on the wire. */
+export type WireMsg = ClientMsg | StateMsg;
+
+export type TransportStatus = 'connecting' | 'online' | 'offline' | 'full';
+
+const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'sync', 'car', 'emote', 'st']);
+const NEEDS_TID = new Set<WireMsg['k']>(['cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'car']);
+
+/** Cheap shape check for anything received; deep validation happens in the reducer. */
+export function parseWire(x: unknown): WireMsg | null {
+  if (!x || typeof x !== 'object') return null;
+  const m = x as Record<string, unknown>;
+  if (typeof m.k !== 'string' || !KINDS.has(m.k as WireMsg['k'])) return null;
+  if (NEEDS_TID.has(m.k as WireMsg['k']) && (typeof m.tid !== 'string' || m.tid.length > 40)) return null;
+  if (m.k === 'st' && (typeof m.v !== 'number' || typeof m.hostId !== 'string')) return null;
+  return m as unknown as WireMsg;
+}
+
+/** Message size in bytes as sent (UTF-8 JSON). */
+export function wireBytes(msg: unknown): number {
+  return new TextEncoder().encode(JSON.stringify(msg)).length;
+}
