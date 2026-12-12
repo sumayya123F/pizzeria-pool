@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { CUSTOMERS_PER_SHIFT, knows, ticketLines, ticketSpeech } from '../../game/shop';
+import { knows, ticketLines, ticketSpeech, type Ticket } from '../../game/shop';
+import { dailySpecial, EVENTS, MAX_HEARTS, REGULAR_BY, seasonOf, type Season } from '../../game/kitchen';
+import { ING_BY, PRESETS } from '../../data/ingredients';
+import { DRINK_BY } from '../../data/drinks';
+import { SIDE_BY } from '../../data/sides';
+import { SeasonDecor, EventDecor } from './Themes';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { NEW_PIZZA } from '../../data/ingredients';
 import { COUNTER_THINGS } from '../../game/market';
@@ -65,8 +70,9 @@ function Handoff({ kind, leaving, gift }: { kind: 'counter' | 'pickup' | 'delive
 }
 
 /** Toys and flowers from the market, sitting on the counter. */
-function CounterThings({ owned }: { owned: string[] }) {
-  const things = COUNTER_THINGS.filter((id) => owned.includes(id));
+function CounterThings({ owned, order, hidden }: { owned: string[]; order: string[]; hidden: string[] }) {
+  const mine = COUNTER_THINGS.filter((id) => owned.includes(id) && !hidden.includes(id));
+  const things = [...order.filter((id) => mine.includes(id)), ...mine.filter((id) => !order.includes(id))];
   if (!things.length) return null;
   return (
     <div className="counter-things" aria-hidden="true">
@@ -170,8 +176,8 @@ export function MenuBoard({ className = 'dc-chalk' }: { className?: string }) {
 }
 
 /** Things bought at the market, shown in the shop. */
-function Decor({ owned }: { owned: string[] }) {
-  const has = (id: string) => owned.includes(id);
+function Decor({ owned, hidden }: { owned: string[]; hidden: string[] }) {
+  const has = (id: string) => owned.includes(id) && !hidden.includes(id);
   return (
     <div aria-hidden="true">
       {has('lights') && (
@@ -199,6 +205,11 @@ function Decor({ owned }: { owned: string[] }) {
           <path d="M5 46h80M5 58h80M25 36v10M45 30v16M65 36v10M15 58v12M35 58v12M55 58v12M75 58v12" stroke="#8E3F1F" strokeWidth="2" />
           <path d="M27 70V50a18 14 0 0 1 36 0v20z" fill="#2B1810" /><path d="M32 70c3-10 7-7 9-14 3 8 6 5 8 14z" fill="#FF8A2A" className="flame" /></svg>
       )}
+      {has('disco-ball') && (
+        <svg className="dc-disco" viewBox="0 0 60 80"><path d="M30 0v18" stroke="#6B6B6B" strokeWidth="2" /><circle cx="30" cy="44" r="24" fill="#B9C2CC" />
+          <g className="disco-spin"><path d="M6 44h48M8 32h44M8 56h44M30 20v48M20 22q-8 22 0 44M40 22q8 22 0 44" stroke="#E9EEF3" strokeWidth="1.5" fill="none" /></g>
+          <circle cx="22" cy="36" r="4" fill="#fff" className="sparkle" /><circle cx="40" cy="52" r="3" fill="#fff" className="sparkle s2" /></svg>
+      )}
       {has('bench') && (
         <svg className="dc-bench" viewBox="0 0 90 40"><rect x="2" y="14" width="86" height="8" rx="3" fill="#A0652A" /><rect x="2" y="4" width="86" height="7" rx="3" fill="#B8783A" />
           <path d="M10 22v16M80 22v16" stroke="#6B4320" strokeWidth="5" strokeLinecap="round" /></svg>
@@ -206,6 +217,31 @@ function Decor({ owned }: { owned: string[] }) {
     </div>
   );
 }
+
+/** What a customer is thinking about, shown in a little thought bubble. */
+function thought(t: Ticket, frac: number, mood: string | null): string {
+  if (mood) return mood === 'happy' ? '😍' : mood === 'ok' ? '😐' : '😠';
+  if (frac < 0.2) return '😤';
+  if (frac < 0.4) return '⏰';
+  if (t.usual) return '❤️';
+  const first = Object.keys(t.toppings)[0];
+  const d = Object.keys(t.drinks)[0];
+  const pics: Record<string, string> = { pepperoni: '🍕', sausage: '🌭', ham: '🍖', bacon: '🥓', chicken: '🍗', mushrooms: '🍄', 'green-peppers': '🫑', 'red-onion': '🧅', 'black-olives': '🫒', tomato: '🍅', jalapenos: '🌶️', spinach: '🥬', corn: '🌽', pineapple: '🍍', mozzarella: '🧀', parmesan: '🧀', feta: '🧀', basil: '🌿', 'chili-flakes': '🌶️', oregano: '🌿' };
+  if (d && DRINK_BY[d]?.kind === 'shake' && frac > 0.7) return '🥤';
+  return (first && pics[first]) || '🍕';
+}
+
+/** Loyalty hearts for a regular. */
+export function Hearts({ n, label }: { n: number; label?: string }) {
+  return (
+    <span className="hearts" role="img" aria-label={label ?? `${n} of ${MAX_HEARTS} loyalty hearts`}>
+      {Array.from({ length: MAX_HEARTS }, (_, i) => <span key={i} className={i < n ? 'on' : ''}>♥</span>)}
+    </span>
+  );
+}
+
+/** The theme on show: the player's choice, or the calendar's. */
+export const activeSeason = (pick: Season | 'auto'): Season => (pick === 'auto' ? seasonOf(new Date()) : pick);
 
 /** The shop: the customer in front of you, the line behind them, and their order ticket. */
 export function ShopCounter() {
@@ -224,14 +260,32 @@ export function ShopCounter() {
   const owed = r && !r.collected ? r.pay + r.tip : 0;
   const lastRes = sh.results[sh.results.length - 1];
   const walkedOut = !sh.pending && !!lastRes && lastRes.ticket.id === t.id && lastRes.walkedOut;
-  const lastReply =[...sh.chat].reverse().find((m) => m.from === 'them')?.text ?? '';
+  const lastReply = [...sh.chat].reverse().find((m) => m.from === 'them')?.text ?? '';
   const missing = (['size', 'crust', 'drinks'] as const).filter((q) => !knows(t, q, sh.asked));
-  const unknownHint = missing.length ? `e.g. “What ${missing[0] === 'drinks' ? 'would you like to drink' : missing[0] + ' would you like'}?”` : 'Type a message…';
+  const unknownHint = missing.length ? `e.g. “What ${missing[0] === 'drinks' ? 'would you like to drink' : missing[0] + ' would you like'}?”` : t.usual ? 'e.g. “What’s the usual?”' : 'Type a message…';
+  const ev = EVENTS[sh.event];
+  const special = PRESETS.find((p) => p.id === sh.special) ?? dailySpecial(sh.day);
+  const reg = t.regular ? REGULAR_BY[t.regular] : null;
+  const hearts = sh.hearts && sh.hearts.id === t.regular ? sh.hearts.after : reg ? s.profile.hearts[reg.id] ?? 0 : 0;
+  const season = activeSeason(s.profile.season);
+  const mood = r ? r.mood : frac < 0.25 ? 'upset' : 'waiting';
+  const anim = r ? (r.stars === 3 ? ' dance' : r.mood === 'upset' ? ' sad' : '') : frac < 0.35 ? ' tap' : s.owned.includes('disco-ball') && !s.profile.hidden.includes('disco-ball') ? ' sway' : '';
+  const step = sh.step;
+  const sliceOk = !!sh.slice && sh.slice.count === t.slices;
+  const extraLines = [
+    { key: 'bake', label: sh.bake ? `Baked: ${sh.bake.verdict.toLowerCase().replace(/!$/, '')}` : 'Bake until golden', ok: !!sh.bake && sh.bake.penalty === 0, bad: !!sh.bake && sh.bake.penalty > 0 },
+    { key: 'slice', label: sh.slice ? `Cut into ${sh.slice.count} slices${sliceOk ? '' : ` (wanted ${t.slices})`}` : `Cut into ${t.slices} slices`, ok: sliceOk && sh.slice!.penalty === 0, bad: !!sh.slice && sh.slice.penalty > 0 },
+    ...(t.kind === 'delivery' ? [{ key: 'drive', label: sh.drive ? `Delivered in ${Math.round(sh.drive.seconds)}s` : 'Drive it to their house', ok: !!sh.drive, bad: false }] : []),
+  ];
+  const serveLabel = step === 'build' ? '🔥 Bake it' : step === 'oven' ? 'In the oven…' : step === 'slice' ? 'Slicing…' : step === 'drive' ? 'Driving…'
+    : t.kind === 'counter' ? `Hand it to ${t.name}` : t.kind === 'pickup' ? 'Bag it for pickup' : sh.drive ? 'Ring the doorbell' : '🚗 Drive it there';
 
   return (
-    <div className="shop" aria-labelledby="shop-h">
+    <div className={`shop ev-${sh.event}`} aria-labelledby="shop-h">
       <div className="shop-top">
-        <h3 id="shop-h" className="shop-day">Day {sh.day} · Customer {Math.min(served + (r ? 0 : 1), CUSTOMERS_PER_SHIFT)} of {CUSTOMERS_PER_SHIFT}</h3>
+        <h3 id="shop-h" className="shop-day">Day {sh.day} · Customer {Math.min(served + (r ? 0 : 1), sh.total)} of {sh.total}</h3>
+        <button type="button" className="btn btn-soft btn-sm" onClick={store.toggleSound} aria-pressed={s.soundOn} aria-label={s.soundOn ? 'Sound on. Turn sound off' : 'Sound off. Turn sound on'}>{s.soundOn ? '🔊' : '🔇'}</button>
+        <button type="button" className="btn btn-soft btn-sm" onClick={() => store.openBook('levels')} aria-haspopup="dialog">📖 Chef’s book</button>
         <button type="button" className="btn btn-soft btn-sm register-btn" onClick={store.openRegister} aria-haspopup="dialog">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2" /><path d="M6 11V6h9v5M15 8h3l2 3" /><path d="M7 15h2M11 15h2M15 15h2M7 18h10" /></svg>
           Cash register
@@ -243,31 +297,44 @@ export function ShopCounter() {
         </button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={store.exitShop}>Exit game</button>
       </div>
+      <div className="shop-today">
+        <div className="special-card">
+          <span className="special-tag">Today’s special</span>
+          <strong>{special.name}</strong>
+          <span className="special-tops">{special.tops.filter((x, i, a) => a.indexOf(x) === i).map((id) => ING_BY[id].name).join(' · ')}</span>
+          <span className="special-bonus">+$3 bonus</span>
+        </div>
+        {ev.id !== 'none' && <div className={'event-card ev-' + ev.id}><span aria-hidden="true">{ev.emoji}</span><div><strong>{ev.title}</strong><span>{ev.blurb}</span></div></div>}
+      </div>
 
       <MenuBoard className="board-mobile" />
-      <div className={'shop-scene' + (s.owned.includes('green-awning') ? ' awning-green' : '')}>
-        <Decor owned={s.owned} />
+      <div className={'shop-scene' + (s.owned.includes('green-awning') && !s.profile.hidden.includes('green-awning') ? ' awning-green' : '') + ` season-${season}`}>
+        <SeasonDecor season={season} reduced={store.reduced()} />
+        <Decor owned={s.owned} hidden={s.profile.hidden} />
+        <EventDecor event={sh.event} reduced={store.reduced()} />
         <div className="shop-line" aria-hidden="true">
           {sh.queue.slice(1, 4).reverse().map((q) => (
             <div key={q.id} className="shop-wait"><Customer look={q.look} size={58} /></div>
           ))}
         </div>
         <div className={'shop-front' + (r && r.collected ? ' leaving-' + r.kind : '')}>
+          <span className="thought" aria-hidden="true">{thought(t, frac, r ? r.mood : null)}</span>
           {t.kind === 'counter' ? (
-            <Customer look={t.look} mood={r ? r.mood : frac < 0.25 ? 'upset' : 'waiting'} size={118} />
+            <div className={'cust-anim' + anim}><Customer look={t.look} mood={mood} size={118} /></div>
           ) : (
-            <div className="shop-phone" aria-hidden="true">
-              <Customer look={t.look} mood={r ? r.mood : frac < 0.25 ? 'upset' : 'waiting'} size={78} />
+            <div className={'shop-phone cust-anim' + anim} aria-hidden="true">
+              <Customer look={t.look} mood={mood} size={78} />
               <span className="shop-phone-badge"><KindIcon kind={t.kind} /></span>
             </div>
           )}
         </div>
         {owed > 0 && <Money pays={t.pays} amount={fmt(owed)} />}
         <div className="shop-bubble" aria-live="polite">
-          <p className="shop-who"><KindIcon kind={t.kind} /> {t.name} · {KIND_LABEL[t.kind]}{t.firstVisit && <span className="first-badge">First visit</span>}</p>
+          <p className="shop-who"><KindIcon kind={t.kind} /> {t.name} · {KIND_LABEL[t.kind]}{t.firstVisit && <span className="first-badge">First visit</span>}{reg && <span className="first-badge regular-badge">Regular <Hearts n={hearts} /></span>}{t.daily && <span className="first-badge special-badge">Special</span>}</p>
           {r ? (
             <>
               <p className={'shop-say mood-' + r.mood}>{r.text}</p>
+              {sh.hearts && sh.hearts.after !== sh.hearts.before && <p className="heart-change">{sh.hearts.after > sh.hearts.before ? `💖 ${t.name} likes you more!` : `💔 ${t.name} is disappointed.`}</p>}
               {owed > 0 && (
                 <p className="shop-pay">
                   {t.pays === 'cash' ? 'Pays cash' : 'Pays by card'}: {fmt(r.pay)}{r.tip ? ` + ${fmt(r.tip)} tip` : ''}
@@ -283,16 +350,17 @@ export function ShopCounter() {
           )}
         </div>
         <div className="shop-counter" aria-hidden="true" />
-        <CounterThings owned={s.owned} />
+        <CounterThings owned={s.owned} order={s.profile.counterOrder} hidden={s.profile.hidden} />
         {r && !walkedOut && <Handoff kind={t.kind} leaving={r.collected} gift={t.firstVisit && sh.gifted} />}
         <Chef giving={!!r && !walkedOut} />
       </div>
 
       <div className="shop-ticket">
         <div className="shop-ticket-h">
-          <span>Order ticket</span>
+          <span>{t.usual ? 'The usual' : 'Order ticket'}</span>
           <span className="muted">{unknown ? `${unknown} to ask about` : `${done}/${known.length} done`}</span>
         </div>
+        {reg && <p className="ticket-regular">{reg.quirk}</p>}
         <ul className="shop-checks">
           {lines.map((c) => (
             <li key={c.key} className={c.unknown ? 'ask' : c.ok ? 'ok' : ''}>
@@ -301,7 +369,15 @@ export function ShopCounter() {
               <span className="vh">{c.unknown ? ' (ask the customer)' : c.ok ? ' (done)' : ' (not yet)'}</span>
             </li>
           ))}
+          {extraLines.map((c) => (
+            <li key={c.key} className={'kitchen-line' + (c.ok ? ' ok' : c.bad ? ' bad' : '')}>
+              <span className="tick" aria-hidden="true">{c.ok ? '✓' : c.bad ? '!' : ''}</span>
+              {c.label}
+              <span className="vh">{c.ok ? ' (done)' : c.bad ? ' (not quite right)' : ' (not yet)'}</span>
+            </li>
+          ))}
         </ul>
+        {Object.keys(t.sides).some((id) => SIDE_BY[id]?.prep) && !r && <p className="prep-note">🧑‍🍳 Some sides are made to order: tap Sides to prepare them.</p>}
 
         {!r && <ChatBox name={t.name} chat={sh.chat} hint={unknownHint} onSend={store.talk} />}
         {!r && t.firstVisit && (
@@ -325,7 +401,7 @@ export function ShopCounter() {
           <span style={{ width: `${Math.max(0, frac * 100)}%`, background: barColor }} />
         </div>
         <p className="patience-l">
-          {r ? (owed > 0 ? `${t.name} is waiting for you to take the money.` : 'Next customer coming up…') : `${Math.ceil(sh.patienceLeft)}s before ${t.name} gives up · each question costs 3s`}
+          {r ? (owed > 0 ? `${t.name} is waiting for you to take the money.` : 'Next customer coming up…') : step === 'drive' ? 'The clock stops while you drive.' : `${Math.ceil(sh.patienceLeft)}s before ${t.name} gives up · each question costs 3s`}
         </p>
 
         {owed > 0 ? (
@@ -333,10 +409,12 @@ export function ShopCounter() {
             <CoinIcon size={24} /> Collect {fmt(owed)}
           </button>
         ) : (
-          <button type="button" className="btn btn-primary btn-lg shop-serve" onClick={store.serve} disabled={!!r}>
-            {t.kind === 'counter' ? `Hand it to ${t.name}` : t.kind === 'pickup' ? 'Bag it for pickup' : 'Send out for delivery'}
+          <button type="button" className={'btn btn-primary btn-lg shop-serve step-' + step} onClick={store.serve} disabled={!!r || step === 'oven' || step === 'slice' || step === 'drive'}>
+            {serveLabel}
           </button>
         )}
+        {!r && step === 'build' && <p className="patience-l">Build it, then bake it, slice it and hand it over.</p>}
+        {!r && step === 'ready' && <button type="button" className="btn btn-ghost btn-sm" onClick={store.openPhoto}>📸 Take a photo first</button>}
       </div>
     </div>
   );

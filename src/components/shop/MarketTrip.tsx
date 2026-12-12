@@ -1,3 +1,4 @@
+import { levelOf } from '../../game/kitchen';
 import { useState, type KeyboardEvent } from 'react';
 import { ICONS, ING, ING_BY } from '../../data/ingredients';
 import { AISLES, cartTotal, MARKET, MARKET_BY, PACK_SIZE, packPrice, type Cart } from '../../game/market';
@@ -60,6 +61,10 @@ export function ItemIcon({ id }: { id: string }) {
     'toy-car': <><path d="M8 32c0-3 2-5 5-6l5-1 5-7h9l5 7 3 1c2 1 3 3 3 5v4H8z" fill="#C42F20" /><path d="M20 25l3-5h8l3 5z" fill="#BFE3F2" /><circle cx="16" cy="37" r="4" fill="#2B2118" /><circle cx="36" cy="37" r="4" fill="#2B2118" /></>,
     balloons: <><path d="M16 26q4 8 8 18M32 24q-4 10-8 20M24 22v22" stroke="#6B6B6B" strokeWidth="1" fill="none" /><ellipse cx="16" cy="16" rx="8" ry="10" fill="#F26B5B" /><ellipse cx="32" cy="14" rx="8" ry="10" fill="#8DB6FF" /><ellipse cx="24" cy="12" rx="8" ry="10" fill="#FFC94A" /></>,
     sunflowers: <><path d="M16 36h16l-2 10H18z" fill="#3B6FB6" /><path d="M20 36V20M28 36V18" stroke="#2F8F46" strokeWidth="2.5" /><g fill="#FFC94A"><circle cx="20" cy="16" r="7" /><circle cx="30" cy="13" r="7" /></g><circle cx="20" cy="16" r="3" fill="#6B3A1E" /><circle cx="30" cy="13" r="3" fill="#6B3A1E" /></>,
+    'pizza-peel': <><rect x="22" y="24" width="4" height="22" rx="2" fill="#8B5A2B" /><path d="M10 6h28v14a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z" fill="#D9A066" stroke="#A0652A" strokeWidth="1.5" /><path d="M16 12h16" stroke="#B8783A" strokeWidth="1.2" /></>,
+    'pizza-wheel': <><path d="M30 30l12 12" stroke="#2B2118" strokeWidth="5" strokeLinecap="round" /><circle cx="20" cy="20" r="14" fill="#C9CED3" stroke="#6B6B6B" strokeWidth="2" /><circle cx="20" cy="20" r="3" fill="#6B6B6B" /><path d="M20 8v24M8 20h24" stroke="#A9AEB3" strokeWidth="1" /></>,
+    'disco-ball': <><path d="M24 2v8" stroke="#6B6B6B" strokeWidth="1.5" /><circle cx="24" cy="26" r="16" fill="#B9C2CC" /><path d="M8 26h32M10 18h28M10 34h28M24 10v32M16 12q-4 14 0 28M32 12q4 14 0 28" stroke="#E9EEF3" strokeWidth="1.2" fill="none" /><circle cx="18" cy="20" r="3" fill="#fff" opacity=".9" /><path d="M40 8l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#FFC94A" /></>,
+    'sports-car': <><path d="M4 32c0-3 3-5 7-6l9-2 6-6h10l7 7 3 1c1 1 2 2 2 4v4H4z" fill="#C42F20" /><path d="M6 30h38" stroke="#fff" strokeWidth="2" /><circle cx="13" cy="36" r="4.5" fill="#2B2118" /><circle cx="37" cy="36" r="4.5" fill="#2B2118" /><path d="M2 22l8 2M0 27l7 1" stroke="#F08A24" strokeWidth="2" strokeLinecap="round" /></>,
     roses: <><path d="M17 34h14l-2 12H19z" fill="#E6F4FA" stroke="#9CC3D2" /><path d="M21 34V22M27 34V20M24 34V24" stroke="#2F8F46" strokeWidth="2" /><circle cx="20" cy="19" r="5" fill="#C42F20" /><circle cx="28" cy="17" r="5" fill="#E0304A" /><circle cx="24" cy="22" r="4.5" fill="#B3291B" /></>,
   };
   return <svg width="56" height="56" viewBox="0 0 48 48" aria-hidden="true">{icons[id]}</svg>;
@@ -163,11 +168,12 @@ function Aisles() {
   const over = total > s.wallet;
 
   // the products on this aisle's shelves
-  type P = { key: string; name: string; price: number; note: string; own: boolean; desc?: string };
+  type P = { key: string; name: string; price: number; note: string; own: boolean; desc?: string; locked?: number };
+  const lvl = levelOf(s.profile.rep).n;
   const products: P[] = aisle.cats.flatMap((c): P[] =>
     c === 'Toppings'
       ? ING.map((i) => ({ key: 'ing:' + i.id, name: i.name, price: packPrice(i.price), note: `${PACK_SIZE} portions · you have ${s.stock[i.id] ?? 0}`, own: false }))
-      : MARKET.filter((m) => m.cat === c).map((m) => ({ key: 'item:' + m.id, name: m.name, price: m.price, note: m.candies ? `${m.candies} ${m.candies === 1 ? 'candy' : 'candies'}` : m.supply ? `${m.supply.qty} portions · you have ${s.supplies[m.supply.id]}` : '', own: !m.candies && !m.supply && s.owned.includes(m.id), desc: m.desc })),
+      : MARKET.filter((m) => m.cat === c).map((m) => ({ key: 'item:' + m.id, name: m.name, price: m.price, note: m.candies ? `${m.candies} ${m.candies === 1 ? 'candy' : 'candies'}` : m.supply ? `${m.supply.qty} portions · you have ${s.supplies[m.supply.id]}` : '', own: !m.candies && !m.supply && s.owned.includes(m.id), desc: m.desc, locked: m.level && m.level > lvl ? m.level : undefined })),
   );
   const perShelf = aisle.id === 'fresh' ? 7 : 4;
   const shelves = Array.from({ length: Math.ceil(products.length / perShelf) }, (_, r) => products.slice(r * perShelf, r * perShelf + perShelf));
@@ -194,10 +200,10 @@ function Aisles() {
               {row.map((p) => {
                 const inCart = s.cart[p.key] ?? 0;
                 return (
-                  <button key={p.key} type="button" className={'product' + (p.own ? ' own' : '')} onClick={() => store.addToCart(p.key)} title={p.desc}
-                    aria-label={`${p.name}, ${fmt(p.price)}${p.note ? `, ${p.note}` : ''}${p.desc ? `. ${p.desc}` : ''}${p.own ? '. You own this.' : ''}. Tap to put it in your trolley.`}>
+                  <button key={p.key} type="button" className={'product' + (p.own ? ' own' : '') + (p.locked ? ' locked' : '')} onClick={() => store.addToCart(p.key)} title={p.desc}
+                    aria-label={`${p.name}, ${fmt(p.price)}${p.note ? `, ${p.note}` : ''}${p.desc ? `. ${p.desc}` : ''}${p.own ? '. You own this.' : ''}${p.locked ? `. Locked until shop level ${p.locked}.` : '. Tap to put it in your trolley.'}`}>
                     <span className="product-art"><LineIcon k={p.key} size={aisle.id === 'fresh' ? 44 : 60} /></span>
-                    <span className="price-tag"><strong>{p.own ? 'Yours' : fmt(p.price)}</strong>{p.name}{p.note && <small>{p.note}</small>}</span>
+                    <span className="price-tag"><strong>{p.own ? 'Yours' : p.locked ? `🔒 Level ${p.locked}` : fmt(p.price)}</strong>{p.name}{p.note && <small>{p.note}</small>}</span>
                     {inCart > 0 && <span className="tile-badge" aria-hidden="true">×{inCart}</span>}
                   </button>
                 );

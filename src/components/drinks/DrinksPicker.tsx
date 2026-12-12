@@ -31,7 +31,7 @@ export function DrinksPicker() {
               <div className="drink-grid">
                 {DRINKS.filter((d) => d.group === g).map((d) => {
                   const n = s.pizza.drinks[d.id] ?? 0;
-                  const left = s.shop && d.group === 'Soda' ? Math.max(0, s.supplies.soda - supplyUse(s.pizza.sides, s.pizza.drinks).soda) : null;
+                  const left = s.shop && d.kind === 'can' ? Math.max(0, s.supplies.soda - supplyUse(s.pizza.sides, s.pizza.drinks).soda) : null;
                   return (
                     <button
                       key={d.id}

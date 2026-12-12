@@ -12,3 +12,6 @@ dist-app
 ios/App/build
 ios/App/Pods
 Screenshot*.png
+
+# agent worktrees
+.claude/worktrees/

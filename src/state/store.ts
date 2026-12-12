@@ -2,7 +2,14 @@ import { submitOrder } from '../api/order';
 import { DRINK_BY, MAX_PER_DRINK } from '../data/drinks';
 import { MAX_PER_SIDE, SIDE_BY } from '../data/sides';
 import { CANDY_PATIENCE, CANDY_TIP, GIFT_TIP, cartTotal, MARKET_BY, PACK_SIZE, packPrice, perks, START_STOCK, START_SUPPLY, SUPPLY_IDS, sideSupply, supplyUse, type Cart, type SupplyId } from '../game/market';
-import { coinsFor, CUSTOMERS_PER_SHIFT, generateTicket, gradeOrder, replyTo, type OrderKind, type Question, type Ticket } from '../game/shop';
+import { coinsFor, generateTicket, gradeOrder, regularTicket, replyTo, type OrderKind, type Question, type Ticket } from '../game/shop';
+import {
+  bakeResult, dailySpecial, eventFor, eventPerks, finalStars, levelOf, levelPerks, loyaltyTipMult, newAchievements, nextHearts, PREP_TIP, prepQuality,
+  REGULARS, sliceResult, SPECIAL_BONUS, type BakeResult, type EventId, type Level, type PrepQuality, type SliceCount, type SliceResult, type Stats,
+} from '../game/kitchen';
+import { loadProfile, saveProfile, type Profile } from '../game/profile';
+import { SoundBoard, type Sfx } from '../lib/sound';
+import { IS_APP } from '../lib/env';
 import { CHEESE_BY, CRUST_BY, ING, ING_BY, PRESETS, RT, SAUCE_BY, SIZE_BY } from '../data/ingredients';
 import { badgesOf, genName } from '../lib/combos';
 import { calculateTotals, portionsOf } from '../lib/pricing';
@@ -25,6 +32,9 @@ export interface Confetto { key: string; left: number; bg: string; delay: number
 export interface Order { id: string; at: Date; step: number; payload: OrderPayload }
 
 export interface ServeResult { ticket: Ticket; stars: number; pay: number; tip: number; walkedOut: boolean }
+/** Where the pizza is: on the counter being built, in the oven, on the cutting board, ready, or out for delivery. */
+export type KitchenStep = 'build' | 'oven' | 'slice' | 'ready' | 'drive';
+export interface DriveResult { seconds: number; bumps: number; stars: number; tipMult: number; skipped: boolean }
 export interface ShopState {
   day: number;
   /** queue[0] is the customer you are serving now */
@@ -44,8 +54,26 @@ export interface ShopState {
   /** you gave this first-time customer the mini gift bag */
   gifted: boolean;
   /** shown after you hand over an order (or they walk out) */
-  reaction: null | { mood: 'happy' | 'ok' | 'upset'; text: string; pay: number; tip: number; kind: OrderKind; collected: boolean };
+  reaction: null | { mood: 'happy' | 'ok' | 'upset'; text: string; pay: number; tip: number; kind: OrderKind; collected: boolean; stars: number };
   over: boolean;
+  /** customers today */
+  total: number;
+  /** today's event (rain, festival, power cut) */
+  event: EventId;
+  /** id of today's special (a menu preset) */
+  special: string;
+  step: KitchenStep;
+  bake: BakeResult | null;
+  /** angles of the cuts made on the current pizza */
+  cuts: number[];
+  slice: SliceResult | null;
+  drive: DriveResult | null;
+  /** quality of each side prepared for the current order */
+  preps: PrepQuality[];
+  /** questions asked today (for the "good listener" sticker) */
+  questions: number;
+  /** a regular's loyalty hearts before and after this visit, for the reaction */
+  hearts: null | { id: string; before: number; after: number };
 }
 const SHOP_BEST_KEY = 'pp-shop-best';
 /** the day you reached in the shop game */
@@ -132,6 +160,17 @@ export interface BuilderState {
   /** candies bought at the market, to give waiting customers */
   candies: number;
   checkout: null | 'review' | 'done';
+  /** saved progress: reputation, stats, stickers, recipe book, regulars, decorations */
+  profile: Profile;
+  /** a side being prepared in its mini-game (shop game only) */
+  prep: string | null;
+  /** the Chef's book dialog and its open tab */
+  book: null | 'levels' | 'stickers' | 'recipes' | 'regulars';
+  decorOpen: boolean;
+  photoOpen: boolean;
+  /** stickers just earned, shown one after another */
+  stickers: string[];
+  levelUp: Level | null;
   form: CheckoutForm;
   touched: Partial<Record<Field, boolean>>;
   submitted: boolean;
@@ -174,19 +213,21 @@ export class BuilderStore {
   private lastFocus: Element | null = null;
   private drinksFocus: Element | null = null;
   private shopTimer?: ReturnType<typeof setInterval>;
-  private ac?: AudioContext;
+  private sounds = new SoundBoard();
 
   constructor() {
     const saved = loadSaved();
+    const profile = loadProfile();
     const pizza = saved || defaultPizza();
     this.lastTotal = totalOf(pizza);
     this.state = {
       pizza, past: [], future: [], drag: null, pdrag: null, poofs: [], confetti: [], badge: '', toast: '', announce: '',
       spread: false, bump: false, bumped: false, shownTotal: this.lastTotal, hintSeen: lsGet(HINT_KEY) === '1',
-      soundOn: false, menuOpen: false, sheetOpen: false, confirmClear: false, drinksOpen: false, sidesOpen: false, online: navigator.onLine, shop: null, shopBest: Number(lsGet(SHOP_BEST_KEY)) || 0, shopEarned: Number(lsGet(SHOP_EARNED_KEY)) || 0, registerOpen: false, firstOrder: !lsGet(FIRST_ORDER_KEY),
+      soundOn: profile.sound ?? IS_APP, menuOpen: false, sheetOpen: false, confirmClear: false, drinksOpen: false, sidesOpen: false, online: navigator.onLine, shop: null, shopBest: Number(lsGet(SHOP_BEST_KEY)) || 0, shopEarned: Number(lsGet(SHOP_EARNED_KEY)) || 0, registerOpen: false, firstOrder: !lsGet(FIRST_ORDER_KEY),
       wallet: Number(lsGet(WALLET_KEY) ?? lsGet(SHOP_EARNED_KEY)) || 0, owned: loadOwned(), trip: null,
       marketPhase: 'aisles', cart: {}, shopperAt: '', scanned: 0, lastReceipt: null, stock: loadStock(), supplies: loadSupplies(), candies: Number(lsGet(CANDY_KEY)) || 0, checkout: null, form: defaultForm(),
       touched: {}, submitted: false, submitting: false, submitError: '', slots: [], order: null,
+      profile, prep: null, book: null, decorOpen: false, photoOpen: false, stickers: [], levelUp: null,
     };
   }
 
@@ -277,32 +318,75 @@ export class BuilderStore {
     };
     this.raf = requestAnimationFrame(step);
   }
-  sfx(kind: 'plop' | 'whoosh' | 'ding') {
-    if (!this.state.soundOn) return;
-    try {
-      const C = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!C) return;
-      if (!this.ac) this.ac = new C();
-      const ac = this.ac;
-      const t = ac.currentTime;
-      const tone = (type: OscillatorType, f0: number, f1: number, dur: number, vol: number, at: number) => {
-        const o = ac.createOscillator();
-        const g = ac.createGain();
-        o.type = type;
-        o.frequency.setValueAtTime(f0, t + at);
-        o.frequency.exponentialRampToValueAtTime(f1, t + at + dur);
-        g.gain.setValueAtTime(vol, t + at);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
-        o.connect(g);
-        g.connect(ac.destination);
-        o.start(t + at);
-        o.stop(t + at + dur + 0.02);
-      };
-      if (kind === 'plop') tone('sine', 520, 160, 0.14, 0.25, 0);
-      if (kind === 'whoosh') tone('triangle', 900, 120, 0.22, 0.12, 0);
-      if (kind === 'ding') { tone('sine', 880, 870, 0.6, 0.2, 0); tone('sine', 1320, 1300, 0.5, 0.12, 0.08); }
-    } catch { /* audio unavailable */ }
+  sfx(kind: Sfx) {
+    if (this.state.soundOn) this.sounds.play(kind);
   }
+  toggleSound = () => {
+    const on = !this.state.soundOn;
+    this.setState({ soundOn: on });
+    this.updateProfile((p) => ({ ...p, sound: on }), false);
+    if (on) this.sounds.play('ding');
+    this.say(on ? 'Sound on.' : 'Sound off.');
+  };
+
+  /* ---------- progress: reputation, stats, stickers, recipe book ---------- */
+  /** Changes the saved profile, then checks for new stickers and level-ups. */
+  updateProfile(fn: (p: Profile) => Profile, check = true) {
+    const before = this.state.profile;
+    const next = fn(before);
+    saveProfile(next);
+    this.setState({ profile: next });
+    if (!check) return;
+    const got = newAchievements({ ...next, owned: this.state.owned }, Object.keys(next.achievements));
+    if (got.length) {
+      const at = Date.now();
+      const withStickers = { ...next, achievements: { ...next.achievements, ...Object.fromEntries(got.map((a) => [a.id, at])) } };
+      saveProfile(withStickers);
+      this.setState((s) => ({ profile: withStickers, stickers: [...s.stickers, ...got.map((a) => a.id)] }));
+      this.sfx('fanfare');
+      this.say(`Sticker earned: ${got.map((a) => a.title).join(', ')}!`);
+    }
+    const lv = levelOf(next.rep);
+    if (lv.n > levelOf(before.rep).n) {
+      this.setState({ levelUp: lv });
+      this.later('levelup-snd', () => this.sfx('levelup'), 700);
+      this.say(`Level up! Your shop is now a ${lv.name}. ${lv.perk}`);
+    }
+  }
+  bumpStats(add: Partial<Stats>, extra: Partial<Profile> = {}) {
+    this.updateProfile((p) => {
+      const stats = { ...p.stats };
+      for (const [k, v] of Object.entries(add) as [keyof Stats, number][]) stats[k] = (stats[k] ?? 0) + v;
+      return { ...p, ...extra, stats };
+    });
+  }
+  /** Adds entries to the recipe book (combos you've made, menu pizzas you've served perfectly). */
+  private learnRecipes(ids: string[]) {
+    const fresh = ids.filter((id) => !this.state.profile.recipes.includes(id));
+    if (!fresh.length) return;
+    this.updateProfile((p) => ({ ...p, recipes: [...p.recipes, ...fresh] }));
+    this.later('recipe-toast', () => this.toast(`New in your recipe book! 📖`), 900);
+  }
+  dismissSticker = () => this.setState((s) => ({ stickers: s.stickers.slice(1) }));
+  dismissLevelUp = () => this.setState({ levelUp: null });
+  openBook = (tab: NonNullable<BuilderState['book']> = 'levels') => this.setState({ book: tab });
+  closeBook = () => this.setState({ book: null });
+  openDecor = () => this.setState({ decorOpen: true });
+  closeDecor = () => this.setState({ decorOpen: false });
+  setSeason = (season: Profile['season']) => this.updateProfile((p) => ({ ...p, season }), false);
+  toggleHidden = (id: string) => this.updateProfile((p) => ({ ...p, hidden: p.hidden.includes(id) ? p.hidden.filter((x) => x !== id) : [...p.hidden, id] }), false);
+  moveCounterThing = (id: string, dir: -1 | 1, all: string[]) => this.updateProfile((p) => {
+    const order = [...p.counterOrder.filter((x) => all.includes(x)), ...all.filter((x) => !p.counterOrder.includes(x))];
+    const i = order.indexOf(id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= order.length) return p;
+    [order[i], order[j]] = [order[j], order[i]];
+    return { ...p, counterOrder: order };
+  }, false);
+  openPhoto = () => this.setState({ photoOpen: true });
+  closePhoto = () => this.setState({ photoOpen: false });
+  photoTaken = () => { this.sfx('shutter'); this.bumpStats({ photos: 1 }); };
+
   private celebrate(label: string) {
     const confetti: Confetto[] = [];
     if (!this.reduced()) {
@@ -327,7 +411,7 @@ export class BuilderStore {
   }
   undo = () => {
     const s = this.state;
-    if (!s.past.length) return;
+    if (!s.past.length || this.locked()) return;
     const prev = s.past[s.past.length - 1];
     this.setState({ pizza: prev, past: s.past.slice(0, -1), future: [s.pizza, ...s.future] });
     this.say(`Undone. Total ${fmt(totalOf(prev))}.`);
@@ -335,7 +419,7 @@ export class BuilderStore {
   };
   redo = () => {
     const s = this.state;
-    if (!s.future.length) return;
+    if (!s.future.length || this.locked()) return;
     const next = s.future[0];
     this.setState({ pizza: next, past: s.past.concat([s.pizza]), future: s.future.slice(1) });
     this.say(`Redone. Total ${fmt(totalOf(next))}.`);
@@ -344,6 +428,7 @@ export class BuilderStore {
 
   /* ---------- pizza actions ---------- */
   addPortion(id: string, point: Pt | null, quiet = false): boolean {
+    if (this.locked()) return false;
     const pz = this.state.pizza;
     const ing = ING_BY[id];
     const portions = portionsOf(pz.pieces);
@@ -362,7 +447,7 @@ export class BuilderStore {
     try { navigator.vibrate?.(10); } catch { /* not supported */ }
     const before = badgesOf(pz.pieces).map((b) => b.id);
     const fresh = badgesOf(next.pieces).find((b) => !before.includes(b.id));
-    if (fresh) this.celebrate(fresh.label);
+    if (fresh) { this.celebrate(fresh.label); this.learnRecipes(['combo:' + fresh.id]); }
     this.markHintSeen();
     return true;
   }
@@ -371,6 +456,7 @@ export class BuilderStore {
     this.addPortion(id, null);
   }
   removePortions(portionIds: string[], label: string) {
+    if (this.locked()) return;
     const pz = this.state.pizza;
     const next = { ...pz, pieces: pz.pieces.filter((p) => !portionIds.includes(p.portionId)) };
     this.commit(next);
@@ -379,7 +465,7 @@ export class BuilderStore {
   }
   setBase<K extends 'size' | 'crust' | 'sauce' | 'cheese'>(key: K, val: Pizza[K]) {
     const pz = this.state.pizza;
-    if (pz[key] === val) return;
+    if (pz[key] === val || this.locked()) return;
     const next = { ...pz, [key]: val };
     this.commit(next);
     if (key === 'sauce') this.setState((s) => ({ spread: !s.spread }));
@@ -391,6 +477,7 @@ export class BuilderStore {
     this.say(`${label}. Total ${fmt(totalOf(next))}.`);
   }
   clearPizza = () => {
+    if (this.locked()) return;
     const next = { ...this.state.pizza, pieces: [] };
     this.commit(next);
     this.setState({ confirmClear: false });
@@ -415,20 +502,41 @@ export class BuilderStore {
     lsSet(DAY_KEY, String(day));
     const rnd = Math.random;
     const pk = perks(this.state.owned);
-    const queue = Array.from({ length: CUSTOMERS_PER_SHIFT }, (_, i) => {
-      const t = generateTicket(day, rnd, uid('tk' + i));
-      // upgrades from the market: a brick oven and a bench keep customers happy for longer
-      return { ...t, patience: Math.round(t.patience * pk.patienceMult + (t.kind === 'counter' ? pk.counterBonus : 0)) };
-    });
+    const ev = eventFor(day);
+    const evp = eventPerks(ev.id);
+    const lv = levelPerks(levelOf(this.state.profile.rep).n);
+    const special = dailySpecial(day);
+    const total = lv.customers + evp.extraCustomers;
+    const opts = { special, deliveryShare: evp.deliveryShare, house: this.pickHouse };
+    const queue: Ticket[] = Array.from({ length: total }, (_, i) => generateTicket(day, rnd, uid('tk' + i), opts));
+    // regulars drop by once the shop is a neighbourhood spot
+    if (lv.regulars) {
+      const who = REGULARS.slice().sort(() => rnd() - 0.5).slice(0, rnd() < 0.5 ? 1 : 2);
+      who.forEach((r, i) => {
+        const at = 1 + Math.floor(rnd() * (queue.length - 1));
+        const base = queue[at];
+        queue[at] = regularTicket(r, uid('rg' + i), this.state.profile.visits[r.id] ?? 0, base.patience + 15, this.pickHouse?.(rnd));
+      });
+    }
+    // upgrades from the market: a brick oven and a bench keep customers happy for longer
+    const line = queue.map((t) => ({ ...t, patience: Math.round(t.patience * pk.patienceMult + (t.kind === 'counter' ? pk.counterBonus : 0)) }));
     this.setState({
-      shop: { day, queue, results: [], coins: 0, patienceLeft: queue[0].patience, asked: [], chat: [], pending: null, sweetened: false, gifted: false, reaction: null, over: false },
+      shop: {
+        day, queue: line, results: [], coins: 0, patienceLeft: line[0].patience, asked: [], chat: [], pending: null, sweetened: false, gifted: false, reaction: null, over: false,
+        total, event: ev.id, special: special.id, step: 'build', bake: null, cuts: [], slice: null, drive: null, preps: [], questions: 0, hearts: null,
+      },
       pizza: { ...defaultPizza() }, past: [], future: [], confirmClear: false, sheetOpen: false,
     });
     clearInterval(this.shopTimer);
     this.shopTimer = setInterval(this.shopTick, 250);
     this.scrollToId('build');
-    this.say(`Shop open! Day ${day}. ${queue[0].name} is at the front: ${queue.length} customers today.`);
+    this.sfx('bell');
+    const evText = ev.id === 'none' ? '' : ` ${ev.title}! ${ev.blurb}`;
+    if (ev.id !== 'none') this.toast(`${ev.emoji} ${ev.title}! ${ev.blurb}`);
+    this.say(`Shop open! Day ${day}.${evText} Today’s special is ${special.name}. ${line[0].name} is at the front: ${line.length} customers today.`);
   };
+  /** Picks a delivery address; set by the delivery drive. */
+  pickHouse?: (rnd: () => number) => string;
   exitShop = () => {
     clearInterval(this.shopTimer);
     this.setState({ shop: null, pizza: defaultPizza(), past: [], future: [] });
@@ -437,7 +545,7 @@ export class BuilderStore {
   private shopTick = () => {
     const sh = this.state.shop;
     // the clock pauses while a reaction shows, a dialog is open or the tab is hidden
-    if (!sh || sh.over || sh.reaction || this.state.checkout || this.state.registerOpen || document.hidden) return;
+    if (!sh || sh.over || sh.reaction || sh.step === 'drive' || this.state.checkout || this.state.registerOpen || this.state.book || document.hidden) return;
     const left = Math.max(0, sh.patienceLeft - 0.25);
     if (left > 0) { this.setState({ shop: { ...sh, patienceLeft: left } }); return; }
     const t = sh.queue[0];
@@ -453,15 +561,70 @@ export class BuilderStore {
     const asked = [...new Set([...sh.asked, ...r.learned])];
     const patienceLeft = Math.max(1, sh.patienceLeft - r.cost);
     const chat = [...sh.chat, { from: 'you' as const, text }, { from: 'them' as const, text: r.text }].slice(-8);
-    this.setState({ shop: { ...sh, asked, chat, patienceLeft } });
+    this.setState({ shop: { ...sh, asked, chat, patienceLeft, questions: sh.questions + (r.cost > 0 ? 1 : 0) } });
     this.say(`${t.name}: ${r.text}`);
   };
-  /** Hand over what you built to the customer at the front. */
+  /* ---------- oven, knife and delivery ---------- */
+  /** Is the pizza past the build step? Then it can't be changed any more. */
+  private locked(): boolean {
+    const sh = this.state.shop;
+    if (!sh || sh.step === 'build') return false;
+    this.toast(sh.step === 'oven' ? 'It’s in the oven!' : 'It’s already baked! You can still add drinks and sides.');
+    return true;
+  }
+  /** Slide the pizza into the oven. */
+  startBake = () => {
+    const sh = this.state.shop;
+    if (!sh || sh.over || sh.reaction || sh.step !== 'build') return;
+    this.setState({ shop: { ...sh, step: 'oven' } });
+    this.sfx('sizzle');
+    this.say('Into the oven! Take it out when the crust is golden.');
+  };
+  /** Take the pizza out at this heat (0–100). */
+  finishBake = (heat: number) => {
+    const sh = this.state.shop;
+    if (!sh || sh.step !== 'oven') return;
+    const res = bakeResult(heat, this.state.owned.includes('pizza-peel') ? 4 : 0);
+    this.setState({ shop: { ...sh, step: 'slice', bake: res, cuts: [] } });
+    this.sfx(res.perfect ? 'ding' : res.penalty === 2 ? 'alarm' : 'tap');
+    this.bumpStats(res.perfect ? { goldenBakes: 1 } : res.heat >= 99 ? { burnt: 1 } : {});
+    this.say(`${res.verdict} Now slice it: ${sh.queue[0].slices} slices.`);
+  };
+  /** Cut the baked pizza; `angles` are the cuts through the middle, in degrees. */
+  finishSlice = (angles: number[]) => {
+    const sh = this.state.shop;
+    if (!sh || sh.step !== 'slice') return;
+    const res = sliceResult(angles, sh.queue[0].slices as SliceCount, this.state.owned.includes('pizza-wheel') ? 0.15 : 0);
+    this.setState({ shop: { ...sh, step: 'ready', cuts: angles, slice: res } });
+    this.sfx(res.perfect ? 'ding' : 'tap');
+    if (res.perfect) this.bumpStats({ perfectSlices: 1 });
+    const t = sh.queue[0];
+    this.say(`${res.verdict} ${t.kind === 'delivery' ? 'Ready to drive it over.' : 'Ready to hand over.'}`);
+  };
+  /** The delivery drive is done (or skipped). */
+  finishDrive = (r: DriveResult) => {
+    const sh = this.state.shop;
+    if (!sh || sh.step !== 'drive') return;
+    this.setState({ shop: { ...sh, step: 'ready', drive: r } });
+    const ev = sh.event;
+    this.bumpStats({ deliveries: 1, fastDeliveries: r.stars === 3 && !r.skipped ? 1 : 0, rainDeliveries: ev === 'rain' ? 1 : 0 });
+    this.serve();
+  };
+  /** Hand over what you built to the customer at the front (bakes, slices and drives it first if needed). */
   serve = () => {
     const sh = this.state.shop;
     if (!sh || sh.over || sh.reaction) return;
+    if (sh.step === 'build') { this.startBake(); return; }
+    if (sh.step !== 'ready') return;
     const t = sh.queue[0];
+    if (t.kind === 'delivery' && !sh.drive) {
+      this.setState({ shop: { ...sh, step: 'drive' } });
+      this.sfx('start');
+      this.say(`Driving to ${t.name}’s house.`);
+      return;
+    }
     const g = gradeOrder(this.state.pizza, t, sh.asked);
+    const stars = finalStars(g.stars, sh.bake, sh.slice);
     // the toppings on the pizza you hand over are used up
     const stock = { ...this.state.stock };
     for (const p of portionsOf(this.state.pizza.pieces)) stock[p.id] = Math.max(0, (stock[p.id] ?? 0) - p.count);
@@ -472,27 +635,53 @@ export class BuilderStore {
     for (const id of SUPPLY_IDS) supplies[id] = Math.max(0, supplies[id] - used[id]);
     lsSet(SUPPLY_KEY, JSON.stringify(supplies));
     this.setState({ stock, supplies });
-    const coins = coinsFor(t, g.stars, sh.patienceLeft / t.patience, perks(this.state.owned));
-    const pay = coins.pay;
-    // a candy earlier makes a happy customer tip a little more
-    // a candy earlier, or a welcome gift bag for a first-timer, makes happy customers tip more
-    const tip = r2(coins.tip + (sh.sweetened && g.stars >= 2 ? CANDY_TIP : 0) + (t.firstVisit && sh.gifted && g.stars >= 1 ? GIFT_TIP : 0));
-    const done = { counter: 'Here you go!', pickup: 'Bagged up for pickup.', delivery: 'Out for delivery!' }[t.kind];
+    const prof = this.state.profile;
+    const heartsBefore = t.regular ? prof.hearts[t.regular] ?? 0 : 0;
+    const tipMult = eventPerks(sh.event).tipMult * levelPerks(levelOf(prof.rep).n).tipMult * (t.regular ? loyaltyTipMult(heartsBefore) : 1) * (sh.drive ? sh.drive.tipMult : 1);
+    const coins = coinsFor(t, stars, sh.patienceLeft / t.patience, perks(this.state.owned));
+    const pay = r2(coins.pay + (t.daily && stars >= 2 ? SPECIAL_BONUS : 0));
+    // a candy earlier, or a welcome gift bag for a first-timer, makes happy customers tip more; so do perfect sides
+    const prepTip = stars >= 2 ? sh.preps.filter((q) => q === 'perfect').length * PREP_TIP : 0;
+    const tip = r2(coins.tip * tipMult + (sh.sweetened && stars >= 2 ? CANDY_TIP : 0) + (t.firstVisit && sh.gifted && stars >= 1 ? GIFT_TIP : 0) + prepTip);
+    const done = { counter: 'Here you go!', pickup: 'Bagged up for pickup.', delivery: 'Ding-dong! Pizza delivery!' }[t.kind];
     const giftLine = t.firstVisit ? (sh.gifted ? ' “A gift bag for me? I’ll definitely come back!”' : ' (You forgot their welcome gift bag.)') : '';
-    const said0 = g.stars === 3 ? `“Perfect, grazie!”` : g.stars === 2 ? `“Almost! ${g.mistake}”` : g.stars === 1 ? `“Hmm. ${g.mistake}”` : `“That’s not what I ordered! ${g.mistake}”`;
-    const said = said0 + giftLine;
-    const mood = g.stars >= 2 ? 'happy' : g.stars === 1 ? 'ok' : 'upset';
-    const res = { ticket: t, stars: g.stars, pay, tip, walkedOut: false };
-    this.sfx(g.stars >= 2 ? 'ding' : 'whoosh');
-    if (g.stars === 3) this.celebrate('');
+    const kitchenMistake = sh.bake && sh.bake.penalty ? `${sh.bake.verdict}` : sh.slice && sh.slice.penalty ? sh.slice.verdict : '';
+    const mistake = g.stars < 3 ? g.mistake : kitchenMistake;
+    const said0 = stars === 3 ? (sh.bake?.perfect ? '“Perfect, grazie! That crust is golden!”' : '“Perfect, grazie!”') : stars === 2 ? `“Almost! ${mistake}”` : stars === 1 ? `“Hmm. ${mistake}”` : `“That’s not what I ordered! ${mistake}”`;
+    const said = said0 + giftLine + (sh.drive && !sh.drive.skipped ? (sh.drive.stars === 3 ? ' “Wow, that was fast!”' : sh.drive.stars <= 1 ? ' “Finally! What took so long?”' : '') : '');
+    const mood = stars >= 2 ? 'happy' : stars === 1 ? 'ok' : 'upset';
+    const res = { ticket: t, stars, pay, tip, walkedOut: false };
+    const heartsAfter = t.regular ? nextHearts(heartsBefore, stars, false) : 0;
+    const hearts = t.regular ? { id: t.regular, before: heartsBefore, after: heartsAfter } : null;
+    this.sfx(stars === 3 ? 'cheer' : stars >= 2 ? 'ding' : 'aww');
+    if (stars === 3) this.celebrate('');
+    // progress: reputation, stats, regulars and the recipe book
+    const streak = stars === 3 ? prof.stats.streak + 1 : 0;
+    const shakes = Object.entries(t.drinks).filter(([id]) => id.startsWith('shake-')).reduce((a, [, n]) => a + n, 0);
+    const desserts = Object.entries(t.sides).filter(([id]) => SIDE_BY[id]?.group === 'Desserts').reduce((a, [, n]) => a + n, 0);
+    this.updateProfile((p) => ({
+      ...p,
+      rep: p.rep + stars,
+      hearts: t.regular ? { ...p.hearts, [t.regular]: heartsAfter } : p.hearts,
+      visits: t.regular ? { ...p.visits, [t.regular]: (p.visits[t.regular] ?? 0) + 1 } : p.visits,
+      stats: {
+        ...p.stats, served: p.stats.served + 1, perfect: p.stats.perfect + (stars === 3 ? 1 : 0), streak, bestStreak: Math.max(p.stats.bestStreak, streak),
+        regularsServed: p.stats.regularsServed + (t.regular ? 1 : 0), specials: p.stats.specials + (t.daily && stars >= 2 ? 1 : 0),
+        shakes: p.stats.shakes + (stars >= 1 ? shakes : 0), desserts: p.stats.desserts + (stars >= 1 ? desserts : 0),
+      },
+    }));
+    if (stars === 3 && t.special) {
+      const preset = PRESETS.find((x) => x.name === t.special);
+      if (preset) this.learnRecipes(['pizza:' + preset.id]);
+    }
     if (pay + tip === 0) {
-      this.finishCustomer(res, mood, `${done} ${said} ${t.name} won’t pay for this one.`);
+      this.finishCustomer(res, mood, `${done} ${said} ${t.name} won’t pay for this one.`, hearts);
       return;
     }
     // the customer puts their money on the counter; you collect it
     const how = t.pays === 'cash' ? 'hands you cash' : 'taps their card';
-    const where = t.kind === 'delivery' ? ' The driver brings back the money.' : t.kind === 'pickup' ? ` ${t.name} picks it up and pays.` : '';
-    this.setState({ shop: { ...sh, pending: res, reaction: { mood, text: `${done} ${said}${where}`, pay, tip, kind: t.kind, collected: false } } });
+    const where = t.kind === 'delivery' ? ' You bring the money back to the shop.' : t.kind === 'pickup' ? ` ${t.name} picks it up and pays.` : '';
+    this.setState({ shop: { ...sh, step: 'ready', pending: res, hearts, reaction: { mood, text: `${done} ${said}${where}`, pay, tip, kind: t.kind, collected: false, stars } } });
     this.say(`${done} ${said} ${t.name} ${how}: ${fmt(pay + tip)}. Tap Collect to put it in the till.`);
   };
   /** Take the customer's money and put it in the till. */
@@ -505,12 +694,13 @@ export class BuilderStore {
     const wallet = r2(this.state.wallet + total);
     lsSet(SHOP_EARNED_KEY, String(shopEarned));
     lsSet(WALLET_KEY, String(wallet));
+    this.bumpStats({ earned: total });
     this.setState({
       shopEarned,
       wallet,
       shop: { ...sh, coins: r2(sh.coins + total), results: [...sh.results, res], pending: null, reaction: { ...sh.reaction, collected: true } },
     });
-    this.sfx('ding');
+    this.sfx('chaching');
     this.say(`Ka-ching! ${fmt(total)} in the till. Today: ${fmt(r2(sh.coins + total))}.`);
     this.later('next-customer', () => this.nextCustomer(), this.reduced() ? 900 : 1400);
   };
@@ -576,6 +766,8 @@ export class BuilderStore {
     const [kind, id] = key.split(':');
     const { cart, owned } = this.state;
     const sweet = kind === 'item' && !!(MARKET_BY[id]?.candies || MARKET_BY[id]?.supply); // sweets and supplies can be bought again and again
+    const need = kind === 'item' ? MARKET_BY[id]?.level ?? 0 : 0;
+    if (need > levelOf(this.state.profile.rep).n) { this.toast(`Reach shop level ${need} to unlock the ${MARKET_BY[id].name.toLowerCase()}. Earn stars by serving great pizzas!`); return; }
     if (kind === 'item' && !sweet && (owned.includes(id) || cart[key])) {
       this.toast(owned.includes(id) ? `You already own the ${MARKET_BY[id].name.toLowerCase()}.` : 'That’s already in your trolley.');
       return;
@@ -639,9 +831,20 @@ export class BuilderStore {
       this.startShift(this.tripDay);
     }, this.reduced() ? 300 : 2800);
   };
-  private finishCustomer(res: ServeResult, mood: 'happy' | 'ok' | 'upset', text: string) {
+  private finishCustomer(res: ServeResult, mood: 'happy' | 'ok' | 'upset', text: string, hearts: ShopState['hearts'] = null) {
     const sh = this.state.shop!;
-    this.setState({ shop: { ...sh, results: [...sh.results, res], pending: null, reaction: { mood, text, pay: 0, tip: 0, kind: res.ticket.kind, collected: true } } });
+    const t = res.ticket;
+    let h = hearts;
+    if (res.walkedOut) {
+      this.sfx('aww');
+      this.updateProfile((p) => ({ ...p, stats: { ...p.stats, streak: 0 } }), false);
+      if (t.regular) {
+        const before = this.state.profile.hearts[t.regular] ?? 0;
+        h = { id: t.regular, before, after: nextHearts(before, 0, true) };
+        this.updateProfile((p) => ({ ...p, hearts: { ...p.hearts, [t.regular!]: h!.after }, visits: { ...p.visits, [t.regular!]: (p.visits[t.regular!] ?? 0) + 1 } }), false);
+      }
+    }
+    this.setState({ shop: { ...sh, results: [...sh.results, res], pending: null, hearts: h, reaction: { mood, text, pay: 0, tip: 0, kind: t.kind, collected: true, stars: res.stars } } });
     this.say(`${text} No money this time.`);
     this.later('next-customer', () => this.nextCustomer(), this.reduced() ? 1400 : 2600);
   }
@@ -654,11 +857,19 @@ export class BuilderStore {
       const best = Math.max(this.state.shopBest, sh.coins);
       lsSet(SHOP_BEST_KEY, String(best));
       this.setState({ shop: { ...sh, queue, reaction: null, over: true }, shopBest: best });
+      this.bumpStats({ days: 1, festivalDays: sh.event === 'festival' ? 1 : 0, outageDays: sh.event === 'outage' ? 1 : 0, noQuestionDays: sh.questions === 0 ? 1 : 0 });
+      this.updateProfile((p) => ({ ...p, stats: { ...p.stats, bestDay: Math.max(p.stats.bestDay, sh.coins) } }), false);
+      this.sfx('fanfare');
       this.say(`Shift over! You earned ${fmt(sh.coins)}.`);
       return;
     }
-    this.setState({ shop: { ...sh, queue, reaction: null, asked: [], chat: [], pending: null, sweetened: false, gifted: false, patienceLeft: queue[0].patience }, pizza: { ...defaultPizza() }, past: [], future: [] });
-    this.say(`Next: ${queue[0].name}, ${queue[0].kind === 'counter' ? 'at the counter' : queue[0].kind + ' order'}.`);
+    this.setState({
+      shop: { ...sh, queue, reaction: null, asked: [], chat: [], pending: null, sweetened: false, gifted: false, patienceLeft: queue[0].patience, step: 'build', bake: null, cuts: [], slice: null, drive: null, preps: [], hearts: null },
+      pizza: { ...defaultPizza() }, past: [], future: [],
+    });
+    this.sfx('bell');
+    const q = queue[0];
+    this.say(`Next: ${q.name}${q.regular ? ' (a regular!)' : ''}, ${q.kind === 'counter' ? 'at the counter' : q.kind + ' order'}.`);
   }
 
   /* ---------- drinks ---------- */
@@ -740,9 +951,30 @@ export class BuilderStore {
   pickSide(id: string) {
     const d = SIDE_BY[id];
     const had = this.state.pizza.sides[id] ?? 0;
+    // in the shop game, made-to-order sides need a quick prep mini-game first
+    if (this.state.shop && d.prep && had < MAX_PER_SIDE) {
+      this.setState({ prep: id });
+      this.sfx('pop');
+      return;
+    }
     this.setSide(id, had + 1);
     if (had < MAX_PER_SIDE) { this.toast(`Added ${d.name}. Yum!`); this.sfx('plop'); }
   }
+
+  /** The prep mini-game is over: `score` 0–100, or null if you gave up. */
+  finishPrep = (score: number | null) => {
+    const id = this.state.prep;
+    this.setState({ prep: null });
+    if (!id || score === null) return;
+    const q = prepQuality(score);
+    const d = SIDE_BY[id];
+    this.setSide(id, (this.state.pizza.sides[id] ?? 0) + 1);
+    const sh = this.state.shop;
+    if (sh) this.setState({ shop: { ...sh, preps: [...sh.preps, q] } });
+    if (q === 'perfect') this.bumpStats({ perfectPreps: 1 });
+    this.sfx(q === 'messy' ? 'tap' : 'ding');
+    this.toast(q === 'perfect' ? `Perfect ${d.name.toLowerCase()}! Customers tip more for that.` : q === 'good' ? `${d.name} ready.` : `${d.name} ready… a bit messy, but it’ll do.`);
+  };
 
   setQty(q: number) {
     this.commit({ ...this.state.pizza, quantity: Math.max(1, Math.min(MAX_QTY, q)) }, true);
@@ -758,6 +990,7 @@ export class BuilderStore {
     });
   }
   surprise = () => {
+    if (this.locked()) return;
     const r = Math.random;
     const pick = (cat: string, n: number) => ING.filter((i) => i.cat === cat && i.id !== 'pineapple').map((i) => i.id).sort(() => r() - 0.5).slice(0, n);
     let tops = [...pick('meats', Math.floor(r() * 3)), ...pick('veggies', 2 + Math.floor(r() * 2)), ...pick('finishing', r() < 0.6 ? 1 : 0), ...pick('cheese', r() < 0.4 ? 1 : 0)];
@@ -811,6 +1044,7 @@ export class BuilderStore {
   }
   pieceDown(e: React.PointerEvent<SVGGElement>, piece: PlacedPiece) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (this.state.shop && this.state.shop.step !== 'build') return;
     e.stopPropagation();
     e.preventDefault();
     this.ptr = { kind: 'piece', pid: piece.id, portionId: piece.portionId, ing: piece.ingredientId, sx: e.clientX, sy: e.clientY, started: false };

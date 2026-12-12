@@ -17,6 +17,8 @@ export interface MarketItem {
   candies?: number;
   /** supplies: how many portions you get (you can buy these again and again) */
   supply?: { id: SupplyId; qty: number };
+  /** shop level needed before it shows up for sale */
+  level?: number;
 }
 
 export const MARKET: MarketItem[] = [
@@ -24,12 +26,16 @@ export const MARKET: MarketItem[] = [
   { id: 'bench', name: 'Comfy bench', desc: 'Counter customers can sit down: +10 seconds of patience.', price: 35, cat: 'Kitchen upgrades' },
   { id: 'tip-jar', name: 'Tip jar', desc: 'A jar on the counter. Tips are 50% bigger.', price: 40, cat: 'Kitchen upgrades' },
   { id: 'scooter', name: 'Speedy scooter', desc: 'Hot deliveries: every delivery order pays $2 extra.', price: 80, cat: 'Kitchen upgrades' },
+  { id: 'pizza-peel', name: 'Pizza peel', desc: 'A long wooden paddle: the golden window in the oven is wider.', price: 45, cat: 'Kitchen upgrades', level: 2 },
+  { id: 'pizza-wheel', name: 'Pizza wheel', desc: 'A sharp rolling cutter: your slices come out more even.', price: 35, cat: 'Kitchen upgrades', level: 3 },
   { id: 'plants', name: 'Basil plants', desc: 'Two pots of fresh basil by the counter.', price: 15, cat: 'Decorations' },
   { id: 'lights', name: 'Fairy lights', desc: 'Warm little lights along the awning.', price: 25, cat: 'Decorations' },
   { id: 'green-awning', name: 'Green awning', desc: 'Swap the red stripes for basil green.', price: 20, cat: 'Decorations' },
   { id: 'neon', name: 'Neon pizza sign', desc: 'A glowing slice in the window.', price: 50, cat: 'Decorations' },
+  { id: 'disco-ball', name: 'Disco ball', desc: 'Sparkles over the counter. Customers dance while they wait.', price: 40, cat: 'Decorations', level: 5 },
   { id: 'car-yellow', name: 'Sunny yellow paint', desc: 'Repaint your car a cheerful yellow.', price: 25, cat: 'Your car' },
   { id: 'car-roof', name: 'Pizza roof sign', desc: 'A big pizza on your car roof, so everyone knows.', price: 30, cat: 'Your car' },
+  { id: 'sports-car', name: 'Sports engine', desc: 'Your delivery car goes much faster.', price: 90, cat: 'Your car', level: 4 },
   { id: 'lollipop', name: 'Lollipop', desc: '1 candy to give a waiting customer.', price: 1, cat: 'Sweets & snacks', candies: 1 },
   { id: 'gummies', name: 'Gummy bears', desc: 'A bag of 5 candies for customers.', price: 4, cat: 'Sweets & snacks', candies: 5 },
   { id: 'chocolate', name: 'Chocolate bars', desc: '3 bars to keep customers sweet.', price: 3, cat: 'Sweets & snacks', candies: 3 },
@@ -81,7 +87,7 @@ export const SUPPLY_IDS: SupplyId[] = ['potatoes', 'mozzarella', 'soda', 'browni
 export function sideSupply(sideId: string): SupplyId | null {
   return sideId === 'wedges' ? 'potatoes' : sideId === 'mozz-sticks' ? 'mozzarella' : null;
 }
-const SODA_IDS = DRINKS.filter((d) => d.group === 'Soda').map((d) => d.id);
+const SODA_IDS = DRINKS.filter((d) => d.kind === 'can').map((d) => d.id);
 /** How much of each supply a pizza order's sides and drinks use. */
 export function supplyUse(sides: Record<string, number>, drinks: Record<string, number>): Record<SupplyId, number> {
   const use: Record<SupplyId, number> = { potatoes: 0, mozzarella: 0, soda: 0, brownies: 0 };
@@ -108,5 +114,6 @@ export function perks(owned: readonly string[]) {
     counterBonus: has('bench') ? 10 : 0,
     tipMult: has('tip-jar') ? 1.5 : 1,
     deliveryBonus: has('scooter') ? 2 : 0,
+    fastCar: has('sports-car'),
   };
 }
