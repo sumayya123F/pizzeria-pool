@@ -118,7 +118,7 @@ export function specToTicket(t: RoomTicket): Ticket {
   const s = t.spec;
   return {
     id: t.id, name: t.customerName, kind: s.kind, size: s.size, crust: s.crust, sauce: s.sauce, cheese: s.cheese,
-    toppings: s.toppings, drinks: s.drinks, sides: s.sides, firstVisit: false, patience: 0, look: t.look, vague: [], pays: 'card',
+    toppings: s.toppings, drinks: s.drinks, sides: s.sides, firstVisit: false, patience: 0, look: t.look, vague: [], pays: 'card', slices: s.slices,
   };
 }
 

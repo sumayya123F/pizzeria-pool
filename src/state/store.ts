@@ -9,6 +9,7 @@ import {
 } from '../game/kitchen';
 import { loadProfile, saveProfile, type Profile } from '../game/profile';
 import { SoundBoard, type Sfx } from '../lib/sound';
+import { pickHouse } from '../game/drive';
 import { IS_APP } from '../lib/env';
 import { CHEESE_BY, CRUST_BY, ING, ING_BY, PRESETS, RT, SAUCE_BY, SIZE_BY } from '../data/ingredients';
 import { badgesOf, genName } from '../lib/combos';
@@ -507,7 +508,7 @@ export class BuilderStore {
     const lv = levelPerks(levelOf(this.state.profile.rep).n);
     const special = dailySpecial(day);
     const total = lv.customers + evp.extraCustomers;
-    const opts = { special, deliveryShare: evp.deliveryShare, house: this.pickHouse };
+    const opts = { special, deliveryShare: evp.deliveryShare, house: pickHouse };
     const queue: Ticket[] = Array.from({ length: total }, (_, i) => generateTicket(day, rnd, uid('tk' + i), opts));
     // regulars drop by once the shop is a neighbourhood spot
     if (lv.regulars) {
@@ -515,7 +516,7 @@ export class BuilderStore {
       who.forEach((r, i) => {
         const at = 1 + Math.floor(rnd() * (queue.length - 1));
         const base = queue[at];
-        queue[at] = regularTicket(r, uid('rg' + i), this.state.profile.visits[r.id] ?? 0, base.patience + 15, this.pickHouse?.(rnd));
+        queue[at] = regularTicket(r, uid('rg' + i), this.state.profile.visits[r.id] ?? 0, base.patience + 15, pickHouse(rnd));
       });
     }
     // upgrades from the market: a brick oven and a bench keep customers happy for longer
@@ -535,8 +536,6 @@ export class BuilderStore {
     if (ev.id !== 'none') this.toast(`${ev.emoji} ${ev.title}! ${ev.blurb}`);
     this.say(`Shop open! Day ${day}.${evText} Today’s special is ${special.name}. ${line[0].name} is at the front: ${line.length} customers today.`);
   };
-  /** Picks a delivery address; set by the delivery drive. */
-  pickHouse?: (rnd: () => number) => string;
   exitShop = () => {
     clearInterval(this.shopTimer);
     this.setState({ shop: null, pizza: defaultPizza(), past: [], future: [] });

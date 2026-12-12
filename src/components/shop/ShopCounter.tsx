@@ -15,6 +15,8 @@ import { fmt, seeded } from '../../lib/svg';
 import { Customer, KIND_LABEL, KindIcon } from './Customer';
 import { ItemIcon } from './MarketTrip';
 import { GiftBag } from '../GiftBag';
+import { HOUSE_BY } from '../../game/drive';
+import { DriveMap } from '../drive/DriveMap';
 
 export const CoinIcon = ({ size = 20 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
@@ -276,7 +278,7 @@ export function ShopCounter() {
   const extraLines = [
     { key: 'bake', label: sh.bake ? `Baked: ${sh.bake.verdict.toLowerCase().replace(/!$/, '')}` : 'Bake until golden', ok: !!sh.bake && sh.bake.penalty === 0, bad: !!sh.bake && sh.bake.penalty > 0 },
     { key: 'slice', label: sh.slice ? `Cut into ${sh.slice.count} slices${sliceOk ? '' : ` (wanted ${t.slices})`}` : `Cut into ${t.slices} slices`, ok: sliceOk && sh.slice!.penalty === 0, bad: !!sh.slice && sh.slice.penalty > 0 },
-    ...(t.kind === 'delivery' ? [{ key: 'drive', label: sh.drive ? `Delivered in ${Math.round(sh.drive.seconds)}s` : 'Drive it to their house', ok: !!sh.drive, bad: false }] : []),
+    ...(t.kind === 'delivery' ? [{ key: 'drive', label: sh.drive ? (sh.drive.skipped ? 'Delivered (drive skipped)' : `Delivered in ${Math.round(sh.drive.seconds)}s`) : `Drive to ${HOUSE_BY[t.houseId ?? '']?.label ?? 'their house'}`, ok: !!sh.drive, bad: false }] : []),
   ];
   const serveLabel = step === 'build' ? '🔥 Bake it' : step === 'oven' ? 'In the oven…' : step === 'slice' ? 'Slicing…' : step === 'drive' ? 'Driving…'
     : t.kind === 'counter' ? `Hand it to ${t.name}` : t.kind === 'pickup' ? 'Bag it for pickup' : sh.drive ? 'Ring the doorbell' : '🚗 Drive it there';
@@ -362,6 +364,9 @@ export function ShopCounter() {
           <span className="muted">{unknown ? `${unknown} to ask about` : `${done}/${known.length} done`}</span>
         </div>
         {reg && <p className="ticket-regular">{reg.quirk}</p>}
+        {t.kind === 'delivery' && t.houseId && !sh.drive && (
+          <div className="ticket-map"><DriveMap houseId={t.houseId} size={220} /><span>📍 {HOUSE_BY[t.houseId]?.label}</span></div>
+        )}
         <ul className="shop-checks">
           {lines.map((c) => (
             <li key={c.key} className={c.unknown ? 'ask' : c.ok ? 'ok' : ''}>
