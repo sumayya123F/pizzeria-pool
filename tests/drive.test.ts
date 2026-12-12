@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARRIVE_SPEED, CAR_HL, CAR_HW, HOUSES, HOUSE_BY, TOWN, arrived, buildTown, carCorners, carOpts, createTraffic, driveScore,
-  edgeAt, parFor, pickHouse, routeDistance, startCar, stepCar, stepTraffic, type CarState, type Rect,
+  ARRIVE_SPEED, BOOST_MULT, BOOST_PADS, CAR_HL, CAR_HW, HOUSES, HOUSE_BY, TOWN, arrived, buildTown, carCorners, carOpts, createTraffic, driveScore,
+  boostPadAt, boostTop, edgeAt, kickCar, parFor, pickHouse, routeDistance, startCar, stepCar, stepTraffic, type CarState, type Rect,
 } from '../src/game/drive';
 import { seeded } from '../src/lib/svg';
 
@@ -194,5 +194,35 @@ describe('driveScore', () => {
     expect(cases.map((c) => c.stars)).toEqual([3, 3, 2, 1, 0]);
     for (let i = 1; i < cases.length; i++) expect(cases[i].tipMult).toBeLessThanOrEqual(cases[i - 1].tipMult);
     expect(driveScore({ seconds: 99, bumps: 20, par: 20 }).tipMult).toBe(0.5);
+  });
+});
+
+describe('boost pads', () => {
+  it('sit on open road, away from every stopping spot', () => {
+    expect(BOOST_PADS.length).toBeGreaterThanOrEqual(3);
+    for (const p of BOOST_PADS) {
+      const c = { x: p.x + p.w / 2, y: p.y + p.h / 2 };
+      expect(edgeAt(c)).toBeGreaterThanOrEqual(0);
+      for (const s of TOWN.solids) expect(p.x < s.x + s.w && s.x < p.x + p.w && p.y < s.y + s.h && s.y < p.y + p.h).toBe(false);
+      for (const h of HOUSES) expect(Math.hypot(h.curb.x - c.x, h.curb.y - c.y)).toBeGreaterThan(100);
+      expect(boostPadAt(c)).toBe(p);
+    }
+    expect(boostPadAt(TOWN.start)).toBeNull();
+  });
+
+  it('push a car forwards, raise the top speed for a moment, then ease back', () => {
+    expect(boostTop(180, 0)).toBe(180);
+    expect(boostTop(180, 1.5)).toBeCloseTo(180 * BOOST_MULT);
+    expect(boostTop(180, 0.3)).toBeGreaterThan(180);
+    expect(boostTop(180, 0.3)).toBeLessThan(180 * BOOST_MULT);
+    const car = startCar();
+    expect(kickCar(car, 200)).toBe(false);            // standing still: no push
+    car.vx = Math.cos(car.a) * 100; car.vy = Math.sin(car.a) * 100;
+    expect(kickCar(car, 220)).toBe(true);
+    expect(Math.hypot(car.vx, car.vy)).toBeCloseTo(220);
+    // with the raised top speed the car keeps its pace for a while instead of braking back down
+    const top = { ...opts, topSpeed: boostTop(opts.topSpeed, 1.6) };
+    for (let i = 0; i < 30; i++) stepCar(car, { up: true }, 1 / 60, top);
+    expect(Math.hypot(car.vx, car.vy)).toBeGreaterThan(opts.topSpeed);
   });
 });
