@@ -295,3 +295,216 @@ export function dashRoad(rnd: Rnd): Thing[] {
 }
 export const dashScore = (boxes: number, survived: number) => clamp(Math.round(boxes * 6 + (survived / DASH_SECONDS) * 40));
 export const LIVES = 3;
+
+/* ---------- the trophy cabinet ---------- */
+
+export const CHALLENGE_IDS = ['bake', 'toss', 'taste', 'dash', 'basket', 'blind'] as const;
+export type ChallengeId = (typeof CHALLENGE_IDS)[number];
+export interface Cabinet { wins: Partial<Record<ChallengeId, number>>; played: Partial<Record<ChallengeId, number>>; best: Partial<Record<ChallengeId, number>> }
+
+/** Reads a saved cabinet from any older (or damaged) save: unknown games and junk numbers are dropped, missing games just start at zero. */
+export function sanitizeCabinet(raw: unknown): Cabinet {
+  const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const table = (v: unknown): Partial<Record<ChallengeId, number>> => {
+    const out: Partial<Record<ChallengeId, number>> = {};
+    if (!v || typeof v !== 'object') return out;
+    for (const id of CHALLENGE_IDS) {
+      const n = (v as Record<string, unknown>)[id];
+      if (typeof n === 'number' && Number.isFinite(n) && n >= 0) out[id] = Math.round(n);
+    }
+    return out;
+  };
+  return { wins: table(src.wins), played: table(src.played), best: table(src.best) };
+}
+
+/* ---------- Mystery Basket ---------- */
+
+export const MYSTERY_SIZE = 3;
+export const PANTRY_PICKS = 2;
+export const PANTRY_BUDGET = 4;
+/** The host supplies the same good dough, sauce and cheese to every chef: only the toppings and the bake differ. */
+export const HOUSE_GOODS: Basket['goods'] = { flour: 'flour-2', salt: 'salt-2', yeast: 'yeast-1', tomatoes: 'tomatoes-2', cheese: 'cheese-1' };
+
+/** The taste each topping is mostly about. */
+export const mainTaste = (id: string): Taste => {
+  const t = Object.entries(EXTRA_BY[id].tastes) as [Taste, number][];
+  return t.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+};
+
+const tkey = (a: string, b: string) => (a < b ? `${a}+${b}` : `${b}+${a}`);
+/** How two tastes get on: +2 dream team, 0 fine, -2 they fight. */
+const TASTE_MATCH: Record<string, [number, string]> = {
+  [tkey('cheesy', 'cheesy')]: [0.5, 'Extra cheesy'],
+  [tkey('cheesy', 'spicy')]: [1.5, 'Cheese cools the heat'],
+  [tkey('cheesy', 'fresh')]: [1.5, 'Creamy and fresh'],
+  [tkey('cheesy', 'sweet')]: [0.5, 'Sweet and cheesy'],
+  [tkey('spicy', 'spicy')]: [-1, 'Too much fire!'],
+  [tkey('spicy', 'fresh')]: [0.5, 'Fresh with a kick'],
+  [tkey('spicy', 'sweet')]: [1.5, 'Sweet heat'],
+  [tkey('fresh', 'fresh')]: [1, 'Straight from the garden'],
+  [tkey('fresh', 'sweet')]: [-1, 'Fresh and sweet clash'],
+  [tkey('sweet', 'sweet')]: [-1, 'Way too sweet'],
+};
+/** Famous pairings and famous disasters that beat the general rule. */
+const PAIR_MATCH: Record<string, [number, string]> = {
+  [tkey('pineapple', 'jalapenos')]: [2, 'Sweet heat, a famous combo'],
+  [tkey('pineapple', 'basil')]: [-2, 'Basil and pineapple fight'],
+  [tkey('pineapple', 'black-olives')]: [-2, 'Briny olives sour the pineapple'],
+  [tkey('pineapple', 'mushrooms')]: [-1.5, 'Earthy meets tropical: odd'],
+  [tkey('basil', 'parmesan')]: [2, 'A true Italian classic'],
+  [tkey('mushrooms', 'sausage')]: [2, 'Earthy and meaty'],
+  [tkey('pepperoni', 'mushrooms')]: [1.5, 'A pizzeria classic'],
+  [tkey('black-olives', 'parmesan')]: [1.5, 'Salty and nutty'],
+  [tkey('corn', 'jalapenos')]: [1.5, 'Little pops of sweet heat'],
+  [tkey('pepperoni', 'sausage')]: [-0.5, 'Meat on meat, a bit heavy'],
+};
+
+export interface PairNote { a: string; b: string; score: number; note: string }
+/** One pair of toppings: the famous-pair table first, then the general taste rule. */
+export function pairMatch(a: string, b: string): PairNote {
+  const [score, note] = PAIR_MATCH[tkey(a, b)] ?? TASTE_MATCH[tkey(mainTaste(a), mainTaste(b))];
+  return { a, b, score, note };
+}
+/** A cheesy topping (parmesan) smooths over clashes: bad pairs count half. */
+export const hasGlue = (ids: readonly string[]) => ids.some((id) => (EXTRA_BY[id].tastes.cheesy ?? 0) >= 0.4);
+
+/** Every pair on the pizza, best first, with clashes softened if there is cheese to glue them. */
+export function pairNotes(ids: readonly string[]): PairNote[] {
+  const glue = hasGlue(ids);
+  const out: PairNote[] = [];
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+    const p = pairMatch(ids[i], ids[j]);
+    out.push(glue && p.score < 0 ? { ...p, score: p.score / 2 } : p);
+  }
+  return out.sort((x, y) => y.score - x.score);
+}
+
+/** 0..100: how well the toppings get on. Three random ones average about 55; great picks reach the 80s. */
+export function mysteryHarmony(ids: readonly string[]): number {
+  const pairs = pairNotes(ids);
+  if (!pairs.length) return 40;
+  const avg = pairs.reduce((s, p) => s + p.score, 0) / pairs.length;
+  const size = [0, 0, 0, 0, 4, 2][Math.min(ids.length, 5)];
+  return clamp(Math.round(55 + avg * 22 + size));
+}
+
+/** Three different toppings everyone has to use. */
+export const pickMysteryBasket = (rnd: Rnd): string[] => shuffle(EXTRAS, rnd).slice(0, MYSTERY_SIZE).map((e) => e.id);
+export const pantryFor = (basket: readonly string[]): Extra[] => EXTRAS.filter((e) => !basket.includes(e.id));
+export const pantryCost = (picks: readonly string[]) => picks.reduce((s, id) => s + EXTRA_BY[id].price, 0);
+export const canAddPantry = (picks: readonly string[], id: string) =>
+  !picks.includes(id) && picks.length < PANTRY_PICKS && pantryCost(picks) + EXTRA_BY[id].price <= PANTRY_BUDGET;
+
+/** Every legal set of pantry picks (none, one or two within budget). */
+export function pantryOptions(basket: readonly string[]): string[][] {
+  const p = pantryFor(basket).map((e) => e.id);
+  const out: string[][] = [[]];
+  for (let i = 0; i < p.length; i++) {
+    if (canAddPantry([], p[i])) out.push([p[i]]);
+    for (let j = i + 1; j < p.length; j++) if (canAddPantry([p[i]], p[j])) out.push([p[i], p[j]]);
+  }
+  return out;
+}
+/** The pantry picks with the best harmony: shown after the contest as a chef's tip. */
+export function bestPantry(basket: readonly string[]): { picks: string[]; harmony: number } {
+  return pantryOptions(basket)
+    .map((picks) => ({ picks, harmony: mysteryHarmony([...basket, ...picks]) }))
+    .reduce((a, b) => (b.harmony > a.harmony ? b : a));
+}
+
+/** The whole pizza: harmony matters most here, then the bake. */
+export function makeMysteryBake(chefId: string, name: string, basket: readonly string[], picks: readonly string[], oven: number): Bake {
+  const extras = [...basket, ...picks];
+  const harmony = mysteryHarmony(extras);
+  const b = makeBake(chefId, name, { goods: HOUSE_GOODS, extras }, 100, oven);
+  return { ...b, harmony, q: Math.round(harmony * 0.6 + oven * 0.4) };
+}
+
+/** A rival raids the pantry: better chefs judge the pairings better and bake more steadily. */
+export function rivalMystery(r: Rival, basket: readonly string[], rnd: Rnd): Bake {
+  const noise = (1 - r.skill) * 70;
+  const picks = pantryOptions(basket)
+    .map((p) => ({ p, v: mysteryHarmony([...basket, ...p]) + (rnd() - 0.5) * noise + (p.some((id) => r.fav.includes(mainTaste(id))) ? 4 : 0) }))
+    .reduce((a, b) => (b.v > a.v ? b : a)).p;
+  const oven = clamp(Math.round(40 + r.skill * 60 + (rnd() - 0.5) * 38));
+  return makeMysteryBake(r.id, r.name, basket, picks, oven);
+}
+
+/* ---------- Blind Taste Test ---------- */
+
+export const BLIND_ROUNDS = 5;
+export const BLIND_SECONDS = 15;
+export const BLIND_OPTIONS = 4;
+/** Options must taste clearly different from the answer (sum of bar differences). */
+export const BLIND_MIN_GAP = 0.3;
+export const TASTES: Taste[] = ['cheesy', 'spicy', 'fresh', 'sweet', 'crispy'];
+const BLIND_GOODS: Basket['goods'] = { flour: 'flour-1', salt: 'salt-1', yeast: 'yeast-1', tomatoes: 'tomatoes-1', cheese: 'cheese-1' };
+const BLIND_OVEN = 80;
+
+/** What you notice when you bite into each topping. */
+export const SENSES: Record<string, string> = {
+  pepperoni: 'little curled cups of smoky spice',
+  mushrooms: 'something soft and earthy',
+  'black-olives': 'a salty, briny bite',
+  basil: 'a leafy, fragrant whiff',
+  jalapenos: 'juicy green rings of fire',
+  'chili-flakes': 'tiny red sparks on the tongue',
+  pineapple: 'a burst of tropical juice',
+  corn: 'little golden pops',
+  parmesan: 'a nutty, sharp tang',
+  sausage: 'herby, meaty crumbles',
+};
+
+export const blindProfile = (combo: readonly string[]) => profileOf(BLIND_GOODS, combo, BLIND_OVEN);
+export const tasteGap = (a: Record<Taste, number>, b: Record<Taste, number>) => TASTES.reduce((s, t) => s + Math.abs(a[t] - b[t]), 0);
+
+export interface BlindRound { options: string[][]; answer: number; profile: Record<Taste, number>; hint: string }
+
+const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
+const randomCombo = (n: number, rnd: Rnd, must?: string) => {
+  const rest = shuffle(EXTRAS.map((e) => e.id).filter((id) => id !== must), rnd);
+  return must ? [must, ...rest.slice(0, n - 1)] : rest.slice(0, n);
+};
+
+/** One covered slice: the real combo, three combos that taste clearly different, and a hint that two of the decoys share. */
+export function makeBlindRound(round: number, rnd: Rnd): BlindRound {
+  const n = round < 2 ? 2 : 3;
+  const real = randomCombo(n, rnd);
+  const profile = blindProfile(real);
+  const hinted = real[Math.floor(rnd() * real.length)];
+  const decoys: string[][] = [];
+  for (let tries = 0; decoys.length < BLIND_OPTIONS - 1 && tries < 400; tries++) {
+    // the first two decoys also contain the hinted topping, so the hint alone does not give it away
+    const c = randomCombo(n, rnd, decoys.length < 2 && tries < 300 ? hinted : undefined);
+    if (tasteGap(blindProfile(c), profile) < BLIND_MIN_GAP) continue;
+    if ([real, ...decoys].some((d) => sameSet(d, c))) continue;
+    decoys.push(c);
+  }
+  const options = shuffle([real, ...decoys], rnd);
+  return { options, answer: options.findIndex((o) => o === real), profile, hint: `You notice ${SENSES[hinted]}.` };
+}
+export const makeBlindTest = (rnd: Rnd): BlindRound[] => Array.from({ length: BLIND_ROUNDS }, (_, i) => makeBlindRound(i, rnd));
+
+/** Right answer: 14 points plus up to 6 for speed; five rounds top out at 100. */
+export function blindPoints(correct: boolean, secondsUsed: number): number {
+  if (!correct) return 0;
+  const speed = clamp(1 - (secondsUsed - 2) / (BLIND_SECONDS - 4), 0, 1);
+  return (100 / BLIND_ROUNDS) * (0.7 + 0.3 * speed);
+}
+
+export interface Guess { id: string; pick: number; correct: boolean; seconds: number; points: number }
+/** A rival tastes the slice: skill decides how often they are right and how quickly they answer. */
+export function rivalGuess(r: Rival, round: BlindRound, rnd: Rnd): Guess {
+  const correct = rnd() < 0.3 + r.skill * 0.5;
+  const wrong = round.options.map((_, i) => i).filter((i) => i !== round.answer);
+  const pick = correct ? round.answer : wrong[Math.floor(rnd() * wrong.length)];
+  const seconds = Math.round(Math.min(BLIND_SECONDS, BLIND_SECONDS * (0.3 + rnd() * 0.5) * (1.3 - r.skill * 0.6)) * 10) / 10;
+  return { id: r.id, pick, correct, seconds, points: blindPoints(correct, seconds) };
+}
+
+/** Totals after the last round, best first; a tie goes to the player. */
+export function blindStandings(player: { name: string; score: number; right: number }, rivals: { r: Rival; score: number; right: number }[]): Standing[] {
+  return [{ id: PLAYER_ID, name: player.name, score: Math.round(player.score), extra: `${player.right}/${BLIND_ROUNDS} right` },
+    ...rivals.map(({ r, score, right }) => ({ id: r.id, name: r.name, score: Math.round(score), extra: `${right}/${BLIND_ROUNDS} right` }))]
+    .sort((a, b) => b.score - a.score || (a.id === PLAYER_ID ? -1 : b.id === PLAYER_ID ? 1 : 0));
+}
