@@ -9,6 +9,18 @@ import './kitchen.css';
 
 const MAX_CUTS = 6;
 
+/** Your hand holding the pizza wheel; it follows your finger while you swipe. */
+function Cutter({ x, y, rolling }: { x: number; y: number; rolling: boolean }) {
+  return (
+    <g className={'cutter' + (rolling ? ' rolling' : '')} transform={`translate(${x} ${y})`} aria-hidden="true">
+      <path d="M60 140L30 40l22-8 34 104z" fill="#FFFFFF" stroke="#E4DCCF" strokeWidth="2" />
+      <path d="M4 6l26 30" stroke="#3E3A36" strokeWidth="7" strokeLinecap="round" />
+      <ellipse cx="34" cy="40" rx="12" ry="10" fill="#E8B48F" />
+      <g className="wheel"><circle r="11" fill="#D5DADF" stroke="#7A838C" strokeWidth="2.4" /><circle r="3" fill="#7A838C" /><path d="M-7 0h14M0 -7v14" stroke="#AAB2BA" strokeWidth="1.4" /></g>
+    </g>
+  );
+}
+
 /**
  * The cutting board: swipe straight through the middle of the pizza to cut it.
  * Without a swipe (keyboard, switch access), a guide line turns slowly and "Cut along the line" cuts there.
@@ -85,6 +97,7 @@ export function SliceGame({ pizza, heat, wanted, sfx, onDone, reduced = false }:
             </g>
             {cuts.length < MAX_CUTS && <line x1={-Math.cos(rad) * 96} y1={-Math.sin(rad) * 96} x2={Math.cos(rad) * 96} y2={Math.sin(rad) * 96} className="cut-guide" />}
             {trail && <line x1={trail.x1} y1={trail.y1} x2={trail.x2} y2={trail.y2} className="cut-trail" />}
+            <Cutter x={trail ? trail.x2 : 66} y={trail ? trail.y2 : 72} rolling={!!trail} />
           </svg>
         </div>
         <p className="kt-verdict" aria-live="polite">

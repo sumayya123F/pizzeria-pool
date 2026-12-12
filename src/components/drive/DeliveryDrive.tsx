@@ -9,6 +9,10 @@ import { drawMinimap, paintMiniTown } from './minimap';
 import type { CameraView, CreateRenderer, DriveEvent, DriveRenderer } from './driveView';
 import './drive.css';
 
+/** You drive from the driver's seat unless you switched to the view from behind (remembered). */
+const VIEW_KEY = 'pp-drive-view';
+const savedView = (): CameraView => { try { return localStorage.getItem(VIEW_KEY) === 'chase' ? 'chase' : 'driver'; } catch { return 'driver'; } };
+
 export { shade } from './driveView';
 
 export type DriveSfx = 'start' | 'bump' | 'horn' | 'arrive';
@@ -106,7 +110,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   const opts = carOpts(carLook.fast, weather);
 
   const [mode, setMode] = useState<Mode>(() => (webglAvailable() ? 'loading' : '2d'));
-  const [view, setView] = useState<CameraView>('chase');
+  const [view, setView] = useState<CameraView>(savedView);
   const [phase, setPhase] = useState<Phase>('count');
   const [countLabel, setCountLabel] = useState('3');
   const [confirm, setConfirm] = useState(false);
@@ -146,7 +150,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     g.current = {
       car, npcs: createTraffic(7, rnd), rnd, keys: { up: false, down: false, left: false, right: false }, touch: { up: false, down: false, left: false, right: false },
       time: 0, count: COUNT_STEP * 3, phase: 'count', arrivedAt: 0, shake: 0, horn: 0, bumpText: 0, boost: 0, emit: 0, hudTick: 0, clock: 0,
-      paused: false, goHidden: false, view: 'chase', events: [],
+      paused: false, goHidden: false, view: savedView(), events: [],
     };
   }
 
@@ -186,6 +190,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     const G = g.current!;
     G.view = G.view === 'chase' ? 'driver' : 'chase';
     setView(G.view);
+    try { localStorage.setItem(VIEW_KEY, G.view); } catch { /* private mode */ }
   }, []);
 
   const finish = useCallback((r: DriveResult) => { cb.current.onDone(r); }, []);

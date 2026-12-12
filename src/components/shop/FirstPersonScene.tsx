@@ -100,7 +100,7 @@ function Table({ table, eating, reserved, z }: { table: number; eating: boolean;
       <ellipse cx="60" cy="19" rx="58" ry="13" fill="#D9A066" />
       <ellipse cx="60" cy="19" rx="50" ry="9" fill="#FFF4E0" opacity=".55" />
       {eating ? (
-        <g>
+        <g className="tb-pizza">
           <ellipse cx="60" cy="18" rx="22" ry="7" fill="#C4883F" />
           <ellipse cx="60" cy="17" rx="18" ry="5.4" fill="#C8321F" />
           <ellipse cx="60" cy="16.6" rx="16" ry="4.6" fill="#FFE29A" />
@@ -232,7 +232,7 @@ export function FirstPersonScene(p: FirstPersonSceneProps) {
   useEffect(() => {
     if (!p.served || p.walkedOut) return;
     setGiving(true);
-    const id = setTimeout(() => setGiving(false), 1800);
+    const id = setTimeout(() => setGiving(false), 1100);
     return () => clearTimeout(id);
   }, [p.served, p.walkedOut, t.id]);
   const prevGift = useRef({ id: t.id, gifted: p.gifted });
@@ -329,6 +329,8 @@ export function FirstPersonScene(p: FirstPersonSceneProps) {
   const frontTo: Spot = goSit && mine ? seatSpot(mine.table, mine.looks.length - 1, mine.looks.length, false)
     : p.collected ? DOOR : waitingAside ? asideTo : FRONT;
   const sitsAside = waitingAside && !!mine && !mine.eating;
+  // you handed it over: they take the box once your hands have passed it across, and carry it away
+  const hasBox = p.served && !p.walkedOut && !giving;
   const numberCard = t.no && (p.aside || p.called) && !p.collected ? <span className="fp-no" aria-hidden="true"><small>No.</small>{t.no}</span> : null;
   const line = p.waiting.filter((q) => q.kind === 'counter');
   const onHold = p.waiting.length - line.length;
@@ -383,7 +385,7 @@ export function FirstPersonScene(p: FirstPersonSceneProps) {
             {p.frontTag}
             {numberCard}
             {!p.collected && !p.frontTag && !moving && !p.aside && <span className="thought fp-thought" aria-hidden="true">{p.thought}</span>}
-            <div className={'cust-anim' + (moving ? '' : p.anim)}><CustomerBody look={t.look} mood={p.mood} pose={(goSit || sitsAside) && !moving ? 'sit' : 'stand'} /></div>
+            <div className={'cust-anim' + (moving ? '' : p.anim)}><CustomerBody look={t.look} mood={p.mood} pose={(goSit || sitsAside) && !moving ? 'sit' : 'stand'} hold={hasBox && !((goSit) && !moving)} /></div>
           </>)}
         </Walker>
       ) : (
@@ -404,7 +406,7 @@ export function FirstPersonScene(p: FirstPersonSceneProps) {
       </div>
       {p.counter}
       {p.money}
-      {p.served && !p.walkedOut && (giving || !p.collected) && <Hands box={p.box} />}
+      {p.served && !p.walkedOut && giving && <Hands box={p.box} />}
       {giftAnim && <GiftMoment />}
       {p.overlay && <div className="fp-overlay" aria-hidden="true">{p.overlay}</div>}
     </div>

@@ -54,7 +54,15 @@ export function PizzaBuilder() {
           <div className="c-tray"><IngredientTray /></div>
           <div className="c-pizza">
             <BaseOptions />
-            <PizzaCanvas />
+            <div className={'pov-board' + (s.shop ? ' chef' : '')}>
+              <PizzaCanvas />
+              {s.shop && (
+                <div className="pov-arms" aria-hidden="true">
+                  <svg className="pov-arm l" viewBox="0 0 120 90"><path d="M-10 92L48 40l22 20-50 40z" fill="#FFFFFF" stroke="#E4DCCF" strokeWidth="2" /><path d="M48 40q8-12 26-10t20 14q-2 10-16 12l-18 4z" fill="#E8B48F" /></svg>
+                  <svg className="pov-arm r" viewBox="0 0 120 90"><path d="M130 92L72 40 50 60l50 40z" fill="#FFFFFF" stroke="#E4DCCF" strokeWidth="2" /><path d="M72 40q-8-12-26-10t-20 14q2 10 16 12l18 4z" fill="#E8B48F" /></svg>
+                </div>
+              )}
+            </div>
             <PizzaTools />
           </div>
           <div className="c-sum"><OrderSummary /></div>

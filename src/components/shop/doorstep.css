@@ -1,0 +1,59 @@
+/* The customer's front door, first person. Sizes in cqw so it scales like the shop scene. */
+.ds-scene{position:relative;container-type:inline-size;aspect-ratio:16/9;width:100%;border-radius:28px;overflow:hidden;box-shadow:var(--shadow);background:#BFE6F7;isolation:isolate;animation:ds-in .5s ease-out}
+@keyframes ds-in{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
+.ds-sky{position:absolute;inset:0;background:linear-gradient(#9FD3F0,#DDF1FA)}
+.ds-night .ds-sky{background:linear-gradient(#1B2340,#3A3F66)}
+.ds-rain .ds-sky{background:linear-gradient(#8C9AA8,#B8C3CC)}
+.ds-wall{position:absolute;left:4%;right:4%;top:4%;bottom:18%;background:repeating-linear-gradient(#F3E9D8 0 2.2cqw,#E6D8C0 2.2cqw 2.5cqw);border:.8cqw solid var(--trim,#C42F20);border-bottom:0;border-radius:1cqw 1cqw 0 0}
+.ds-night .ds-wall{filter:brightness(.72)}
+.ds-window{position:absolute;top:16%;width:17%;height:40%;background:#6B4320;border-radius:.6cqw;padding:.6cqw;box-sizing:border-box}
+.ds-window span{display:block;height:100%;border-radius:.3cqw;background:linear-gradient(135deg,#CFEAF7 0 45%,#A9D7EE 45%)}
+.ds-night .ds-window span{background:linear-gradient(#FFE29A,#FFC94A)}
+.ds-window i{position:absolute;left:-8%;right:-8%;bottom:-8%;height:10%;background:#6B4320;border-radius:.3cqw}
+.ds-window.l{left:7%}.ds-window.r{right:7%}
+.ds-light{position:absolute;left:31%;top:24%;width:3cqw;height:4.4cqw;border-radius:.6cqw .6cqw 1.2cqw 1.2cqw;background:#2B2118}
+.ds-light span{position:absolute;inset:18%;border-radius:.4cqw .4cqw 1cqw 1cqw;background:#FFE29A;box-shadow:0 0 3cqw 1cqw rgba(255,214,110,.6)}
+.ds-plaque{position:absolute;right:28%;top:22%;display:grid;justify-items:center;padding:.5cqw 1.2cqw;border-radius:.8cqw;background:#2F3B33;color:#FFF4E0;border:.3cqw solid #FFE29A}
+.ds-plaque b{font:700 3.2cqw/1 Fredoka,Nunito,sans-serif}
+.ds-plaque small{font:700 1.1cqw Nunito,sans-serif;opacity:.85;white-space:nowrap}
+.ds-frame{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:24%;height:84%;background:#6B4320;border-radius:1cqw 1cqw 0 0;padding:.8cqw .8cqw 0;box-sizing:border-box;perspective:120cqw}
+.ds-inside{position:absolute;inset:.8cqw .8cqw 0;border-radius:.6cqw .6cqw 0 0;background:linear-gradient(#FFE9C2,#E9C996 70%,#B98A5A 70%);overflow:hidden}
+.ds-lamp{position:absolute;left:50%;top:4%;width:30%;height:10%;transform:translateX(-50%);border-radius:0 0 50% 50%;background:#FFF4E0;box-shadow:0 1cqw 4cqw 2cqw rgba(255,230,160,.7)}
+.ds-person{position:absolute;left:50%;bottom:-38%;width:78%;transform:translateX(-50%);animation:ds-step .5s ease-out both}
+.ds-person svg{display:block;width:100%;height:auto}
+@keyframes ds-step{from{transform:translate(-50%,6%) scale(.92);opacity:0}to{transform:translateX(-50%);opacity:1}}
+.ds-person.dance{animation:ds-step .5s ease-out both,ds-hop .5s .5s ease-in-out 3 alternate}
+@keyframes ds-hop{to{transform:translate(-50%,-4%)}}
+.ds-their-box{position:absolute;left:50%;top:46%;width:80%;transform:translateX(-50%);animation:ds-box .5s ease-out both}
+.ds-their-box svg{width:100%;height:auto}
+@keyframes ds-box{from{transform:translate(-50%,40%) scale(1.5)}to{transform:translateX(-50%)}}
+.ds-door{position:absolute;inset:.8cqw .8cqw 0;border-radius:.6cqw .6cqw 0 0;background:#A0652A;box-shadow:inset 0 0 0 .4cqw #8A5524;transform-origin:0 50%;transition:transform .8s cubic-bezier(.3,.7,.3,1)}
+.ds-scene.open .ds-door{transform:rotateY(-78deg)}
+.ds-door-win{position:absolute;left:25%;right:25%;top:8%;height:22%;border-radius:50% 50% .4cqw .4cqw;background:#CFEAF7;box-shadow:inset 0 0 0 .3cqw #8A5524}
+.ds-knob{position:absolute;right:10%;top:54%;width:1.6cqw;height:1.6cqw;border-radius:50%;background:#FFC94A;box-shadow:0 .2cqw 0 #B8862A}
+.ds-wreath{position:absolute;left:50%;top:38%;width:6cqw;height:6cqw;transform:translateX(-50%);border-radius:50%;border:1.2cqw solid #4E8A3E;box-sizing:border-box}
+.ds-bell{position:absolute;left:64%;top:48%;width:4.4cqw;height:4.4cqw;border-radius:50%;border:.3cqw solid #6B4320;background:#FFF4E0;font-size:2.2cqw;display:grid;place-items:center;cursor:pointer;padding:0;box-shadow:0 .3cqw .6cqw rgba(0,0,0,.2)}
+.ds-bell:disabled{cursor:default}
+.ds-bell:not(:disabled){animation:ds-pulse 1.2s ease-in-out infinite}
+.ds-bell.ring span{display:inline-block;animation:ds-ring .25s ease-in-out 6 alternate}
+@keyframes ds-pulse{50%{box-shadow:0 0 0 1cqw rgba(255,201,74,.55)}}
+@keyframes ds-ring{from{transform:rotate(-18deg)}to{transform:rotate(18deg)}}
+.ds-ding{position:absolute;left:70%;top:36%;padding:.6cqw 1.4cqw;border-radius:2cqw;background:#fff;color:#C42F20;font:800 2.2cqw Fredoka,Nunito,sans-serif;box-shadow:0 .6cqw 1.2cqw rgba(0,0,0,.18);animation:mps-pop .3s ease-out both}
+.ds-porch{position:absolute;left:0;right:0;bottom:0;height:18.5%;background:linear-gradient(#B98A5A,#8B6038);box-shadow:inset 0 .6cqw 0 rgba(255,255,255,.2)}
+.ds-mat{position:absolute;left:50%;top:14%;transform:translateX(-50%);padding:.8cqw 3cqw;border-radius:.6cqw;background:#7A4A1E;color:#E8BC82;font:800 1.8cqw Nunito,sans-serif;letter-spacing:.3em}
+.ds-plant{position:absolute;bottom:13%;font-size:7cqw;z-index:2}
+.ds-plant.l{left:21%}.ds-plant.r{right:21%}
+.ds-money{position:absolute;left:58%;bottom:22%;z-index:5;transform:scale(1.3);transform-origin:left bottom}
+.ds-hands{position:absolute;left:50%;bottom:-2%;width:46%;transform:translateX(-50%);z-index:6;display:grid;justify-items:center;animation:ds-hold .6s ease-out both}
+@keyframes ds-hold{from{transform:translate(-50%,40%)}to{transform:translateX(-50%)}}
+.ds-hands-box{position:relative;z-index:1;width:76%}
+.ds-hands-box svg{width:100%;height:auto;display:block;margin-bottom:-8%}
+.ds-hand{position:absolute;bottom:0;width:22%}
+.ds-hand.l{left:2%}.ds-hand.r{right:2%}
+.ds-rain{position:absolute;inset:0;z-index:7;pointer-events:none;background:repeating-linear-gradient(105deg,transparent 0 1.6cqw,rgba(255,255,255,.35) 1.6cqw 1.75cqw);animation:ds-rainfall .5s linear infinite}
+@keyframes ds-rainfall{from{background-position:0 0}to{background-position:-2cqw 6cqw}}
+@media (max-width:700px){.ds-scene{aspect-ratio:4/3;border-radius:20px}.ds-frame{width:30%}.ds-window{width:15%}.ds-plaque{right:24%;top:10%}.ds-light{left:30%;top:10%}}
+@media (prefers-reduced-motion:reduce){.ds-scene,.ds-person,.ds-their-box,.ds-hands,.ds-bell,.ds-bell span,.ds-rain{animation:none!important}.ds-door{transition:none}}
+.scene-stack{position:relative}
+.scene-over{position:absolute;inset:0;z-index:5}
+.scene-over .box-no{font-size:1.9cqw}
