@@ -4,6 +4,7 @@ import { usePizzaBuilder } from '../state/usePizzaBuilder';
 import { CloseIcon } from './art';
 import { trapFocus } from './checkout/ReviewDialog';
 import { PizzaLayers } from './kitchen/BakedPizza';
+import { keepPhoto } from './room/gallery';
 import './photo.css';
 
 type Frame = 'polaroid' | 'chalk' | 'party';
@@ -59,6 +60,7 @@ export function PhotoMode() {
     try {
       const blob = await svgToPng(ref.current, 600, 720);
       if (!blob) throw new Error('no blob');
+      void keepPhoto(blob, name, (m) => store.toast(m)); // into the photo album in the back room
       const file = new File([blob], `${name.replace(/[^\w]+/g, '-').toLowerCase()}.png`, { type: 'image/png' });
       const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
       if (share && nav.canShare?.({ files: [file] })) {
@@ -71,7 +73,7 @@ export function PhotoMode() {
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-        store.toast('Photo saved! 📸');
+        store.toast('Photo saved! 📸 It’s in the Room’s photo album too.');
       }
     } catch {
       store.toast('Couldn’t save the photo in this browser.');

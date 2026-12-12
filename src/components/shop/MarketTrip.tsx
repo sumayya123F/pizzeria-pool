@@ -8,6 +8,7 @@ import { fmt } from '../../lib/svg';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { trapFocus } from '../checkout/ReviewDialog';
 import { CoinIcon } from './ShopCounter';
+import { HomeButton } from '../room/RoomButton';
 
 /** Your car, side view. Paint and roof sign come from the market. */
 export function Car({ owned, size = 220 }: { owned: string[]; size?: number }) {
@@ -78,8 +79,9 @@ export function MarketTrip() {
 
   if (s.trip !== 'market') {
     const back = s.trip === 'back';
+    const quick = s.tripFromRoom;
     return (
-      <div className="trip" role="dialog" aria-modal="true" aria-label={back ? 'Driving back to the restaurant' : 'Driving to the market'}>
+      <div className={'trip' + (quick ? ' quick' : '')} role="dialog" aria-modal="true" aria-label={back ? (quick ? 'Driving back to the shop' : 'Driving back to the restaurant') : 'Driving to the market'}>
         <div className="trip-sky">
           <div className={'trip-town' + (back ? ' rev' : '')} aria-hidden="true">
             {Array.from({ length: 12 }, (_, i) => (
@@ -88,7 +90,7 @@ export function MarketTrip() {
               </div>
             ))}
           </div>
-          <p className="trip-label">{back ? 'Heading back to Pizzeria Pool…' : 'Closed for the day. Off to the market!'}</p>
+          <p className="trip-label">{back ? 'Heading back to Pizzeria Pool…' : quick ? 'Popping out to the market. The shop will wait!' : 'Closed for the day. Off to the market!'}</p>
         </div>
         <div className="trip-road">
           <div className={'trip-car' + (back ? ' rev' : '')}><Car owned={s.owned} /></div>
@@ -104,9 +106,10 @@ export function MarketTrip() {
         <div className="mk-awning" aria-hidden="true" />
         <div className="dlg-h">
           <div>
-            <p className="eyebrow">Your day off</p>
+            <p className="eyebrow">{s.tripFromRoom ? 'A quick shopping trip' : 'Your day off'}</p>
             <h2 id="mk-h">The market</h2>
           </div>
+          <HomeButton className="btn btn-ghost btn-sm" />
           <span className="mk-wallet" aria-label={`You have ${fmt(s.wallet)} to spend`}><CoinIcon size={22} /> {fmt(s.wallet)}</span>
         </div>
         {s.marketPhase === 'aisles' && <Aisles />}
@@ -237,7 +240,7 @@ function Aisles() {
           </details>
           {over && <span className="mk-over">{fmt(total - s.wallet)} more than you have</span>}
           <button type="button" className="btn btn-primary btn-lg" onClick={store.goToCashier} disabled={!count}>Go to the cashier →</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={store.driveBack}>Leave without buying</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={store.driveBack}>{s.tripFromRoom ? 'Back to the Room' : 'Leave without buying'}</button>
         </div>
       </div>
     </div>
@@ -308,7 +311,7 @@ function Paid() {
         </div>
       )}
       <div className="mk-actions">
-        <button type="button" className="btn btn-primary btn-lg" onClick={store.driveBack}>Drive back &amp; open the restaurant</button>
+        <button type="button" className="btn btn-primary btn-lg" onClick={store.driveBack}>{s.tripFromRoom ? 'Drive back to the shop' : <>Drive back &amp; open the restaurant</>}</button>
         <button type="button" className="btn btn-ghost btn-lg" onClick={store.backToAisles}>Keep shopping</button>
       </div>
     </div>

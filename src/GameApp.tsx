@@ -16,6 +16,7 @@ import { ChefBook, DecorateDialog, ProgressPopups } from './components/progress/
 import { ShiftResults } from './components/shop/ShiftResults';
 import { MenuBoard } from './components/shop/ShopCounter';
 import { ChallengesHub } from './challenges/Challenges';
+import { HomeButton, RoomButton, RoomHub } from './components/room';
 import { lsGet } from './lib/storage';
 import { fmt } from './lib/svg';
 import { levelOf } from './game/kitchen';
@@ -53,8 +54,11 @@ function TitleScreen() {
         <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>
         {returning ? `Continue · Day ${day}` : 'Play'}
       </button>
+      <div className="title-duo">
+        <RoomButton size="lg" />
+        <button type="button" className="btn btn-lg btn-drinks" onClick={() => setChallenges(true)}>🏆 Chef Challenges</button>
+      </div>
       <button type="button" className="btn btn-ghost btn-lg title-order" onClick={() => setParty(true)}>👥 Play with friends</button>
-      <button type="button" className="btn btn-ghost btn-lg title-order" onClick={() => setChallenges(true)}>🏆 Chef Challenges</button>
       <div className="title-row">
         <button type="button" className="btn btn-soft btn-sm" onClick={() => store.openBook('levels')}>📖 Chef’s book · Lv {levelOf(s.profile.rep).n}</button>
         <button type="button" className="btn btn-soft btn-sm" onClick={store.openDecor}>🎨 Decorate</button>
@@ -82,12 +86,14 @@ function TitleScreen() {
 
 function Game() {
   const { s } = usePizzaBuilder();
-  const playing = !!s.shop || !!s.trip;
+  // a quick market run from the back room on the title screen isn't "playing"
+  const playing = !!s.shop || (!!s.trip && !s.tripFromRoom);
   return (
     <div id="top" className="app-shell">
       <header className="hdr">
         <div className="wrap hdr-in">
           <span className="logo"><Logo /><span>{SITE_NAME}</span></span>
+          {playing && <HomeButton />}
         </div>
       </header>
       {playing ? <main><PizzaBuilder /></main> : <TitleScreen />}
@@ -102,6 +108,7 @@ function Game() {
       <ChefBook />
       <DecorateDialog />
       <ProgressPopups />
+      <RoomHub />
     </div>
   );
 }

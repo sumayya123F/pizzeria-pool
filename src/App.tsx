@@ -11,6 +11,7 @@ import { PhotoMode } from './components/PhotoMode';
 import { ChefBook, DecorateDialog, ProgressPopups } from './components/progress/ChefBook';
 import { ShiftResults } from './components/shop/ShiftResults';
 import { Footer } from './components/Footer';
+import { RoomHub } from './components/room';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { HowItWorks } from './components/HowItWorks';
@@ -66,6 +67,7 @@ export default function App() {
       <ChefBook />
       <DecorateDialog />
       <ProgressPopups />
+      <RoomHub />
       </div>
     </StoreContext.Provider>
   );
