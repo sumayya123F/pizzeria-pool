@@ -12,11 +12,11 @@
 .kt-keys{font-size:13px;color:var(--muted)}
 
 /* oven */
-.oven{position:relative;width:min(100%,360px);aspect-ratio:300/220}
-.oven-bricks{position:absolute;inset:0;width:100%;height:100%}
-.oven-pizza{position:absolute;left:31%;width:38%;top:52%;transition:transform .9s cubic-bezier(.3,1.3,.5,1)}
+.kt-oven{position:relative;width:min(100%,360px);aspect-ratio:1;overflow:hidden;border-radius:12px 12px 0 0}
+.oven-bricks{position:absolute;left:0;top:0;width:100%;height:auto}
+.oven-pizza{position:absolute;left:31%;width:38%;top:38.1%;z-index:2;transition:transform .84s ease-in-out;animation:oven-pizza-in .8s ease-out both}
 .oven-pizza svg{width:100%;display:block;filter:drop-shadow(0 4px 6px rgba(0,0,0,.4))}
-.oven-glow{position:absolute;left:20%;right:20%;top:48%;bottom:0;border-radius:50% 50% 0 0;background:radial-gradient(ellipse at 50% 90%,rgba(255,160,60,.65),transparent 70%);pointer-events:none;mix-blend-mode:screen}
+.oven-glow{position:absolute;left:20%;right:20%;top:35%;bottom:26.6%;border-radius:50% 50% 0 0;background:radial-gradient(ellipse at 50% 90%,rgba(255,160,60,.65),transparent 70%);pointer-events:none;mix-blend-mode:screen}
 .flames path{transform-origin:50% 100%;transform-box:fill-box;animation:flick .5s ease-in-out infinite alternate}
 .flames path:nth-child(2){animation-delay:.2s}.flames path:nth-child(3){animation-delay:.35s}
 @keyframes flick{from{transform:scaleY(.85) skewX(-3deg)}to{transform:scaleY(1.12) skewX(3deg)}}
@@ -52,4 +52,19 @@
 
 /* the oven colour and slices on the builder pizza */
 .pz-baked{position:absolute;inset:0;pointer-events:none}
-@media (prefers-reduced-motion: reduce){.flames path,.cuts .cut line{animation:none}.oven-pizza{transition:none}}
+@media (prefers-reduced-motion: reduce){.flames path,.cuts .cut line{animation:none}.oven-pizza{transition:none;animation:none}.oven-peel{animation:none}.kt-oven.open .oven-peel{animation:none;transform:translateY(30%)}}
+
+/* the chef's view at the oven: the stone ledge in front, your hands on the peel */
+.oven-ledge{position:absolute;left:0;right:0;bottom:0;height:26.6%;background:linear-gradient(#9A8A7A,#7A6B5D);box-shadow:inset 0 .5rem 0 rgba(255,255,255,.12)}
+.oven-peel{position:absolute;inset:0;width:100%;height:100%;z-index:1;overflow:visible;animation:peel-in .8s ease-out both}
+.kt-oven.open .oven-peel{animation:peel-out .84s ease-in-out both}
+@keyframes peel-in{from{transform:translateY(45%)}to{transform:none}}
+@keyframes peel-out{from{transform:none}to{transform:translateY(30%)}}
+@keyframes oven-pizza-in{from{transform:translateY(118%)}to{transform:none}}
+.kt-oven.open .oven-pizza{animation:none}
+/* slicing: your hand on the pizza wheel */
+.cutter{pointer-events:none}
+.cutter .wheel{transform-box:fill-box;transform-origin:center}
+.cutter.rolling .wheel{animation:wheel-spin .3s linear infinite}
+@keyframes wheel-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.cutter.rolling .wheel{animation:none}}

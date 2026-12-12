@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { knows, ticketLines, ticketSpeech, type Ticket } from '../../game/shop';
-import { dailySpecial, EVENTS, MAX_HEARTS, REGULAR_BY, seasonOf, type Season } from '../../game/kitchen';
+import { dailySpecial, eventPerks, EVENTS, MAX_HEARTS, REGULAR_BY, seasonOf, type Season } from '../../game/kitchen';
 import { ING_BY, PRESETS } from '../../data/ingredients';
 import { DRINK_BY } from '../../data/drinks';
 import { SIDE_BY } from '../../data/sides';
@@ -20,6 +20,7 @@ import { DriveMap } from '../drive/DriveMap';
 import { FirstPersonScene, type BoardItem } from './FirstPersonScene';
 import { MenuBoardDialog, type MenuLine } from './MenuBoardDialog';
 import { RoomButton } from '../room';
+import { Doorstep } from './Doorstep';
 import type { MenuPizza } from '../../game/menu';
 import type { Preset } from '../../data/ingredients';
 
@@ -253,6 +254,8 @@ export function ShopCounter() {
   const owed = r && !r.collected ? r.pay + r.tip : 0;
   const lastRes = sh.results[sh.results.length - 1];
   const walkedOut = !sh.pending && !!lastRes && lastRes.ticket.id === t.id && lastRes.walkedOut;
+  const atDoor = here && t.kind === 'delivery' && !!sh.drive && (sh.step === 'ready' || !!r);
+  const house = HOUSE_BY[t.houseId ?? ''];
   const lastReply = [...sh.chat].reverse().find((m) => m.from === 'them')?.text ?? '';
   const missing = (['size', 'crust', 'drinks'] as const).filter((q) => !knows(t, q, sh.asked));
   const unknownHint = missing.length ? `e.g. “What ${missing[0] === 'drinks' ? 'would you like to drink' : missing[0] + ' would you like'}?”` : t.usual ? 'e.g. “What’s the usual?”' : 'Type a message…';
@@ -272,7 +275,8 @@ export function ShopCounter() {
     ...(t.kind === 'delivery' ? [{ key: 'drive', label: sh.drive ? (sh.drive.skipped ? 'Delivered (drive skipped)' : `Delivered in ${Math.round(sh.drive.seconds)}s`) : `Drive to ${HOUSE_BY[t.houseId ?? '']?.label ?? 'their house'}`, ok: !!sh.drive, bad: false }] : []),
   ];
   const serveLabel = step === 'build' ? '🔥 Bake it' : step === 'oven' ? 'In the oven…' : step === 'slice' ? 'Slicing…' : step === 'drive' ? 'Driving…'
-    : t.kind === 'delivery' ? (sh.drive ? 'Ring the doorbell' : '🚗 Drive it there')
+    : t.kind === 'delivery' && !sh.drive ? '🚗 Drive it there'
+    : t.kind === 'delivery' ? (!sh.called ? '🔔 Ring the doorbell' : sh.called === 'coming' ? 'Waiting at the door…' : `Give order ${t.no ?? ''} to ${t.name}`)
     : !sh.called ? `📣 Call number ${t.no ?? ''}`
     : sh.called === 'coming' ? `Number ${t.no ?? ''} is coming…`
     : t.kind === 'counter' ? `Give order ${t.no ?? ''} to ${t.name}` : `Bag order ${t.no ?? ''} for ${t.name}`;
@@ -306,6 +310,7 @@ export function ShopCounter() {
       </div>
 
       <div className={'shop-scene-wrap' + (s.owned.includes('green-awning') && !s.profile.hidden.includes('green-awning') ? ' awning-green' : '') + ` season-${season}`}>
+        <div className="scene-stack">
         <FirstPersonScene
           t={t} waiting={inLine} empty={!here} mood={mood} called={sh.called} aside={here && !r && step !== 'build'} nowServing={sh.nowServing} anim={anim} thought={thought(t, frac, r ? r.mood : null)}
           served={!!r} collected={!!r?.collected} walkedOut={walkedOut} gifted={sh.gifted}
@@ -313,9 +318,18 @@ export function ShopCounter() {
           decor={<Decor owned={s.owned} hidden={s.profile.hidden} />}
           overlay={<><SeasonDecor season={season} reduced={store.reduced()} /><EventDecor event={sh.event} reduced={store.reduced()} /></>}
           counter={<CounterThings owned={s.owned} order={s.profile.counterOrder} hidden={s.profile.hidden} />}
-          money={owed > 0 ? <Money pays={t.pays} amount={fmt(owed)} /> : null}
+          money={owed > 0 && !atDoor ? <Money pays={t.pays} amount={fmt(owed)} /> : null}
           box={<><PizzaBox size={120} />{t.no && <span className="box-no">#{t.no}</span>}{t.firstVisit && sh.gifted && <span className="handoff-gift"><GiftBag size={44} /></span>}</>}
         />
+        {atDoor && (
+          <div className="scene-over">
+            <Doorstep t={t} num={house?.num ?? 1} street={house?.street ?? ''} color={house?.color ?? '#C42F20'} called={sh.called} served={!!r} collected={!!r?.collected}
+              mood={mood} anim={anim} weather={eventPerks(sh.event).weather} box={<><PizzaBox size={140} />{t.no && <span className="box-no">#{t.no}</span>}</>}
+              money={owed > 0 ? <Money pays={t.pays} amount={fmt(owed)} /> : null}
+              onRing={!r && !sh.called ? store.serve : undefined} />
+          </div>
+        )}
+        </div>
           <div className="shop-bubble" aria-live="polite">
           {!here ? (
             <>
@@ -402,7 +416,7 @@ export function ShopCounter() {
           <span style={{ width: `${Math.max(0, frac * 100)}%`, background: barColor }} />
         </div>
         <p className="patience-l">
-          {r ? (owed > 0 ? `${t.name} is waiting for you to take the money.` : 'Next customer coming up…') : step === 'drive' ? 'The clock stops while you drive.' : sh.called ? `You called number ${t.no}. The clock has stopped.` : step === 'ready' && t.kind !== 'delivery' ? `Ready! Call number ${t.no} (or type “Number ${t.no}!”) so ${t.name} comes to get it.` : `${Math.ceil(sh.patienceLeft)}s before ${t.name} gives up · each question costs 3s`}
+          {r ? (owed > 0 ? `${t.name} is waiting for you to take the money.` : 'Next customer coming up…') : step === 'drive' ? 'The clock stops while you drive.' : atDoor && !sh.called ? `You’re at ${t.name}’s front door. Ring the doorbell!` : sh.called ? `You called number ${t.no}. The clock has stopped.` : step === 'ready' && t.kind !== 'delivery' ? `Ready! Call number ${t.no} (or type “Number ${t.no}!”) so ${t.name} comes to get it.` : `${Math.ceil(sh.patienceLeft)}s before ${t.name} gives up · each question costs 3s`}
         </p>
 
         {owed > 0 ? (

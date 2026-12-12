@@ -88,13 +88,13 @@ describe('pickHouse', () => {
 describe('driving', () => {
   it('speeds up, steers and stops', () => {
     const car = startCar();
-    for (let i = 0; i < 30; i++) stepCar(car, { up: true }, 1 / 60, opts);
+    for (let i = 0; i < 60; i++) stepCar(car, { up: true }, 1 / 60, opts);
     expect(car.y).toBeLessThan(TOWN.start.y - 20);   // heading north: up the screen
     expect(Math.hypot(car.vx, car.vy)).toBeGreaterThan(80);
     const a0 = car.a;
     for (let i = 0; i < 20; i++) stepCar(car, { up: true, right: true }, 1 / 60, opts);
     expect(car.a).toBeGreaterThan(a0);
-    for (let i = 0; i < 120; i++) stepCar(car, { down: true }, 1 / 60, { ...opts });
+    for (let i = 0; i < 30; i++) stepCar(car, { down: true }, 1 / 60, { ...opts });
     expect(Math.hypot(car.vx, car.vy)).toBeLessThan(ARRIVE_SPEED);
   });
 

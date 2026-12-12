@@ -298,7 +298,7 @@ export function routeDistance(house: House, town: Town = TOWN): number {
 }
 
 /** Speed (units/s) a good, careful driver averages, corners and all. */
-export const PAR_SPEED = 110;
+export const PAR_SPEED = 70;
 /** Par time in whole seconds for a house: a careful drive there. */
 export function parFor(house: House, town: Town = TOWN): number {
   return Math.round(routeDistance(house, town) / PAR_SPEED + 5);
@@ -342,9 +342,10 @@ export interface CarState {
 export interface DriveInput { up?: boolean | number; down?: boolean | number; left?: boolean | number; right?: boolean | number }
 export interface CarOpts { grip: number; topSpeed: number; npcs?: readonly Npc[]; town?: Town }
 
-export const TOP_SPEED = 180;
-export const FAST_TOP_SPEED = 230;
-const ACCEL = 240;
+/** About 40 km/h: a calm town speed (1 unit = 10 cm). The sports car does about 50. */
+export const TOP_SPEED = 112;
+export const FAST_TOP_SPEED = 140;
+const ACCEL = 130;
 const BRAKE = 520;
 const REVERSE = 0.38;
 const TURN = 2.9;

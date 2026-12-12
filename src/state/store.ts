@@ -11,7 +11,7 @@ import { loadProfile, saveProfile, type Profile } from '../game/profile';
 import { MENU_MAX, sanitizeMenu, type MenuPizza } from '../game/menu';
 import { addReview, makeReview, WALKOUT_REVIEW } from '../game/reviews';
 import { SoundBoard, type Sfx } from '../lib/sound';
-import { pickHouse } from '../game/drive';
+import { HOUSE_BY, pickHouse } from '../game/drive';
 import { IS_APP } from '../lib/env';
 import { CHEESE_BY, CRUST_BY, ING, ING_BY, PRESETS, RT, SAUCE_BY, SIZE_BY } from '../data/ingredients';
 import { badgesOf, genName } from '../lib/combos';
@@ -606,7 +606,22 @@ export class BuilderStore {
     const sh = this.state.shop;
     if (!sh || sh.over || sh.reaction || !sh.arrived || sh.step !== 'ready' || sh.called) return;
     const t = sh.queue[0];
-    if (t.kind === 'delivery') { this.toast('This one goes to their house: drive it there!'); return; }
+    if (t.kind === 'delivery' && !sh.drive) { this.toast('This one goes to their house: drive it there!'); return; }
+    if (t.kind === 'delivery') {
+      // at their front door: ring the bell and wait for them to open
+      this.setState({ shop: { ...sh, called: 'coming', chat: [...sh.chat, { from: 'you' as const, text: `🔔 Ding-dong! Pizza delivery for number ${t.no}!` }].slice(-8) } });
+      this.sfx('bell');
+      this.say(`You ring the doorbell at ${HOUSE_BY[t.houseId ?? '']?.label ?? 'the house'}.`);
+      this.later('called-here', () => {
+        const now = this.state.shop;
+        if (!now || now.queue[0]?.id !== t.id || now.called !== 'coming') return;
+        const reply = pickReply(['Pizza’s here! Yay! Thank you for bringing it!', `Hi! Number ${t.no}, that’s us! Thank you!`, 'Ooh, it smells so good! Come in from the cold, ha ha!']);
+        this.setState({ shop: { ...now, called: 'here', chat: [...now.chat, { from: 'them' as const, text: reply }].slice(-8) } });
+        this.sfx('pop');
+        this.say(`${t.name} opens the door: ${reply} Give them their order.`);
+      }, this.reduced() ? 400 : 2200);
+      return;
+    }
     const mine = no === undefined || no === t.no;
     const shout = `Number ${no ?? t.no}! Order number ${no ?? t.no} is ready!`;
     if (!mine) {
@@ -635,7 +650,7 @@ export class BuilderStore {
     if (!sh || sh.over || sh.reaction || !sh.arrived || !text) return;
     const t = sh.queue[0];
     const callNo = calledNumber(text);
-    if (callNo !== null && sh.step === 'ready' && !sh.called && t.kind !== 'delivery') { this.callNumber(callNo); return; }
+    if (callNo !== null && sh.step === 'ready' && !sh.called && (t.kind !== 'delivery' || sh.drive)) { this.callNumber(callNo); return; }
     const r = replyTo(t, text, sh.asked, {
       menu: this.state.profile.menu, special: sh.special, locked: sh.step !== 'build', event: sh.event,
       earlier: sh.chat.filter((m) => m.from === 'you').map((m) => m.text),
@@ -695,7 +710,8 @@ export class BuilderStore {
     this.setState({ shop: { ...sh, step: 'ready', drive: r } });
     const ev = sh.event;
     this.bumpStats({ deliveries: 1, fastDeliveries: r.stars === 3 && !r.skipped ? 1 : 0, rainDeliveries: ev === 'rain' ? 1 : 0 });
-    this.serve();
+    const t = sh.queue[0];
+    this.say(`You’re at ${t.name}’s front door at ${HOUSE_BY[t.houseId ?? '']?.label ?? 'their house'} with order ${t.no}. Ring the doorbell!`);
   };
   /** Hand over what you built to the customer at the front (bakes, slices and drives it first if needed). */
   serve = () => {
@@ -705,14 +721,15 @@ export class BuilderStore {
     if (sh.step === 'build') { this.startBake(); return; }
     if (sh.step !== 'ready') return;
     const t = sh.queue[0];
-    if (t.kind !== 'delivery' && !sh.called) { this.callNumber(); return; }
-    if (sh.called === 'coming') { this.toast(`${t.name} is on the way to the counter!`); return; }
     if (t.kind === 'delivery' && !sh.drive) {
       this.setState({ shop: { ...sh, step: 'drive' } });
       this.sfx('start');
       this.say(`Driving to ${t.name}’s house.`);
       return;
     }
+    // call their number (or, at a delivery, ring the doorbell); they come to get it
+    if (!sh.called) { this.callNumber(); return; }
+    if (sh.called === 'coming') { this.toast(t.kind === 'delivery' ? `${t.name} is coming to the door!` : `${t.name} is on the way to the counter!`); return; }
     const g = gradeOrder(this.state.pizza, t, sh.asked);
     const stars = finalStars(g.stars, sh.bake, sh.slice);
     // the toppings on the pizza you hand over are used up
@@ -733,7 +750,7 @@ export class BuilderStore {
     // a candy earlier, or a welcome gift bag for a first-timer, makes happy customers tip more; so do perfect sides
     const prepTip = stars >= 2 ? sh.preps.filter((q) => q === 'perfect').length * PREP_TIP : 0;
     const tip = r2(coins.tip * tipMult + (sh.sweetened && stars >= 2 ? CANDY_TIP : 0) + (t.firstVisit && sh.gifted && stars >= 1 ? GIFT_TIP : 0) + prepTip);
-    const done = { counter: 'Here you go!', pickup: 'Bagged up for pickup.', delivery: 'Ding-dong! Pizza delivery!' }[t.kind];
+    const done = { counter: 'Here you go!', pickup: 'Bagged up for pickup.', delivery: 'Here’s your pizza, enjoy!' }[t.kind];
     const giftLine = t.firstVisit ? (sh.gifted ? ' “A gift bag for me? I’ll definitely come back!”' : ' (You forgot their welcome gift bag.)') : '';
     const kitchenMistake = sh.bake && sh.bake.penalty ? `${sh.bake.verdict}` : sh.slice && sh.slice.penalty ? sh.slice.verdict : '';
     const mistake = g.stars < 3 ? g.mistake : kitchenMistake;

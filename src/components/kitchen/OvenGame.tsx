@@ -46,7 +46,7 @@ export function OvenGame({ pizza, slow = 1, zone = 0, dark = false, sfx, onDone,
       <div className={'dlg kt-dlg' + (dark ? ' kt-dark' : '')} role="dialog" aria-modal="true" aria-labelledby="oven-h" onKeyDown={onKey}>
         <h2 id="oven-h" className="kt-h">{title}</h2>
         <p className="kt-sub">Take it out when the needle is in the <strong>golden zone</strong>.</p>
-        <div className={'oven' + (out !== null ? ' open' : '')} aria-hidden="true">
+        <div className={'kt-oven' + (out !== null ? ' open' : '')} aria-hidden="true">
           <svg className="oven-bricks" viewBox="0 0 300 220">
             <path d="M10 220V110a140 100 0 0 1 280 0v110z" fill="#B5552E" />
             {[150, 175, 200].map((y) => <path key={y} d={`M10 ${y}h280`} stroke="#8E3F1F" strokeWidth="3" />)}
@@ -58,7 +58,18 @@ export function OvenGame({ pizza, slow = 1, zone = 0, dark = false, sfx, onDone,
               <path d="M222 218c4-16 10-10 12-26 7 14 12 10 10 26z" fill="#FF8A2A" />
             </g>
           </svg>
-          <div className="oven-pizza" style={{ transform: out !== null ? 'translateY(40px) scale(1.05)' : undefined }}>
+          <div className="oven-ledge" />
+          {/* your hands on the pizza peel: slide it in, and pull it back out */}
+          <svg className="oven-peel" viewBox="0 0 300 300">
+            <ellipse cx="150" cy="171" rx="66" ry="60" fill="#D9A066" stroke="#B8783A" strokeWidth="3" />
+            <path d="M136 226q14 8 28 0l-6 14h-16z" fill="#C4883F" />
+            <rect x="144" y="236" width="12" height="80" rx="4" fill="#A0652A" />
+            <path d="M-10 320l124-62 16 18-100 52z" fill="#FFFFFF" stroke="#E4DCCF" strokeWidth="2" />
+            <ellipse cx="146" cy="262" rx="16" ry="12" fill="#E8B48F" />
+            <path d="M310 330l-142-48-10 18 112 44z" fill="#FFFFFF" stroke="#E4DCCF" strokeWidth="2" />
+            <ellipse cx="156" cy="290" rx="16" ry="12" fill="#E8B48F" />
+          </svg>
+          <div className="oven-pizza" style={{ transform: out !== null ? 'translateY(79%)' : undefined }}>
             <BakedPizza pizza={pizza} heat={heat} label="" />
           </div>
           <div className="oven-glow" style={{ opacity: 0.25 + heat / 160 }} />
