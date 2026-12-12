@@ -1,10 +1,10 @@
-import type { KeyboardEvent, MouseEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 import { SIDE_GROUPS, SIDES, type Side } from '../../data/sides';
 import { sideSupply, supplyUse } from '../../game/market';
-import { fmt } from '../../lib/svg';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { CloseIcon } from '../art';
 import { trapFocus } from '../checkout/ReviewDialog';
+import { PickTile, totalOf } from './PickTile';
 
 /** Little drawings of each side and sauce pot. */
 export function SideIcon({ side, size = 56 }: { side: Side; size?: number }) {
@@ -22,49 +22,54 @@ export function SideIcon({ side, size = 56 }: { side: Side; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" className="drink-ic">{art[side.kind]}</svg>;
 }
 
-/** The list of sides and extra sauces that opens from the Sides button. Tap one to add it. */
+/** The list of sides and extra sauces that opens from the Sides button. Tap one to add it, "−" to take one away, Done to close. */
 export function SidesPicker() {
   const { s, store } = usePizzaBuilder();
+  // After a side's prep mini-game, you're back in the picker: put focus back on the side you made.
+  const lastPrep = useRef<string | null>(null);
+  useEffect(() => {
+    if (s.prep) { lastPrep.current = s.prep; return; }
+    const id = lastPrep.current;
+    lastPrep.current = null;
+    if (id && s.sidesOpen) setTimeout(() => document.querySelector<HTMLElement>(`#py-sides [data-side="${id}"]`)?.focus(), 30);
+  }, [s.prep, s.sidesOpen]);
   if (!s.sidesOpen) return null;
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => trapFocus(e, store.closeSides);
   const onBackdrop = (e: MouseEvent) => { if (e.target === e.currentTarget) store.closeSides(); };
+  const total = totalOf(s.pizza.sides);
 
   return (
     <div className="dlg-bd" onClick={onBackdrop}>
-      <div className="dlg dlg-drinks" id="py-sides" role="dialog" aria-modal="true" aria-labelledby="sides-title" onKeyDown={onKey}>
-        <div className="dlg-h">
-          <div>
+      <div className="dlg dlg-drinks dlg-pick" id="py-sides" role="dialog" aria-modal="true" aria-labelledby="sides-title" aria-describedby="sides-sub" onKeyDown={onKey}>
+        <div className="dlg-h pick-h">
+          <div className="pick-h-t">
             <h2 id="sides-title">Sides &amp; extra sauces</h2>
-            <p className="muted" style={{ fontSize: 14, marginTop: 4 }}>Tap as many as you like, then tap Done.</p>
+            <p className="muted pick-sub" id="sides-sub">Tap to add one. Tap − to take one away. Tap Done when you’re finished.</p>
           </div>
-          <button type="button" className="icon-btn" aria-label="Close sides" onClick={store.closeSides}><CloseIcon /></button>
+          <button type="button" className="icon-btn pick-x" aria-label="Close sides" onClick={store.closeSides}><CloseIcon /></button>
         </div>
-        <div className="drinks-body">
+        <div className="drinks-body pick-body">
           {SIDE_GROUPS.map((g) => (
             <div key={g} role="group" aria-labelledby={`sg-${g}`}>
-              <h3 className="tray-h" id={`sg-${g}`}>{g}</h3>
+              <h3 className="tray-h pick-gh" id={`sg-${g}`}>{g}</h3>
               <div className="drink-grid">
                 {SIDES.filter((d) => d.group === g).map((d) => {
                   const n = s.pizza.sides[d.id] ?? 0;
                   const sup = sideSupply(d.id);
                   const left = s.shop && sup ? Math.max(0, s.supplies[sup] - supplyUse(s.pizza.sides, s.pizza.drinks)[sup]) : null;
                   return (
-                    <button key={d.id} type="button" className="drink" data-side={d.id} aria-label={`Add ${d.name}, ${d.size}, ${fmt(d.price)}${n ? `, ${n} already in your order` : ''}${left !== null ? `, ${left} left in stock` : ''}`} onClick={() => store.pickSide(d.id)}>
-                      <SideIcon side={d} />
-                      <span className="drink-n">{d.name}</span>
-                      <span className="drink-s">{d.size}</span>
-                      <span className="drink-p">{fmt(d.price)}</span>
-                      {left !== null && <span className={'tile-stock' + (left <= 1 ? ' low' : '')}>{left === 0 ? 'Out!' : `${left} left`}</span>}
-                      {n > 0 && <span className="tile-badge" aria-hidden="true">×{n}</span>}
-                    </button>
+                    <PickTile key={d.id} kind="side" id={d.id} name={d.name} size={d.size} price={d.price} n={n} left={left}
+                      icon={<SideIcon side={d} />} onAdd={() => store.pickSide(d.id)} onRemove={() => store.setSide(d.id, n - 1)} />
                   );
                 })}
               </div>
             </div>
           ))}
         </div>
-        <div className="drinks-foot">
-          <button type="button" className="btn btn-primary btn-lg" onClick={store.closeSides}>Done</button>
+        <div className="drinks-foot pick-foot">
+          <button type="button" className="btn btn-primary btn-lg" onClick={store.closeSides}>
+            Done{total ? ` · ${total} side${total === 1 ? '' : 's'}` : ''}
+          </button>
         </div>
       </div>
     </div>
