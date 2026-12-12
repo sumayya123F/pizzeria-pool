@@ -6,6 +6,7 @@ import { seeded, wobble } from '../lib/svg';
 import type { PlacedPiece } from '../lib/types';
 import { usePizzaBuilder } from '../state/usePizzaBuilder';
 import { Shape } from './art';
+import { RoomButton } from './room';
 
 const MultiplayerHub = lazy(() => import('./mp/Multiplayer').then((m) => ({ default: m.MultiplayerHub })));
 
@@ -41,7 +42,10 @@ export function Hero() {
             <button type="button" className="btn btn-primary btn-lg" onClick={() => store.scrollToId('build')}>Start Building 🍕</button>
             <button type="button" className="btn btn-ghost btn-lg" onClick={() => store.startShift(1)}>Play the Shop Game</button>
             <button type="button" className="btn btn-ghost btn-lg" onClick={() => setParty(true)}>👥 Play with friends</button>
-            <button type="button" className="btn btn-ghost btn-lg" onClick={() => setChallenges(true)}>🏆 Chef Challenges</button>
+          </div>
+          <div className="hero-ctas hero-play">
+            <RoomButton size="lg" />
+            <button type="button" className="btn btn-drinks btn-lg" onClick={() => setChallenges(true)}>🏆 Chef Challenges</button>
           </div>
           <p className="trust">
             <span>

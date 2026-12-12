@@ -8,6 +8,8 @@ import {
   REGULARS, sliceResult, SPECIAL_BONUS, type BakeResult, type EventId, type Level, type PrepQuality, type SliceCount, type SliceResult, type Stats,
 } from '../game/kitchen';
 import { loadProfile, saveProfile, type Profile } from '../game/profile';
+import { MENU_MAX, sanitizeMenu, type MenuPizza } from '../game/menu';
+import { addReview, makeReview, WALKOUT_REVIEW } from '../game/reviews';
 import { SoundBoard, type Sfx } from '../lib/sound';
 import { pickHouse } from '../game/drive';
 import { IS_APP } from '../lib/env';
@@ -169,6 +171,10 @@ export interface BuilderState {
   book: null | 'levels' | 'stickers' | 'recipes' | 'regulars';
   decorOpen: boolean;
   photoOpen: boolean;
+  /** the back room (reviews, photos, your menu…) and the page it's on; null = closed */
+  room: RoomTab | null;
+  /** this market trip was a quick one from the back room: the shop day carries on after */
+  tripFromRoom: boolean;
   /** stickers just earned, shown one after another */
   stickers: string[];
   levelUp: Level | null;
@@ -180,6 +186,9 @@ export interface BuilderState {
   slots: { value: string; label: string }[];
   order: Order | null;
 }
+
+/** Pages of the back room. */
+export type RoomTab = 'hub' | 'reviews' | 'photos' | 'menu';
 
 type Patch = Partial<BuilderState> | null;
 
@@ -228,7 +237,7 @@ export class BuilderStore {
       wallet: Number(lsGet(WALLET_KEY) ?? lsGet(SHOP_EARNED_KEY)) || 0, owned: loadOwned(), trip: null,
       marketPhase: 'aisles', cart: {}, shopperAt: '', scanned: 0, lastReceipt: null, stock: loadStock(), supplies: loadSupplies(), candies: Number(lsGet(CANDY_KEY)) || 0, checkout: null, form: defaultForm(),
       touched: {}, submitted: false, submitting: false, submitError: '', slots: [], order: null,
-      profile, prep: null, book: null, decorOpen: false, photoOpen: false, stickers: [], levelUp: null,
+      profile, prep: null, book: null, decorOpen: false, photoOpen: false, stickers: [], levelUp: null, room: null, tripFromRoom: false,
     };
   }
 
@@ -544,7 +553,7 @@ export class BuilderStore {
   private shopTick = () => {
     const sh = this.state.shop;
     // the clock pauses while a reaction shows, a dialog is open or the tab is hidden
-    if (!sh || sh.over || sh.reaction || sh.step === 'drive' || this.state.checkout || this.state.registerOpen || this.state.book || document.hidden) return;
+    if (!sh || sh.over || sh.reaction || sh.step === 'drive' || this.state.checkout || this.state.registerOpen || this.state.book || this.state.room || this.state.trip || document.hidden) return;
     const left = Math.max(0, sh.patienceLeft - 0.25);
     if (left > 0) { this.setState({ shop: { ...sh, patienceLeft: left } }); return; }
     const t = sh.queue[0];
@@ -650,6 +659,7 @@ export class BuilderStore {
     const said = said0 + giftLine + (sh.drive && !sh.drive.skipped ? (sh.drive.stars === 3 ? ' “Wow, that was fast!”' : sh.drive.stars <= 1 ? ' “Finally! What took so long?”' : '') : '');
     const mood = stars >= 2 ? 'happy' : stars === 1 ? 'ok' : 'upset';
     const res = { ticket: t, stars, pay, tip, walkedOut: false };
+    this.recordReview(t, stars, said, sh.day);
     const heartsAfter = t.regular ? nextHearts(heartsBefore, stars, false) : 0;
     const hearts = t.regular ? { id: t.regular, before: heartsBefore, after: heartsAfter } : null;
     this.sfx(stars === 3 ? 'cheer' : stars >= 2 ? 'ding' : 'aww');
@@ -822,6 +832,7 @@ export class BuilderStore {
   };
   /** Drive back and open the restaurant for the next day. */
   driveBack = () => {
+    if (this.state.tripFromRoom) { this.backToRoom(); return; }
     this.setState({ trip: 'back' });
     this.say('Driving back to Pizzeria Pool.');
     this.later('trip', () => {
@@ -836,6 +847,7 @@ export class BuilderStore {
     let h = hearts;
     if (res.walkedOut) {
       this.sfx('aww');
+      this.recordReview(t, 0, WALKOUT_REVIEW, sh.day);
       this.updateProfile((p) => ({ ...p, stats: { ...p.stats, streak: 0 } }), false);
       if (t.regular) {
         const before = this.state.profile.hearts[t.regular] ?? 0;
@@ -870,6 +882,72 @@ export class BuilderStore {
     const q = queue[0];
     this.say(`Next: ${q.name}${q.regular ? ' (a regular!)' : ''}, ${q.kind === 'counter' ? 'at the counter' : q.kind + ' order'}.`);
   }
+
+  /* ---------- the back room ---------- */
+  /** Opens the back room (the shop clock waits while you're in there). */
+  openRoom = (tab: RoomTab = 'hub') => {
+    this.setState({ room: tab, registerOpen: false });
+    if (tab === 'hub') this.say('You’re in the back room. The shop waits for you.');
+  };
+  closeRoom = () => this.setState({ room: null });
+  setRoomTab = (tab: RoomTab) => this.setState({ room: tab });
+  /** Pop out to the market from the back room: the day doesn't end, and you come back to the room. */
+  openRoomMarket = () => {
+    if (this.state.trip) return;
+    this.setState({ trip: 'there', tripFromRoom: true, cart: {}, marketPhase: 'aisles', shopperAt: '', scanned: 0, lastReceipt: null });
+    this.say(`Popping out to the market with ${fmt(this.state.wallet)}.`);
+    this.later('trip', () => {
+      this.setState({ trip: 'market' });
+      this.say(`You’re at the market. You have ${fmt(this.state.wallet)} to spend.`);
+    }, this.reduced() ? 300 : 2000);
+  };
+  private backToRoom() {
+    this.setState({ trip: 'back' });
+    this.say('Heading back to the shop.');
+    this.later('trip', () => {
+      this.setState((s) => ({ trip: null, tripFromRoom: false, room: s.room ?? 'hub' }));
+      this.say('Back in the room.');
+    }, this.reduced() ? 300 : 2000);
+  }
+  /** Adds or changes one of your own menu pizzas. False if it couldn't be saved. */
+  saveMenuPizza = (m: MenuPizza): boolean => {
+    const menu = this.state.profile.menu;
+    const exists = menu.some((x) => x.id === m.id);
+    if (!exists && menu.length >= MENU_MAX) { this.toast(`Your menu is full (${MENU_MAX} pizzas). Rub one off first!`); return false; }
+    const next = sanitizeMenu(exists ? menu.map((x) => (x.id === m.id ? m : x)) : [...menu, m]);
+    if (!next.some((x) => x.id === m.id)) { this.toast('Give your pizza a name first.'); return false; }
+    this.updateProfile((p) => ({ ...p, menu: next }), false);
+    this.sfx('ding');
+    this.say(`${m.name.trim()} is on your menu!`);
+    return true;
+  };
+  deleteMenuPizza = (id: string) => {
+    const gone = this.state.profile.menu.find((x) => x.id === id);
+    if (!gone) return;
+    this.updateProfile((p) => ({ ...p, menu: p.menu.filter((x) => x.id !== id) }), false);
+    this.say(`${gone.name} is off the menu.`);
+  };
+  private recordReview(t: Ticket, stars: number, said: string, day: number) {
+    const r = makeReview(t, stars, said, day);
+    this.updateProfile((p) => ({ ...p, reviews: addReview(p.reviews, r) }), false);
+  }
+  /** Back to the start (title screen in the app, top of the page on the website), without losing money. */
+  goHome = () => {
+    const sh = this.state.shop;
+    if (sh?.pending) this.collect(); // don't leave money on the counter
+    clearTimeout(this.timers['trip']);
+    clearTimeout(this.timers['next-customer']);
+    clearInterval(this.shopTimer);
+    if (this.state.trip && !this.state.tripFromRoom) lsSet(DAY_KEY, String(this.tripDay));
+    else if (sh?.over) lsSet(DAY_KEY, String(sh.day + 1));
+    document.body.style.overflow = '';
+    this.setState((s) => ({
+      shop: null, trip: null, tripFromRoom: false, room: null, registerOpen: false, drinksOpen: false, sidesOpen: false, prep: null, book: null, decorOpen: false, photoOpen: false,
+      ...(sh ? { pizza: defaultPizza(), past: [], future: [] } : { pizza: s.pizza }),
+    }));
+    try { window.scrollTo({ top: 0 }); } catch { /* no window */ }
+    this.say('Home! Your money and your shop are saved.');
+  };
 
   /* ---------- drinks ---------- */
   openDrinks = () => {
