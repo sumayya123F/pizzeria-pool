@@ -11,6 +11,8 @@ import './fp.css';
 type Spot = { x: number; y: number; w: number };
 
 const DOOR: Spot = { x: 88, y: 53, w: 6.2 };
+/** Where a customer waits for their number to be called, if they have no family table to wait at. */
+const WAIT: Spot = { x: 45, y: 66, w: 8.4 };
 const QUEUE: Spot[] = [{ x: 73, y: 67, w: 8.6 }, { x: 79.5, y: 63, w: 7.8 }, { x: 85, y: 59.5, w: 7.1 }];
 /** A standing customer is this many times taller than wide (CustomerBody's viewBox). */
 const TALL = 152 / 60;
@@ -208,6 +210,12 @@ export interface FirstPersonSceneProps {
   money?: ReactNode;
   /** nobody at the counter (multiplayer, before any customer comes in) */
   empty?: boolean;
+  /** they ordered and stepped aside to wait for their number */
+  aside?: boolean;
+  /** you called their number: they're coming to the counter, or there */
+  called?: null | 'coming' | 'here';
+  /** the number on the "Now serving" sign */
+  nowServing?: number | null;
   /** name tag / speech bubble over the person at the counter, and over people in line (by ticket id) */
   frontTag?: ReactNode;
   waitingTags?: Record<string, ReactNode>;
@@ -266,7 +274,7 @@ export function FirstPersonScene(p: FirstPersonSceneProps) {
       return;
     }
     if (!p.collected) return;
-    if (t.kind !== 'counter') return;
+    if (t.kind !== 'counter') { if (p.called) swingDoor(1100, 1600); return; }
     let sits = false;
     setGroups((gs) => {
       const mine = gs.find((g) => g.id === t.id);
@@ -309,12 +317,19 @@ export function FirstPersonScene(p: FirstPersonSceneProps) {
     prevGift.current = { id: t.id, gifted: p.gifted };
   }, [t.id, p.gifted]);
 
+  useEffect(() => { if (p.called === 'coming' && t.kind === 'pickup') swingDoor(0, 2000); }, [p.called, t.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const mine = groups.find((g) => g.id === t.id);
+  const waitingAside = !!p.aside && !p.called && !p.served;
   const goSit = p.collected && t.kind === 'counter' && !p.walkedOut && !!mine?.eating;
   // the one at the counter: walks up from the line (or straight from the door if nobody was waiting)
   const cameFrom = atCounterBefore.current.has(t.id) ? QUEUE[0] : DOOR;
+  // ordered: wait with the family at their table, or step aside; called: back up to the counter
+  const asideTo: Spot = mine && !mine.eating ? seatSpot(mine.table, mine.looks.length, mine.looks.length + 1, false) : WAIT;
   const frontTo: Spot = goSit && mine ? seatSpot(mine.table, mine.looks.length - 1, mine.looks.length, false)
-    : p.collected ? DOOR : FRONT;
+    : p.collected ? DOOR : waitingAside ? asideTo : FRONT;
+  const sitsAside = waitingAside && !!mine && !mine.eating;
+  const numberCard = t.no && (p.aside || p.called) && !p.collected ? <span className="fp-no" aria-hidden="true"><small>No.</small>{t.no}</span> : null;
   const line = p.waiting.filter((q) => q.kind === 'counter');
   const onHold = p.waiting.length - line.length;
   useEffect(() => { atCounterBefore.current = new Set(line.slice(0, 1).map((q) => q.id)); });
@@ -328,6 +343,9 @@ export function FirstPersonScene(p: FirstPersonSceneProps) {
           <span className="fp-door-leaf"><span className="fp-door-glass" /><span className="fp-door-sign">OPEN</span></span>
         </div>
         <div className="fp-pictures"><span>🍕</span><span>🌊</span></div>
+        {p.nowServing !== undefined && (
+          <div className="fp-now" key={p.nowServing ?? 'none'}><small>NOW SERVING</small><b>{p.nowServing ?? '--'}</b></div>
+        )}
         {p.decor}
       </div>
       <div className="fp-floor" aria-hidden="true" />
@@ -341,7 +359,7 @@ export function FirstPersonScene(p: FirstPersonSceneProps) {
         // the one who ordered is still walking over from the counter (drawn below)
         if (g.id === t.id && goSit && i === orderer) return null;
         const kid = i !== orderer && i % 2 === 1;
-        const n = g.looks.length;
+        const n = g.looks.length + (g.id === t.id && !g.eating ? 1 : 0);
         return (
           <Walker key={`${g.id}-${i}`} from={g.eating ? undefined : DOOR} to={g.leaving ? DOOR : seatSpot(g.table, i, n, kid)}
             z={Math.round(TABLES[g.table].y * 10)} className={'seated' + (g.leaving ? ' leaving' : '')}>
@@ -358,12 +376,14 @@ export function FirstPersonScene(p: FirstPersonSceneProps) {
       ))}
       {line.length > QUEUE.length && <span className="fp-more" aria-hidden="true">+{line.length - QUEUE.length}</span>}
 
-      {p.empty ? null : t.kind === 'counter' ? (
-        <Walker key={t.id} from={cameFrom} to={frontTo} z={goSit ? 700 : 760} walkMs={p.collected ? 2000 : 1800} className={'front' + (p.collected ? ' going' : '') + (p.collected && !goSit ? ' out' : '')}>
+      {p.empty || (t.kind === 'pickup' && p.aside && !p.called) ? null : t.kind === 'counter' || (t.kind === 'pickup' && p.called) ? (
+        <Walker key={t.id} from={t.kind === 'pickup' ? DOOR : cameFrom} to={frontTo} z={(goSit || sitsAside) && mine ? Math.round(TABLES[mine.table].y * 10) : waitingAside ? 700 : 760} walkMs={p.collected ? 2000 : 1800}
+          className={'front' + (p.collected ? ' going' : '') + (p.collected && !goSit ? ' out' : '') + (waitingAside ? ' aside' : '')}>
           {(moving) => (<>
             {p.frontTag}
-            {!p.collected && !p.frontTag && !moving && <span className="thought fp-thought" aria-hidden="true">{p.thought}</span>}
-            <div className={'cust-anim' + (moving ? '' : p.anim)}><CustomerBody look={t.look} mood={p.mood} pose={goSit && !moving ? 'sit' : 'stand'} /></div>
+            {numberCard}
+            {!p.collected && !p.frontTag && !moving && !p.aside && <span className="thought fp-thought" aria-hidden="true">{p.thought}</span>}
+            <div className={'cust-anim' + (moving ? '' : p.anim)}><CustomerBody look={t.look} mood={p.mood} pose={(goSit || sitsAside) && !moving ? 'sit' : 'stand'} /></div>
           </>)}
         </Walker>
       ) : (

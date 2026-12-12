@@ -206,3 +206,23 @@ describe('customers coming in', () => {
     expect(arrivalGap(2, () => 0.5)).toBeGreaterThan(arrivalGap(0, () => 0.5));
   });
 });
+
+describe('order numbers', () => {
+  it('count up to 99 and start again at 1', async () => {
+    const { nextOrderNo } = await import('../src/game/shop');
+    expect(nextOrderNo(25)).toBe(26);
+    expect(nextOrderNo(99)).toBe(1);
+    expect(nextOrderNo(0)).toBe(1);
+  });
+  it('hears the player calling a number', async () => {
+    const { calledNumber } = await import('../src/game/shop');
+    expect(calledNumber('Number 26!')).toBe(26);
+    expect(calledNumber('number 26, your pizza is ready')).toBe(26);
+    expect(calledNumber('#7')).toBe(7);
+    expect(calledNumber('No. 12 please')).toBe(12);
+    expect(calledNumber('order 41 is ready')).toBe(41);
+    expect(calledNumber('26!')).toBe(26);
+    expect(calledNumber('I have 2 cats')).toBeNull();
+    expect(calledNumber('hey you’re my neighbor!')).toBeNull();
+  });
+});

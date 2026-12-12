@@ -2,7 +2,7 @@ import { submitOrder } from '../api/order';
 import { DRINK_BY, MAX_PER_DRINK } from '../data/drinks';
 import { MAX_PER_SIDE, SIDE_BY } from '../data/sides';
 import { CANDY_PATIENCE, CANDY_TIP, GIFT_TIP, cartTotal, MARKET_BY, PACK_SIZE, packPrice, perks, START_STOCK, START_SUPPLY, SUPPLY_IDS, sideSupply, supplyUse, type Cart, type SupplyId } from '../game/market';
-import { applyEffects, arrivalGap, arrivalGroup, coinsFor, customersToday, effectNote, generateTicket, gradeOrder, regularTicket, replyTo, type OrderKind, type Question, type Ticket } from '../game/shop';
+import { applyEffects, arrivalGap, arrivalGroup, calledNumber, coinsFor, customersToday, nextOrderNo, effectNote, generateTicket, gradeOrder, regularTicket, replyTo, type OrderKind, type Question, type Ticket } from '../game/shop';
 import {
   bakeResult, dailySpecial, eventFor, eventPerks, finalStars, levelOf, levelPerks, loyaltyTipMult, newAchievements, nextHearts, PREP_TIP, prepQuality,
   REGULARS, sliceResult, SPECIAL_BONUS, type BakeResult, type EventId, type Level, type PrepQuality, type SliceCount, type SliceResult, type Stats,
@@ -46,6 +46,10 @@ export interface ShopState {
   arrived: number;
   /** seconds until the next customer comes through the door */
   nextIn: number;
+  /** the order is ready and you called the number: they're on their way to the counter, or there */
+  called: null | 'coming' | 'here';
+  /** the last order number you called (shown on the "Now serving" sign) */
+  nowServing: number | null;
   results: ServeResult[];
   coins: number;
   /** seconds left before the current customer gives up */
@@ -90,6 +94,7 @@ const WALLET_KEY = 'pp-shop-wallet';
 const OWNED_KEY = 'pp-shop-owned';
 const STOCK_KEY = 'pp-shop-stock';
 const CANDY_KEY = 'pp-shop-candies';
+const ORDER_NO_KEY = 'pp-order-no';
 const SUPPLY_KEY = 'pp-shop-supplies';
 const FIRST_ORDER_KEY = 'pp-ordered-before';
 const pickReply = (xs: string[]) => xs[Math.floor(Math.random() * xs.length)];
@@ -536,7 +541,7 @@ export class BuilderStore {
     const line = queue.map((t) => ({ ...t, patience: Math.round(t.patience * pk.patienceMult + (t.kind === 'counter' ? pk.counterBonus : 0)) }));
     this.setState({
       shop: {
-        day, queue: line, arrived: 0, nextIn: arrivalGap(0, rnd), results: [], coins: 0, patienceLeft: line[0].patience, asked: [], chat: [], pending: null, sweetened: false, gifted: false, reaction: null, over: false,
+        day, queue: line, arrived: 0, nextIn: arrivalGap(0, rnd), called: null, nowServing: null, results: [], coins: 0, patienceLeft: line[0].patience, asked: [], chat: [], pending: null, sweetened: false, gifted: false, reaction: null, over: false,
         total, event: ev.id, special: special.id, step: 'build', bake: null, cuts: [], slice: null, drive: null, preps: [], questions: 0, hearts: null,
       },
       pizza: { ...defaultPizza() }, past: [], future: [], confirmClear: false, sheetOpen: false,
@@ -563,8 +568,8 @@ export class BuilderStore {
       const nextIn = sh.nextIn - 0.25;
       sh = nextIn > 0 ? { ...sh, nextIn } : this.arrive(sh);
     }
-    // the patience clock runs only while someone is at the counter and no reaction shows
-    if (sh.reaction || !sh.arrived) { if (sh !== this.state.shop) this.setState({ shop: sh }); return; }
+    // the patience clock runs only while someone is waiting for their order and no reaction shows
+    if (sh.reaction || !sh.arrived || sh.called) { if (sh !== this.state.shop) this.setState({ shop: sh }); return; }
     const left = Math.max(0, sh.patienceLeft - 0.25);
     if (left > 0) { this.setState({ shop: { ...sh, patienceLeft: left } }); return; }
     const t = sh.queue[0];
@@ -573,6 +578,15 @@ export class BuilderStore {
   /** The next one or two customers come in (or phone in). */
   private arrive(sh: ShopState): ShopState {
     const n = arrivalGroup(sh.queue.length - sh.arrived);
+    // each one gets the next order number
+    let no = Number(lsGet(ORDER_NO_KEY)) || 20;
+    const queue = sh.queue.map((t, i) => {
+      if (i < sh.arrived || i >= sh.arrived + n || t.no) return t;
+      no = nextOrderNo(no);
+      return { ...t, no };
+    });
+    lsSet(ORDER_NO_KEY, String(no));
+    sh = { ...sh, queue };
     const fresh = sh.queue.slice(sh.arrived, sh.arrived + n);
     const arrived = sh.arrived + n;
     const first = sh.arrived === 0;
@@ -581,18 +595,47 @@ export class BuilderStore {
     if (walkIns.length) this.sfx('bell');
     else if (calls.length) this.sfx('pop');
     const said = [
-      walkIns.length ? `${walkIns.map((t) => t.name + (t.party?.length ? ` and ${t.party.length === 1 ? 'a friend' : `their family of ${t.party.length + 1}`}` : '')).join(' and ')} came in.` : '',
+      walkIns.length ? `${walkIns.map((t) => t.name + ` (number ${t.no})` + (t.party?.length ? ` and ${t.party.length === 1 ? 'a friend' : `their family of ${t.party.length + 1}`}` : '')).join(' and ')} came in.` : '',
       calls.length ? `The phone is ringing: ${calls.map((t) => t.name).join(' and ')}.` : '',
     ].join(' ').trim();
     if (said) this.say(said);
     return { ...sh, arrived, nextIn: arrivalGap(arrived), patienceLeft: first ? sh.queue[0].patience : sh.patienceLeft };
   }
+  /** The order is ready: call out its number. The customer comes up to the counter to get it. */
+  callNumber = (no?: number) => {
+    const sh = this.state.shop;
+    if (!sh || sh.over || sh.reaction || !sh.arrived || sh.step !== 'ready' || sh.called) return;
+    const t = sh.queue[0];
+    if (t.kind === 'delivery') { this.toast('This one goes to their house: drive it there!'); return; }
+    const mine = no === undefined || no === t.no;
+    const shout = `Number ${no ?? t.no}! Order number ${no ?? t.no} is ready!`;
+    if (!mine) {
+      // a pickup customer isn't in the shop yet: nobody answers. Someone at the counter tells you their number.
+      const said = t.kind === 'pickup' ? [] : [{ from: 'them' as const, text: `That’s not me. I’m number ${t.no}!` }];
+      this.setState({ shop: { ...sh, chat: [...sh.chat, { from: 'you' as const, text: shout }, ...said].slice(-8) } });
+      this.sfx('pop');
+      this.say(`Nobody answers. ${t.name} is number ${t.no}.`);
+      return;
+    }
+    this.setState({ shop: { ...sh, called: 'coming', nowServing: t.no ?? null, chat: [...sh.chat, { from: 'you' as const, text: shout }].slice(-8) } });
+    this.sfx('ding');
+    this.say(`You call number ${t.no}. ${t.name} is coming to the counter.`);
+    this.later('called-here', () => {
+      const now = this.state.shop;
+      if (!now || now.queue[0]?.id !== t.id || now.called !== 'coming') return;
+      const reply = t.kind === 'pickup' ? `Hi! I’m here to pick up number ${t.no}.` : pickReply([`That’s me! Number ${t.no}! 🙋`, `Yay, ${t.no} is me!`, `Here! That’s mine!`]);
+      this.setState({ shop: { ...now, called: 'here', chat: [...now.chat, { from: 'them' as const, text: reply }].slice(-8) } });
+      this.say(`${t.name}: ${reply} Give them their order.`);
+    }, this.reduced() ? 400 : t.kind === 'pickup' ? 2400 : 1900);
+  };
   /** Say something to the customer at the front (typed by the player). Questions cost a little patience. */
   talk = (message: string) => {
     const sh = this.state.shop;
     const text = message.trim().slice(0, 200);
     if (!sh || sh.over || sh.reaction || !sh.arrived || !text) return;
     const t = sh.queue[0];
+    const callNo = calledNumber(text);
+    if (callNo !== null && sh.step === 'ready' && !sh.called && t.kind !== 'delivery') { this.callNumber(callNo); return; }
     const r = replyTo(t, text, sh.asked, {
       menu: this.state.profile.menu, special: sh.special, locked: sh.step !== 'build', event: sh.event,
       earlier: sh.chat.filter((m) => m.from === 'you').map((m) => m.text),
@@ -662,6 +705,8 @@ export class BuilderStore {
     if (sh.step === 'build') { this.startBake(); return; }
     if (sh.step !== 'ready') return;
     const t = sh.queue[0];
+    if (t.kind !== 'delivery' && !sh.called) { this.callNumber(); return; }
+    if (sh.called === 'coming') { this.toast(`${t.name} is on the way to the counter!`); return; }
     if (t.kind === 'delivery' && !sh.drive) {
       this.setState({ shop: { ...sh, step: 'drive' } });
       this.sfx('start');
@@ -913,7 +958,7 @@ export class BuilderStore {
     }
     const arrived = Math.max(0, sh.arrived - 1);
     this.setState({
-      shop: { ...sh, queue, arrived, nextIn: arrived ? sh.nextIn : Math.min(sh.nextIn, arrivalGap(0)), reaction: null, asked: [], chat: [], pending: null, sweetened: false, gifted: false, patienceLeft: queue[0].patience, step: 'build', bake: null, cuts: [], slice: null, drive: null, preps: [], hearts: null },
+      shop: { ...sh, queue, arrived, nextIn: arrived ? sh.nextIn : Math.min(sh.nextIn, arrivalGap(0)), called: null, reaction: null, asked: [], chat: [], pending: null, sweetened: false, gifted: false, patienceLeft: queue[0].patience, step: 'build', bake: null, cuts: [], slice: null, drive: null, preps: [], hearts: null },
       pizza: { ...defaultPizza() }, past: [], future: [],
     });
     const q = queue[0];
