@@ -54,16 +54,16 @@ const pick = (arr: string[], seed: string) => arr[[...seed].reduce((a, c) => a +
  * the tables. `pose="sit"` draws them from the hips up, sitting on a chair behind a table.
  * The head is the same drawing as `Customer`, so the face, hair and mood match.
  */
-export function CustomerBody({ look, mood = 'waiting', pose = 'stand' }: { look: Look; mood?: Mood; pose?: 'stand' | 'sit' }) {
+export function CustomerBody({ look, mood = 'waiting', pose = 'stand', hold = false }: { look: Look; mood?: Mood; pose?: 'stand' | 'sit'; /** carrying their pizza box */ hold?: boolean }) {
   const pants = pick(PANTS, look.shirt + look.hair);
   const shoes = pick(SHOES, look.skin + look.shirt);
   const sit = pose === 'sit';
   const mouth = { waiting: 'M42 64q8 5 16 0', happy: 'M38 60q12 14 24 0', ok: 'M42 64h16', upset: 'M40 68q10 -8 20 0' }[mood];
   const brows = mood === 'upset' ? ['M33 40l10 3', 'M67 40l-10 3'] : ['M33 41q5 -3 10 0', 'M57 41q5 -3 10 0'];
-  const up = mood === 'happy' && !sit;
+  const up = mood === 'happy' && !sit && !hold;
   const glad = mood === 'happy';
   return (
-    <svg viewBox={sit ? '0 0 60 96' : '0 0 60 152'} className={'cust cust-body cust-' + mood + (sit ? ' sitting' : '')} aria-hidden="true">
+    <svg viewBox={sit ? '0 0 60 96' : '0 0 60 152'} className={'cust cust-body cust-' + mood + (sit ? ' sitting' : '') + (hold ? ' holding' : '')} aria-hidden="true">
       {!sit && (
         <g className="legs">
           <g className="leg leg-l"><path d="M21 90h9v50h-9z" fill={pants} /><path d="M17 139h14v7h-16q-2 0-2-2t4-5z" fill={shoes} /></g>
@@ -72,8 +72,17 @@ export function CustomerBody({ look, mood = 'waiting', pose = 'stand' }: { look:
       )}
       {sit && <path d="M14 92h32v4H14z" fill={pants} />}
       {/* arms behind the body */}
-      <g className="arm arm-l"><path d={up ? 'M15 42q-9 -4 -11 -18' : 'M15 42q-5 18 -3 34'} stroke={look.shirt} strokeWidth="8" strokeLinecap="round" fill="none" /><circle cx={up ? 4 : 12} cy={up ? 22 : 78} r="4.4" fill={look.skin} /></g>
-      <g className="arm arm-r"><path d={up ? 'M45 42q9 -4 11 -18' : 'M45 42q5 18 3 34'} stroke={look.shirt} strokeWidth="8" strokeLinecap="round" fill="none" /><circle cx={up ? 56 : 48} cy={up ? 22 : 78} r="4.4" fill={look.skin} /></g>
+      {hold ? (
+        <>
+          <path d="M15 42q-9 14 -7 28" stroke={look.shirt} strokeWidth="8" strokeLinecap="round" fill="none" />
+          <path d="M45 42q9 14 7 28" stroke={look.shirt} strokeWidth="8" strokeLinecap="round" fill="none" />
+        </>
+      ) : (
+        <>
+          <g className="arm arm-l"><path d={up ? 'M15 42q-9 -4 -11 -18' : 'M15 42q-5 18 -3 34'} stroke={look.shirt} strokeWidth="8" strokeLinecap="round" fill="none" /><circle cx={up ? 4 : 12} cy={up ? 22 : 78} r="4.4" fill={look.skin} /></g>
+          <g className="arm arm-r"><path d={up ? 'M45 42q9 -4 11 -18' : 'M45 42q5 18 3 34'} stroke={look.shirt} strokeWidth="8" strokeLinecap="round" fill="none" /><circle cx={up ? 56 : 48} cy={up ? 22 : 78} r="4.4" fill={look.skin} /></g>
+        </>
+      )}
       {/* body */}
       <path d="M13 50q0-14 17-14t17 14v42H13z" fill={look.shirt} />
       <path d="M24 37l6 7 6-7" fill="rgba(255,255,255,.85)" />
@@ -93,6 +102,15 @@ export function CustomerBody({ look, mood = 'waiting', pose = 'stand' }: { look:
         <path d={mouth} stroke="#2B2118" strokeWidth="3" strokeLinecap="round" fill={glad ? '#fff' : 'none'} />
         {glad && (<><circle cx="32" cy="58" r="4" fill="#F28B82" opacity=".55" /><circle cx="68" cy="58" r="4" fill="#F28B82" opacity=".55" /></>)}
       </g>
+      {hold && (
+        <g className="held-box">
+          <path d="M7 62h46v18a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z" fill="#D9A066" />
+          <path d="M5 58l4-4h42l4 4v5H5z" fill="#E8BC82" />
+          <path d="M5 63h50" stroke="#B9844C" strokeWidth="1.2" />
+          <circle cx="30" cy="72" r="5" fill="#C42F20" /><circle cx="30" cy="72" r="3.2" fill="#FFC94A" />
+          <circle cx="8" cy="70" r="4.4" fill={look.skin} /><circle cx="52" cy="70" r="4.4" fill={look.skin} />
+        </g>
+      )}
     </svg>
   );
 }

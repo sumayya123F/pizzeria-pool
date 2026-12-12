@@ -136,3 +136,10 @@
 .box-no{position:absolute;left:60%;top:4%;z-index:2;padding:.1cqw .6cqw;border-radius:.5cqw;background:#fff;color:#C42F20;font:800 1.7cqw Fredoka,Nunito,sans-serif;border:2px solid #2B2118;transform:rotate(6deg)}
 .order-no{display:inline-block;margin-right:8px;padding:0 8px;border-radius:8px;background:#C42F20;color:#fff;font:800 16px Fredoka,Nunito,sans-serif}
 @media (prefers-reduced-motion:reduce){.fp-now{animation:none}}
+.fp-person .cust-body.holding .held-box{animation:fp-take .35s ease-out both}
+@keyframes fp-take{from{transform:translateY(-14px);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.fp-person .cust-body.holding .held-box{animation:none}}
+/* the pizza lands on the table once the one carrying the box gets there */
+.fp-table .tb-pizza{animation:fp-on-table .3s ease-out 1.9s both}
+@keyframes fp-on-table{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.fp-table .tb-pizza{animation:none}}

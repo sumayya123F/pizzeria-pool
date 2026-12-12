@@ -51,8 +51,7 @@ export function Doorstep(p: DoorstepProps) {
             <span className="ds-lamp" />
             {open && (
               <div className={'ds-person' + p.anim}>
-                <CustomerBody look={p.t.look} mood={p.mood} />
-                {p.served && <div className="ds-their-box">{p.box}</div>}
+                <CustomerBody look={p.t.look} mood={p.mood} hold={p.served} />
               </div>
             )}
           </div>
