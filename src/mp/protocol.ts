@@ -23,7 +23,14 @@ export interface RosterPlayer extends Player {
   shown: string;
   host: boolean;
   self: boolean;
+  /** an AI customer the host runs */
+  bot?: boolean;
 }
+
+/** An AI customer: a customer the host plays. `due` is when it next does something (host clock). */
+export interface BotPlayer extends Player { due: number }
+/** Something an AI customer said. */
+export interface BotSay { id: string; text: string; at: number }
 
 export interface OrderSpec {
   size: SizeId;
@@ -99,6 +106,12 @@ export interface RoomState {
   nextNo?: number;
   /** the last order number a chef called */
   nowServing?: number;
+  /** AI customers come in */
+  botsOn?: boolean;
+  /** AI customers in the shop now, and when the next one walks in */
+  bots?: BotPlayer[];
+  botNextAt?: number;
+  botSays?: BotSay[];
 }
 
 /* ---------- client → host requests ---------- */
@@ -117,8 +130,10 @@ export interface RateMsg { k: 'rate'; tid: string; rating: number; tip: number }
 export interface CallMsg { k: 'call'; tid: string }
 /** The ticket's customer answers the call ("That's me!") and comes up to the counter. */
 export interface HereMsg { k: 'here'; tid: string }
+/** A chef lets AI customers in (or stops letting new ones in). */
+export interface BotsMsg { k: 'bots'; on: boolean }
 
-export type RequestMsg = OrderMsg | CancelMsg | ClaimMsg | UnclaimMsg | EditMsg | StageMsg | ServeMsg | RateMsg | CallMsg | HereMsg;
+export type RequestMsg = OrderMsg | CancelMsg | ClaimMsg | UnclaimMsg | EditMsg | StageMsg | ServeMsg | RateMsg | CallMsg | HereMsg | BotsMsg;
 
 /**
  * Ask for the full state. `need`: sent by a newly elected host that has no state yet (asks for a handover);
@@ -138,7 +153,10 @@ export interface SayMsg { k: 'say'; text: string }
 
 export type TicketMeta = Omit<RoomTicket, 'pizza'>;
 export interface PizzaUpdate { tid: string; pv: number; p: PackedPizza }
-export interface MetaSnapshot { tickets: TicketMeta[]; feed: FeedLine[]; team: TeamStats; acks: Record<string, number>; nextNo?: number; nowServing?: number }
+export interface MetaSnapshot {
+  tickets: TicketMeta[]; feed: FeedLine[]; team: TeamStats; acks: Record<string, number>; nextNo?: number; nowServing?: number;
+  botsOn?: boolean; bots?: BotPlayer[]; botNextAt?: number; botSays?: BotSay[];
+}
 /**
  * Room state from the host. A change goes out as one or more messages with the same `v`: pizza updates
  * first, then the meta snapshot (always a complete list of tickets, without pizzas). `full` marks a snapshot
@@ -153,7 +171,7 @@ export type WireMsg = ClientMsg | StateMsg;
 
 export type TransportStatus = 'connecting' | 'online' | 'offline' | 'full';
 
-const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'sync', 'car', 'emote', 'say', 'st']);
+const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'bots', 'sync', 'car', 'emote', 'say', 'st']);
 const NEEDS_TID = new Set<WireMsg['k']>(['cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'car']);
 
 /** Cheap shape check for anything received; deep validation happens in the reducer. */

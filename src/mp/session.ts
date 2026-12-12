@@ -13,6 +13,7 @@ import {
   parseWire, wireBytes, type ClientMsg, type MetaSnapshot, type Player, type PizzaUpdate, type RequestMsg, type RoomState,
   type RoomTicket, type RosterPlayer, type StateMsg, type TicketMeta, type TransportStatus, type WireMsg,
 } from './protocol';
+import { readBotSays, readBots, runBots } from './bots';
 import { dropPlayers, electHost, joinOrder, newRoomState, reduceRoom, sanitizePlayer, uniqueNames } from './room';
 import type { Transport } from './transport';
 
@@ -37,6 +38,8 @@ export interface RoomSessionOptions {
   /** The elected host changed (also fires once the first roster arrives). */
   onHost?: (hostId: string | null, isMe: boolean) => void;
   now?: () => number;
+  /** random numbers for the AI customers (tests pass a seeded one) */
+  random?: () => number;
 }
 
 export interface RoomSession {
@@ -74,6 +77,10 @@ const toMeta = (s: RoomState): MetaSnapshot => ({
   acks: s.acks,
   ...(s.nextNo !== undefined ? { nextNo: s.nextNo } : {}),
   ...(s.nowServing !== undefined ? { nowServing: s.nowServing } : {}),
+  ...(s.botsOn ? { botsOn: true } : {}),
+  ...(s.bots?.length ? { bots: s.bots } : {}),
+  ...(s.botNextAt !== undefined ? { botNextAt: s.botNextAt } : {}),
+  ...(s.botSays?.length ? { botSays: s.botSays } : {}),
 });
 
 /**
@@ -115,6 +122,12 @@ function readMeta(m: unknown): MetaSnapshot | null {
   const out: MetaSnapshot = { tickets, feed: m.feed as MetaSnapshot['feed'], team: m.team as unknown as MetaSnapshot['team'], acks: isObj(m.acks) ? (m.acks as Record<string, number>) : {} };
   if (no(m.nextNo)) out.nextNo = no(m.nextNo);
   if (no(m.nowServing)) out.nowServing = no(m.nowServing);
+  if (m.botsOn === true) out.botsOn = true;
+  const bots = readBots(m.bots);
+  if (bots.length) out.bots = bots;
+  if (typeof m.botNextAt === 'number' && Number.isFinite(m.botNextAt)) out.botNextAt = m.botNextAt;
+  const says = readBotSays(m.botSays, cleanSay);
+  if (says.length) out.botSays = says;
   return out;
 }
 
@@ -308,6 +321,7 @@ export function createRoomSession(o: RoomSessionOptions): RoomSession {
       const prevTickets = new Map((auth?.tickets ?? []).map((t) => [t.id, t]));
       auth = {
         code, hostId: msg.hostId, v: msg.v, feed: meta.feed, team: meta.team, acks: meta.acks, nextNo: meta.nextNo, nowServing: meta.nowServing,
+        botsOn: meta.botsOn, bots: meta.bots, botNextAt: meta.botNextAt, botSays: meta.botSays,
         tickets: meta.tickets.map((m) => ({ ...m, pizza: pizzaCache.get(m.id)?.pizza ?? prevTickets.get(m.id)?.pizza ?? defaultPizza() })),
       };
       const ids = new Set(meta.tickets.map((t) => t.id));
@@ -482,9 +496,20 @@ export function createRoomSession(o: RoomSessionOptions): RoomSession {
     queued.clear();
   }
 
+  let lastBots = -Infinity;
+  /** The host plays the AI customers, about once a second. */
+  function botStep() {
+    const t = now();
+    if (!ready() || !auth || t - lastBots < 1000 || (!auth.botsOn && !auth.bots?.length)) return;
+    lastBots = t;
+    const next = runBots(auth, t, o.random ?? Math.random);
+    if (next !== auth) { auth = next; emit(); }
+  }
+
   const timer = setInterval(() => {
     if (left) return;
     flushEdits();
+    botStep();
     flush();
     if (!isHostNow() && hostId && !gotHostState && now() - lastSyncAsk >= SYNC_RETRY_MS) askSync();
   }, TICK_MS);

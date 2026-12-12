@@ -346,6 +346,93 @@ export function createLocalTransport(code: string, opts: LocalTransportOptions =
   };
 }
 
+/* ======================= several at once ======================= */
+
+/** Which of a combined transport's links are up, in the order they were given. */
+export type LinkStatus = TransportStatus[];
+
+/**
+ * One room over several transports at once, e.g. the online server and the other tabs of this browser: two
+ * tabs and a friend's phone are all in the same room, and the tabs still find each other when the server
+ * can't be reached. Every message goes out on every link with a sequence number; a copy that already
+ * arrived over another link is dropped. The roster is everyone any link sees. Online while any link is.
+ */
+export function createMultiTransport(parts: Transport[], onLinks?: (links: LinkStatus) => void): Transport {
+  const h = hooks();
+  const statuses: TransportStatus[] = parts.map(() => 'connecting');
+  const rosters: Player[][] = parts.map(() => []);
+  const seen = new Map<string, Set<number>>();
+  let seq = 0;
+  let me: Player | null = null;
+  let left = false;
+
+  const overall = (): TransportStatus =>
+    statuses.includes('online') ? 'online' : statuses.includes('connecting') ? 'connecting' : statuses.includes('full') ? 'full' : 'offline';
+  const pushRoster = () => {
+    if (left || overall() !== 'online') return;
+    const all = new Map<string, Player>();
+    rosters.forEach((r, i) => { if (statuses[i] === 'online') for (const p of r) if (!all.has(p.id)) all.set(p.id, p); });
+    if (me && !all.has(me.id)) all.set(me.id, me);
+    h.roster([...all.values()]);
+  };
+  /** true the first time (from, q) arrives */
+  const fresh = (from: string, q: number) => {
+    let s = seen.get(from);
+    if (!s) { s = new Set(); seen.set(from, s); }
+    if (s.has(q)) return false;
+    s.add(q);
+    if (s.size > 600) { const keep = [...s].slice(-300); s.clear(); keep.forEach((x) => s!.add(x)); }
+    return true;
+  };
+
+  parts.forEach((t, i) => {
+    t.onStatus((st) => {
+      if (left) return;
+      statuses[i] = st;
+      if (st !== 'online') rosters[i] = [];
+      onLinks?.([...statuses]);
+      h.status(overall());
+      pushRoster();
+    });
+    t.onRoster((r) => { if (left) return; rosters[i] = r; pushRoster(); });
+    t.onMessage((raw, from) => {
+      if (left) return;
+      const q = (raw as { _q?: unknown })._q;
+      if (typeof q === 'number') {
+        if (!fresh(from, q)) return;
+        const { _q: _drop, ...msg } = raw as WireMsg & { _q?: number };
+        h.msg(msg as WireMsg, from);
+      } else h.msg(raw, from);
+    });
+  });
+
+  return {
+    async join(p) {
+      me = p;
+      h.status('connecting');
+      await Promise.all(parts.map((t) => t.join(p)));
+    },
+    send(msg) {
+      if (left) return;
+      const out = { ...msg, _q: ++seq } as unknown as WireMsg;
+      parts.forEach((t, i) => { if (statuses[i] === 'online') t.send(out); });
+    },
+    onMessage: h.onMessage,
+    onRoster: h.onRoster,
+    onStatus: h.onStatus,
+    leave() {
+      left = true;
+      h.off();
+      for (const t of parts) t.leave();
+    },
+  };
+}
+
+/** The room as players join it: online (other devices) and this browser's other tabs together. */
+export function createRoomTransport(code: string, onLinks?: (links: LinkStatus) => void): Transport {
+  return createMultiTransport([createSupabaseTransport(code), createLocalTransport(code)], onLinks);
+}
+
 /* ======================= in-memory (tests) ======================= */
 
 export interface MemoryHub {

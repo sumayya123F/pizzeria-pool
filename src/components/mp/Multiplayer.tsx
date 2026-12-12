@@ -32,11 +32,10 @@ import type { OrderSpec, Player, Role, RoomState, RoomTicket, RosterPlayer, Stag
 import { gradeRoomTicket, isOpen, makeRoomCode, needsCall, normalizeRoomCode, specToTicket } from '../../mp/room';
 import { ChefFace, ChefStage, CustomerStage, SayBar, type SayLine } from './MpStage';
 import { createRoomSession, type CarEvent, type RoomSession } from '../../mp/session';
-import { createLocalTransport, createSupabaseTransport } from '../../mp/transport';
+import { createRoomTransport, type LinkStatus } from '../../mp/transport';
 import './mp.css';
 
-type Where = 'online' | 'local';
-interface Joined { code: string; role: Role; name: string; where: Where; at: number }
+interface Joined { code: string; role: Role; name: string; at: number }
 
 const ID_KEY = 'pp-mp-id';
 const NAME_KEY = 'pp-mp-name';
@@ -108,13 +107,15 @@ function useRoom(j: Joined | null) {
   const [cars, setCars] = useState<Record<string, CarEvent>>({});
   const [emotes, setEmotes] = useState<{ key: number; who: string; emoji: string }[]>([]);
   const [says, setSays] = useState<SayLine[]>([]);
+  const [links, setLinks] = useState<LinkStatus>(['connecting', 'connecting']);
   const session = useRef<RoomSession | null>(null);
   const me = useMemo<Player | null>(() => (j ? { id: myId(), name: j.name, role: j.role, look: myLook(j.role), joinedAt: j.at } : null), [j]);
 
   useEffect(() => {
     if (!j || !me) return;
-    setState(null); setRoster([]); setStatus('connecting'); setCars({}); setSays([]);
-    const transport = j.where === 'online' ? createSupabaseTransport(j.code) : createLocalTransport(j.code);
+    setState(null); setRoster([]); setStatus('connecting'); setCars({}); setSays([]); setLinks(['connecting', 'connecting']);
+    // online (friends on other devices) and this browser's other tabs, both at once
+    const transport = createRoomTransport(j.code, setLinks);
     const names = new Map<string, string>();
     const s = createRoomSession({
       code: j.code, me, transport,
@@ -135,7 +136,19 @@ function useRoom(j: Joined | null) {
     return () => { s.leave(); session.current = null; };
   }, [j, me]);
 
-  return { state, roster, status, cars, emotes, says, me, say: (text: string) => session.current?.send({ k: 'say', text }) ?? false, send: (m: Parameters<RoomSession['send']>[0]) => session.current?.send(m) ?? false };
+  // AI customers the host plays: in the player list, and what they say pops up like anyone's chat
+  const bots = state?.bots;
+  const allRoster = useMemo<RosterPlayer[]>(() => [...roster, ...(bots ?? []).map((b) => ({ ...b, shown: `${b.name} 🤖`, host: false, self: false, bot: true }))], [roster, bots]);
+  const botSays = state?.botSays;
+  const heardBots = useRef(new Set<string>());
+  useEffect(() => {
+    const fresh = (botSays ?? []).filter((l) => !heardBots.current.has(`${l.id}:${l.at}`));
+    if (!fresh.length) return;
+    for (const l of fresh) heardBots.current.add(`${l.id}:${l.at}`);
+    setSays((xs) => [...xs, ...fresh.map((l) => ({ key: Math.random(), from: l.id, text: l.text, at: Date.now() }))].slice(-20));
+  }, [botSays]);
+
+  return { state, roster: allRoster, status, links, cars, emotes, says, me, say: (text: string) => session.current?.send({ k: 'say', text }) ?? false, send: (m: Parameters<RoomSession['send']>[0]) => session.current?.send(m) ?? false };
 }
 type Room = ReturnType<typeof useRoom>;
 
@@ -168,7 +181,6 @@ export function MultiplayerHub({ onClose }: { onClose: () => void }) {
 function Lobby({ onJoin, onClose }: { onJoin: (j: Joined) => void; onClose: () => void }) {
   const [name, setName] = useState(() => lsGet(NAME_KEY) || '');
   const [role, setRole] = useState<Role>('chef');
-  const [where, setWhere] = useState<Where>('online');
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
   const [looks, setLooks] = useState<MyLooks>(loadLooks);
@@ -177,7 +189,7 @@ function Lobby({ onJoin, onClose }: { onJoin: (j: Joined) => void; onClose: () =
     const n = name.trim().slice(0, NAME_MAX);
     if (!n) { setErr('Type your name first.'); return; }
     lsSet(NAME_KEY, n);
-    onJoin({ code: c, role, name: n, where, at: Date.now() });
+    onJoin({ code: c, role, name: n, at: Date.now() });
   };
   const join = (e: FormEvent) => {
     e.preventDefault();
@@ -208,11 +220,7 @@ function Lobby({ onJoin, onClose }: { onJoin: (j: Joined) => void; onClose: () =
 
       <LookPicker looks={looks} role={role} onChange={changeLooks} />
 
-      <p className="mp-label" id="mp-where">Play with</p>
-      <div className="mp-chips" role="radiogroup" aria-labelledby="mp-where">
-        <button type="button" role="radio" aria-checked={where === 'online'} className={'chip' + (where === 'online' ? ' on' : '')} onClick={() => setWhere('online')}>🌍 Friends online</button>
-        <button type="button" role="radio" aria-checked={where === 'local'} className={'chip' + (where === 'local' ? ' on' : '')} onClick={() => setWhere('local')}>💻 Other tabs on this device</button>
-      </div>
+      <p className="mp-where muted">🌍 Friends on any phone or computer can join with the room code, and so can your other tabs on this device.</p>
 
       {err && <p className="mp-err" role="alert">{err}</p>}
       <div className="mp-go">
@@ -273,7 +281,9 @@ function LookPicker({ looks, role, onChange }: { looks: MyLooks; role: Role; onC
 
 function RoomScreen({ j, room, onLeave }: { j: Joined; room: Room; onLeave: () => void }) {
   const { store } = usePizzaBuilder();
-  const { state, roster, status, emotes, me } = room;
+  const { state, roster, status, links, emotes, me } = room;
+  const net = links[0] === 'online';
+  const tabs = links[1] === 'online';
   const [copied, setCopied] = useState(false);
   const prevRoster = useRef(0);
   useEffect(() => {
@@ -301,16 +311,15 @@ function RoomScreen({ j, room, onLeave }: { j: Joined; room: Room; onLeave: () =
           <span className="muted">Room</span>
           <strong className="mp-code-big">{j.code}</strong>
           <button type="button" className="btn btn-soft btn-sm" onClick={copy}>{copied ? 'Copied!' : 'Copy code'}</button>
-          <span className={`mp-status st-${status}`}>{STATUS_LABEL[status]}{j.where === 'local' ? ' · this device' : ''}</span>
+          <span className={`mp-status st-${status}`}>{status === 'online' ? (net ? '🌍 Online' : '💻 This device only') : STATUS_LABEL[status]}</span>
         </div>
         <button type="button" className="btn btn-ghost" onClick={onLeave}>Leave room</button>
       </div>
 
       {status === 'full' && <p className="mp-err" role="alert">This room is full. Try another code.</p>}
-      {status === 'offline' && (
-        <p className="mp-err" role="alert">
-          {j.where === 'online' ? 'Can’t reach the online server right now. Check your internet, or play with other tabs on this device.' : 'This browser can’t share rooms between tabs.'}
-        </p>
+      {status === 'offline' && <p className="mp-err" role="alert">Can’t reach the online server or your other tabs right now. Check your internet connection.</p>}
+      {status === 'online' && !net && tabs && links[0] !== 'connecting' && (
+        <p className="mp-note">Can’t reach the online server right now, so only your other tabs on this device can join. Friends on other devices can join with the code once you’re back online.</p>
       )}
 
       <div className="mp-grid">
@@ -336,7 +345,7 @@ function RoomScreen({ j, room, onLeave }: { j: Joined; room: Room; onLeave: () =
                 <li key={p.id}>
                   <Customer look={p.look} mood="happy" size={30} />
                   <span>{p.shown}{p.self ? ' (you)' : ''}</span>
-                  <span className="mp-tag">{p.role === 'chef' ? '👩‍🍳 Chef' : '🙋 Customer'}{p.host ? ' · 👑' : ''}</span>
+                  <span className="mp-tag">{p.role === 'chef' ? '👩‍🍳 Chef' : p.bot ? '🤖 AI customer' : '🙋 Customer'}{p.host ? ' · 👑' : ''}</span>
                 </li>
               ))}
             </ul>
@@ -647,8 +656,14 @@ function ChefView({ room, state }: { room: Room; state: RoomState }) {
         <SayBar says={room.says} roster={room.roster} me={me.id} onSay={room.say} />
       </div>
       <section className="mp-card">
-        <h3>Order tickets ({open.length})</h3>
-        {!open.length && <p className="muted">No orders yet. When a customer orders, their ticket pops up here.</p>}
+        <div className="mp-order-h">
+          <h3>Order tickets ({open.length})</h3>
+          <button type="button" className={'btn btn-sm ' + (state.botsOn ? 'btn-soft' : 'btn-primary')} aria-pressed={!!state.botsOn}
+            onClick={() => room.send({ k: 'bots', on: !state.botsOn })}>
+            🤖 AI customers: {state.botsOn ? 'On' : 'Off'}
+          </button>
+        </div>
+        {!open.length && <p className="muted">No orders yet. When a customer orders, their ticket pops up here.{!state.botsOn ? ' No friends around? Turn on AI customers and they’ll walk in and order.' : ' AI customers are on their way in…'}</p>}
         <ul className="mp-queue">
           {open.map((x) => (
             <li key={x.id} className={(x.id === sel ? 'on ' : '') + `st-${x.stage}`}>
