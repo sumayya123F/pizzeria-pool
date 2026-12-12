@@ -26,10 +26,10 @@ import { BakedPizza } from '../kitchen/BakedPizza';
 import { OvenGame } from '../kitchen/OvenGame';
 import { SliceGame } from '../kitchen/SliceGame';
 import { Customer, KindIcon, KIND_LABEL } from '../shop/Customer';
-import { EMOTES, MAX_OPEN_PER_CUSTOMER, NAME_MAX } from '../../mp/config';
+import { CALL_WAIT_MS, EMOTES, MAX_OPEN_PER_CUSTOMER, NAME_MAX } from '../../mp/config';
 import { diffPizza } from '../../mp/pizzaOps';
 import type { OrderSpec, Player, Role, RoomState, RoomTicket, RosterPlayer, Stage, TransportStatus } from '../../mp/protocol';
-import { gradeRoomTicket, isOpen, makeRoomCode, normalizeRoomCode, specToTicket } from '../../mp/room';
+import { gradeRoomTicket, isOpen, makeRoomCode, needsCall, normalizeRoomCode, specToTicket } from '../../mp/room';
 import { ChefStage, CustomerStage, SayBar, type SayLine } from './MpStage';
 import { createRoomSession, type CarEvent, type RoomSession } from '../../mp/session';
 import { createLocalTransport, createSupabaseTransport } from '../../mp/transport';
@@ -313,6 +313,9 @@ function CustomerView({ room, state }: { room: Room; state: RoomState }) {
   const open = mine.filter(isOpen).length;
   const [ordering, setOrdering] = useState(!mine.length);
   const chefs = room.roster.filter((p) => p.role === 'chef').length;
+  const here = (t: RoomTicket) => {
+    if (room.send({ k: 'here', tid: t.id })) { room.say('That’s me! 🙋'); store.sfx('pop'); }
+  };
   const place = (spec: OrderSpec) => {
     if (room.send({ k: 'order', spec })) {
       store.sfx('bell');
@@ -323,14 +326,14 @@ function CustomerView({ room, state }: { room: Room; state: RoomState }) {
   return (
     <div className="mp-cust">
       <div className="mps">
-        <CustomerStage state={state} roster={room.roster} me={room.me?.id ?? ''} says={room.says} />
+        <CustomerStage state={state} roster={room.roster} me={room.me?.id ?? ''} says={room.says} onHere={here} />
         <SayBar says={room.says} roster={room.roster} me={room.me?.id ?? ''} onSay={room.say} />
       </div>
       {!chefs && <p className="mp-note">No chefs here yet. Share the room code with a friend who wants to cook!</p>}
       {ordering ? <OrderForm onPlace={place} onCancel={mine.length ? () => setOrdering(false) : undefined} />
         : open < MAX_OPEN_PER_CUSTOMER && <button type="button" className="btn btn-primary btn-lg" onClick={() => setOrdering(true)}>🍕 Order another pizza</button>}
       <div className="mp-orders">
-        {[...mine].reverse().map((t) => <MyOrder key={t.id} t={t} room={room} />)}
+        {[...mine].reverse().map((t) => <MyOrder key={t.id} t={t} room={room} onHere={() => here(t)} />)}
       </div>
     </div>
   );
@@ -461,7 +464,7 @@ function StageTrack({ t }: { t: RoomTicket }) {
   );
 }
 
-function MyOrder({ t, room }: { t: RoomTicket; room: Room }) {
+function MyOrder({ t, room, onHere }: { t: RoomTicket; room: Room; onHere: () => void }) {
   const { store } = usePizzaBuilder();
   const [rating, setRating] = useState(0);
   const [tip, setTip] = useState(1);
@@ -472,14 +475,27 @@ function MyOrder({ t, room }: { t: RoomTicket; room: Room }) {
     if (last.current !== t.stage && t.stage === 'served') store.sfx(t.spec.kind === 'delivery' ? 'arrive' : 'ding');
     last.current = t.stage;
   }, [t.stage, t.spec.kind, store]);
+  const lastCall = useRef(t.called);
+  useEffect(() => {
+    if (t.called === 'coming' && lastCall.current !== 'coming') store.sfx('bell');
+    lastCall.current = t.called;
+  }, [t.called, t.calledAt, store]);
+  const calling = isOpen(t) && t.called === 'coming';
   const rate = () => { if (rating && room.send({ k: 'rate', tid: t.id, rating, tip })) store.sfx(rating >= 4 ? 'cheer' : 'pop'); };
   return (
     <article className={`mp-card mp-mine st-${t.stage}`}>
       <div className="mp-mine-h">
-        <h3><KindIcon kind={t.spec.kind} /> {SIZES.find((s) => s.id === t.spec.size)?.name} pizza · {KIND_LABEL[t.spec.kind]}</h3>
+        <h3>{t.no !== undefined && <span className="mp-no" aria-label={`Order number ${t.no}`}><small>No.</small>{t.no}</span>}<KindIcon kind={t.spec.kind} /> {SIZES.find((s) => s.id === t.spec.size)?.name} pizza · {KIND_LABEL[t.spec.kind]}</h3>
         {(t.stage === 'queued' || t.stage === 'cooking') && <button type="button" className="btn btn-ghost btn-sm" onClick={() => room.send({ k: 'cancel', tid: t.id })}>Cancel order</button>}
       </div>
       <StageTrack t={t} />
+      {calling && (
+        <div className="mp-call" role="alert">
+          <p><span aria-hidden="true">📣 </span>“Number {t.no}!” That’s your order. {t.spec.kind === 'pickup' ? 'Come in and pick it up.' : 'Go up to the counter.'}</p>
+          <button type="button" className="btn btn-primary" onClick={onHere}>🙋 That’s me!</button>
+        </div>
+      )}
+      {isOpen(t) && t.called === 'here' && <p className="mp-note">You’re at the counter with ticket {t.no}. The chef is handing you your order…</p>}
       <div className="mp-mine-g">
         <BakedPizza className="mp-live" pizza={t.pizza} heat={heatOf(t)} cuts={cutsFor(t.slices?.count)} label="Your pizza as the chefs make it" />
         <div>
@@ -547,6 +563,9 @@ function ChefView({ room, state }: { room: Room; state: RoomState }) {
     const stage: Stage = kind === 'oven' ? 'baking' : kind === 'slice' ? 'slicing' : 'delivering';
     if (room.send({ k: 'stage', tid: x.id, stage, busy: true })) { setStation({ tid: x.id, kind }); store.sfx(kind === 'oven' ? 'sizzle' : kind === 'drive' ? 'start' : 'tap'); }
   };
+  const call = (x: RoomTicket) => {
+    if (room.send({ k: 'call', tid: x.id })) { room.say(`Number ${x.no}!`); store.sfx('ding'); }
+  };
   const serve = (x: RoomTicket) => {
     const stars = roomStars(x);
     if (room.send({ k: 'serve', tid: x.id, stars })) {
@@ -573,8 +592,8 @@ function ChefView({ room, state }: { room: Room; state: RoomState }) {
             <li key={x.id} className={(x.id === sel ? 'on ' : '') + `st-${x.stage}`}>
               <Customer look={x.look} mood="waiting" size={40} />
               <div className="mp-q-t">
-                <strong>{x.customerName}</strong>
-                <span><KindIcon kind={x.spec.kind} /> {SIZES.find((z) => z.id === x.spec.size)?.name} · {STAGE_LABEL[x.stage]}</span>
+                <strong>{x.no !== undefined && <span className="mp-no sm">{x.no}</span>}{x.customerName}</strong>
+                <span><KindIcon kind={x.spec.kind} /> {SIZES.find((z) => z.id === x.spec.size)?.name} · {x.called === 'coming' ? `Called (No. ${x.no})` : x.called === 'here' ? 'At the counter' : STAGE_LABEL[x.stage]}</span>
                 {x.chefs.length > 0 && <span className="muted">👩‍🍳 {x.chefs.map(name).join(', ')}</span>}
               </div>
               <button type="button" className={'btn btn-sm ' + (x.id === sel ? 'btn-soft' : 'btn-primary')} onClick={() => work(x)} aria-pressed={x.id === sel}>
@@ -584,12 +603,12 @@ function ChefView({ room, state }: { room: Room; state: RoomState }) {
           ))}
         </ul>
         {done.length > 0 && (
-          <p className="mp-done muted">Just finished: {done.map((x) => `${x.customerName} ${'★'.repeat(x.stars ?? 0) || '☆'}${x.rating ? ` (rated ${x.rating}/5)` : ''}`).join(' · ')}</p>
+          <p className="mp-done muted">Just finished: {done.map((x) => `${x.no !== undefined ? `#${x.no} ` : ''}${x.customerName} ${'★'.repeat(x.stars ?? 0) || '☆'}${x.rating ? ` (rated ${x.rating}/5)` : ''}`).join(' · ')}</p>
         )}
       </section>
 
       {t && <Workbench t={t} busyName={t.busyBy && t.busyBy !== me.id ? name(t.busyBy) : null}
-        onEdit={(next) => edit(t, next)} onStation={(k) => startStation(t, k)} onServe={() => serve(t)}
+        onEdit={(next) => edit(t, next)} onStation={(k) => startStation(t, k)} onServe={() => serve(t)} onCall={() => call(t)}
         onLeave={() => { room.send({ k: 'unclaim', tid: t.id }); setSel(null); }} />}
 
       {st && t && st.kind === 'oven' && (
@@ -625,10 +644,26 @@ function sliceResultFor(angles: number[], wanted: SliceCount, wheel: boolean) {
   return sliceResult(angles, wanted, wheel ? 0.15 : 0);
 }
 
-function Workbench({ t, busyName, onEdit, onStation, onServe, onLeave }: {
+/** Seconds since this client saw the ticket's number called (counts on this client's own clock). */
+function useSinceCalled(t: RoomTicket): number {
+  const [seen, setSeen] = useState<{ key: string; at: number } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const key = `${t.id}:${t.calledAt ?? ''}`;
+  const coming = t.called === 'coming';
+  useEffect(() => { if (coming) setSeen((x) => (x?.key === key ? x : { key, at: Date.now() })); }, [coming, key]);
+  useEffect(() => {
+    if (!coming) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [coming]);
+  return coming && seen?.key === key ? Math.max(0, now - seen.at) : 0;
+}
+
+function Workbench({ t, busyName, onEdit, onStation, onServe, onCall, onLeave }: {
   t: RoomTicket; busyName: string | null;
-  onEdit: (next: Pizza) => void; onStation: (k: 'oven' | 'slice' | 'drive') => void; onServe: () => void; onLeave: () => void;
+  onEdit: (next: Pizza) => void; onStation: (k: 'oven' | 'slice' | 'drive') => void; onServe: () => void; onCall: () => void; onLeave: () => void;
 }) {
+  const since = useSinceCalled(t);
   const p = t.pizza;
   const building = t.stage === 'queued' || t.stage === 'cooking';
   const baked = t.bakeHeat !== undefined;
@@ -658,13 +693,24 @@ function Workbench({ t, busyName, onEdit, onStation, onServe, onLeave }: {
   const wantSides = Object.keys(t.spec.sides);
   const extraDrinks = Object.keys(p.drinks).filter((d) => !wantDrinks.includes(d));
   const extraSides = Object.keys(p.sides ?? {}).filter((d) => !wantSides.includes(d));
-  const canServe = delivery ? t.stage === 'delivering' && t.drive !== undefined : baked;
+  const ready = delivery ? t.stage === 'delivering' && t.drive !== undefined : baked;
+  const calls = needsCall(t);
+  // counter and pickup: call the number, wait for them to come up, then give it (or give it anyway after a while)
+  const waited = since >= CALL_WAIT_MS + 500;
+  const canServe = ready && (!calls || t.called === 'here' || (t.called === 'coming' && waited));
   const next = !baked ? 'oven' : !sliced ? 'slice' : delivery && !t.drive ? 'drive' : 'serve';
+  const serveLabel = delivery ? '🛎️ Ring the doorbell'
+    : !calls ? `✅ Serve ${t.customerName}`
+      : !t.called ? `📣 Call number ${t.no}`
+        : t.called === 'here' ? `🍕 Give order ${t.no} to ${t.customerName}`
+          : waited ? `🍕 Give order ${t.no} anyway` : `⏳ Waiting for ${t.customerName}…`;
+  const onMain = calls && !t.called ? onCall : onServe;
+  const mainOn = calls && !t.called ? ready : canServe;
 
   return (
     <section className="mp-card mp-bench" aria-labelledby="mp-bench-h">
       <div className="mp-order-h">
-        <h3 id="mp-bench-h">{t.customerName}’s order · {KIND_LABEL[t.spec.kind]}</h3>
+        <h3 id="mp-bench-h">{t.no !== undefined && <span className="mp-no">{t.no}</span>}{t.customerName}’s order · {KIND_LABEL[t.spec.kind]}</h3>
         <button type="button" className="btn btn-ghost btn-sm" onClick={onLeave}>Back to tickets</button>
       </div>
       {busyName && <p className="mp-note">{busyName} is {t.stage === 'baking' ? 'at the oven' : t.stage === 'slicing' ? 'slicing it' : 'driving it over'}…</p>}
@@ -675,9 +721,10 @@ function Workbench({ t, busyName, onEdit, onStation, onServe, onLeave }: {
             <button type="button" className={'btn ' + (next === 'oven' ? 'btn-primary' : 'btn-soft')} disabled={busy || baked} onClick={() => onStation('oven')}>🔥 {baked ? 'Baked' : 'Bake it'}</button>
             <button type="button" className={'btn ' + (next === 'slice' ? 'btn-primary' : 'btn-soft')} disabled={busy || !baked || sliced} onClick={() => onStation('slice')}>🔪 {sliced ? `${t.slices!.count} slices` : `Slice (${t.spec.slices})`}</button>
             {delivery && <button type="button" className={'btn ' + (next === 'drive' ? 'btn-primary' : 'btn-soft')} disabled={busy || !baked || !!t.drive} onClick={() => onStation('drive')}>🚗 {t.drive ? `Driven in ${Math.round(t.drive.seconds)}s` : 'Drive it'}</button>}
-            <button type="button" className={'btn ' + (next === 'serve' ? 'btn-primary' : 'btn-soft')} disabled={busy || !canServe} onClick={onServe}>
-              {delivery ? '🛎️ Ring the doorbell' : `✅ Serve ${t.customerName}`}
+            <button type="button" className={'btn ' + (next === 'serve' ? 'btn-primary' : 'btn-soft')} disabled={busy || !mainOn} onClick={onMain}>
+              {serveLabel}
             </button>
+            {calls && t.called === 'coming' && !waited && <button type="button" className="btn btn-ghost btn-sm" disabled={busy || since < 2500} onClick={onCall}>📣 Call again</button>}
           </div>
           {t.spec.kind === 'delivery' && t.spec.houseId && <p className="muted mp-addr">📍 {HOUSE_BY[t.spec.houseId]?.label}</p>}
         </div>

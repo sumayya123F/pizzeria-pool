@@ -10,7 +10,7 @@ import { fmt, seeded } from '../../lib/svg';
 import type { Ticket } from '../../game/shop';
 import { SAY_MAX } from '../../mp/config';
 import type { RoomState, RoomTicket, RosterPlayer } from '../../mp/protocol';
-import { isOpen, specToTicket } from '../../mp/room';
+import { isOpen, needsCall, specToTicket } from '../../mp/room';
 import { BakedPizza } from '../kitchen/BakedPizza';
 import { Customer } from '../shop/Customer';
 import { FirstPersonScene, type BoardItem } from '../shop/FirstPersonScene';
@@ -65,11 +65,15 @@ export function ChefStage({ state, roster, me, focus, says }: { state: RoomState
   const bubbles = useBubbles(says);
   const custs = roster.filter((p) => p.role === 'customer');
   const open = state.tickets.filter(isOpen);
-  const ft = state.tickets.find((t) => t.id === focus) ?? open[0] ?? null;
+  // the focused ticket, else the next open one, else the one just handed over (they take the box)
+  const ft = state.tickets.find((t) => t.id === focus) ?? open[0] ?? [...state.tickets].reverse().find((t) => t.stage === 'served') ?? null;
   const front = ft ? custs.find((p) => p.id === ft.customerId) ?? null : custs[0] ?? null;
   const t: Ticket = front ? asTicket(front, ft && ft.customerId === front.id ? ft : undefined) : asTicket({ id: 'nobody', shown: '', name: '', role: 'customer', look: { skin: '#E8B48F', hair: '#2B2118', hairStyle: 0, shirt: '#C42F20' }, joinedAt: 0, host: false, self: false });
   const waiting = custs.filter((p) => p !== front).slice(0, 3).map((p) => asTicket(p));
   const served = !!ft && (ft.stage === 'served' || ft.stage === 'rated');
+  // with an order number: once a chef starts on it they step aside, and come back up when it's called
+  const mineFront = !!ft && !!front && ft.customerId === front.id;
+  const numbered = mineFront && needsCall(ft!) && isOpen(ft!);
   const tags: Record<string, ReactNode> = {};
   for (const w of waiting) {
     const pid = w.id.slice(2);
@@ -81,6 +85,7 @@ export function ChefStage({ state, roster, me, focus, says }: { state: RoomState
         t={t} waiting={waiting} mood={served ? 'happy' : 'waiting'} anim={served && ft?.rating && ft.rating >= 4 ? ' dance' : ''} thought="🍕"
         served={served} collected={ft?.stage === 'rated'} walkedOut={false} gifted={false} menu={BOARD}
         empty={!front} box={<PizzaBox size={120} />}
+        aside={numbered && ft!.stage !== 'queued'} called={mineFront ? ft!.called ?? null : null} nowServing={state.nowServing ?? null}
         frontTag={front ? <Tag name={front.shown} say={bubbles.get(front.id)} /> : undefined}
         waitingTags={tags}
       />
@@ -118,7 +123,7 @@ function ChefFace({ player, size }: { player: RosterPlayer; size: number }) {
 }
 
 /** Customers: you stand at the counter and watch the chefs make your pizza. */
-export function CustomerStage({ state, roster, me, says }: { state: RoomState; roster: RosterPlayer[]; me: string; says: SayLine[] }) {
+export function CustomerStage({ state, roster, me, says, onHere }: { state: RoomState; roster: RosterPlayer[]; me: string; says: SayLine[]; onHere?: (t: RoomTicket) => void }) {
   const bubbles = useBubbles(says);
   const chefs = roster.filter((p) => p.role === 'chef');
   const others = roster.filter((p) => p.role === 'customer' && p.id !== me);
@@ -126,7 +131,8 @@ export function CustomerStage({ state, roster, me, says }: { state: RoomState; r
   const cur = [...mine].reverse().find(isOpen) ?? mine[mine.length - 1] ?? null;
   const baking = state.tickets.some((t) => t.stage === 'baking' && t.bakeHeat === undefined);
   const onMine = new Set(cur?.chefs ?? []);
-  const label = `The pizzeria counter. ${chefs.length ? `${chefs.length} chef${chefs.length === 1 ? '' : 's'} at work` : 'No chefs yet'}. ${cur ? `Your pizza: ${cur.stage}.` : ''}`;
+  const calledMe = !!cur && isOpen(cur) && cur.called === 'coming';
+  const label = `The pizzeria counter. ${chefs.length ? `${chefs.length} chef${chefs.length === 1 ? '' : 's'} at work` : 'No chefs yet'}. ${cur ? `Your pizza: ${cur.stage}.` : ''}${cur?.no !== undefined ? ` Your order number is ${cur.no}.` : ''}${state.nowServing ? ` Now serving ${state.nowServing}.` : ''}`;
   return (
     <div className="mps mps-cust">
       <div className="cpov" role="img" aria-label={label}>
@@ -137,6 +143,7 @@ export function CustomerStage({ state, roster, me, says }: { state: RoomState; r
             {BOARD.slice(0, 5).map((b) => <span key={b.name}><em>{b.name}</em><b>{b.price}</b></span>)}
           </div>
           <div className="cpov-shelf"><span>🍅</span><span>🧀</span><span>🌿</span><span>🫒</span></div>
+          <div className={'cpov-now' + (calledMe ? ' me' : '')} key={state.nowServing ?? 'none'}><small>NOW SERVING</small><b>{state.nowServing ?? '--'}</b></div>
         </div>
         <div className="cpov-floor" aria-hidden="true" />
         <div className="cpov-chefs">
@@ -162,6 +169,15 @@ export function CustomerStage({ state, roster, me, says }: { state: RoomState; r
             <Customer look={o.look} mood="happy" size={80} />
           </div>
         ))}
+        {cur?.no !== undefined && isOpen(cur) && (
+          <div className={'cpov-ticket' + (calledMe ? ' called' : '')} aria-hidden="true"><small>Your No.</small><b>{cur.no}</b></div>
+        )}
+        {calledMe && onHere && (
+          <div className="cpov-call">
+            <p>📣 “Number {cur!.no}!”</p>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => onHere(cur!)}>🙋 That’s me!</button>
+          </div>
+        )}
         {bubbles.get(me) && <div className="cpov-me"><span className="mps-name you">You</span><span className="mps-say">{bubbles.get(me)}</span></div>}
       </div>
     </div>

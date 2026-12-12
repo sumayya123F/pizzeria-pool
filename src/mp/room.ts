@@ -3,11 +3,11 @@
 import { DRINK_BY, MAX_PER_DRINK } from '../data/drinks';
 import { MAX_PER_SIDE, SIDE_BY } from '../data/sides';
 import { CHEESE_BY, CRUST_BY, ING_BY, SAUCE_BY, SIZE_BY, type CheeseId, type CrustId, type SauceId, type SizeId } from '../data/ingredients';
-import { gradeOrder, type Grade, type Look, type OrderKind, type Ticket } from '../game/shop';
+import { gradeOrder, nextOrderNo, type Grade, type Look, type OrderKind, type Ticket } from '../game/shop';
 import { defaultPizza } from '../lib/storage';
 import type { Pizza } from '../lib/types';
 import {
-  CODE_ALPHABET, CODE_LENGTH, FEED_MAX, KEEP_RATED, KEEP_SERVED, MAX_CHEFS_PER_TICKET, MAX_OPEN_PER_CUSTOMER,
+  CALL_WAIT_MS, CODE_ALPHABET, CODE_LENGTH, FIRST_ORDER_NO, FEED_MAX, KEEP_RATED, KEEP_SERVED, MAX_CHEFS_PER_TICKET, MAX_OPEN_PER_CUSTOMER,
   MAX_OPEN_TICKETS, MAX_PIECES, NAME_MAX, SERVED_TTL_MS,
 } from './config';
 import { applyPizzaOps, cleanCounts, cleanInt, cleanLine, isWireId, sanitizeOps, type PizzaOp } from './pizzaOps';
@@ -117,9 +117,24 @@ export const isOpen = (t: Pick<RoomTicket, 'stage'>) => t.stage !== 'served' && 
 export function specToTicket(t: RoomTicket): Ticket {
   const s = t.spec;
   return {
-    id: t.id, name: t.customerName, kind: s.kind, size: s.size, crust: s.crust, sauce: s.sauce, cheese: s.cheese,
+    id: t.id, no: t.no, name: t.customerName, kind: s.kind, size: s.size, crust: s.crust, sauce: s.sauce, cheese: s.cheese,
     toppings: s.toppings, drinks: s.drinks, sides: s.sides, firstVisit: false, patience: 0, look: t.look, vague: [], pays: 'card', slices: s.slices,
   };
+}
+
+/** Ready to be handed over (counter, pickup) or for the doorbell (delivery). */
+export function isReady(t: Pick<RoomTicket, 'stage' | 'spec'>): boolean {
+  return t.spec.kind === 'delivery' ? t.stage === 'delivering' : t.stage === 'baking' || t.stage === 'slicing';
+}
+
+/** Counter and pickup orders with a number get it called before they're handed over. */
+export const needsCall = (t: Pick<RoomTicket, 'spec' | 'no'>) => t.spec.kind !== 'delivery' && t.no !== undefined;
+
+/** A chef may hand the order over: it's ready and, if it needs a call, the customer came up or didn't answer in time. */
+export function canHandOver(t: RoomTicket, now: number): boolean {
+  if (!isOpen(t) || !isReady(t)) return false;
+  if (!needsCall(t)) return true;
+  return t.called === 'here' || (t.called === 'coming' && now - (t.calledAt ?? 0) >= CALL_WAIT_MS);
 }
 
 /** How well the ticket's pizza matches the order (stars 0–3), as the serving chef should compute it. */
@@ -234,12 +249,13 @@ function step(s: RoomState, msg: RequestMsg, from: Player, now: number): RoomSta
     let id = 't' + (s.v + 1).toString(36);
     while (s.tickets.some((t) => t.id === id)) id += 'x';
     const name = sanitizeName(from.name);
+    const no = cleanInt(s.nextNo, 1, 99) ?? FIRST_ORDER_NO;
     const t: RoomTicket = {
       id, customerId: from.id, customerName: name, look: sanitizeLook(from.look), spec, pizza: defaultPizza(), pv: 0,
-      stage: 'queued', chefs: [], createdAt: now,
+      stage: 'queued', no, chefs: [], createdAt: now,
     };
     const how = spec.kind === 'delivery' ? ' for delivery' : spec.kind === 'pickup' ? ' for pickup' : '';
-    return pushFeed({ ...s, tickets: [...s.tickets, t] }, `${name} ordered a ${lc(SIZE_BY[spec.size].name)} pizza${how}`, now);
+    return pushFeed({ ...s, nextNo: nextOrderNo(no), tickets: [...s.tickets, t] }, `${name} ordered a ${lc(SIZE_BY[spec.size].name)} pizza${how} (No. ${no})`, now);
   }
 
   const t = s.tickets.find((x) => x.id === msg.tid);
@@ -291,17 +307,28 @@ function step(s: RoomState, msg: RequestMsg, from: Player, now: number): RoomSta
       const line = { baking: `${actor} put ${pz} in the oven`, slicing: `${actor} is slicing ${pz}`, delivering: `${actor} is driving ${pz} over`, cooking: `${actor} is making ${pz}` }[msg.stage as 'baking'];
       return pushFeed(out, line, now);
     }
+    case 'call': {
+      if (!chef || !isOpen(t) || !isReady(t) || !needsCall(t) || t.called === 'here' || (t.busyBy && t.busyBy !== from.id)) return s;
+      // calling again is fine, but not twice in a row within a couple of seconds
+      if (t.called === 'coming' && now - (t.calledAt ?? 0) < 2000) return s;
+      const out = setTicket({ ...s, nowServing: t.no }, { ...t, called: 'coming', calledAt: now, chefs: withChef(t, from.id) });
+      return pushFeed(out, `${actor} called number ${t.no}!`, now);
+    }
+    case 'here': {
+      if (t.customerId !== from.id || t.called !== 'coming' || !isOpen(t)) return s;
+      return pushFeed(setTicket(s, { ...t, called: 'here' }), `${t.customerName} came up for number ${t.no}`, now);
+    }
     case 'serve': {
-      if (!chef || !isOpen(t) || (t.busyBy && t.busyBy !== from.id)) return s;
-      const ready = t.spec.kind === 'delivery' ? t.stage === 'delivering' : t.stage === 'baking' || t.stage === 'slicing';
-      if (!ready) return s;
+      if (!chef || !canHandOver(t, now) || (t.busyBy && t.busyBy !== from.id)) return s;
       const stars = num(msg.stars, 0, 3, 0) ?? 0;
       const nt: RoomTicket = { ...t, stage: 'served', stars, servedAt: now, chefs: withChef(t, from.id) };
       delete nt.busyBy;
       const out = setTicket(s, nt);
       const team = { ...s.team, served: s.team.served + 1, stars: s.team.stars + stars };
-      const word = t.spec.kind === 'delivery' ? 'delivered' : 'served';
-      return pushFeed({ ...out, team }, `${actor} ${word} ${poss(t.customerName)} pizza ${stars ? '★'.repeat(stars) : '(0 stars)'}`, now);
+      const rating = stars ? '★'.repeat(stars) : '(0 stars)';
+      const line = t.spec.kind === 'delivery' ? `${actor} delivered ${poss(t.customerName)} pizza ${rating}`
+        : t.no !== undefined ? `${actor} gave order ${t.no} to ${t.customerName} ${rating}` : `${actor} served ${poss(t.customerName)} pizza ${rating}`;
+      return pushFeed({ ...out, team }, line, now);
     }
     case 'rate': {
       if (t.customerId !== from.id || t.stage !== 'served') return s;

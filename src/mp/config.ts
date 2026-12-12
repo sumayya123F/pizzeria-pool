@@ -77,3 +77,8 @@ export const LOCAL_PRESENCE_TIMEOUT_MS = 3500;
 export const PRESENCE_SETTLE_MS = 700;
 /** Supabase: wait before re-creating a channel after an error. */
 export const RECONNECT_MS = 4000;
+
+/** Order numbers: the first one a room gives out (then up to 99 and round to 1). */
+export const FIRST_ORDER_NO = 21;
+/** After calling a number, a chef can hand the order over without an answer once this long has passed. */
+export const CALL_WAIT_MS = 15_000;

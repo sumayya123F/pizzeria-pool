@@ -115,3 +115,13 @@
   .mp-tops{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
 }
 @media (prefers-reduced-motion:reduce){.mp-track li.now,.mp-floater{animation:none}}
+
+/* order numbers */
+.mp-no{display:inline-flex;align-items:baseline;gap:2px;margin-right:8px;padding:0 8px;border-radius:8px;background:#C42F20;color:#fff;font:800 16px/1.5 Fredoka,Nunito,sans-serif;vertical-align:middle}
+.mp-no small{font-size:11px;opacity:.85}
+.mp-no.sm{font-size:13px;padding:0 6px;margin-right:6px}
+.mp-call{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;padding:12px 14px;border-radius:14px;background:#FFF3CF;border:2px solid #FFC94A;animation:mp-call-pulse 1.2s ease-in-out infinite alternate}
+.mp-call p{margin:0;font-weight:800}
+@keyframes mp-call-pulse{to{box-shadow:0 0 0 6px rgba(255,201,74,.35)}}
+@media (prefers-reduced-motion:reduce){.mp-call{animation:none}}
+.mp-q-t .mp-no{display:inline-flex;margin-right:6px}
