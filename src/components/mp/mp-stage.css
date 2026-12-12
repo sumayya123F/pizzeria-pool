@@ -90,3 +90,7 @@
 @media (prefers-reduced-motion:reduce){.mps-say,.cpov-chef.busy .mps-chefface,.cpov-oven.hot .cpov-fire{animation:none}}
 /* a player's name tag sits over their head: their order number card goes beside it */
 .fp-person .mps-tag ~ .fp-no{left:auto;right:-1.5cqw;bottom:88%;transform:rotate(6deg)}
+/* customers at the sides of the counter: keep their name and speech inside the picture */
+.cpov-other.l .mps-tag{left:0;transform:none;align-items:flex-start}
+.cpov-other.r .mps-tag{left:auto;right:0;transform:none;align-items:flex-end}
+.cpov-other .mps-say::after{display:none}

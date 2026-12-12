@@ -82,3 +82,7 @@ export const RECONNECT_MS = 4000;
 export const FIRST_ORDER_NO = 21;
 /** After calling a number, a chef can hand the order over without an answer once this long has passed. */
 export const CALL_WAIT_MS = 15_000;
+
+/** AI customers: at most this many in the shop at once, and the wait between one walking in and the next. */
+export const BOT_MAX = 3;
+export const BOT_GAP_MS: readonly [number, number] = [9_000, 22_000];
