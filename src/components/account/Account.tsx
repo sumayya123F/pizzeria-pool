@@ -20,7 +20,7 @@ export function AccountButton({ className = 'btn btn-soft btn-sm' }: { className
   const a = useAccount();
   const [open, setOpen] = useState(false);
   useEffect(() => { account.start(); }, []);
-  const label = a.session ? `👤 ${a.session.user.name || a.session.user.email.split('@')[0]}${a.sync === 'saving' ? ' · saving…' : a.sync === 'saved' ? ' · ☁️ saved' : ''}` : '👤 Sign in';
+  const label = a.session ? `👤 ${a.session.user.name || a.session.user.email.split('@')[0]}${a.sync === 'saving' ? ' · saving…' : a.sync === 'saved' ? ' · ☁️ saved' : a.sync === 'offline' ? ' · 📴 offline' : ''}` : '👤 Sign in';
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)} aria-haspopup="dialog">{label}</button>
@@ -66,6 +66,7 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
         <p className="acc-who">Signed in as <strong>{u.email}</strong></p>
         <p className={'acc-sync st-' + a.sync} role="status">
           {a.sync === 'saving' ? '☁️ Saving your game…' : a.sync === 'saved' ? `☁️ Your game is saved to your account (${ago(a.savedAt)}).`
+            : a.sync === 'offline' ? '📴 You’re offline. Keep playing: your game is safe on this device and saves to your account when you’re back online.'
             : a.sync === 'error' ? '⚠️ Couldn’t save just now. We’ll try again soon. Your game is safe on this device.' : '☁️ Your game saves to your account by itself as you play.'}
         </p>
         <p className="muted">Sign in with the same email on another phone or computer to carry on from where you are.</p>

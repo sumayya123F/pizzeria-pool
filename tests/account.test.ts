@@ -70,6 +70,33 @@ describe('game saves', () => {
 });
 
 describe('accounts', () => {
+  it('starting offline never overwrites a newer game saved from another device', async () => {
+    play(5, 300);
+    const first = newStore();
+    await first.a.signUp('kim@example.com', 'pizza123', 'Kim');
+    // meanwhile another phone plays on and saves day 9 to the account
+    const meta = srv.users['kim@example.com'].meta;
+    meta.pp_save = { ...(meta.pp_save as GameSave), at: Date.now() + 1000, data: { ...(meta.pp_save as GameSave).data, 'pp-shop-day': '9' } };
+
+    // this device opens the game with no connection and keeps playing
+    srv.down = true;
+    const { a } = newStore();
+    a.start();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(a.state.session?.user.email).toBe('kim@example.com');
+    play(6, 340);
+    await a.save(true);
+    expect((meta.pp_save as GameSave).data['pp-shop-day']).toBe('9');
+
+    // back online: the first save compares the games and asks, instead of overwriting day 9
+    srv.down = false;
+    await a.save();
+    a.stop();
+    expect((meta.pp_save as GameSave).data['pp-shop-day']).toBe('9');
+    expect(a.state.choose?.cloud.data['pp-shop-day']).toBe('9');
+    expect(a.state.choose?.local.data['pp-shop-day']).toBe('6');
+  });
+
   it('a new account takes this device’s game, and another device picks it up', async () => {
     play(5, 300);
     const { a } = newStore();
