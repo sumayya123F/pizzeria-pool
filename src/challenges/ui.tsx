@@ -7,21 +7,17 @@ import { makePortion, pieceTf, sortByLayer } from '../lib/scatter';
 import { lsGet, lsSet } from '../lib/storage';
 import { seeded } from '../lib/svg';
 import type { PlacedPiece } from '../lib/types';
-import { PLAYER_ID, type Standing } from './logic';
+import { type Cabinet, type ChallengeId, PLAYER_ID, sanitizeCabinet, type Standing } from './logic';
+
+export type { Cabinet, ChallengeId };
 
 /* ---------- trophies, saved in the browser ---------- */
-
-export type ChallengeId = 'bake' | 'toss' | 'taste' | 'dash';
-export interface Cabinet { wins: Partial<Record<ChallengeId, number>>; played: Partial<Record<ChallengeId, number>>; best: Partial<Record<ChallengeId, number>> }
 
 const CAB_KEY = 'pp-challenges-v1';
 const NAME_KEY = 'pp-chef-name';
 
 export function loadCabinet(): Cabinet {
-  try {
-    const c = JSON.parse(lsGet(CAB_KEY) ?? '{}');
-    return { wins: c.wins ?? {}, played: c.played ?? {}, best: c.best ?? {} };
-  } catch { return { wins: {}, played: {}, best: {} }; }
+  try { return sanitizeCabinet(JSON.parse(lsGet(CAB_KEY) ?? '{}')); } catch { return sanitizeCabinet(null); }
 }
 export function recordResult(id: ChallengeId, won: boolean, score: number): Cabinet {
   const c = loadCabinet();
