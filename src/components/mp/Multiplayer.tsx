@@ -25,12 +25,12 @@ import { DriveMap } from '../drive/DriveMap';
 import { BakedPizza } from '../kitchen/BakedPizza';
 import { OvenGame } from '../kitchen/OvenGame';
 import { SliceGame } from '../kitchen/SliceGame';
-import { Customer, KindIcon, KIND_LABEL } from '../shop/Customer';
+import { Customer, CustomerBody, KindIcon, KIND_LABEL } from '../shop/Customer';
 import { CALL_WAIT_MS, EMOTES, MAX_OPEN_PER_CUSTOMER, NAME_MAX } from '../../mp/config';
 import { diffPizza } from '../../mp/pizzaOps';
 import type { OrderSpec, Player, Role, RoomState, RoomTicket, RosterPlayer, Stage, TransportStatus } from '../../mp/protocol';
 import { gradeRoomTicket, isOpen, makeRoomCode, needsCall, normalizeRoomCode, specToTicket } from '../../mp/room';
-import { ChefStage, CustomerStage, SayBar, type SayLine } from './MpStage';
+import { ChefFace, ChefStage, CustomerStage, SayBar, type SayLine } from './MpStage';
 import { createRoomSession, type CarEvent, type RoomSession } from '../../mp/session';
 import { createLocalTransport, createSupabaseTransport } from '../../mp/transport';
 import './mp.css';
@@ -43,7 +43,9 @@ const NAME_KEY = 'pp-mp-name';
 const LOOK_KEY = 'pp-mp-look';
 const SKINS = ['#F6D3B3', '#E8B48F', '#C68A5E', '#A0663F', '#7A4B2C', '#5A3520'];
 const HAIRS = ['#2B2118', '#5B3A1E', '#B23A2A', '#D9A84A', '#8A8A8A', '#1E3A6B'];
-const SHIRTS = ['#C42F20', '#3B6FB6', '#2F8F46', '#E08A1E', '#7A4FB5', '#2A8C88'];
+const SHIRTS = ['#C42F20', '#3B6FB6', '#2F8F46', '#E08A1E', '#7A4FB5', '#2A8C88', '#E86A9A', '#2B2118'];
+const COATS = ['#FFFFFF', '#2B2118', '#C42F20', '#3B6FB6', '#2F8F46', '#E08A1E'];
+const HAIR_STYLES: { id: Look['hairStyle']; label: string }[] = [{ id: 0, label: 'Short' }, { id: 1, label: 'Bob' }, { id: 2, label: 'Bun' }, { id: 3, label: 'Long' }];
 const pick = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)];
 
 /** One id per browser tab (two tabs of one browser are two players), kept across reloads of that tab. */
@@ -56,14 +58,28 @@ function myId(): string {
   }
   return id;
 }
-function myLook(): Look {
+/** What you look like in rooms: the shirt you wear as a customer, the coat you wear as a chef. */
+interface MyLooks extends Look { coat: string }
+const COLOR_RE = /^#[0-9a-f]{6}$/i;
+const randomLooks = (): MyLooks => ({ skin: pick(SKINS), hair: pick(HAIRS), hairStyle: Math.floor(Math.random() * 4) as Look['hairStyle'], shirt: pick(SHIRTS), coat: '#FFFFFF' });
+function loadLooks(): MyLooks {
   try {
     const l = JSON.parse(lsGet(LOOK_KEY) || 'null');
-    if (l && typeof l.skin === 'string') return l;
+    if (l && typeof l.skin === 'string' && COLOR_RE.test(l.skin) && COLOR_RE.test(l.hair) && COLOR_RE.test(l.shirt)) {
+      return { skin: l.skin, hair: l.hair, shirt: l.shirt, hairStyle: [0, 1, 2, 3].includes(l.hairStyle) ? l.hairStyle : 0, coat: typeof l.coat === 'string' && COLOR_RE.test(l.coat) ? l.coat : '#FFFFFF' };
+    }
   } catch { /* new look below */ }
-  const l: Look = { skin: pick(SKINS), hair: pick(HAIRS), hairStyle: Math.floor(Math.random() * 4) as Look['hairStyle'], shirt: pick(SHIRTS) };
-  lsSet(LOOK_KEY, JSON.stringify(l));
+  const l = randomLooks();
+  saveLooks(l);
   return l;
+}
+function saveLooks(l: MyLooks) { lsSet(LOOK_KEY, JSON.stringify(l)); }
+/** Your look as the room sees it: chefs wear their coat. */
+function lookFor(l: MyLooks, role: Role): Look {
+  return { skin: l.skin, hair: l.hair, hairStyle: l.hairStyle, shirt: role === 'chef' ? l.coat : l.shirt };
+}
+function myLook(role: Role): Look {
+  return lookFor(loadLooks(), role);
 }
 
 const STAGE_LABEL: Record<Stage, string> = {
@@ -93,7 +109,7 @@ function useRoom(j: Joined | null) {
   const [emotes, setEmotes] = useState<{ key: number; who: string; emoji: string }[]>([]);
   const [says, setSays] = useState<SayLine[]>([]);
   const session = useRef<RoomSession | null>(null);
-  const me = useMemo<Player | null>(() => (j ? { id: myId(), name: j.name, role: j.role, look: myLook(), joinedAt: j.at } : null), [j]);
+  const me = useMemo<Player | null>(() => (j ? { id: myId(), name: j.name, role: j.role, look: myLook(j.role), joinedAt: j.at } : null), [j]);
 
   useEffect(() => {
     if (!j || !me) return;
@@ -155,6 +171,8 @@ function Lobby({ onJoin, onClose }: { onJoin: (j: Joined) => void; onClose: () =
   const [where, setWhere] = useState<Where>('online');
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
+  const [looks, setLooks] = useState<MyLooks>(loadLooks);
+  const changeLooks = (l: MyLooks) => { setLooks(l); saveLooks(l); };
   const go = (c: string) => {
     const n = name.trim().slice(0, NAME_MAX);
     if (!n) { setErr('Type your name first.'); return; }
@@ -188,6 +206,8 @@ function Lobby({ onJoin, onClose }: { onJoin: (j: Joined) => void; onClose: () =
         </button>
       </div>
 
+      <LookPicker looks={looks} role={role} onChange={changeLooks} />
+
       <p className="mp-label" id="mp-where">Play with</p>
       <div className="mp-chips" role="radiogroup" aria-labelledby="mp-where">
         <button type="button" role="radio" aria-checked={where === 'online'} className={'chip' + (where === 'online' ? ' on' : '')} onClick={() => setWhere('online')}>🌍 Friends online</button>
@@ -204,6 +224,48 @@ function Lobby({ onJoin, onClose }: { onJoin: (j: Joined) => void; onClose: () =
         </form>
       </div>
     </div>
+  );
+}
+
+/** Choose what you look like: a full-body preview for customers, the chef in their hat and coat for chefs. */
+function LookPicker({ looks, role, onChange }: { looks: MyLooks; role: Role; onChange: (l: MyLooks) => void }) {
+  const set = (patch: Partial<MyLooks>) => onChange({ ...looks, ...patch });
+  const chef = role === 'chef';
+  const swatches = (label: string, colors: string[], value: string, k: 'skin' | 'hair' | 'shirt' | 'coat', names?: string[]) => (
+    <div className="mp-look-row">
+      <p className="mp-label" id={`mp-look-${k}`}>{label}</p>
+      <div className="mp-swatches" role="radiogroup" aria-labelledby={`mp-look-${k}`}>
+        {colors.map((c, i) => (
+          <button key={c} type="button" role="radio" aria-checked={value === c} aria-label={names?.[i] ?? `${label} ${i + 1}`}
+            className={'mp-swatch' + (value === c ? ' on' : '')} style={{ background: c }} onClick={() => set({ [k]: c })} />
+        ))}
+      </div>
+    </div>
+  );
+  return (
+    <section className="mp-look" aria-labelledby="mp-look-h">
+      <div className="mp-look-pre" aria-hidden="true">
+        {chef ? <ChefFace look={lookFor(looks, 'chef')} size={120} /> : <div className="mp-look-body"><CustomerBody look={lookFor(looks, 'customer')} mood="happy" /></div>}
+      </div>
+      <div className="mp-look-opts">
+        <div className="mp-look-h">
+          <h3 id="mp-look-h">{chef ? 'Your chef look' : 'Your look'}</h3>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange({ ...randomLooks(), coat: chef ? pick(COATS) : looks.coat, shirt: chef ? looks.shirt : pick(SHIRTS) })}>🎲 Surprise me</button>
+        </div>
+        {swatches('Skin', SKINS, looks.skin, 'skin')}
+        {swatches('Hair colour', HAIRS, looks.hair, 'hair', ['Black hair', 'Brown hair', 'Red hair', 'Blond hair', 'Grey hair', 'Blue hair'])}
+        <div className="mp-look-row">
+          <p className="mp-label" id="mp-look-style">Hairstyle</p>
+          <div className="mp-chips" role="radiogroup" aria-labelledby="mp-look-style">
+            {HAIR_STYLES.map((h) => (
+              <button key={h.id} type="button" role="radio" aria-checked={looks.hairStyle === h.id} className={'chip' + (looks.hairStyle === h.id ? ' on' : '')} onClick={() => set({ hairStyle: h.id })}>{h.label}</button>
+            ))}
+          </div>
+        </div>
+        {chef ? swatches('Chef coat', COATS, looks.coat, 'coat', ['White coat', 'Black coat', 'Red coat', 'Blue coat', 'Green coat', 'Orange coat'])
+          : swatches('Shirt', SHIRTS, looks.shirt, 'shirt', ['Red shirt', 'Blue shirt', 'Green shirt', 'Orange shirt', 'Purple shirt', 'Teal shirt', 'Pink shirt', 'Black shirt'])}
+      </div>
+    </section>
   );
 }
 
