@@ -1,0 +1,107 @@
+/* First-person shop: you stand behind the counter. Positions are % of the scene; sizes use cqw. */
+.fp-scene{position:relative;container-type:inline-size;aspect-ratio:16/9;width:100%;border-radius:28px;overflow:hidden;box-shadow:var(--shadow);background:#F3D9B3;isolation:isolate}
+.fp-wall{position:absolute;inset:0 0 40% 0;background:repeating-linear-gradient(90deg,#F7E3C4 0 4cqw,#F3D9B3 4cqw 8cqw);z-index:0}
+.fp-wall::before{content:"";position:absolute;left:0;right:0;top:0;height:7%;background:repeating-linear-gradient(90deg,#C42F20 0 3.4cqw,#FFF4E0 3.4cqw 6.8cqw);border-radius:0 0 50% 50%/0 0 60% 60%;z-index:1}
+.shop-scene-wrap.awning-green .fp-wall::before{background:repeating-linear-gradient(90deg,#6E7F21 0 3.4cqw,#FFF4E0 3.4cqw 6.8cqw)}
+.fp-wall::after{content:"";position:absolute;left:0;right:0;bottom:0;height:9%;background:#C98A55;box-shadow:inset 0 3px 0 rgba(255,255,255,.25)}
+.fp-floor{position:absolute;left:0;right:0;bottom:0;height:40%;z-index:0;background:
+  linear-gradient(rgba(60,35,20,.12),rgba(60,35,20,0) 30%),
+  repeating-conic-gradient(#EADBC4 0 25%,#D9C4A5 0 50%) 0 0/7cqw 7cqw}
+.fp-window{position:absolute;left:4%;top:14%;width:20%;height:44%;border-radius:12px 12px 4px 4px;border:1cqw solid #FFF4E0;background:linear-gradient(#9FD3F0,#CFEAF7);overflow:hidden;box-shadow:inset 0 0 0 .3cqw #C98A55}
+.fp-window::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:.6cqw;background:#FFF4E0;transform:translateX(-50%)}
+.fp-sun{position:absolute;right:16%;top:14%;width:4cqw;height:4cqw;border-radius:50%;background:#FFD45A;box-shadow:0 0 2cqw #FFE9A0}
+.fp-hill{position:absolute;left:-20%;right:-20%;bottom:-30%;height:60%;border-radius:50%;background:#8CC46B}
+.ev-rain .fp-window{background:linear-gradient(#8A9BAA,#B7C3CC)}.ev-rain .fp-sun{display:none}
+.ev-outage .fp-window{background:linear-gradient(#1E2A44,#3A4766)}.ev-outage .fp-sun{background:#F3EEDD;box-shadow:none;width:2.6cqw;height:2.6cqw}
+.fp-door{position:absolute;left:82%;top:14%;width:12%;height:72%;background:#A0652A;border-radius:8px 8px 0 0;box-shadow:inset 0 0 0 .5cqw #6B4320}
+.fp-door-glass{position:absolute;left:16%;right:16%;top:8%;height:46%;border-radius:6px;background:linear-gradient(#CFEAF7,#9FD3F0)}
+.fp-door-sign{position:absolute;left:50%;top:58%;transform:translateX(-50%) rotate(-4deg);padding:.2cqw .8cqw;border-radius:4px;background:#FFF4E0;color:#C42F20;font:800 1.3cqw Nunito,sans-serif;white-space:nowrap}
+.fp-door::after{content:"";position:absolute;right:10%;top:60%;width:1cqw;height:1cqw;border-radius:50%;background:#FFC94A}
+.fp-pictures{position:absolute;left:33%;top:18%;display:flex;gap:4cqw}
+.fp-pictures span{display:grid;place-items:center;width:7cqw;height:5.4cqw;border:.6cqw solid #A0652A;background:#FFF4E0;font-size:2.8cqw;border-radius:3px;box-shadow:0 .4cqw .8cqw rgba(0,0,0,.12)}
+
+.fp-person{position:absolute;transform:translate(-50%,-100%);transition:left 1.7s ease-in-out,top 1.7s ease-in-out,width 1.7s ease-in-out,opacity .9s ease}
+.fp-person svg{display:block;width:100%;height:auto}
+.fp-person.walking>*{animation:fp-step .42s ease-in-out infinite alternate}
+@keyframes fp-step{from{transform:translateY(0) rotate(-1.5deg)}to{transform:translateY(-6%) rotate(1.5deg)}}
+.fp-person.queued{filter:saturate(.92)}
+.fp-person.leaving{opacity:0}
+.fp-person.front.going{transition-duration:2s}
+.fp-person.front.going[style*="88%"]{opacity:0;transition:left 1.8s ease-in,top 1.8s ease-in,width 1.8s ease-in,opacity 1.8s ease-in}
+.fp-thought{left:-6%;top:-8%;width:3.6em;height:3.2em}
+.fp-table{position:absolute;transform:translate(-50%,-20%);overflow:visible}
+
+.fp-call{position:absolute;left:58%;top:16%;padding:1.4cqw;border-radius:2.4cqw;background:rgba(255,255,255,.88);box-shadow:0 1cqw 2cqw rgba(0,0,0,.14);z-index:700;transition:opacity .8s}
+.fp-call svg.cust{width:9cqw;height:auto;display:block}
+.fp-call.done{opacity:0}
+.fp-call-badge{position:absolute;right:-1cqw;top:-1cqw;width:3.6cqw;height:3.6cqw;border-radius:50%;background:var(--charcoal);color:#FFF4E0;display:grid;place-items:center}
+.fp-call-badge svg{width:60%;height:60%}
+.fp-phone{position:absolute;left:40%;bottom:15%;z-index:820;font-size:4cqw;filter:drop-shadow(0 .4cqw .4cqw rgba(0,0,0,.25))}
+.fp-phone.ringing{animation:fp-ring .5s ease-in-out infinite}
+@keyframes fp-ring{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
+
+.fp-counter{position:absolute;left:0;right:0;bottom:0;height:22%;z-index:800;background:linear-gradient(#8B5A2B,#6B4320);box-shadow:inset 0 -.6cqw 0 rgba(0,0,0,.2)}
+.fp-counter-top{position:absolute;left:-2%;right:-2%;top:-14%;height:30%;border-radius:1cqw 1cqw 0 0;background:linear-gradient(#D9A066,#B8783A);box-shadow:0 .4cqw .8cqw rgba(0,0,0,.18)}
+.fp-menu{position:absolute;left:66%;bottom:13%;width:17%;z-index:830;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(0 .8cqw 1cqw rgba(0,0,0,.3));transition:transform .15s}
+.fp-menu:not(:disabled):hover{transform:translateY(-2%) rotate(-1deg)}
+.fp-menu:focus-visible{outline:3px solid var(--focus);outline-offset:4px;border-radius:8px}
+.fp-menu svg{display:block;width:100%;height:auto}
+.fp-register{position:absolute;right:4%;bottom:14%;width:12%;z-index:830}
+.fp-register svg{display:block;width:100%}
+.fp-scene .counter-things{left:3%;right:auto;bottom:15%;z-index:830}
+.fp-scene .money{left:44%;bottom:16%;z-index:840}
+
+.fp-fridge{position:absolute;left:-1%;bottom:0;width:9%;height:80%;z-index:810;perspective:60cqw;animation:fp-fridge-in 3s ease-in-out both}
+@keyframes fp-fridge-in{0%{transform:translateX(-110%)}12%,85%{transform:none}100%{transform:translateX(-110%)}}
+.fp-fridge-body{position:absolute;inset:0;width:100%;height:100%}
+.fp-fridge-door{position:absolute;inset:0;transform-origin:100% 50%;transition:transform .5s ease}
+.fp-fridge-door svg{width:100%;height:100%;display:block}
+.fp-fridge.open .fp-fridge-door{animation:fp-door 3s ease-in-out both}
+@keyframes fp-door{0%,14%{transform:none}24%,70%{transform:rotateY(-105deg)}80%,100%{transform:none}}
+
+.fp-hands{position:absolute;left:50%;bottom:-2%;width:30%;z-index:850;transform:translateX(-50%);animation:fp-give .7s cubic-bezier(.3,1.3,.5,1) both}
+.fp-hands-box{position:relative;z-index:1;display:flex;justify-content:center}
+.fp-hands-box svg{width:62%;height:auto;margin-bottom:-6%}
+.fp-hand{position:absolute;bottom:0;width:22%;z-index:2}
+.fp-hand.l{left:4%}.fp-hand.r{right:4%}
+@keyframes fp-give{from{transform:translate(-50%,60%)}to{transform:translate(-50%,0)}}
+
+.fp-gift{position:absolute;inset:0;z-index:900;pointer-events:none}
+.fp-gift-bag{position:absolute;left:36%;bottom:13%;width:9%;animation:fp-bag 3s ease-in-out both}
+.fp-gift-bag svg{width:100%;height:auto;display:block}
+@keyframes fp-bag{0%,25%{opacity:0;transform:translateY(40%)}35%{opacity:1;transform:none}82%{opacity:1;transform:none}100%{opacity:0;transform:translate(60%,-90%) scale(.5)}}
+.fp-gift-hand{position:absolute;left:4%;top:44%;width:7%;animation:fp-reach 3s ease-in-out both}
+.fp-gift-hand>svg{width:100%;height:auto;display:block}
+.fp-gift-brownie{position:absolute;left:10%;top:-12%;width:70%;animation:fp-brownie 3s ease-in-out both}
+.fp-gift-brownie svg{width:100%;display:block}
+@keyframes fp-reach{0%{transform:translate(120%,220%);opacity:0}12%{opacity:1}28%{transform:translate(0,0)}36%{transform:translate(0,0)}64%{transform:translate(480%,250%)}78%{transform:translate(480%,250%);opacity:1}100%{transform:translate(300%,520%);opacity:0}}
+@keyframes fp-brownie{0%,30%{opacity:0}34%,64%{opacity:1;transform:none}74%{opacity:0;transform:translateY(80%) scale(.6)}100%{opacity:0}}
+
+@media (max-width:700px){.fp-scene{aspect-ratio:4/3;border-radius:20px}}
+@media (prefers-reduced-motion:reduce){
+  .fp-person{transition:none}.fp-person.walking>*{animation:none}
+  .fp-phone.ringing,.fp-hands{animation:none}
+  .fp-gift-bag,.fp-gift-hand,.fp-gift-brownie{animation-duration:.01s}
+}
+.fp-overlay{position:absolute;inset:0;z-index:880;pointer-events:none}
+.fp-overlay *{pointer-events:none}
+
+/* the customer's speech bubble: just under the scene, pointing up at them */
+.shop-scene-wrap{position:relative}
+.shop-scene-wrap .shop-bubble{position:relative;left:auto;right:auto;top:auto;width:auto;margin-top:12px;z-index:5}
+.shop-scene-wrap .shop-bubble::after{left:55%;right:auto;top:-10px;bottom:auto;border:10px solid transparent;border-bottom-color:#fff;border-top:0}
+@media (max-width:700px){.shop-scene-wrap .shop-bubble::after{left:50%}}
+.menu-dlg{max-width:620px}
+.menu-body{padding:12px 24px 28px;display:grid;gap:18px}
+.menu-sec h3{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px}
+.menu-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.menu-list li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 14px;border-radius:14px;background:var(--surface-2)}
+.menu-list strong{font:700 18px Fredoka,sans-serif}
+.menu-list .menu-price{font:700 18px Fredoka,sans-serif;color:var(--tomato)}
+.menu-list .menu-tops{grid-column:1/-1;font-size:14px;color:var(--muted)}
+.menu-chalk{background:#2F3B33;color:#F3EEDD;border:8px solid #6B4320;border-radius:18px;padding:16px 20px;font-family:Caveat,'Comic Sans MS',cursive}
+.fp-scene .thought.fp-thought{left:-8%;top:-6%;width:max(30px,5.4cqw);height:max(27px,4.8cqw);font-size:max(15px,2.6cqw)}
+.fp-call .thought.fp-thought{left:-3cqw;top:-3cqw}
+.fp-wall .dc-chalk{display:none}
+.fp-overlay .snowman{right:auto;left:31%;bottom:14%;width:6cqw}
+.fp-overlay .pumpkin{width:6cqw}

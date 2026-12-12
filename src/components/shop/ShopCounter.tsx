@@ -12,11 +12,15 @@ import { COUNTER_THINGS } from '../../game/market';
 import { calculateTotals } from '../../lib/pricing';
 import { buildPieces } from '../../lib/scatter';
 import { fmt, seeded } from '../../lib/svg';
-import { Customer, KIND_LABEL, KindIcon } from './Customer';
+import { KIND_LABEL, KindIcon } from './Customer';
 import { ItemIcon } from './MarketTrip';
 import { GiftBag } from '../GiftBag';
 import { HOUSE_BY } from '../../game/drive';
 import { DriveMap } from '../drive/DriveMap';
+import { FirstPersonScene, type BoardItem } from './FirstPersonScene';
+import { MenuBoardDialog, type MenuLine } from './MenuBoardDialog';
+import type { MenuPizza } from '../../game/menu';
+import type { Preset } from '../../data/ingredients';
 
 export const CoinIcon = ({ size = 20 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
@@ -37,38 +41,6 @@ export function PizzaBox({ size = 96 }: { size?: number }) {
       <circle cx="47" cy="38" r="2" fill="#B3302A" /><circle cx="53" cy="42" r="2" fill="#B3302A" />
       <text x="50" y="16" textAnchor="middle" fontFamily="Fredoka, sans-serif" fontWeight="700" fontSize="9" fill="#7A4A1E">PIZZERIA POOL</text>
     </svg>
-  );
-}
-
-/** You, the chef, seen over your shoulder behind the counter. */
-function Chef({ giving }: { giving: boolean }) {
-  return (
-    <div className={'chef' + (giving ? ' giving' : '')} aria-hidden="true">
-      <svg viewBox="0 0 160 130" width="160" height="130">
-        <path d="M30 70h22l-8 40H22zM108 70h22l8 40h-22z" fill="#F3EEE6" className="chef-arms" />
-        <path d="M10 130c0-40 30-66 70-66s70 26 70 66z" fill="#FFFFFF" stroke="#E4DCCF" strokeWidth="2" />
-        <path d="M80 66v64" stroke="#E4DCCF" strokeWidth="2" />
-        <path d="M66 70q14 10 28 0" fill="none" stroke="#C42F20" strokeWidth="6" strokeLinecap="round" />
-        <circle cx="80" cy="44" r="24" fill="#2B2118" />
-        <path d="M58 30V14a12 12 0 0 1 10-12 14 14 0 0 1 24 0 12 12 0 0 1 10 12v16z" fill="#FFFFFF" stroke="#E4DCCF" strokeWidth="2" />
-        <rect x="58" y="26" width="44" height="9" rx="3" fill="#FFFFFF" stroke="#E4DCCF" strokeWidth="2" />
-        <circle cx="56" cy="48" r="5" fill="#E8B48F" /><circle cx="104" cy="48" r="5" fill="#E8B48F" />
-      </svg>
-    </div>
-  );
-}
-
-/** The pizza box going from your hands to the customer (or onto the delivery scooter). */
-function Handoff({ kind, leaving, gift }: { kind: 'counter' | 'pickup' | 'delivery'; leaving: boolean; gift: boolean }) {
-  return (
-    <>
-      <div className={`handoff to-${kind}${leaving ? ' gone' : ''}`} aria-hidden="true"><PizzaBox size={84} />{gift && <span className="handoff-gift"><GiftBag size={44} /></span>}</div>
-      {kind === 'delivery' && (
-        <div className={'handoff-scooter' + (leaving ? ' gone' : '')} aria-hidden="true">
-          <svg viewBox="0 0 110 70" width="110" height="70"><circle cx="20" cy="56" r="11" fill="#2B2118" /><circle cx="88" cy="56" r="11" fill="#2B2118" /><path d="M14 48h44l10-18h12l8 24H72L62 48" fill="#E63B2E" /><rect x="12" y="22" width="30" height="24" rx="4" fill="#FFC94A" /><path d="M80 30l6-16h8" stroke="#2B2118" strokeWidth="4" strokeLinecap="round" fill="none" /><circle cx="60" cy="14" r="8" fill="#E63B2E" /><path d="M56 22l-4 18h14l-2-18z" fill="#2B2118" /></svg>
-        </div>
-      )}
-    </>
   );
 }
 
@@ -243,12 +215,27 @@ export function Hearts({ n, label }: { n: number; label?: string }) {
   );
 }
 
+const presetPrice = (pr: Preset) => calculateTotals({ ...pr.base, pieces: buildPieces(pr.tops, seeded(3)), quantity: 1 }, 'pickup').unit;
+const topsOf = (tops: Record<string, number>) => Object.entries(tops).map(([id, n]) => (n > 1 ? `double ${ING_BY[id].name.toLowerCase()}` : ING_BY[id].name.toLowerCase()));
+const countTops = (ids: string[]) => ids.reduce<Record<string, number>>((m, id) => ({ ...m, [id]: (m[id] ?? 0) + 1 }), {});
+
+/** What's on the counter menu board: today's special, your own pizzas, then the house pizzas. */
+function boardMenu(special: Preset, mine: MenuPizza[]): { items: BoardItem[]; details: MenuLine[] } {
+  const details: MenuLine[] = [
+    { name: special.name, price: fmt(presetPrice(special)), tops: topsOf(countTops(special.tops)), tag: 'Today’s special' },
+    ...mine.map((m) => ({ name: m.name, price: fmt(m.price), tops: topsOf(m.toppings), tag: 'Your pizza' })),
+    ...PRESETS.filter((p) => p.id !== special.id).map((p) => ({ name: p.name, price: fmt(presetPrice(p)), tops: topsOf(countTops(p.tops)), tag: p.isNew ? 'New!' : undefined })),
+  ];
+  return { items: details.map((d) => ({ name: d.name, price: d.price, tag: d.tag })), details };
+}
+
 /** The theme on show: the player's choice, or the calendar's. */
 export const activeSeason = (pick: Season | 'auto'): Season => (pick === 'auto' ? seasonOf(new Date()) : pick);
 
 /** The shop: the customer in front of you, the line behind them, and their order ticket. */
 export function ShopCounter() {
   const { s, store } = usePizzaBuilder();
+  const [menuOpen, setMenuOpen] = useState(false);
   const sh = s.shop;
   if (!sh || sh.over) return null;
   const t = sh.queue[0];
@@ -268,6 +255,7 @@ export function ShopCounter() {
   const unknownHint = missing.length ? `e.g. “What ${missing[0] === 'drinks' ? 'would you like to drink' : missing[0] + ' would you like'}?”` : t.usual ? 'e.g. “What’s the usual?”' : 'Type a message…';
   const ev = EVENTS[sh.event];
   const special = PRESETS.find((p) => p.id === sh.special) ?? dailySpecial(sh.day);
+  const { items: boardItems, details: boardDetails } = boardMenu(special, s.profile.menu);
   const reg = t.regular ? REGULAR_BY[t.regular] : null;
   const hearts = sh.hearts && sh.hearts.id === t.regular ? sh.hearts.after : reg ? s.profile.hearts[reg.id] ?? 0 : 0;
   const season = activeSeason(s.profile.season);
@@ -310,29 +298,18 @@ export function ShopCounter() {
         {ev.id !== 'none' && <div className={'event-card ev-' + ev.id}><span aria-hidden="true">{ev.emoji}</span><div><strong>{ev.title}</strong><span>{ev.blurb}</span></div></div>}
       </div>
 
-      <MenuBoard className="board-mobile" />
-      <div className={'shop-scene' + (s.owned.includes('green-awning') && !s.profile.hidden.includes('green-awning') ? ' awning-green' : '') + ` season-${season}`}>
-        <SeasonDecor season={season} reduced={store.reduced()} />
-        <Decor owned={s.owned} hidden={s.profile.hidden} />
-        <EventDecor event={sh.event} reduced={store.reduced()} />
-        <div className="shop-line" aria-hidden="true">
-          {sh.queue.slice(1, 4).reverse().map((q) => (
-            <div key={q.id} className="shop-wait"><Customer look={q.look} size={58} /></div>
-          ))}
-        </div>
-        <div className={'shop-front' + (r && r.collected ? ' leaving-' + r.kind : '')}>
-          <span className="thought" aria-hidden="true">{thought(t, frac, r ? r.mood : null)}</span>
-          {t.kind === 'counter' ? (
-            <div className={'cust-anim' + anim}><Customer look={t.look} mood={mood} size={118} /></div>
-          ) : (
-            <div className={'shop-phone cust-anim' + anim} aria-hidden="true">
-              <Customer look={t.look} mood={mood} size={78} />
-              <span className="shop-phone-badge"><KindIcon kind={t.kind} /></span>
-            </div>
-          )}
-        </div>
-        {owed > 0 && <Money pays={t.pays} amount={fmt(owed)} />}
-        <div className="shop-bubble" aria-live="polite">
+      <div className={'shop-scene-wrap' + (s.owned.includes('green-awning') && !s.profile.hidden.includes('green-awning') ? ' awning-green' : '') + ` season-${season}`}>
+        <FirstPersonScene
+          t={t} waiting={sh.queue.slice(1, 4)} mood={mood} anim={anim} thought={thought(t, frac, r ? r.mood : null)}
+          served={!!r} collected={!!r?.collected} walkedOut={walkedOut} gifted={sh.gifted}
+          menu={boardItems} onOpenMenu={() => setMenuOpen(true)}
+          decor={<Decor owned={s.owned} hidden={s.profile.hidden} />}
+          overlay={<><SeasonDecor season={season} reduced={store.reduced()} /><EventDecor event={sh.event} reduced={store.reduced()} /></>}
+          counter={<CounterThings owned={s.owned} order={s.profile.counterOrder} hidden={s.profile.hidden} />}
+          money={owed > 0 ? <Money pays={t.pays} amount={fmt(owed)} /> : null}
+          box={<><PizzaBox size={120} />{t.firstVisit && sh.gifted && <span className="handoff-gift"><GiftBag size={44} /></span>}</>}
+        />
+          <div className="shop-bubble" aria-live="polite">
           <p className="shop-who"><KindIcon kind={t.kind} /> {t.name} · {KIND_LABEL[t.kind]}{t.firstVisit && <span className="first-badge">First visit</span>}{reg && <span className="first-badge regular-badge">Regular <Hearts n={hearts} /></span>}{t.daily && <span className="first-badge special-badge">Special</span>}</p>
           {r ? (
             <>
@@ -352,11 +329,8 @@ export function ShopCounter() {
             </>
           )}
         </div>
-        <div className="shop-counter" aria-hidden="true" />
-        <CounterThings owned={s.owned} order={s.profile.counterOrder} hidden={s.profile.hidden} />
-        {r && !walkedOut && <Handoff kind={t.kind} leaving={r.collected} gift={t.firstVisit && sh.gifted} />}
-        <Chef giving={!!r && !walkedOut} />
       </div>
+      {menuOpen && <MenuBoardDialog items={boardDetails} onClose={() => setMenuOpen(false)} />}
 
       <div className="shop-ticket">
         <div className="shop-ticket-h">
