@@ -1,0 +1,68 @@
+/* Shop additions: today's special, events, regulars, moods, kitchen steps, seasons. */
+.shop-today{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px}
+.special-card{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 16px;border-radius:18px;background:#2F3B33;color:#F3EEDD;box-shadow:var(--shadow);border:4px solid #A0652A}
+.special-card strong{font:700 20px Caveat,'Comic Sans MS',cursive;color:#FFE29A}
+.special-tag{font:700 12px Nunito,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:#9FD38A}
+.special-tops{font-size:13px;opacity:.85}
+.special-bonus{padding:2px 10px;border-radius:999px;background:#c00000;color:#fff;font-weight:800;font-size:13px}
+.event-card{display:flex;gap:10px;align-items:center;padding:10px 16px;border-radius:18px;background:var(--surface);box-shadow:var(--shadow);max-width:520px}
+.event-card>span{font-size:30px}
+.event-card div{display:flex;flex-direction:column;font-size:13px;color:var(--muted)}
+.event-card strong{font:600 17px Fredoka,sans-serif;color:var(--text)}
+.event-card.ev-festival{background:#FFF0C7}.event-card.ev-rain{background:#DDEBF5}.event-card.ev-outage{background:#2B2118}
+.event-card.ev-outage strong,.event-card.ev-outage div{color:#FBEEDB}
+.event-card.ev-festival strong,.event-card.ev-rain strong{color:#2B2118}.event-card.ev-festival div,.event-card.ev-rain div{color:#5A4434}
+
+.regular-badge{background:#FFE1E6 !important;color:#8A1530 !important}
+.special-badge{background:#2F3B33 !important;color:#FFE29A !important}
+.heart-change{margin-top:6px;font-weight:800;color:#B3294A}
+.ticket-regular{font-size:13px;font-weight:700;color:#8A1530;background:#FFF0F2;padding:6px 10px;border-radius:10px}
+.shop-checks li.kitchen-line{border-top:1px dashed rgba(43,33,24,.15);padding-top:4px}
+.shop-checks li.bad .tick{background:#FFE1DA;color:#B3291B}
+.prep-note{font-size:13px;font-weight:700;color:#6A5341}
+
+/* moods */
+.thought{position:absolute;left:-18px;top:-30px;z-index:2;display:grid;place-items:center;width:46px;height:40px;border-radius:50%;background:#fff;font-size:22px;box-shadow:0 4px 12px rgba(0,0,0,.12);animation:think 2.4s ease-in-out infinite}
+.thought::after{content:'';position:absolute;right:2px;bottom:-8px;width:10px;height:10px;border-radius:50%;background:#fff}
+@keyframes think{50%{transform:translateY(-4px)}}
+.cust-anim{transform-origin:50% 100%}
+.cust-anim.dance{animation:dance .5s ease-in-out infinite alternate}
+.cust-anim.tap{animation:tapfoot .35s ease-in-out infinite alternate}
+.cust-anim.sad{animation:sad 1.2s ease forwards}
+.cust-anim.sway{animation:sway 1s ease-in-out infinite alternate}
+@keyframes dance{from{transform:rotate(-7deg) translateY(0)}to{transform:rotate(7deg) translateY(-10px)}}
+@keyframes tapfoot{from{transform:translateY(0)}to{transform:translateY(-3px) rotate(1deg)}}
+@keyframes sad{to{transform:translateY(6px) scale(.97);filter:saturate(.6)}}
+@keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+
+.shop-serve.step-build{background:#C42F20;box-shadow:0 4px 0 #8E2015}
+
+/* decorations and seasons */
+.dc-disco{position:absolute;left:46%;top:0;width:56px;z-index:1}
+.disco-spin{transform-origin:30px 44px;animation:discospin 4s linear infinite}
+@keyframes discospin{to{transform:rotate(360deg)}}
+.sparkle{animation:sparkle 1.2s ease-in-out infinite}.sparkle.s2{animation-delay:.6s}
+@keyframes sparkle{50%{opacity:.1}}
+.season{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.fall{position:absolute;top:-20px;animation:fall linear infinite;opacity:.9}
+.fall.snow{color:#fff;text-shadow:0 0 3px rgba(80,120,160,.6)}
+@keyframes fall{to{transform:translate(30px,340px) rotate(200deg)}}
+.garland{position:absolute;left:0;right:0;top:0;width:100%;height:30px}
+.snowman{position:absolute;right:10px;bottom:52px;width:50px}
+.sun{position:absolute;right:16px;top:12px;width:64px;animation:discospin 20s linear infinite}
+.beachball{position:absolute;left:12px;bottom:58px;width:40px}
+.pumpkin{position:absolute;right:12px;bottom:56px;width:62px}
+.bat{position:absolute;left:-40px;font-size:22px;animation:bat 7s linear infinite}
+@keyframes bat{to{transform:translateX(calc(100vw)) translateY(-20px)}}
+.event-fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+.drop{position:absolute;top:-30px;width:2px;height:22px;background:rgba(120,160,210,.7);border-radius:2px;animation:rain .7s linear infinite}
+@keyframes rain{to{transform:translate(-30px,360px)}}
+.fx-rain{background:linear-gradient(rgba(90,120,160,.18),rgba(90,120,160,.08))}
+.bunting{position:absolute;left:0;right:0;top:0;width:100%;height:36px}
+.dark-veil{position:absolute;inset:0;background:radial-gradient(circle at 50% 70%,rgba(30,15,5,.2),rgba(15,8,4,.72))}
+.candle{position:absolute;bottom:58px;width:16px}
+.candle .flame{animation:flick .4s ease-in-out infinite alternate;transform-origin:50% 100%;transform-box:fill-box}
+@keyframes flick{from{transform:scaleY(.85)}to{transform:scaleY(1.15)}}
+.product.locked{opacity:.55;filter:grayscale(.6)}
+@media (prefers-reduced-motion: reduce){.thought,.cust-anim,.disco-spin,.sparkle,.sun,.drop,.fall,.bat,.candle .flame{animation:none !important}}
+.title-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}

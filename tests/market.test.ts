@@ -15,8 +15,8 @@ describe('market', () => {
   });
 
   it('upgrades change the game only once bought', () => {
-    expect(perks([])).toEqual({ patienceMult: 1, counterBonus: 0, tipMult: 1, deliveryBonus: 0 });
-    expect(perks(['brick-oven', 'bench', 'tip-jar', 'scooter', 'plants'])).toEqual({ patienceMult: 1.15, counterBonus: 10, tipMult: 1.5, deliveryBonus: 2 });
+    expect(perks([])).toEqual({ patienceMult: 1, counterBonus: 0, tipMult: 1, deliveryBonus: 0, fastCar: false });
+    expect(perks(['brick-oven', 'bench', 'tip-jar', 'scooter', 'plants'])).toEqual({ patienceMult: 1.15, counterBonus: 10, tipMult: 1.5, deliveryBonus: 2, fastCar: false });
   });
 
   it('tip jar makes tips bigger and the scooter pays extra on deliveries', () => {

@@ -5,6 +5,7 @@ import { ING_BY, PRESETS } from '../../data/ingredients';
 import { DRINK_BY } from '../../data/drinks';
 import { SIDE_BY } from '../../data/sides';
 import { SeasonDecor, EventDecor } from './Themes';
+import './shop-extra.css';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { NEW_PIZZA } from '../../data/ingredients';
 import { COUNTER_THINGS } from '../../game/market';

@@ -4,7 +4,7 @@ import { cutAngle, evenness, type SliceCount } from '../../game/kitchen';
 import type { Sfx } from '../../lib/sound';
 import type { Pizza } from '../../lib/types';
 import { trapFocus } from '../checkout/ReviewDialog';
-import { BakedPizza, useTicker } from './BakedPizza';
+import { PizzaLayers, useTicker } from './BakedPizza';
 import './kitchen.css';
 
 const MAX_CUTS = 6;
@@ -81,7 +81,7 @@ export function SliceGame({ pizza, heat, wanted, sfx, onDone, reduced = false }:
             <circle r="98" fill="#B8783A" />
             <circle r="98" fill="none" stroke="#8B5A2B" strokeWidth="3" />
             <g transform="scale(.94)">
-              <BakedPizza pizza={pizza} heat={heat} cuts={cuts} label="" />
+              <PizzaLayers pizza={pizza} heat={heat} cuts={cuts} />
             </g>
             {cuts.length < MAX_CUTS && <line x1={-Math.cos(rad) * 96} y1={-Math.sin(rad) * 96} x2={Math.cos(rad) * 96} y2={Math.sin(rad) * 96} className="cut-guide" />}
             {trail && <line x1={trail.x1} y1={trail.y1} x2={trail.x2} y2={trail.y2} className="cut-trail" />}

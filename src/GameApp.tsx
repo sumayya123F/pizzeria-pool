@@ -10,11 +10,15 @@ import { GiftBag } from './components/GiftBag';
 import { CashRegister } from './components/shop/CashRegister';
 import { Customer } from './components/shop/Customer';
 import { MarketTrip } from './components/shop/MarketTrip';
+import { ShopKitchen } from './components/kitchen/ShopKitchen';
+import { PhotoMode } from './components/PhotoMode';
+import { ChefBook, DecorateDialog, ProgressPopups } from './components/progress/ChefBook';
 import { ShiftResults } from './components/shop/ShiftResults';
 import { MenuBoard } from './components/shop/ShopCounter';
 import { ChallengesHub } from './challenges/Challenges';
 import { lsGet } from './lib/storage';
 import { fmt } from './lib/svg';
+import { levelOf } from './game/kitchen';
 import { BuilderStore, DAY_KEY, SITE_NAME } from './state/store';
 import { StoreContext, usePizzaBuilder } from './state/usePizzaBuilder';
 
@@ -47,6 +51,11 @@ function TitleScreen() {
         {returning ? `Continue · Day ${day}` : 'Play'}
       </button>
       <button type="button" className="btn btn-ghost btn-lg title-order" onClick={() => setChallenges(true)}>🏆 Chef Challenges</button>
+      <div className="title-row">
+        <button type="button" className="btn btn-soft btn-sm" onClick={() => store.openBook('levels')}>📖 Chef’s book · Lv {levelOf(s.profile.rep).n}</button>
+        <button type="button" className="btn btn-soft btn-sm" onClick={store.openDecor}>🎨 Decorate</button>
+        <button type="button" className="btn btn-soft btn-sm" onClick={store.toggleSound} aria-pressed={s.soundOn}>{s.soundOn ? '🔊 Sound on' : '🔇 Sound off'}</button>
+      </div>
       {challenges && <ChallengesHub onClose={() => setChallenges(false)} />}
       {returning && (
         <p className="title-stats">
@@ -83,6 +92,11 @@ function Game() {
       <ShiftResults />
       <CashRegister />
       <MarketTrip />
+      <ShopKitchen />
+      <PhotoMode />
+      <ChefBook />
+      <DecorateDialog />
+      <ProgressPopups />
     </div>
   );
 }

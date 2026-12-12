@@ -47,20 +47,26 @@ export function CutLines({ angles, r, fresh = -1 }: { angles: readonly number[];
   );
 }
 
-/** A pizza drawing with its oven colour (heat 0–100) and slices. */
-export function BakedPizza({ pizza, heat, cuts = [], label, className, children }: {
-  pizza: Pizza; heat: number | null; cuts?: readonly number[]; label: string; className?: string; children?: React.ReactNode;
-}) {
+/** The layers of a baked, sliced pizza, centred on 0,0 in a -100..100 space (for use inside another SVG). */
+export function PizzaLayers({ pizza, heat, cuts = [] }: { pizza: Pizza; heat: number | null; cuts?: readonly number[] }) {
   const r = CRUST_BY[pizza.crust].r;
   const tint = heat === null ? null : bakeTint(heat);
   return (
-    <svg viewBox="-100 -100 200 200" role="img" aria-label={label} className={className}>
+    <g>
       <PizzaBase pizza={pizza} highlight={false} />
       {sortByLayer(pizza.pieces).map((p) => <Shape key={p.id} v={shapeVM(p.ingredientId, pieceTf(p))} />)}
       {tint && <circle r={r} fill={tint.color} opacity={tint.opacity} style={{ mixBlendMode: 'multiply' }} />}
       {tint && heat !== null && heat > 60 && heat < 92 && <circle r={r - 1.5} fill="none" stroke="rgba(150,80,20,.35)" strokeWidth="4" />}
       <CutLines angles={cuts} r={r - 1} />
-      {children}
+    </g>
+  );
+}
+
+/** A pizza drawing with its oven colour (heat 0–100) and slices. */
+export function BakedPizza({ pizza, heat, cuts = [], label, className }: { pizza: Pizza; heat: number | null; cuts?: readonly number[]; label: string; className?: string }) {
+  return (
+    <svg viewBox="-100 -100 200 200" role="img" aria-label={label} aria-hidden={label ? undefined : true} className={className}>
+      <PizzaLayers pizza={pizza} heat={heat} cuts={cuts} />
     </svg>
   );
 }
