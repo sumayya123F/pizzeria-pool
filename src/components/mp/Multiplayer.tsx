@@ -30,6 +30,7 @@ import { EMOTES, MAX_OPEN_PER_CUSTOMER, NAME_MAX } from '../../mp/config';
 import { diffPizza } from '../../mp/pizzaOps';
 import type { OrderSpec, Player, Role, RoomState, RoomTicket, RosterPlayer, Stage, TransportStatus } from '../../mp/protocol';
 import { gradeRoomTicket, isOpen, makeRoomCode, normalizeRoomCode, specToTicket } from '../../mp/room';
+import { ChefStage, CustomerStage, SayBar, type SayLine } from './MpStage';
 import { createRoomSession, type CarEvent, type RoomSession } from '../../mp/session';
 import { createLocalTransport, createSupabaseTransport } from '../../mp/transport';
 import './mp.css';
@@ -90,12 +91,13 @@ function useRoom(j: Joined | null) {
   const [status, setStatus] = useState<TransportStatus>('connecting');
   const [cars, setCars] = useState<Record<string, CarEvent>>({});
   const [emotes, setEmotes] = useState<{ key: number; who: string; emoji: string }[]>([]);
+  const [says, setSays] = useState<SayLine[]>([]);
   const session = useRef<RoomSession | null>(null);
   const me = useMemo<Player | null>(() => (j ? { id: myId(), name: j.name, role: j.role, look: myLook(), joinedAt: j.at } : null), [j]);
 
   useEffect(() => {
     if (!j || !me) return;
-    setState(null); setRoster([]); setStatus('connecting'); setCars({});
+    setState(null); setRoster([]); setStatus('connecting'); setCars({}); setSays([]);
     const transport = j.where === 'online' ? createSupabaseTransport(j.code) : createLocalTransport(j.code);
     const names = new Map<string, string>();
     const s = createRoomSession({
@@ -109,12 +111,15 @@ function useRoom(j: Joined | null) {
         setEmotes((xs) => [...xs.slice(-5), { key, who: names.get(e.from) ?? '', emoji: e.emoji }]);
         setTimeout(() => setEmotes((xs) => xs.filter((x) => x.key !== key)), 2600);
       },
+      onSay: (e) => {
+        setSays((xs) => [...xs.slice(-19), { key: Math.random(), from: e.from, text: e.text, at: Date.now() }]);
+      },
     });
     session.current = s;
     return () => { s.leave(); session.current = null; };
   }, [j, me]);
 
-  return { state, roster, status, cars, emotes, me, send: (m: Parameters<RoomSession['send']>[0]) => session.current?.send(m) ?? false };
+  return { state, roster, status, cars, emotes, says, me, say: (text: string) => session.current?.send({ k: 'say', text }) ?? false, send: (m: Parameters<RoomSession['send']>[0]) => session.current?.send(m) ?? false };
 }
 type Room = ReturnType<typeof useRoom>;
 
@@ -218,6 +223,11 @@ function RoomScreen({ j, room, onLeave }: { j: Joined; room: Room; onLeave: () =
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [onLeave]);
+  const heard = useRef(0);
+  useEffect(() => {
+    const last = room.says[room.says.length - 1];
+    if (last && last.key !== heard.current) { heard.current = last.key; if (last.from !== me?.id) store.sfx('pop'); }
+  }, [room.says, me, store]);
   const copy = () => {
     navigator.clipboard?.writeText(j.code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, () => {});
   };
@@ -312,6 +322,10 @@ function CustomerView({ room, state }: { room: Room; state: RoomState }) {
   };
   return (
     <div className="mp-cust">
+      <div className="mps">
+        <CustomerStage state={state} roster={room.roster} me={room.me?.id ?? ''} says={room.says} />
+        <SayBar says={room.says} roster={room.roster} me={room.me?.id ?? ''} onSay={room.say} />
+      </div>
       {!chefs && <p className="mp-note">No chefs here yet. Share the room code with a friend who wants to cook!</p>}
       {ordering ? <OrderForm onPlace={place} onCancel={mine.length ? () => setOrdering(false) : undefined} />
         : open < MAX_OPEN_PER_CUSTOMER && <button type="button" className="btn btn-primary btn-lg" onClick={() => setOrdering(true)}>🍕 Order another pizza</button>}
@@ -547,6 +561,10 @@ function ChefView({ room, state }: { room: Room; state: RoomState }) {
 
   return (
     <div className="mp-chef">
+      <div className="mps">
+        <ChefStage state={state} roster={room.roster} me={me.id} focus={sel} says={room.says} />
+        <SayBar says={room.says} roster={room.roster} me={me.id} onSay={room.say} />
+      </div>
       <section className="mp-card">
         <h3>Order tickets ({open.length})</h3>
         {!open.length && <p className="muted">No orders yet. When a customer orders, their ticket pops up here.</p>}

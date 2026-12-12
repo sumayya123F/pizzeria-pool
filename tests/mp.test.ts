@@ -570,3 +570,30 @@ describe('local transport (BroadcastChannel)', () => {
     a.leave();
   });
 });
+
+describe('players talking to each other', () => {
+  it('cleans chat lines', async () => {
+    const { cleanSay } = await import('../src/mp/session');
+    expect(cleanSay('  hey!\n You’re my   neighbor! ')).toBe('hey! You’re my neighbor!');
+    expect(cleanSay('x'.repeat(500))).toHaveLength(120);
+    expect(cleanSay('oh shit')).toBe('oh s***');
+    expect(cleanSay(42)).toBe('');
+  });
+  it('delivers what a player says to everyone in the room', async () => {
+    const { createMemoryHub } = await import('../src/mp/transport');
+    const { createRoomSession } = await import('../src/mp/session');
+    const hub = createMemoryHub();
+    const heard: string[] = [];
+    const look = { skin: '#fff', hair: '#000', hairStyle: 0 as const, shirt: '#f00' };
+    const a = createRoomSession({ code: 'BXQK', me: { id: 'a', name: 'Sam', role: 'chef', look, joinedAt: 1 }, transport: hub.create('BXQK'), onSay: (e) => heard.push(`a:${e.from}:${e.text}`) });
+    const b = createRoomSession({ code: 'BXQK', me: { id: 'b', name: 'Bo', role: 'customer', look, joinedAt: 2 }, transport: hub.create('BXQK'), onSay: (e) => heard.push(`b:${e.from}:${e.text}`) });
+    await Promise.all([a.ready, b.ready]);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(b.send({ k: 'say', text: 'Hey! You’re my neighbor!' })).toBe(true);
+    expect(b.send({ k: 'say', text: 'too fast' })).toBe(false);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(heard).toContain('b:b:Hey! You’re my neighbor!');
+    expect(heard).toContain('a:b:Hey! You’re my neighbor!');
+    a.leave(); b.leave();
+  });
+});

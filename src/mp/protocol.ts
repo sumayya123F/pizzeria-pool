@@ -118,6 +118,8 @@ export interface SyncMsg { k: 'sync'; need?: boolean; none?: boolean }
 /** Delivery car position (~5 Hz): x, y in map units, a = heading in radians. */
 export interface CarMsg { k: 'car'; tid: string; x: number; y: number; a: number }
 export interface EmoteMsg { k: 'emote'; e: string }
+/** Something a player says out loud in the shop (everyone in the room hears it). */
+export interface SayMsg { k: 'say'; text: string }
 
 /* ---------- host → all ---------- */
 
@@ -132,13 +134,13 @@ export interface MetaSnapshot { tickets: TicketMeta[]; feed: FeedLine[]; team: T
 export interface StateMsg { k: 'st'; v: number; hostId: string; pz?: PizzaUpdate[]; meta?: MetaSnapshot; full?: boolean }
 
 /** Anything the UI may send through a session. */
-export type ClientMsg = RequestMsg | SyncMsg | CarMsg | EmoteMsg;
+export type ClientMsg = RequestMsg | SyncMsg | CarMsg | EmoteMsg | SayMsg;
 /** Anything on the wire. */
 export type WireMsg = ClientMsg | StateMsg;
 
 export type TransportStatus = 'connecting' | 'online' | 'offline' | 'full';
 
-const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'sync', 'car', 'emote', 'st']);
+const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'sync', 'car', 'emote', 'say', 'st']);
 const NEEDS_TID = new Set<WireMsg['k']>(['cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'car']);
 
 /** Cheap shape check for anything received; deep validation happens in the reducer. */
@@ -148,6 +150,7 @@ export function parseWire(x: unknown): WireMsg | null {
   if (typeof m.k !== 'string' || !KINDS.has(m.k as WireMsg['k'])) return null;
   if (NEEDS_TID.has(m.k as WireMsg['k']) && (typeof m.tid !== 'string' || m.tid.length > 40)) return null;
   if (m.k === 'st' && (typeof m.v !== 'number' || typeof m.hostId !== 'string')) return null;
+  if (m.k === 'say' && (typeof m.text !== 'string' || m.text.length > 400)) return null;
   return m as unknown as WireMsg;
 }
 

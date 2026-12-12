@@ -5,10 +5,10 @@
 import { defaultPizza } from '../lib/storage';
 import type { Pizza } from '../lib/types';
 import {
-  CAR_MS, EDIT_FLUSH_MS, EMOTES, EMOTE_COOLDOWN_MS, FULL_SYNC_MIN_MS, HANDOVER_MS, HOST_BURST, HOST_RATE, MSG_BUDGET,
+  CAR_MS, EDIT_FLUSH_MS, EMOTES, EMOTE_COOLDOWN_MS, SAY_COOLDOWN_MS, SAY_MAX, FULL_SYNC_MIN_MS, HANDOVER_MS, HOST_BURST, HOST_RATE, MSG_BUDGET,
   SYNC_RETRY_MS, TICK_MS,
 } from './config';
-import { applyPizzaOps, compactOps, packPizza, sanitizeOps, unpackPizza, type PizzaOp } from './pizzaOps';
+import { applyPizzaOps, cleanLine, compactOps, packPizza, sanitizeOps, unpackPizza, type PizzaOp } from './pizzaOps';
 import {
   parseWire, wireBytes, type ClientMsg, type MetaSnapshot, type Player, type PizzaUpdate, type RequestMsg, type RoomState,
   type RoomTicket, type RosterPlayer, type StateMsg, type TicketMeta, type TransportStatus, type WireMsg,
@@ -18,6 +18,7 @@ import type { Transport } from './transport';
 
 export interface CarEvent { from: string; tid: string; x: number; y: number; a: number; at: number }
 export interface EmoteEvent { from: string; emoji: string; at: number }
+export interface SayEvent { from: string; text: string; at: number }
 
 export interface RoomSessionOptions {
   code: string;
@@ -30,6 +31,8 @@ export interface RoomSessionOptions {
   onCar?: (car: CarEvent) => void;
   /** Someone (you included) sent an emote. */
   onEmote?: (e: EmoteEvent) => void;
+  /** Someone (you included) said something. */
+  onSay?: (e: SayEvent) => void;
   onStatus?: (s: TransportStatus) => void;
   /** The elected host changed (also fires once the first roster arrives). */
   onHost?: (hostId: string | null, isMe: boolean) => void;
@@ -50,6 +53,16 @@ export interface RoomSession {
   getState(): RoomState | null;
   getRoster(): RosterPlayer[];
   status(): TransportStatus;
+}
+
+/* ---------- chat ---------- */
+
+const RUDE = /\b(f+u+c+k+\w*|sh+i+t+\w*|b+i+t+c+h+\w*|a+s+s+h+o+l+e+\w*|d+i+c+k+\w*|c+u+n+t+\w*|bastard\w*|wh+o+r+e+\w*|sl+u+t+\w*)\b/gi;
+
+/** A chat line made safe to show: one line, no control characters, at most SAY_MAX long, rude words starred out. */
+export function cleanSay(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return cleanLine(raw, SAY_MAX).replace(RUDE, (w) => w[0] + '*'.repeat(Math.max(2, w.length - 1)));
 }
 
 /* ---------- state ⇄ messages ---------- */
@@ -152,6 +165,8 @@ export function createRoomSession(o: RoomSessionOptions): RoomSession {
   let lastCar = -Infinity;
   let lastEmote = -Infinity;
   const emoteSeen = new Map<string, number>();
+  const saySeen = new Map<string, number>();
+  let lastSay = -Infinity;
   let view: RoomState | null = null;
 
   const isHostNow = () => hostId === me.id;
@@ -403,6 +418,14 @@ export function createRoomSession(o: RoomSessionOptions): RoomSession {
         o.onEmote?.({ from, emoji: msg.e, at: t });
         return;
       }
+      case 'say': {
+        const t = now();
+        const text = cleanSay(msg.text);
+        if (!text || t - (saySeen.get(from) ?? -Infinity) < SAY_COOLDOWN_MS / 2) return;
+        saySeen.set(from, t);
+        o.onSay?.({ from, text, at: t });
+        return;
+      }
       case 'sync':
         handleSync(msg, from);
         return;
@@ -484,6 +507,14 @@ export function createRoomSession(o: RoomSessionOptions): RoomSession {
           lastEmote = t;
           tr.send({ k: 'emote', e: msg.e });
           o.onEmote?.({ from: me.id, emoji: msg.e, at: t });
+          return true;
+        }
+        case 'say': {
+          const text = cleanSay(msg.text);
+          if (!text || t - lastSay < SAY_COOLDOWN_MS) return false;
+          lastSay = t;
+          tr.send({ k: 'say', text });
+          o.onSay?.({ from: me.id, text, at: t });
           return true;
         }
         case 'sync':

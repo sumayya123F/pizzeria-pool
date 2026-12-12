@@ -59,6 +59,9 @@ export const HANDOVER_MS = 1500;
 export const CAR_MS = 200;
 /** One emote per player per this long. */
 export const EMOTE_COOLDOWN_MS = 1500;
+/** Longest chat line between players, and one line per player per this long. */
+export const SAY_MAX = 120;
+export const SAY_COOLDOWN_MS = 800;
 /** Emotes anyone may send. */
 export const EMOTES = ['👋', '😀', '👍', '❤️', '🍕', '🔥', '😋', '👏'] as const;
 

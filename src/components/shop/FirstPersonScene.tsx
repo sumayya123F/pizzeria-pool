@@ -163,6 +163,11 @@ export interface FirstPersonSceneProps {
   counter?: ReactNode;
   box: ReactNode;
   money?: ReactNode;
+  /** nobody at the counter (multiplayer, before any customer comes in) */
+  empty?: boolean;
+  /** name tag / speech bubble over the person at the counter, and over people in line (by ticket id) */
+  frontTag?: ReactNode;
+  waitingTags?: Record<string, ReactNode>;
 }
 
 export function FirstPersonScene(p: FirstPersonSceneProps) {
@@ -264,25 +269,27 @@ export function FirstPersonScene(p: FirstPersonSceneProps) {
 
       {p.waiting.slice(0, 3).map((q, i) => (
         <Walker key={q.id} from={DOOR} to={QUEUE[i]} z={600 - i} className="queued">
+          {p.waitingTags?.[q.id]}
           <Customer look={q.look} size={60} />
         </Walker>
       ))}
 
-      {t.kind === 'counter' ? (
+      {p.empty ? null : t.kind === 'counter' ? (
         <Walker key={t.id} from={QUEUE[0]} to={frontTo} z={goSit ? 700 : 760} className={'front' + (p.collected ? ' going' : '')}>
-          {!p.collected && <span className="thought fp-thought" aria-hidden="true">{p.thought}</span>}
+          {p.frontTag}
+          {!p.collected && !p.frontTag && <span className="thought fp-thought" aria-hidden="true">{p.thought}</span>}
           <div className={'cust-anim' + p.anim}><Customer look={t.look} mood={p.mood} size={120} /></div>
         </Walker>
       ) : (
         <div className={'fp-call' + (p.collected ? ' done' : '')} aria-hidden="true">
-          <span className="thought fp-thought">{p.thought}</span>
+          {p.frontTag ?? <span className="thought fp-thought">{p.thought}</span>}
           <div className={'cust-anim' + p.anim}><Customer look={t.look} mood={p.mood} size={70} /></div>
           <span className="fp-call-badge"><KindIcon kind={t.kind} /></span>
         </div>
       )}
 
       <div className="fp-counter" aria-hidden="true"><span className="fp-counter-top" /></div>
-      {t.kind !== 'counter' && <div className={'fp-phone' + (p.served ? '' : ' ringing')} aria-hidden="true">📞</div>}
+      {!p.empty && t.kind !== 'counter' && <div className={'fp-phone' + (p.served ? '' : ' ringing')} aria-hidden="true">📞</div>}
       {giftAnim && <Fridge open />}
       <CounterMenu items={p.menu} onOpen={p.onOpenMenu} />
       <div className="fp-register" aria-hidden="true">
