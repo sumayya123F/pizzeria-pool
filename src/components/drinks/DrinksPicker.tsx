@@ -1,61 +1,51 @@
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { DRINK_GROUPS, DRINKS } from '../../data/drinks';
 import { supplyUse } from '../../game/market';
-import { fmt } from '../../lib/svg';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { CloseIcon } from '../art';
 import { trapFocus } from '../checkout/ReviewDialog';
 import { DrinkIcon } from './DrinkIcon';
+import { PickTile, totalOf } from './PickTile';
 
-/** The list of drinks that opens from the Drinks button. Tap one to add it. */
+/** The list of drinks that opens from the Drinks button. Tap one to add it, "−" to take one away, Done to close. */
 export function DrinksPicker() {
   const { s, store } = usePizzaBuilder();
   if (!s.drinksOpen) return null;
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => trapFocus(e, store.closeDrinks);
   const onBackdrop = (e: MouseEvent) => { if (e.target === e.currentTarget) store.closeDrinks(); };
+  const total = totalOf(s.pizza.drinks);
 
   return (
     <div className="dlg-bd" onClick={onBackdrop}>
-      <div className="dlg dlg-drinks" id="py-drinks" role="dialog" aria-modal="true" aria-labelledby="drinks-title" onKeyDown={onKey}>
-        <div className="dlg-h">
-          <div>
+      <div className="dlg dlg-drinks dlg-pick" id="py-drinks" role="dialog" aria-modal="true" aria-labelledby="drinks-title" aria-describedby="drinks-sub" onKeyDown={onKey}>
+        <div className="dlg-h pick-h">
+          <div className="pick-h-t">
             <h2 id="drinks-title">Pick a drink</h2>
-            <p className="muted" style={{ fontSize: 14, marginTop: 4 }}>Tap as many as you like, then tap Done.</p>
+            <p className="muted pick-sub" id="drinks-sub">Tap to add one. Tap − to take one away. Tap Done when you’re finished.</p>
           </div>
-          <button type="button" className="icon-btn" aria-label="Close drinks" onClick={store.closeDrinks}><CloseIcon /></button>
+          <button type="button" className="icon-btn pick-x" aria-label="Close drinks" onClick={store.closeDrinks}><CloseIcon /></button>
         </div>
-        <div className="drinks-body">
+        <div className="drinks-body pick-body">
           {DRINK_GROUPS.map((g) => (
             <div key={g} role="group" aria-labelledby={`dg-${g}`}>
-              <h3 className="tray-h" id={`dg-${g}`}>{g}</h3>
+              <h3 className="tray-h pick-gh" id={`dg-${g}`}>{g}</h3>
               <div className="drink-grid">
                 {DRINKS.filter((d) => d.group === g).map((d) => {
                   const n = s.pizza.drinks[d.id] ?? 0;
-                  const left = s.shop && d.kind === 'can' ? Math.max(0, s.supplies.soda - supplyUse(s.pizza.sides, s.pizza.drinks).soda) : null;
+                  const left = s.shop && d.group === 'Soda' ? Math.max(0, s.supplies.soda - supplyUse(s.pizza.sides, s.pizza.drinks).soda) : null;
                   return (
-                    <button
-                      key={d.id}
-                      type="button"
-                      className="drink"
-                      data-drink={d.id}
-                      aria-label={`Add ${d.name}, ${d.size}, ${fmt(d.price)}${n ? `, ${n} already in your order` : ''}${left !== null ? `, ${left} left in stock` : ''}`}
-                      onClick={() => store.pickDrink(d.id)}
-                    >
-                      <DrinkIcon drink={d} />
-                      <span className="drink-n">{d.name}</span>
-                      <span className="drink-s">{d.size}</span>
-                      <span className="drink-p">{fmt(d.price)}</span>
-                      {left !== null && <span className={'tile-stock' + (left <= 1 ? ' low' : '')}>{left === 0 ? 'Out!' : `${left} left`}</span>}
-                      {n > 0 && <span className="tile-badge" aria-hidden="true">×{n}</span>}
-                    </button>
+                    <PickTile key={d.id} kind="drink" id={d.id} name={d.name} size={d.size} price={d.price} n={n} left={left}
+                      icon={<DrinkIcon drink={d} />} onAdd={() => store.pickDrink(d.id)} onRemove={() => store.setDrink(d.id, n - 1)} />
                   );
                 })}
               </div>
             </div>
           ))}
         </div>
-        <div className="drinks-foot">
-          <button type="button" className="btn btn-primary btn-lg" onClick={store.closeDrinks}>Done</button>
+        <div className="drinks-foot pick-foot">
+          <button type="button" className="btn btn-primary btn-lg" onClick={store.closeDrinks}>
+            Done{total ? ` · ${total} drink${total === 1 ? '' : 's'}` : ''}
+          </button>
         </div>
       </div>
     </div>

@@ -1,0 +1,64 @@
+/* The topping tray on phones: a strip that scrolls sideways, with category buttons, ‹ › arrows,
+   edge fades and a "See all" sheet. On bigger screens the tray is the tall list and none of this shows. */
+.tray-bar,.tray-arrow{display:none}
+
+@media (max-width:767px){
+  .c-tray .tray-bar{display:flex;align-items:center;gap:8px;padding:0 10px 8px}
+  .tray-cats{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);padding-right:16px}
+  .tray-cats::-webkit-scrollbar{display:none}
+  .c-tray .tray-all{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:0;background:var(--cheese);color:#3A2600;font:800 14px Nunito,sans-serif;box-shadow:0 3px 0 #C98A00;cursor:pointer;white-space:nowrap}
+  .c-tray .tray-all:active{transform:translateY(2px);box-shadow:0 1px 0 #C98A00}
+
+  .c-tray .tray{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  .c-tray .tray-strip{position:relative}
+  .c-tray .tray-scroll{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:0 10px;scroll-snap-type:x proximity;scroll-padding:0 10px;overscroll-behavior-x:contain;scrollbar-width:none}
+  .c-tray .tray-scroll::-webkit-scrollbar{display:none}
+  .c-tray .tray .tile{scroll-snap-align:start;min-height:92px;padding-top:8px}
+
+  /* fades say "there's more this way" */
+  .c-tray .tray-strip::before,.c-tray .tray-strip::after{content:'';position:absolute;top:0;bottom:0;width:48px;z-index:1;pointer-events:none;transition:opacity .2s}
+  .c-tray .tray-strip::before{left:0;background:linear-gradient(90deg,var(--surface) 25%,transparent)}
+  .c-tray .tray-strip::after{right:0;background:linear-gradient(270deg,var(--surface) 25%,transparent)}
+  .c-tray .tray-strip.at-start::before,.c-tray .tray-strip.at-end::after{opacity:0}
+
+  .c-tray .tray-arrow{display:flex;align-items:center;justify-content:center;position:absolute;top:50%;z-index:2;width:36px;height:36px;margin-top:-18px;border-radius:50%;border:2px solid var(--line);background:var(--surface);color:var(--text);box-shadow:0 4px 12px rgba(0,0,0,.2);cursor:pointer;transition:opacity .2s}
+  .c-tray .tray-arrow.prev{left:4px}
+  .c-tray .tray-arrow.next{right:4px}
+  .c-tray .tray-arrow:disabled{opacity:0;pointer-events:none}
+}
+
+/* category buttons, used on the strip and in the sheet */
+.tray-cat{flex:none;min-height:36px;padding:0 12px;border-radius:999px;border:2px solid var(--line);background:var(--surface);color:var(--text);font:800 13px Nunito,sans-serif;cursor:pointer;white-space:nowrap}
+.tray-cat:hover{border-color:var(--cheese)}
+.tray-cat.on{border-color:var(--tomato);background:var(--chip-on);color:var(--chip-on-ink)}
+
+/* "See all" sheet */
+.dlg.ing-sheet{max-width:820px}
+.ing-sheet-pz{width:56px;height:56px;flex:none}
+.ing-sheet-pz svg{width:100%;height:100%;display:block}
+.ing-sheet-cats{flex:none;display:flex;gap:6px;overflow-x:auto;padding:10px 28px;border-bottom:1px solid var(--line);background:var(--surface);scrollbar-width:none}
+.ing-sheet-cats::-webkit-scrollbar{display:none}
+.ing-sheet-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.ing-sheet .tile{cursor:pointer;touch-action:manipulation;min-height:112px;justify-content:center}
+.ing-sheet .tile.picked{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,var(--bg))}
+.ing-sheet .tile .tile-badge{min-width:30px;height:26px;font-size:14px}
+@media (max-width:767px){
+  .ing-sheet-cats{padding:8px 12px}
+  .ing-sheet-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .ing-sheet .pick-h{gap:10px}
+  .ing-sheet-pz{width:48px;height:48px}
+}
+@media (max-width:359px){.ing-sheet-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* once the pizza is in the oven (shop game), the phone strip shrinks to a note with Drinks and Sides */
+.tray-locked{display:none}
+@media (max-width:767px){
+  .c-tray .tray.locked .tray-bar,.c-tray .tray.locked .tray-strip{display:none}
+  .c-tray .tray.locked .tray-locked{display:flex;flex-direction:column;gap:8px;padding:2px 12px 0}
+  .tray-locked p{font-weight:800;font-size:14px;color:var(--muted);text-align:center}
+  .tray-locked-b{display:flex;gap:8px}
+  .tray-locked-b .btn{flex:1}
+
+  /* size, crust, sauce and cheese: wrap onto more lines so no choice is cut off */
+  .base .chips{flex-wrap:wrap;overflow:visible}
+}
