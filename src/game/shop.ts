@@ -18,6 +18,8 @@ export interface Look { skin: string; hair: string; hairStyle: 0 | 1 | 2 | 3; sh
 
 export interface Ticket {
   id: string;
+  /** order number, given when they come in (you call it when the order is ready) */
+  no?: number;
   name: string;
   kind: OrderKind;
   size: SizeId;
@@ -513,4 +515,14 @@ export function arrivalGap(inShop: number, rnd: () => number = Math.random): num
   if (inShop <= 0) return 1.5 + rnd() * 2.5;
   if (inShop >= MAX_IN_SHOP) return 16 + rnd() * 10;
   return 5 + rnd() * 13;
+}
+
+/** Order numbers run from 1 to 99 and then start again. */
+export const nextOrderNo = (n: number) => (n >= 99 || n < 1 ? 1 : n + 1);
+
+/** Did the player call out this order number? ("Number 26!", "#26", "26 please", "order twenty-six" is not understood) */
+export function calledNumber(text: string): number | null {
+  const m = /(?:^|\b)(?:number|no\.?|order|#)\s*#?\s*(\d{1,3})\b|^\s*#?(\d{1,3})\s*[!.]*\s*$/i.exec(text.trim());
+  if (!m) return null;
+  return Number(m[1] ?? m[2]);
 }

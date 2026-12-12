@@ -124,3 +124,15 @@
   .fp-door-leaf{transition:none}
   .fp-person.walking .cust-body .leg,.fp-person.walking .cust-body .arm,.fp-hold,.fp-person.seated svg.sitting{animation:none}
 }
+
+/* order numbers */
+.fp-no{position:absolute;left:50%;bottom:100%;transform:translate(-50%,-.3cqw) rotate(-4deg);display:grid;justify-items:center;min-width:3.4cqw;padding:.2cqw .7cqw .3cqw;border-radius:.6cqw;background:#fff;border:.25cqw solid #2B2118;color:#C42F20;font:800 2cqw/1 Fredoka,Nunito,sans-serif;box-shadow:0 .4cqw .8cqw rgba(0,0,0,.2);white-space:nowrap;z-index:2}
+.fp-no small{font:800 .9cqw Nunito,sans-serif;color:#6b5a4a;letter-spacing:.05em}
+.fp-person.front:not(.aside):not(.seated) .fp-no{font-size:2.6cqw;min-width:4.6cqw}
+.fp-now{position:absolute;left:63%;top:13%;transform:translateX(-50%);display:grid;justify-items:center;gap:.2cqw;padding:.6cqw 1.4cqw;border-radius:.8cqw;background:#1E1A17;border:.4cqw solid #3E3A36;box-shadow:0 .6cqw 1cqw rgba(0,0,0,.25);animation:fp-now-flash 1s ease-out}
+.fp-now small{color:#FFC94A;font:800 .95cqw Nunito,sans-serif;letter-spacing:.12em}
+.fp-now b{color:#FF5A3C;font:700 3.4cqw/1 'Courier New',monospace;text-shadow:0 0 .8cqw rgba(255,90,60,.8);letter-spacing:.1em}
+@keyframes fp-now-flash{0%,30%,60%{filter:brightness(1.8)}15%,45%,100%{filter:none}}
+.box-no{position:absolute;left:60%;top:4%;z-index:2;padding:.1cqw .6cqw;border-radius:.5cqw;background:#fff;color:#C42F20;font:800 1.7cqw Fredoka,Nunito,sans-serif;border:2px solid #2B2118;transform:rotate(6deg)}
+.order-no{display:inline-block;margin-right:8px;padding:0 8px;border-radius:8px;background:#C42F20;color:#fff;font:800 16px Fredoka,Nunito,sans-serif}
+@media (prefers-reduced-motion:reduce){.fp-now{animation:none}}

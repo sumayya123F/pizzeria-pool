@@ -272,7 +272,10 @@ export function ShopCounter() {
     ...(t.kind === 'delivery' ? [{ key: 'drive', label: sh.drive ? (sh.drive.skipped ? 'Delivered (drive skipped)' : `Delivered in ${Math.round(sh.drive.seconds)}s`) : `Drive to ${HOUSE_BY[t.houseId ?? '']?.label ?? 'their house'}`, ok: !!sh.drive, bad: false }] : []),
   ];
   const serveLabel = step === 'build' ? '🔥 Bake it' : step === 'oven' ? 'In the oven…' : step === 'slice' ? 'Slicing…' : step === 'drive' ? 'Driving…'
-    : t.kind === 'counter' ? `Hand it to ${t.name}` : t.kind === 'pickup' ? 'Bag it for pickup' : sh.drive ? 'Ring the doorbell' : '🚗 Drive it there';
+    : t.kind === 'delivery' ? (sh.drive ? 'Ring the doorbell' : '🚗 Drive it there')
+    : !sh.called ? `📣 Call number ${t.no ?? ''}`
+    : sh.called === 'coming' ? `Number ${t.no ?? ''} is coming…`
+    : t.kind === 'counter' ? `Give order ${t.no ?? ''} to ${t.name}` : `Bag order ${t.no ?? ''} for ${t.name}`;
 
   return (
     <div className={`shop ev-${sh.event}`} aria-labelledby="shop-h">
@@ -304,14 +307,14 @@ export function ShopCounter() {
 
       <div className={'shop-scene-wrap' + (s.owned.includes('green-awning') && !s.profile.hidden.includes('green-awning') ? ' awning-green' : '') + ` season-${season}`}>
         <FirstPersonScene
-          t={t} waiting={inLine} empty={!here} mood={mood} anim={anim} thought={thought(t, frac, r ? r.mood : null)}
+          t={t} waiting={inLine} empty={!here} mood={mood} called={sh.called} aside={here && !r && step !== 'build'} nowServing={sh.nowServing} anim={anim} thought={thought(t, frac, r ? r.mood : null)}
           served={!!r} collected={!!r?.collected} walkedOut={walkedOut} gifted={sh.gifted}
           menu={boardItems} onOpenMenu={() => setMenuOpen(true)}
           decor={<Decor owned={s.owned} hidden={s.profile.hidden} />}
           overlay={<><SeasonDecor season={season} reduced={store.reduced()} /><EventDecor event={sh.event} reduced={store.reduced()} /></>}
           counter={<CounterThings owned={s.owned} order={s.profile.counterOrder} hidden={s.profile.hidden} />}
           money={owed > 0 ? <Money pays={t.pays} amount={fmt(owed)} /> : null}
-          box={<><PizzaBox size={120} />{t.firstVisit && sh.gifted && <span className="handoff-gift"><GiftBag size={44} /></span>}</>}
+          box={<><PizzaBox size={120} />{t.no && <span className="box-no">#{t.no}</span>}{t.firstVisit && sh.gifted && <span className="handoff-gift"><GiftBag size={44} /></span>}</>}
         />
           <div className="shop-bubble" aria-live="polite">
           {!here ? (
@@ -320,7 +323,7 @@ export function ShopCounter() {
               <p className="shop-say">{served ? 'The counter is empty for a moment. Someone will come in soon…' : 'Waiting for the first customer to come in…'}</p>
             </>
           ) : (<>
-          <p className="shop-who"><KindIcon kind={t.kind} /> {t.name} · {KIND_LABEL[t.kind]}{t.firstVisit && <span className="first-badge">First visit</span>}{reg && <span className="first-badge regular-badge">Regular <Hearts n={hearts} /></span>}{t.daily && <span className="first-badge special-badge">Special</span>}</p>
+          <p className="shop-who"><KindIcon kind={t.kind} /> {t.name} · {KIND_LABEL[t.kind]}{t.no && <span className="first-badge no-badge">No. {t.no}</span>}{t.firstVisit && <span className="first-badge">First visit</span>}{reg && <span className="first-badge regular-badge">Regular <Hearts n={hearts} /></span>}{t.daily && <span className="first-badge special-badge">Special</span>}</p>
           {r ? (
             <>
               <p className={'shop-say mood-' + r.mood}>{r.text}</p>
@@ -352,7 +355,7 @@ export function ShopCounter() {
       ) : (
       <div className="shop-ticket">
         <div className="shop-ticket-h">
-          <span>{t.usual ? 'The usual' : 'Order ticket'}</span>
+          <span>{t.no ? <span className="order-no">#{t.no}</span> : null}{t.usual ? 'The usual' : 'Order ticket'}</span>
           <span className="muted">{unknown ? `${unknown} to ask about` : `${done}/${known.length} done`}</span>
         </div>
         {reg && <p className="ticket-regular">{reg.quirk}</p>}
@@ -399,7 +402,7 @@ export function ShopCounter() {
           <span style={{ width: `${Math.max(0, frac * 100)}%`, background: barColor }} />
         </div>
         <p className="patience-l">
-          {r ? (owed > 0 ? `${t.name} is waiting for you to take the money.` : 'Next customer coming up…') : step === 'drive' ? 'The clock stops while you drive.' : `${Math.ceil(sh.patienceLeft)}s before ${t.name} gives up · each question costs 3s`}
+          {r ? (owed > 0 ? `${t.name} is waiting for you to take the money.` : 'Next customer coming up…') : step === 'drive' ? 'The clock stops while you drive.' : sh.called ? `You called number ${t.no}. The clock has stopped.` : step === 'ready' && t.kind !== 'delivery' ? `Ready! Call number ${t.no} (or type “Number ${t.no}!”) so ${t.name} comes to get it.` : `${Math.ceil(sh.patienceLeft)}s before ${t.name} gives up · each question costs 3s`}
         </p>
 
         {owed > 0 ? (
@@ -407,7 +410,7 @@ export function ShopCounter() {
             <CoinIcon size={24} /> Collect {fmt(owed)}
           </button>
         ) : (
-          <button type="button" className={'btn btn-primary btn-lg shop-serve step-' + step} onClick={store.serve} disabled={!!r || step === 'oven' || step === 'slice' || step === 'drive'}>
+          <button type="button" className={'btn btn-primary btn-lg shop-serve step-' + step} onClick={store.serve} disabled={!!r || step === 'oven' || step === 'slice' || step === 'drive' || sh.called === 'coming'}>
             {serveLabel}
           </button>
         )}
