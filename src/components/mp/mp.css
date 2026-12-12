@@ -125,3 +125,22 @@
 @keyframes mp-call-pulse{to{box-shadow:0 0 0 6px rgba(255,201,74,.35)}}
 @media (prefers-reduced-motion:reduce){.mp-call{animation:none}}
 .mp-q-t .mp-no{display:inline-flex;margin-right:6px}
+
+/* your look, in the lobby */
+.mp-look{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:center;max-width:640px;margin-top:14px;padding:14px 16px;border-radius:20px;background:var(--surface);box-shadow:var(--shadow)}
+.mp-look-pre{display:grid;place-items:center;min-height:190px;border-radius:16px;background:linear-gradient(#DCEEF0 70%,#C9B79C 70%)}
+.mp-look-body{width:78px}
+.mp-look-body svg{width:100%;height:auto;display:block}
+.mp-look-pre .mps-chefface{margin-top:10px}
+.mp-look-opts{display:grid;gap:6px;min-width:0}
+.mp-look-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mp-look-h h3{margin:0;font-size:18px}
+.mp-look-row .mp-label{margin:4px 0}
+.mp-swatches{display:flex;flex-wrap:wrap;gap:8px}
+.mp-swatch{width:34px;height:34px;border-radius:50%;border:2px solid rgba(0,0,0,.18);cursor:pointer;padding:0}
+.mp-swatch.on{outline:3px solid var(--tomato);outline-offset:2px}
+.mp-swatch:focus-visible{outline:3px solid var(--text);outline-offset:2px}
+@media (max-width:700px){
+  .mp-look{grid-template-columns:minmax(0,1fr)}
+  .mp-look-pre{min-height:160px}
+}

@@ -7,7 +7,7 @@ import { PRESETS } from '../../data/ingredients';
 import { calculateTotals } from '../../lib/pricing';
 import { buildPieces } from '../../lib/scatter';
 import { fmt, seeded } from '../../lib/svg';
-import type { Ticket } from '../../game/shop';
+import type { Look, Ticket } from '../../game/shop';
 import { SAY_MAX } from '../../mp/config';
 import type { RoomState, RoomTicket, RosterPlayer } from '../../mp/protocol';
 import { isOpen, needsCall, specToTicket } from '../../mp/room';
@@ -103,7 +103,7 @@ function ChefsLine({ roster, me, bubbles }: { roster: RosterPlayer[]; me: string
       {chefs.map((c) => (
         <div key={c.id} className="mps-teammate">
           <span className="mps-who">
-            <ChefFace player={c} size={40} />
+            <ChefFace look={c.look} size={40} />
             <span className={'mps-name small' + (c.id === me ? ' you' : '')}>{c.id === me ? 'You' : c.shown}</span>
           </span>
           {bubbles.get(c.id) && <span className="mps-say small">{bubbles.get(c.id)}</span>}
@@ -113,11 +113,12 @@ function ChefsLine({ roster, me, bubbles }: { roster: RosterPlayer[]; me: string
   );
 }
 
-function ChefFace({ player, size }: { player: RosterPlayer; size: number }) {
+/** A chef: their face under a white hat, in their chef coat (the shirt colour of their look). */
+export function ChefFace({ look, size }: { look: Look; size: number }) {
   return (
     <span className="mps-chefface" style={{ width: size }}>
       <svg className="mps-hat" viewBox="0 0 60 40" aria-hidden="true"><path d="M10 34V18a9 9 0 0 1 8-9 12 12 0 0 1 24 0 9 9 0 0 1 8 9v16z" fill="#fff" stroke="#E4DCCF" strokeWidth="2" /><rect x="10" y="30" width="40" height="8" rx="2" fill="#fff" stroke="#E4DCCF" strokeWidth="2" /></svg>
-      <Customer look={{ ...player.look, shirt: '#FFFFFF' }} mood="happy" size={size} />
+      <Customer look={look} mood="happy" size={size} />
     </span>
   );
 }
@@ -151,7 +152,7 @@ export function CustomerStage({ state, roster, me, says, onHere }: { state: Room
           {chefs.map((c, i) => (
             <div key={c.id} className={'cpov-chef' + (onMine.has(c.id) ? ' busy' : '')} style={{ left: `${chefs.length === 1 ? 50 : 18 + (i * 64) / (chefs.length - 1)}%` }}>
               <Tag name={c.shown} say={bubbles.get(c.id)} />
-              <ChefFace player={c} size={110} />
+              <ChefFace look={c.look} size={110} />
             </div>
           ))}
         </div>
