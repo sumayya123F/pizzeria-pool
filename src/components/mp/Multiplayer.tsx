@@ -34,6 +34,8 @@ import { ChefFace, ChefStage, CustomerStage, SayBar, type SayLine } from './MpSt
 import { createRoomSession, type CarEvent, type RoomSession } from '../../mp/session';
 import { createRoomTransport, type LinkStatus } from '../../mp/transport';
 import { account } from '../../state/account';
+import { canPlayNearby, inviteFromHash, nearbyHub } from '../../mp/nearby';
+import { InviteNearby, JoinNearby, useNearbyCount } from './Nearby';
 import './mp.css';
 
 interface Joined { code: string; role: Role; name: string; at: number }
@@ -157,6 +159,12 @@ type Room = ReturnType<typeof useRoom>;
 
 export function MultiplayerHub({ onClose }: { onClose: () => void }) {
   const [joined, setJoined] = useState<Joined | null>(null);
+  // an invite scanned with the phone's own camera opens the game with it in the address
+  const [invite] = useState(() => {
+    const i = inviteFromHash(window.location.hash);
+    if (i) history.replaceState(null, '', window.location.pathname + window.location.search);
+    return i;
+  });
   const room = useRoom(joined);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { box.current?.focus(); }, [joined]);
@@ -165,12 +173,12 @@ export function MultiplayerHub({ onClose }: { onClose: () => void }) {
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = prev; };
   }, []);
-  const leave = () => setJoined(null);
+  const leave = () => { if (joined) nearbyHub(joined.code).closeAll(); setJoined(null); };
 
   return createPortal(
     <div className="mp-overlay" role="dialog" aria-modal="true" aria-label="Multiplayer kitchen">
       <div className="mp-wrap" ref={box} tabIndex={-1}>
-        {!joined ? <Lobby onJoin={setJoined} onClose={onClose} /> : <RoomScreen j={joined} room={room} onLeave={leave} />}
+        {!joined ? <Lobby onJoin={setJoined} onClose={onClose} invite={invite} /> : <RoomScreen j={joined} room={room} onLeave={leave} />}
       </div>
     </div>,
     document.body,
@@ -179,7 +187,8 @@ export function MultiplayerHub({ onClose }: { onClose: () => void }) {
 
 /* ---------- lobby ---------- */
 
-function Lobby({ onJoin, onClose }: { onJoin: (j: Joined) => void; onClose: () => void }) {
+function Lobby({ onJoin, onClose, invite }: { onJoin: (j: Joined) => void; onClose: () => void; invite: string | null }) {
+  const [nearby, setNearby] = useState<'' | 'scan' | 'invite'>('');
   const [name, setName] = useState(() => lsGet(NAME_KEY) || account.get().session?.user.name || '');
   const [role, setRole] = useState<Role>('chef');
   const [code, setCode] = useState('');
@@ -191,6 +200,12 @@ function Lobby({ onJoin, onClose }: { onJoin: (j: Joined) => void; onClose: () =
     if (!n) { setErr('Type your name first.'); return; }
     lsSet(NAME_KEY, n);
     onJoin({ code: c, role, name: n, at: Date.now() });
+  };
+  const ready = () => {
+    if (name.trim()) return true;
+    setErr('Type your name first.');
+    document.getElementById('mp-name')?.focus();
+    return false;
   };
   const join = (e: FormEvent) => {
     e.preventDefault();
@@ -205,6 +220,9 @@ function Lobby({ onJoin, onClose }: { onJoin: (j: Joined) => void; onClose: () =
         <button type="button" className="btn btn-ghost" onClick={onClose}>✕ Close</button>
       </div>
       <p className="mp-intro">Play with friends! Chefs work together in one kitchen, and customers order pizza and rate it.</p>
+      {invite && (
+        <p className="mp-note nb-invited">📶 A friend nearby invited you. Type your name, pick chef or customer, then tap <strong>Join my friend</strong> at the bottom.</p>
+      )}
 
       <label className="mp-label" htmlFor="mp-name">Your name</label>
       <input id="mp-name" className="input mp-name" maxLength={NAME_MAX} value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} placeholder="e.g. Sam" autoComplete="nickname" />
@@ -221,7 +239,7 @@ function Lobby({ onJoin, onClose }: { onJoin: (j: Joined) => void; onClose: () =
 
       <LookPicker looks={looks} role={role} onChange={changeLooks} />
 
-      <p className="mp-where muted">🌍 Friends on any phone or computer can join with the room code, and so can your other tabs on this device.</p>
+      <p className="mp-where muted">🌍 Friends on any phone or computer can join with the room code, and so can your other tabs on this device. No internet? Friends on the same wifi can join with <strong>📶 Join nearby</strong>.</p>
 
       {err && <p className="mp-err" role="alert">{err}</p>}
       <div className="mp-go">
@@ -232,6 +250,15 @@ function Lobby({ onJoin, onClose }: { onJoin: (j: Joined) => void; onClose: () =
           <button type="submit" className="btn btn-soft btn-lg">Join</button>
         </form>
       </div>
+      {canPlayNearby() && (
+        <div className="nb-lobby">
+          <button type="button" className={'btn btn-lg ' + (invite ? 'btn-primary' : 'btn-soft')} onClick={() => { if (ready()) setNearby(invite ? 'invite' : 'scan'); }}>
+            {invite ? '📶 Join my friend' : '📶 Join nearby (no internet)'}
+          </button>
+          <span className="muted">Same wifi as a friend who is in a room? Scan their code to join, no internet needed.</span>
+        </div>
+      )}
+      {nearby && <JoinNearby invite={nearby === 'invite' ? invite ?? undefined : undefined} onClose={() => setNearby('')} onJoined={(room) => { setNearby(''); go(room); }} />}
     </div>
   );
 }
@@ -285,6 +312,8 @@ function RoomScreen({ j, room, onLeave }: { j: Joined; room: Room; onLeave: () =
   const { state, roster, status, links, emotes, me } = room;
   const net = links[0] === 'online';
   const tabs = links[1] === 'online';
+  const nearbyN = useNearbyCount(j.code);
+  const [inviting, setInviting] = useState(false);
   const [copied, setCopied] = useState(false);
   const prevRoster = useRef(0);
   useEffect(() => {
@@ -292,7 +321,7 @@ function RoomScreen({ j, room, onLeave }: { j: Joined; room: Room; onLeave: () =
     prevRoster.current = roster.length;
   }, [roster.length, store]);
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.kt-bd, .dv-bd')) onLeave(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.kt-bd, .dv-bd, .nb-dlg')) onLeave(); };
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [onLeave]);
@@ -312,15 +341,17 @@ function RoomScreen({ j, room, onLeave }: { j: Joined; room: Room; onLeave: () =
           <span className="muted">Room</span>
           <strong className="mp-code-big">{j.code}</strong>
           <button type="button" className="btn btn-soft btn-sm" onClick={copy}>{copied ? 'Copied!' : 'Copy code'}</button>
-          <span className={`mp-status st-${status}`}>{status === 'online' ? (net ? '🌍 Online' : '💻 This device only') : STATUS_LABEL[status]}</span>
+          <span className={`mp-status st-${status}`}>{status === 'online' ? (net ? '🌍 Online' : nearbyN ? '📶 Nearby' : '💻 This device only') : STATUS_LABEL[status]}{nearbyN > 0 && net ? ' · 📶' : ''}</span>
+          {canPlayNearby() && <button type="button" className="btn btn-soft btn-sm" onClick={() => setInviting(true)}>📶 Add a friend nearby{nearbyN ? ` (${nearbyN})` : ''}</button>}
         </div>
         <button type="button" className="btn btn-ghost" onClick={onLeave}>Leave room</button>
       </div>
+      {inviting && <InviteNearby code={j.code} onClose={() => setInviting(false)} />}
 
       {status === 'full' && <p className="mp-err" role="alert">This room is full. Try another code.</p>}
       {status === 'offline' && <p className="mp-err" role="alert">Can’t reach the online server or your other tabs right now. Check your internet connection.</p>}
       {status === 'online' && !net && tabs && links[0] !== 'connecting' && (
-        <p className="mp-note">Can’t reach the online server right now, so only your other tabs on this device can join. Friends on other devices can join with the code once you’re back online.</p>
+        <p className="mp-note">No internet right now, so friends can’t join with the code. Friends on the same wifi can still join: tap <strong>📶 Add a friend nearby</strong>.</p>
       )}
 
       <div className="mp-grid">

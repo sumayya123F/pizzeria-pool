@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
+import { inviteFromHash } from '../mp/nearby';
 import { ChallengesHub } from '../challenges/Challenges';
 import { BLOBS_REG, shapeVM } from '../data/ingredients';
 import { makePortion, pieceTf, sortByLayer } from '../lib/scatter';
@@ -28,7 +29,7 @@ const HERO = (() => {
 export function Hero() {
   const { store } = usePizzaBuilder();
   const [challenges, setChallenges] = useState(false);
-  const [party, setParty] = useState(false);
+  const [party, setParty] = useState(() => !!inviteFromHash(window.location.hash)); // an invite scanned with the camera
   return (
     <section aria-labelledby="hero-h">
       <div className="wrap hero">

@@ -11,6 +11,8 @@ export const REALTIME_URL = SUPABASE_URL.replace(/^http/i, 'ws') + '/realtime/v1
 export const CHANNEL_PREFIX = 'pp-room-';
 /** BroadcastChannel name prefix for same-browser (several tabs) play. */
 export const LOCAL_CHANNEL_PREFIX = 'pp-local-room-';
+/** BroadcastChannel name prefix for the mesh (tabs + nearby devices) link between this browser's tabs. */
+export const MESH_CHANNEL_PREFIX = 'pp-mesh-room-';
 /** Broadcast event name used for every room message. */
 export const BROADCAST_EVENT = 'm';
 

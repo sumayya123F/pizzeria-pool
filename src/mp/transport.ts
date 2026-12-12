@@ -1,15 +1,17 @@
-// How room messages travel. Three interchangeable transports:
+// How room messages travel. Interchangeable transports:
 //  - Supabase Realtime (Broadcast + Presence) for real online play, loaded with dynamic import() only when used;
 //  - BroadcastChannel for several tabs of one browser (and local testing);
+//  - a mesh over this browser's tabs and nearby devices (WebRTC links made in nearby.ts), no internet needed;
 //  - an in-memory hub for unit tests.
 // Every transport: delivers messages to everyone else in the room (never back to the sender), reports the
 // roster (including yourself) and its status. Rosters are only reported once 'online'.
 import {
-  BROADCAST_EVENT, CHANNEL_PREFIX, LOCAL_CHANNEL_PREFIX, LOCAL_HEARTBEAT_MS, LOCAL_PRESENCE_TIMEOUT_MS, MAX_PLAYERS,
+  BROADCAST_EVENT, CHANNEL_PREFIX, MESH_CHANNEL_PREFIX, LOCAL_CHANNEL_PREFIX, LOCAL_HEARTBEAT_MS, LOCAL_PRESENCE_TIMEOUT_MS, MAX_PLAYERS,
   MSG_MAX, PRESENCE_SETTLE_MS, REALTIME_URL, RECONNECT_MS, SUPABASE_KEY,
 } from './config';
 import { parseWire, wireBytes, type Player, type TransportStatus, type WireMsg } from './protocol';
 import { joinOrder, sanitizePlayer } from './room';
+import { nearbyHub, type LinkHub, type MeshLink } from './nearby';
 
 export interface Transport {
   /** Connect and announce `me`. Resolves once online, full or offline (never rejects). */
@@ -346,6 +348,174 @@ export function createLocalTransport(code: string, opts: LocalTransportOptions =
   };
 }
 
+/* ======================= mesh: tabs + nearby devices ======================= */
+
+type MeshPacket =
+  | { t: 'hb'; o: string; s: string; n: number; p: Player; ask?: true }
+  | { t: 'bye'; o: string; s: string; n: number }
+  | { t: 'm'; o: string; s: string; n: number; m: WireMsg };
+
+/** a packet before its sender stamps it */
+type MeshBody = MeshPacket extends infer P ? (P extends MeshPacket ? Omit<P, 'o' | 's' | 'n'> : never) : never;
+
+export interface MeshTransportOptions {
+  /** the links to other devices (default: this room's nearby links) */
+  hub?: LinkHub;
+  /** also link this browser's other tabs over BroadcastChannel (default true where it exists) */
+  tabs?: boolean;
+  heartbeatMs?: number;
+  timeoutMs?: number;
+  settleMs?: number;
+}
+
+/** This browser's other tabs as one link: whatever one tab posts, every other tab gets. */
+function tabsLink(code: string): MeshLink | null {
+  if (typeof BroadcastChannel === 'undefined') return null;
+  const bc = new BroadcastChannel(MESH_CHANNEL_PREFIX + code);
+  const link: MeshLink = {
+    send(d) { try { bc.postMessage(d); } catch { /* closed */ } },
+    onData: null,
+    onClose: null,
+    close() { bc.close(); },
+  };
+  bc.onmessage = (e) => { if (typeof e.data === 'string') link.onData?.(e.data); };
+  return link;
+}
+
+/**
+ * A room over every direct link this device has: this browser's other tabs and nearby devices (WebRTC, no
+ * internet needed). Each device passes on what it hears to its other links, so a phone linked only to the
+ * room's tablet still sees, and is seen by, every other phone and tab. Every packet carries its sender's
+ * own number and is passed on once; heartbeats make the roster, and a player who goes quiet is dropped.
+ */
+export function createMeshTransport(code: string, opts: MeshTransportOptions = {}): Transport {
+  const h = hooks();
+  const hbMs = opts.heartbeatMs ?? LOCAL_HEARTBEAT_MS;
+  const timeoutMs = opts.timeoutMs ?? LOCAL_PRESENCE_TIMEOUT_MS;
+  const settleMs = opts.settleMs ?? Math.min(500, hbMs);
+  const hub = opts.hub ?? nearbyHub(code);
+  const session = Math.random().toString(36).slice(2, 10);
+  let me: Player | null = null;
+  let online = false;
+  let n = 0;
+  let lastKey = '';
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let stopLinks = () => {};
+  const tabs = opts.tabs === false ? null : tabsLink(code);
+  const links = new Set<MeshLink>();
+  const peers = new Map<string, { p: Player; seen: number }>();
+  const seen = new Map<string, { s: string; got: Set<number> }>();
+
+  const roster = (): Player[] => (me ? [me, ...[...peers.values()].map((x) => x.p)] : []);
+  const publish = (force = false) => {
+    if (!online) return;
+    const list = roster();
+    const key = joinOrder(list).map((p) => `${p.id}|${p.name}|${p.role}`).join(',');
+    if (!force && key === lastKey) return;
+    lastKey = key;
+    h.roster(list);
+  };
+  /** true the first time this packet arrives */
+  const fresh = (o: string, s: string, num: number) => {
+    let e = seen.get(o);
+    if (!e || e.s !== s) { e = { s, got: new Set() }; seen.set(o, e); } // a new session of that player
+    if (e.got.has(num)) return false;
+    e.got.add(num);
+    if (e.got.size > 800) { const keep = [...e.got].slice(-400); e.got = new Set(keep); }
+    return true;
+  };
+  const sendAll = (data: string, except?: MeshLink) => { for (const l of links) if (l !== except) l.send(data); };
+  const emit = (pk: MeshBody) => {
+    if (!me) return;
+    const full = { ...pk, o: me.id, s: session, n: ++n } as MeshPacket;
+    fresh(me.id, session, full.n);
+    sendAll(JSON.stringify(full));
+  };
+  const heartbeat = (ask = false) => { if (me) emit(ask ? { t: 'hb', p: me, ask: true } : { t: 'hb', p: me }); };
+
+  const onData = (from: MeshLink) => (data: string) => {
+    if (!me) return;
+    let pk: MeshPacket;
+    try { pk = JSON.parse(data) as MeshPacket; } catch { return; }
+    if (!pk || typeof pk !== 'object' || typeof pk.o !== 'string' || typeof pk.s !== 'string' || typeof pk.n !== 'number') return;
+    if (pk.o === me.id || !fresh(pk.o, pk.s, pk.n)) return;
+    sendAll(data, from); // pass it on to everyone else this device can reach
+    if (pk.t === 'hb') {
+      const p = sanitizePlayer(pk.p);
+      if (p && p.id === pk.o) { peers.set(p.id, { p, seen: Date.now() }); publish(); }
+      if (pk.ask) heartbeat();
+    } else if (pk.t === 'bye') {
+      if (peers.delete(pk.o)) publish();
+    } else if (pk.t === 'm' && online) {
+      const e = readEnvelope({ f: pk.o, m: pk.m });
+      if (e) h.msg(e.msg, e.from);
+    }
+  };
+  const attach = (l: MeshLink) => {
+    if (links.has(l)) return;
+    links.add(l);
+    l.onData = onData(l);
+    const prev = l.onClose;
+    l.onClose = () => { links.delete(l); prev?.(); };
+    if (me) heartbeat(true); // say hello on the new link (and hear who's there)
+  };
+
+  function leave() {
+    if (me) emit({ t: 'bye' });
+    me = null;
+    online = false;
+    clearInterval(timer);
+    stopLinks();
+    h.off();
+    tabs?.close();
+    links.clear();
+    peers.clear();
+  }
+
+  return {
+    join(p) {
+      me = p;
+      if (!tabs && typeof RTCPeerConnection === 'undefined' && !opts.hub) { h.status('offline'); return Promise.resolve(); }
+      h.status('connecting');
+      if (tabs) attach(tabs);
+      for (const l of hub.links()) attach(l);
+      stopLinks = hub.onLink(attach);
+      heartbeat(true);
+      timer = setInterval(() => {
+        if (!me) return;
+        heartbeat();
+        const now = Date.now();
+        let changed = false;
+        for (const [id, x] of peers) if (now - x.seen > timeoutMs) { peers.delete(id); changed = true; }
+        if (changed) publish();
+      }, hbMs);
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          if (!me) { resolve(); return; }
+          if (rankIn(roster(), me.id) > MAX_PLAYERS) {
+            h.status('full');
+            leave();
+          } else {
+            online = true;
+            h.status('online');
+            publish(true);
+          }
+          resolve();
+        }, settleMs);
+      });
+    },
+    send(msg) {
+      if (!online || !me) return;
+      checkSize({ f: me.id, m: msg });
+      emit({ t: 'm', m: msg });
+    },
+    onMessage: h.onMessage,
+    onRoster: h.onRoster,
+    onStatus: h.onStatus,
+    leave,
+  };
+}
+
 /* ======================= several at once ======================= */
 
 /** Which of a combined transport's links are up, in the order they were given. */
@@ -428,9 +598,9 @@ export function createMultiTransport(parts: Transport[], onLinks?: (links: LinkS
   };
 }
 
-/** The room as players join it: online (other devices) and this browser's other tabs together. */
+/** The room as players join it: online (other devices), plus this browser's other tabs and nearby devices. */
 export function createRoomTransport(code: string, onLinks?: (links: LinkStatus) => void): Transport {
-  return createMultiTransport([createSupabaseTransport(code), createLocalTransport(code)], onLinks);
+  return createMultiTransport([createSupabaseTransport(code), createMeshTransport(code)], onLinks);
 }
 
 /* ======================= in-memory (tests) ======================= */

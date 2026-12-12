@@ -1,6 +1,7 @@
 // The game-only app (the version for the App Store). No real ordering here: the
 // app links to the website for that. Built with `npm run build:app`.
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { inviteFromHash } from './mp/nearby';
 import { Logo } from './components/art';
 import { Overlays } from './components/builder/DragGhost';
 import { PizzaBuilder } from './components/builder/PizzaBuilder';
@@ -35,7 +36,7 @@ function TitleScreen() {
   const day = Math.max(1, Number(lsGet(DAY_KEY)) || 1);
   const returning = day > 1 || s.shopEarned > 0;
   const [challenges, setChallenges] = useState(false);
-  const [party, setParty] = useState(false);
+  const [party, setParty] = useState(() => !!inviteFromHash(window.location.hash)); // an invite scanned with the camera
   return (
     <main className="title">
       <div className="title-art" aria-hidden="true">
