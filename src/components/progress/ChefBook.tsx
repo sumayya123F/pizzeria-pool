@@ -203,7 +203,7 @@ export function DecorateDialog() {
       <div className="dlg dlg-book" role="dialog" aria-modal="true" aria-labelledby="decor-h" onKeyDown={onKey}>
         <div className="dlg-h">
           <h2 id="decor-h">🎨 Decorate your shop</h2>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={store.closeDecor}><CloseIcon /></button>
+          <button type="button" className="icon-btn" aria-label="Close" onClick={store.closeDecor} autoFocus><CloseIcon /></button>
         </div>
         <div className="book-pane">
           <h3 className="tray-h">Theme</h3>
