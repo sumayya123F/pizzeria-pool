@@ -226,3 +226,22 @@ describe('boost pads', () => {
     expect(Math.hypot(car.vx, car.vy)).toBeGreaterThan(opts.topSpeed);
   });
 });
+
+describe('driving to the market and back', () => {
+  it('has a market stop and a pizzeria stop on the roads, a proper drive apart', async () => {
+    const d = await import('../src/game/drive');
+    const m = d.MARKET_STOP, p = d.PIZZERIA_STOP;
+    expect(d.TOWN.shops.some((s) => s.name === 'Market')).toBe(true);
+    expect(m.edge).toBeGreaterThanOrEqual(0);
+    expect(p.edge).toBeGreaterThanOrEqual(0);
+    const there = d.routeDistance(m);
+    const back = d.routeDistance(p, d.TOWN, d.leaveFrom(m));
+    expect(Number.isFinite(there) && there > 400).toBe(true);
+    expect(Number.isFinite(back) && back > 400).toBe(true);
+    // pulling away from the market: the car starts on the road, not inside a building
+    const car = d.startCar(d.TOWN, d.leaveFrom(m));
+    expect(d.collide(car)).toBe(0);
+    expect(d.arrived(car, m)).toBe(true);
+    expect(d.arrived(car, p)).toBe(false);
+  });
+});

@@ -1,7 +1,7 @@
 import { levelOf } from '../../game/kitchen';
 import { useState, type KeyboardEvent } from 'react';
 import { ICONS, ING, ING_BY } from '../../data/ingredients';
-import { AISLES, cartTotal, MARKET, MARKET_BY, PACK_SIZE, packPrice, type Cart } from '../../game/market';
+import { AISLES, cartTotal, MARKET, MARKET_BY, PACK_SIZE, packPrice, perks, type Cart } from '../../game/market';
 import { Shape } from '../art';
 import { Customer } from './Customer';
 import { fmt } from '../../lib/svg';
@@ -9,6 +9,8 @@ import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { trapFocus } from '../checkout/ReviewDialog';
 import { CoinIcon } from './ShopCounter';
 import { HomeButton } from '../room/RoomButton';
+import { DeliveryDrive } from '../drive/DeliveryDrive';
+import { MARKET_STOP, PIZZERIA_STOP, leaveFrom } from '../../game/drive';
 
 /** Your car, side view. Paint and roof sign come from the market. */
 export function Car({ owned, size = 220 }: { owned: string[]; size?: number }) {
@@ -78,25 +80,13 @@ export function MarketTrip() {
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => trapFocus(e, () => s.trip === 'market' && store.driveBack());
 
   if (s.trip !== 'market') {
+    // you drive there and back yourself, the same as a delivery
     const back = s.trip === 'back';
-    const quick = s.tripFromRoom;
+    const car = { color: s.owned.includes('car-yellow') ? '#F2C230' : '#C42F20', roofSign: s.owned.includes('car-roof'), fast: perks(s.owned).fastCar };
     return (
-      <div className={'trip' + (quick ? ' quick' : '')} role="dialog" aria-modal="true" aria-label={back ? (quick ? 'Driving back to the shop' : 'Driving back to the restaurant') : 'Driving to the market'}>
-        <div className="trip-sky">
-          <div className={'trip-town' + (back ? ' rev' : '')} aria-hidden="true">
-            {Array.from({ length: 12 }, (_, i) => (
-              <div key={i} className="trip-house" style={{ height: 70 + ((i * 37) % 60), background: ['#E8B48F', '#F3D9B3', '#C9D6A3', '#E5C1C9', '#BFD7E0'][i % 5] }}>
-                <span /><span />
-              </div>
-            ))}
-          </div>
-          <p className="trip-label">{back ? 'Heading back to Pizzeria Pool…' : quick ? 'Popping out to the market. The shop will wait!' : 'Closed for the day. Off to the market!'}</p>
-        </div>
-        <div className="trip-road">
-          <div className={'trip-car' + (back ? ' rev' : '')}><Car owned={s.owned} /></div>
-        </div>
-        <p className="trip-wallet"><CoinIcon size={22} /> {fmt(s.wallet)} in your wallet</p>
-      </div>
+      <DeliveryDrive key={s.trip} purpose={back ? 'home' : 'market'} customerName={back ? 'Your team' : 'The shopkeeper'} houseId=""
+        stop={back ? PIZZERIA_STOP : MARKET_STOP} from={back ? leaveFrom(MARKET_STOP) : undefined} car={car}
+        reducedMotion={store.reduced()} sfx={store.sfx.bind(store)} onDone={back ? store.arriveBack : store.arriveAtMarket} />
     );
   }
 

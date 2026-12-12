@@ -827,11 +827,25 @@ export class BuilderStore {
     lsSet(SHOP_BEST_KEY, String(Math.max(this.state.shopBest, sh?.coins ?? 0)));
     document.body.style.overflow = 'hidden';
     this.setState({ trip: 'there', registerOpen: false, shop: null, shopBest: Math.max(this.state.shopBest, sh?.coins ?? 0), cart: {}, marketPhase: 'aisles', shopperAt: '', scanned: 0, lastReceipt: null });
-    this.say(`Restaurant closed. Driving to the market with ${fmt(this.state.wallet)}.`);
-    this.later('trip', () => {
-      this.setState({ trip: 'market' });
-      this.say(`You’re at the market. You have ${fmt(this.state.wallet)} to spend.`);
-    }, this.reduced() ? 300 : 2800);
+    this.say(`Restaurant closed. Drive to the market with ${fmt(this.state.wallet)}: follow the yellow arrow.`);
+  };
+  /** You drove to the market (or skipped the drive). */
+  arriveAtMarket = () => {
+    if (this.state.trip !== 'there') return;
+    this.setState({ trip: 'market' });
+    this.say(`You’re at the market. You have ${fmt(this.state.wallet)} to spend.`);
+  };
+  /** You drove back from the market: the back room, or the restaurant opens for the next day. */
+  arriveBack = () => {
+    if (this.state.trip !== 'back') return;
+    if (this.state.tripFromRoom) {
+      this.setState((s) => ({ trip: null, tripFromRoom: false, room: s.room ?? 'hub' }));
+      this.say('Back in the room.');
+      return;
+    }
+    document.body.style.overflow = '';
+    this.setState({ trip: null });
+    this.startShift(this.tripDay);
   };
   /** Price of one trolley line (a topping pack or a market item). */
   priceOf = (key: string) => {
@@ -931,14 +945,8 @@ export class BuilderStore {
   };
   /** Drive back and open the restaurant for the next day. */
   driveBack = () => {
-    if (this.state.tripFromRoom) { this.backToRoom(); return; }
     this.setState({ trip: 'back' });
-    this.say('Driving back to Pizzeria Pool.');
-    this.later('trip', () => {
-      document.body.style.overflow = '';
-      this.setState({ trip: null });
-      this.startShift(this.tripDay);
-    }, this.reduced() ? 300 : 2800);
+    this.say('Drive back to Pizzeria Pool: follow the yellow arrow.');
   };
   private finishCustomer(res: ServeResult, mood: 'happy' | 'ok' | 'upset', text: string, hearts: ShopState['hearts'] = null) {
     const sh = this.state.shop!;
@@ -996,20 +1004,8 @@ export class BuilderStore {
   openRoomMarket = () => {
     if (this.state.trip) return;
     this.setState({ trip: 'there', tripFromRoom: true, cart: {}, marketPhase: 'aisles', shopperAt: '', scanned: 0, lastReceipt: null });
-    this.say(`Popping out to the market with ${fmt(this.state.wallet)}.`);
-    this.later('trip', () => {
-      this.setState({ trip: 'market' });
-      this.say(`You’re at the market. You have ${fmt(this.state.wallet)} to spend.`);
-    }, this.reduced() ? 300 : 2000);
+    this.say(`Popping out to the market with ${fmt(this.state.wallet)}. Drive there: follow the yellow arrow.`);
   };
-  private backToRoom() {
-    this.setState({ trip: 'back' });
-    this.say('Heading back to the shop.');
-    this.later('trip', () => {
-      this.setState((s) => ({ trip: null, tripFromRoom: false, room: s.room ?? 'hub' }));
-      this.say('Back in the room.');
-    }, this.reduced() ? 300 : 2000);
-  }
   /** Adds or changes one of your own menu pizzas. False if it couldn't be saved. */
   saveMenuPizza = (m: MenuPizza): boolean => {
     const menu = this.state.profile.menu;

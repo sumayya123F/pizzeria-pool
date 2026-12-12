@@ -1,0 +1,144 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { SAVE_KEYS, isFresh, readSave, setFetch, snapshot, type GameSave } from '../src/lib/account';
+import { AccountStore } from '../src/state/account';
+
+/** A fake browser storage, and a fake sign-in server keeping one account's metadata. */
+let ls: Record<string, string>;
+interface Srv { users: Record<string, { pw: string; meta: Record<string, unknown>; confirmed: boolean }>; calls: string[]; down: boolean; confirm: boolean }
+let srv: Srv;
+
+function fakeServer() {
+  setFetch(async (url, init) => {
+    const path = String(url).replace(/^.*\/auth\/v1/, '');
+    const body = init?.body ? JSON.parse(String(init.body)) : {};
+    srv.calls.push(`${init?.method ?? 'GET'} ${path}`);
+    if (srv.down) throw new TypeError('Failed to fetch');
+    const json = (status: number, x: unknown) => new Response(JSON.stringify(x), { status });
+    const session = (email: string) => ({ access_token: 'tok-' + email, refresh_token: 'ref-' + email, expires_in: 3600, user: { id: 'u-' + email, email, user_metadata: srv.users[email].meta } });
+    const who = String((init?.headers as Record<string, string>)?.Authorization ?? '').replace('Bearer tok-', '');
+    if (path === '/signup') {
+      if (srv.users[body.email]) return json(422, { code: 422, error_code: 'user_already_exists', msg: 'User already registered' });
+      srv.users[body.email] = { pw: body.password, meta: { ...body.data }, confirmed: !srv.confirm };
+      return srv.confirm ? json(200, { id: 'u-' + body.email, email: body.email }) : json(200, session(body.email));
+    }
+    if (path === '/token?grant_type=password') {
+      const u = srv.users[body.email];
+      if (!u || u.pw !== body.password) return json(400, { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
+      if (!u.confirmed) return json(400, { code: 400, error_code: 'email_not_confirmed', msg: 'Email not confirmed' });
+      return json(200, session(body.email));
+    }
+    if (path === '/user' && (init?.method ?? 'GET') === 'GET') return json(200, session(who).user);
+    if (path === '/user' && init?.method === 'PUT') { Object.assign(srv.users[who].meta, body.data); return json(200, session(who).user); }
+    if (path === '/logout') return new Response(null, { status: 204 });
+    return json(404, { msg: 'nope' });
+  });
+}
+
+beforeEach(() => {
+  ls = {};
+  (globalThis as { window?: unknown }).window = { localStorage: { getItem: (k: string) => ls[k] ?? null, setItem: (k: string, v: string) => { ls[k] = String(v); }, removeItem: (k: string) => { delete ls[k]; } } };
+  srv = { users: {}, calls: [], down: false, confirm: false };
+  fakeServer();
+});
+afterEach(() => { delete (globalThis as { window?: unknown }).window; });
+
+const play = (day: number, money: number) => { ls['pp-shop-day'] = String(day); ls['pp-shop-wallet'] = String(money); ls['pp-shop-earned'] = String(money); ls['pp-profile'] = JSON.stringify({ rep: day * 3, reviews: [] }); };
+const newStore = () => { const a = new AccountStore(); let reloads = 0; a.reload = () => { reloads++; }; return { a, reloads: () => reloads }; };
+
+describe('game saves', () => {
+  it('snapshots only the game keys and reads them back safely', () => {
+    play(4, 120);
+    ls['pp-account'] = 'secret';
+    ls['something-else'] = 'x';
+    const s = snapshot(5);
+    expect(Object.keys(s.data).every((k) => (SAVE_KEYS as readonly string[]).includes(k))).toBe(true);
+    expect(s.data['pp-shop-day']).toBe('4');
+    expect(readSave({ v: 1, at: 1, data: { 'pp-shop-day': '9', evil: 'x', 'pp-profile': 5 } })).toEqual({ v: 1, at: 1, data: { 'pp-shop-day': '9' } });
+    expect(readSave({ v: 2 })).toBeNull();
+    expect(isFresh(snapshot())).toBe(false);
+    ls = {};
+    expect(isFresh(snapshot())).toBe(true);
+  });
+
+  it('trims old reviews when the save would be too big', () => {
+    play(2, 10);
+    ls['pp-profile'] = JSON.stringify({ rep: 6, reviews: Array.from({ length: 200 }, (_, i) => ({ text: 'Lovely pizza, would come again! '.repeat(3), i })) });
+    const s = snapshot();
+    expect(JSON.stringify(s).length).toBeLessThanOrEqual(14_000);
+    expect(JSON.parse(s.data['pp-profile']).rep).toBe(6);
+  });
+});
+
+describe('accounts', () => {
+  it('a new account takes this device’s game, and another device picks it up', async () => {
+    play(5, 300);
+    const { a } = newStore();
+    await a.signUp('sam@example.com', 'pizza123', 'Sam');
+    expect(a.state.session?.user.name).toBe('Sam');
+    expect(a.state.sync).toBe('saved');
+    const cloud = srv.users['sam@example.com'].meta.pp_save as GameSave;
+    expect(cloud.data['pp-shop-day']).toBe('5');
+
+    // a second, brand-new device: signs in and carries on from the account
+    ls = {};
+    const b = newStore();
+    await b.a.signIn('sam@example.com', 'pizza123');
+    expect(b.reloads()).toBe(1);
+    expect(ls['pp-shop-day']).toBe('5');
+    expect(ls['pp-shop-wallet']).toBe('300');
+  });
+
+  it('asks which game to keep when both have one', async () => {
+    play(5, 300);
+    const { a } = newStore();
+    await a.signUp('sam@example.com', 'pizza123', 'Sam');
+    ls = {};
+    play(2, 40); // another device with its own game
+    const b = newStore();
+    await b.a.signIn('sam@example.com', 'pizza123');
+    expect(b.a.state.choose?.cloud.data['pp-shop-day']).toBe('5');
+    expect(b.a.state.choose?.local.data['pp-shop-day']).toBe('2');
+    b.a.keepLocal();
+    await new Promise((r) => setTimeout(r, 0));
+    expect((srv.users['sam@example.com'].meta.pp_save as GameSave).data['pp-shop-day']).toBe('2');
+  });
+
+  it('saves only when something changed', async () => {
+    play(3, 50);
+    const { a } = newStore();
+    await a.signUp('sam@example.com', 'pizza123', '');
+    const puts = () => srv.calls.filter((c) => c.startsWith('PUT')).length;
+    const before = puts();
+    await a.save();
+    expect(puts()).toBe(before);
+    ls['pp-shop-wallet'] = '75';
+    await a.save();
+    expect(puts()).toBe(before + 1);
+  });
+
+  it('explains what went wrong, in plain words', async () => {
+    const { a } = newStore();
+    await a.signIn('nobody@example.com', 'x');
+    expect(a.state.error).toMatch(/don’t match/);
+    expect(a.state.session).toBeNull();
+    srv.confirm = true;
+    await a.signUp('new@example.com', 'pizza123', 'Neo');
+    expect(a.state.note).toMatch(/confirm your email/);
+    await a.signIn('new@example.com', 'pizza123');
+    expect(a.state.error).toMatch(/Confirm your email/);
+    srv.down = true;
+    await a.signIn('new@example.com', 'pizza123');
+    expect(a.state.error).toMatch(/keep playing/);
+  });
+
+  it('signs out and deletes the saved game, keeping the game on this device', async () => {
+    play(5, 300);
+    const { a } = newStore();
+    await a.signUp('sam@example.com', 'pizza123', 'Sam');
+    await a.deleteAccount();
+    expect(srv.users['sam@example.com'].meta.pp_save).toBeNull();
+    expect(a.state.session).toBeNull();
+    expect(ls['pp-account']).toBeUndefined();
+    expect(ls['pp-shop-day']).toBe('5');
+  });
+});

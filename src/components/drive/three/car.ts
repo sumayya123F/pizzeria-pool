@@ -234,7 +234,8 @@ export interface Cockpit {
 }
 
 /** The inside of the car for the driver's seat view: dashboard, speedo, steering wheel, the pizza on the passenger seat. */
-export function buildCockpit(shape: CarShape): Cockpit {
+/** `pizza`: a pizza box rides on the passenger seat (not on trips to the market). */
+export function buildCockpit(shape: CarShape, pizza = true): Cockpit {
   const g = new THREE.Group();
   g.visible = false;
   const m = new Merge();
@@ -319,6 +320,7 @@ export function buildCockpit(shape: CarShape): Cockpit {
   const boxHome = new THREE.Vector3(-0.24, seatY + 0.04, seatZ + 0.6);
   box.position.copy(boxHome);
   box.rotation.y = Math.PI + 0.15;   // the lid's top edge away from you, so HOT! reads the right way up
+  box.visible = pizza;
   g.add(box);
 
   // a pizza-slice air freshener swinging from the mirror

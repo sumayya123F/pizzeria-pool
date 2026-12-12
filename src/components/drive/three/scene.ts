@@ -118,7 +118,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   const shape = fast ? SPORT : HATCH;
   const player = buildCar(shape, { paint: setup.car.color, roofSign: setup.car.roofSign, stripes: fast, wing: fast, scale: fast ? 0.98 : 1 });
   scene.add(player.root);
-  const cockpit = buildCockpit(shape);
+  const cockpit = buildCockpit(shape, house.id !== 'market' && house.id !== 'pizzeria');
   player.root.add(cockpit.group);
   const head = new THREE.SpotLight('#FFF1D0', night ? 60 : 25, 55, 0.55, 0.55, 1.2);
   head.position.set(0, 0.8, 1.6);

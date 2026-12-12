@@ -1,3 +1,4 @@
+import { AccountButton } from './account/Account';
 import { calculateTotals } from '../lib/pricing';
 import { fmt } from '../lib/svg';
 import { SITE_NAME } from '../state/store';
@@ -28,6 +29,7 @@ export function Header() {
           ))}
         </nav>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <AccountButton className="btn btn-soft btn-sm hdr-acc" />
           <a href="#build" className={'pill' + (s.bumped ? (s.bump ? ' bump-a' : ' bump-b') : '')} aria-label={`Current pizza total ${price}, go to builder`}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <circle cx="9" cy="20" r="1.5" />

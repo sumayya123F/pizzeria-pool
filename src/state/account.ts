@@ -1,0 +1,175 @@
+// Your (optional) account on this device: signing in and out, and keeping the game saved to it. The game never
+// waits for any of this: it all happens on the side, and if the server can't be reached you just keep playing.
+import { useSyncExternalStore } from 'react';
+import {
+  AccountError, applySave, changedSinceSync, fetchAccount, isFresh, loadSession, markSynced, pushSave, refreshSession,
+  sendReset, signIn, signOutRemote, signUp, snapshot, storeSession, type GameSave, type Session,
+} from '../lib/account';
+
+export interface AccountState {
+  session: Session | null;
+  /** a sign-in step is running */
+  busy: boolean;
+  error: string;
+  /** a message after signing up (check your email) or asking for a new password */
+  note: string;
+  sync: 'idle' | 'saving' | 'saved' | 'error';
+  savedAt: number;
+  /** this device and the account both have a game: which one to keep? */
+  choose: { cloud: GameSave; local: GameSave } | null;
+}
+
+const AUTOSAVE_MS = 45_000;
+
+export class AccountStore {
+  state: AccountState = { session: null, busy: false, error: '', note: '', sync: 'idle', savedAt: 0, choose: null };
+  private subs = new Set<() => void>();
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private started = false;
+  /** reloads the page so the game picks up a save (tests replace it) */
+  reload: () => void = () => window.location.reload();
+
+  subscribe = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
+  get = () => this.state;
+  private set(patch: Partial<AccountState>) {
+    this.state = { ...this.state, ...patch };
+    for (const f of this.subs) f();
+  }
+
+  /** Picks up a sign-in from last time and starts saving in the background. */
+  start() {
+    if (this.started) return;
+    this.started = true;
+    const s = loadSession();
+    if (s) { this.set({ session: s }); void this.afterSignIn(s, false); }
+    this.timer = setInterval(() => { void this.save(); }, AUTOSAVE_MS);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void this.save(false, true); });
+    }
+  }
+  stop() { clearInterval(this.timer); this.started = false; }
+
+  /** A session that is good for a while longer (refreshed if it's about to run out). */
+  private async fresh(): Promise<Session | null> {
+    const s = this.state.session;
+    if (!s) return null;
+    if (s.expiresAt - Date.now() > 60_000) return s;
+    try {
+      const n = await refreshSession(s);
+      storeSession(n);
+      this.set({ session: n });
+      return n;
+    } catch (e) {
+      if (e instanceof AccountError && e.code !== 'network') this.forget(); // the sign-in ran out: signed out
+      return null;
+    }
+  }
+
+  private forget() {
+    storeSession(null);
+    this.set({ session: null, sync: 'idle', choose: null });
+  }
+
+  private async run(f: () => Promise<void>) {
+    this.set({ busy: true, error: '', note: '' });
+    try { await f(); } catch (e) {
+      this.set({ error: e instanceof AccountError ? e.message : 'Something went wrong. Try again in a moment.' });
+    } finally { this.set({ busy: false }); }
+  }
+
+  signIn = (email: string, password: string) => this.run(async () => {
+    const s = await signIn(email, password);
+    storeSession(s);
+    this.set({ session: s });
+    await this.afterSignIn(s, true);
+  });
+
+  signUp = (email: string, password: string, name: string) => this.run(async () => {
+    const s = await signUp(email, password, name);
+    if (!s) { this.set({ note: `Nearly there! We sent a link to ${email.trim()}. Open it to confirm your email, then sign in here.` }); return; }
+    storeSession(s);
+    this.set({ session: s });
+    await this.afterSignIn(s, true);
+  });
+
+  resetPassword = (email: string) => this.run(async () => {
+    await sendReset(email);
+    this.set({ note: `If there's an account for ${email.trim()}, we sent it a link to pick a new password.` });
+  });
+
+  /** Joins this device's game with the account's. */
+  private async afterSignIn(s: Session, fresh: boolean): Promise<void> {
+    let acc;
+    try { acc = await fetchAccount(s); } catch (e) {
+      if (e instanceof AccountError && e.code === '401') { const n = await this.fresh(); if (n) return this.afterSignIn(n, fresh); }
+      return; // offline: try again on the next save
+    }
+    const session = { ...s, user: acc.user };
+    storeSession(session);
+    this.set({ session });
+    const local = snapshot();
+    if (!acc.save) { await this.save(true); return; } // a new account: it gets this device's game
+    if (JSON.stringify(acc.save.data) === JSON.stringify(local.data)) { markSynced(local); this.set({ sync: 'saved', savedAt: acc.save.at }); return; }
+    if (isFresh(local)) { this.useSave(acc.save); return; } // nothing here yet: carry on from the account
+    if (!fresh && !changedSinceSync(acc.save)) {
+      // this device moved on since it last synced and the account didn't: just save
+      await this.save(true);
+      return;
+    }
+    this.set({ choose: { cloud: acc.save, local } });
+  }
+
+  private useSave(save: GameSave) {
+    applySave(save);
+    this.set({ choose: null, sync: 'saved', savedAt: save.at });
+    this.reload();
+  }
+
+  /** Keep the account's game (this device's is replaced). */
+  useCloud = () => { if (this.state.choose) this.useSave(this.state.choose.cloud); };
+  /** Keep this device's game (the account's is replaced). */
+  keepLocal = () => { this.set({ choose: null }); void this.save(true); };
+
+  /** Saves the game to the account if it changed (or always with `force`). */
+  save = async (force = false, keepalive = false) => {
+    if (!this.state.session || this.state.choose || this.state.sync === 'saving') return;
+    const snap = snapshot();
+    if (!force && !changedSinceSync(snap)) return;
+    const s = await this.fresh();
+    if (!s) return;
+    this.set({ sync: 'saving' });
+    try {
+      await pushSave(s, snap, keepalive);
+      markSynced(snap);
+      this.set({ sync: 'saved', savedAt: snap.at });
+    } catch {
+      this.set({ sync: 'error' });
+    }
+  };
+
+  /** Signs out on this device. Your game stays here too. */
+  signOut = async () => {
+    const s = this.state.session;
+    await this.save();
+    this.forget();
+    if (s) void signOutRemote(s);
+  };
+
+  /** Deletes the game saved in the account and signs out. (Removing the login itself is done on request.) */
+  deleteAccount = () => this.run(async () => {
+    const s = await this.fresh();
+    if (!s) throw new AccountError('Can’t reach the sign-in server. Try again when you’re online.', 'network');
+    await pushSave(s, null);
+    void signOutRemote(s);
+    this.forget();
+    this.set({ note: 'Your saved game was deleted from the account and you’re signed out. Your game on this device is still here.' });
+  });
+
+  clearMessages = () => this.set({ error: '', note: '' });
+}
+
+export const account = new AccountStore();
+
+export function useAccount(): AccountState {
+  return useSyncExternalStore(account.subscribe, account.get, account.get);
+}

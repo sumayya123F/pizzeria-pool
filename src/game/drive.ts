@@ -286,22 +286,57 @@ function dijkstra(p: Pt, edge: number, town: Town): number[] {
   return dist;
 }
 
-/** Road distance from the pizzeria to a house's kerb (world units). */
-export function routeDistance(house: House, town: Town = TOWN): number {
-  const se = edgeAt(town.start, town);
+/** Road distance from `from` (the pizzeria unless given) to a house's kerb (world units). */
+export function routeDistance(house: House, town: Town = TOWN, from: Pt = town.start): number {
+  const se = edgeAt(from, town);
   if (se < 0 || house.edge < 0) return Infinity;
-  if (se === house.edge) return Math.abs(house.curb.x - town.start.x) + Math.abs(house.curb.y - town.start.y);
-  const dist = dijkstra(town.start, se, town);
+  if (se === house.edge) return Math.abs(house.curb.x - from.x) + Math.abs(house.curb.y - from.y);
+  const dist = dijkstra(from, se, town);
   const e = town.edges[house.edge];
   const to = (n: number) => dist[n] + Math.hypot(town.nodes[n].x - house.curb.x, town.nodes[n].y - house.curb.y);
   return Math.min(to(e.a), to(e.b));
 }
 
+/* ----- places you drive to that aren't houses: the market, and back to the pizzeria ----- */
+
+/** The kerb in front of the town's Market shop, as a stop you drive to like a house. */
+export function marketStop(town: Town = TOWN): House {
+  const shop = town.shops.find((x) => x.name === 'Market') ?? town.shops[0];
+  const b = town.blocks.find((k) => inRect({ x: shop.x + 1, y: shop.y + 1 }, k))!;
+  const north = shop.facing === 'n';
+  const door = { x: Math.round(shop.x + shop.w / 2), y: north ? shop.y : shop.y + shop.h };
+  const curb = { x: door.x, y: north ? b.y - town.lane : b.y + b.h + town.lane };
+  const street = town.streets.h[north ? b.r : b.r + 1];
+  return {
+    id: 'market', label: `The Market, ${street}`, num: 0, street, x: shop.x, y: shop.y, w: shop.w, h: shop.h, door, curb, facing: shop.facing,
+    color: shop.color, trim: shop.color, lot: { x: b.x, y: north ? b.y : b.y + b.h / 2, w: b.w, h: b.h / 2 }, edge: edgeAt(curb, town),
+  };
+}
+
+/** The pizzeria's own kerb (where every delivery starts), as a stop to drive back to. */
+export function pizzeriaStop(town: Town = TOWN): House {
+  const p = town.pizzeria;
+  const curb = { x: town.start.x, y: town.start.y };
+  return {
+    id: 'pizzeria', label: `Pizzeria Pool, ${town.streets.v[1]}`, num: 0, street: town.streets.v[1], x: p.x, y: p.y, w: p.w, h: p.h, door: p.door, curb,
+    facing: 'e', color: '#C42F20', trim: '#8E2015', lot: { x: p.x, y: p.y, w: p.w, h: p.h }, edge: edgeAt(curb, town),
+  };
+}
+
+/** Pulling away from a stop: on its kerb, pointing along the road (everyone drives on the right). */
+export function leaveFrom(stop: House): { x: number; y: number; a: number } {
+  const a = stop.facing === 'n' ? 0 : stop.facing === 's' ? Math.PI : stop.facing === 'e' ? -Math.PI / 2 : Math.PI / 2;
+  return { x: stop.curb.x, y: stop.curb.y, a };
+}
+
+export const MARKET_STOP: House = marketStop();
+export const PIZZERIA_STOP: House = pizzeriaStop();
+
 /** Speed (units/s) a good, careful driver averages, corners and all. */
 export const PAR_SPEED = 70;
 /** Par time in whole seconds for a house: a careful drive there. */
-export function parFor(house: House, town: Town = TOWN): number {
-  return Math.round(routeDistance(house, town) / PAR_SPEED + 5);
+export function parFor(house: House, town: Town = TOWN, from: Pt = town.start): number {
+  return Math.round(routeDistance(house, town, from) / PAR_SPEED + 5);
 }
 
 /** Houses far enough away to make a proper drive (most of them). */
@@ -360,8 +395,8 @@ export function carOpts(fast: boolean, weather: 'clear' | 'rain' | 'night' = 'cl
   return { grip: weather === 'rain' ? 0.45 : 1, topSpeed: fast ? FAST_TOP_SPEED : TOP_SPEED };
 }
 
-export function startCar(town: Town = TOWN): CarState {
-  const s = town.start;
+export function startCar(town: Town = TOWN, from: { x: number; y: number; a: number } = town.start): CarState {
+  const s = from;
   return { x: s.x, y: s.y, a: s.a, vx: 0, vy: 0, steer: 0, bumps: 0, cool: 0, hit: 0, bumped: false, offroad: false };
 }
 

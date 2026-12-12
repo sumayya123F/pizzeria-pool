@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import {
   ARRIVE_R, ARRIVE_SPEED, BOOST_SECONDS, HOUSES, HOUSE_BY, TOWN, arrived, boostPadAt, boostTop, carOpts, createTraffic, driveScore,
-  kickCar, parFor, speedOf, startCar, stepCar, stepTraffic, type CarState, type Npc,
+  kickCar, parFor, speedOf, startCar, stepCar, stepTraffic, type CarState, type House, type Npc,
 } from '../../game/drive';
 import { seeded } from '../../lib/svg';
 import { trapFocus } from '../checkout/ReviewDialog';
@@ -27,7 +27,19 @@ export interface DeliveryDriveProps {
   /** Called about 5 times a second while driving, for multiplayer spectators. */
   onCar?: (pos: { x: number; y: number; a: number }) => void;
   onDone: (r: DriveResult) => void;
+  /** Drive somewhere that isn't a customer's house (the market, back to the pizzeria). Overrides houseId. */
+  stop?: House;
+  /** Where the car starts (the pizzeria unless given). */
+  from?: { x: number; y: number; a: number };
+  /** What the drive is for: delivering a pizza (the default), going to the market, or going back to the pizzeria. */
+  purpose?: 'delivery' | 'market' | 'home';
 }
+
+const WORDS = {
+  delivery: { title: (n: string) => `Deliver to ${n}`, there: 'Delivered!', live: (n: string) => `Delivered to ${n}!`, skip: (n: string) => `The pizza still gets to ${n}, but the tip is smaller.`, help: 'Drive the pizza to', stop: 'to deliver' },
+  market: { title: () => 'Drive to the market', there: 'At the market!', live: () => 'You’re at the market!', skip: () => 'You still get to the market.', help: 'Drive to', stop: 'to park' },
+  home: { title: () => 'Drive back to the pizzeria', there: 'Home!', live: () => 'You’re back at Pizzeria Pool!', skip: () => 'You still get back to the pizzeria.', help: 'Drive back to', stop: 'to park' },
+};
 
 type Phase = 'count' | 'drive' | 'arrived' | 'result';
 type Key = 'up' | 'down' | 'left' | 'right';
@@ -104,9 +116,10 @@ interface Game {
   events: DriveEvent[];
 }
 
-export function DeliveryDrive({ customerName, houseId, car: carLook, weather = 'clear', reducedMotion = false, sfx, onCar, onDone }: DeliveryDriveProps) {
-  const house = HOUSE_BY[houseId] ?? HOUSES[0];
-  const par = parFor(house);
+export function DeliveryDrive({ customerName, houseId, car: carLook, weather = 'clear', reducedMotion = false, sfx, onCar, onDone, stop, from, purpose = 'delivery' }: DeliveryDriveProps) {
+  const house = stop ?? HOUSE_BY[houseId] ?? HOUSES[0];
+  const par = parFor(house, TOWN, from);
+  const words = WORDS[purpose];
   const opts = carOpts(carLook.fast, weather);
 
   const [mode, setMode] = useState<Mode>(() => (webglAvailable() ? 'loading' : '2d'));
@@ -146,7 +159,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   const g = useRef<Game | null>(null);
   if (!g.current) {
     const rnd = seeded(Math.floor(Math.random() * 1e9));
-    const car = startCar();
+    const car = startCar(TOWN, from);
     g.current = {
       car, npcs: createTraffic(7, rnd), rnd, keys: { up: false, down: false, left: false, right: false }, touch: { up: false, down: false, left: false, right: false },
       time: 0, count: COUNT_STEP * 3, phase: 'count', arrivedAt: 0, shake: 0, horn: 0, bumpText: 0, boost: 0, emit: 0, hudTick: 0, clock: 0,
@@ -306,7 +319,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         }
         if (arrived(G.car, house)) {
           G.phase = 'arrived'; G.arrivedAt = G.clock; G.car.vx = 0; G.car.vy = 0; G.boost = 0;
-          setPhase('arrived'); setLive(`Delivered to ${customerName}!`); setHintOnce('');
+          setPhase('arrived'); setLive(words.live(customerName)); setHintOnce('');
           G.events.push({ kind: 'arrive' });
           cb.current.sfx?.('arrive');
         } else {
@@ -406,7 +419,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
 
         <header className="dv-top">
           <div className="dv-title">
-            <h2 id="dv-title">Deliver to {customerName}</h2>
+            <h2 id="dv-title">{words.title(customerName)}</h2>
             <p className="dv-addr"><PinIcon /> {house.label}</p>
           </div>
           <dl className="dv-stats">
@@ -434,8 +447,8 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         )}
 
         <p id="dv-help" className="vh">
-          Drive the pizza to {house.label}, marked with a big yellow arrow and a red pin. Arrow keys or W A S D to drive, Space to honk{is3d ? ', C to switch between the view behind the car and the driver’s seat' : ''}.
-          Stop in the yellow circle by the door to deliver. Blue pads on the road give you a burst of speed. Press Escape to skip the drive.
+          {words.help} {house.label}, marked with a big yellow arrow and a red pin. Arrow keys or W A S D to drive, Space to honk{is3d ? ', C to switch between the view behind the car and the driver’s seat' : ''}.
+          Stop in the yellow circle by the door {words.stop}. Blue pads on the road give you a burst of speed. Press Escape to skip the drive.
         </p>
         <p className="vh" role="status" aria-live="polite">{live}</p>
 
@@ -447,7 +460,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         )}
         {loaded && countLabel && <div className={'dv-count' + (reducedMotion ? '' : ' anim')} key={countLabel} aria-hidden="true">{countLabel}</div>}
         {hint && phase === 'drive' && <div className="dv-hint" aria-live="polite">{hint}</div>}
-        {phase === 'arrived' && <div className={'dv-delivered' + (reducedMotion ? '' : ' anim')} aria-hidden="true">Delivered!</div>}
+        {phase === 'arrived' && <div className={'dv-delivered' + (reducedMotion ? '' : ' anim')} aria-hidden="true">{words.there}</div>}
         {!touch && phase !== 'result' && (
           <p className="dv-keys" aria-hidden="true">
             <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd> to drive · <kbd>Space</kbd> honk{is3d && <> · <kbd>C</kbd> camera</>} · <kbd>Esc</kbd> skip
@@ -474,7 +487,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           <div className="dv-layer">
             <div className="dv-card" role="alertdialog" aria-modal="true" aria-labelledby="dv-skip-h" aria-describedby="dv-skip-p">
               <h3 id="dv-skip-h">Skip the drive?</h3>
-              <p id="dv-skip-p">The pizza still gets to {customerName}, but the tip is smaller.</p>
+              <p id="dv-skip-p">{words.skip(customerName)}</p>
               <div className="dv-actions">
                 <button ref={keepRef} type="button" className="btn btn-primary" onClick={keepDriving}>Keep driving</button>
                 <button type="button" className="btn btn-ghost" onClick={skip}>Skip drive</button>
@@ -486,7 +499,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         {phase === 'result' && result && sc && (
           <div className="dv-layer">
             <div className="dv-card dv-result" aria-labelledby="dv-res-h" role="group">
-              <h3 id="dv-res-h">Delivered!</h3>
+              <h3 id="dv-res-h">{words.there}</h3>
               <p className="dv-stars" aria-label={`${result.stars} of 3 stars`}>
                 {[0, 1, 2].map((i) => <Star key={i} on={i < result.stars} />)}
               </p>
@@ -494,7 +507,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
               <dl className="dv-res">
                 <div><dt>Time</dt><dd>{fmtTime(result.seconds)} <small>(par {fmtTime(par)})</small></dd></div>
                 <div><dt>Bumps</dt><dd>{result.bumps}</dd></div>
-                <div><dt>Tip</dt><dd>×{result.tipMult.toFixed(2)}</dd></div>
+                {purpose === 'delivery' && <div><dt>Tip</dt><dd>×{result.tipMult.toFixed(2)}</dd></div>}
               </dl>
               <button ref={continueRef} type="button" className="btn btn-primary btn-lg" onClick={onContinue}>Continue</button>
             </div>
