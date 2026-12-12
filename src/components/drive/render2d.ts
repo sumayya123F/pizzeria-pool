@@ -434,7 +434,7 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     const bob = reducedMotion ? 0 : Math.abs(Math.sin(t * 3)) * -8;
     const pinX = house.door.x + (house.facing === 'w' ? 22 : house.facing === 'e' ? -22 : 0);
     const pinY = house.door.y + (house.facing === 'n' ? 22 : house.facing === 's' ? -22 : 0);
-    drawPin(ctx, pinX, pinY + bob, 1.25 / Math.max(0.9, zoom), String(house.num));
+    drawPin(ctx, pinX, pinY + bob, 1.25 / Math.max(0.9, zoom), house.num ? String(house.num) : house.id === 'market' ? 'M' : 'P');
     const dx = house.curb.x - C.x, dy = house.curb.y - C.y, dist = Math.hypot(dx, dy);
     if (dist > 170 && f.phase === 'drive') {
       const a = Math.atan2(dy, dx);

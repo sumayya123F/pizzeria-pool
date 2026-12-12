@@ -16,6 +16,8 @@ import { ChefBook, DecorateDialog, ProgressPopups } from './components/progress/
 import { ShiftResults } from './components/shop/ShiftResults';
 import { MenuBoard } from './components/shop/ShopCounter';
 import { ChallengesHub } from './challenges/Challenges';
+import { AccountButton, ChooseSave } from './components/account/Account';
+import { account } from './state/account';
 import { HomeButton, RoomButton, RoomHub } from './components/room';
 import { lsGet } from './lib/storage';
 import { fmt } from './lib/svg';
@@ -63,6 +65,7 @@ function TitleScreen() {
         <button type="button" className="btn btn-soft btn-sm" onClick={() => store.openBook('levels')}>📖 Chef’s book · Lv {levelOf(s.profile.rep).n}</button>
         <button type="button" className="btn btn-soft btn-sm" onClick={store.openDecor}>🎨 Decorate</button>
         <button type="button" className="btn btn-soft btn-sm" onClick={store.toggleSound} aria-pressed={s.soundOn}>{s.soundOn ? '🔊 Sound on' : '🔇 Sound off'}</button>
+        <AccountButton />
       </div>
       {challenges && <ChallengesHub onClose={() => setChallenges(false)} />}
       {party && <Suspense fallback={null}><MultiplayerHub onClose={() => setParty(false)} /></Suspense>}
@@ -109,6 +112,7 @@ function Game() {
       <DecorateDialog />
       <ProgressPopups />
       <RoomHub />
+      <ChooseSave />
     </div>
   );
 }
@@ -118,6 +122,7 @@ export default function GameApp() {
   useEffect(() => {
     document.documentElement.classList.add('is-app');
     store.mount();
+    account.start();
     return () => store.unmount();
   }, [store]);
   return (

@@ -12,6 +12,8 @@ import { ChefBook, DecorateDialog, ProgressPopups } from './components/progress/
 import { ShiftResults } from './components/shop/ShiftResults';
 import { Footer } from './components/Footer';
 import { RoomHub } from './components/room';
+import { ChooseSave } from './components/account/Account';
+import { account } from './state/account';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { HowItWorks } from './components/HowItWorks';
@@ -39,6 +41,7 @@ export default function App() {
   const [store] = useState(() => new BuilderStore());
   useEffect(() => {
     store.mount();
+    account.start();
     return () => store.unmount();
   }, [store]);
 
@@ -68,6 +71,7 @@ export default function App() {
       <DecorateDialog />
       <ProgressPopups />
       <RoomHub />
+      <ChooseSave />
       </div>
     </StoreContext.Provider>
   );

@@ -33,6 +33,7 @@ import { gradeRoomTicket, isOpen, makeRoomCode, needsCall, normalizeRoomCode, sp
 import { ChefFace, ChefStage, CustomerStage, SayBar, type SayLine } from './MpStage';
 import { createRoomSession, type CarEvent, type RoomSession } from '../../mp/session';
 import { createRoomTransport, type LinkStatus } from '../../mp/transport';
+import { account } from '../../state/account';
 import './mp.css';
 
 interface Joined { code: string; role: Role; name: string; at: number }
@@ -179,7 +180,7 @@ export function MultiplayerHub({ onClose }: { onClose: () => void }) {
 /* ---------- lobby ---------- */
 
 function Lobby({ onJoin, onClose }: { onJoin: (j: Joined) => void; onClose: () => void }) {
-  const [name, setName] = useState(() => lsGet(NAME_KEY) || '');
+  const [name, setName] = useState(() => lsGet(NAME_KEY) || account.get().session?.user.name || '');
   const [role, setRole] = useState<Role>('chef');
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
