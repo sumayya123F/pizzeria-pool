@@ -281,18 +281,21 @@ export class BuilderStore {
     this.loadFromHash();
     window.addEventListener('online', this.onOnline);
     window.addEventListener('offline', this.onOffline);
+    window.addEventListener('pp-offline-ready', this.onOfflineReady);
   }
+  private onOfflineReady = () => this.toast('✅ Ready to play offline. The whole game is saved on this device.');
   private onOnline = () => {
     this.setState({ online: true, submitError: '' });
     this.toast('You’re back online. Ordering works again.');
   };
   private onOffline = () => {
     this.setState({ online: false });
-    this.toast('You’re offline. Keep building, your pizza is saved.');
+    this.toast('You’re offline. The whole game still works.');
   };
   unmount() {
     window.removeEventListener('online', this.onOnline);
     window.removeEventListener('offline', this.onOffline);
+    window.removeEventListener('pp-offline-ready', this.onOfflineReady);
     clearInterval(this.shopTimer);
     this.unbindWin();
     Object.values(this.timers).forEach(clearTimeout);

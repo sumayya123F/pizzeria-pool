@@ -13,19 +13,23 @@ export interface AccountState {
   error: string;
   /** a message after signing up (check your email) or asking for a new password */
   note: string;
-  sync: 'idle' | 'saving' | 'saved' | 'error';
+  /** offline: no connection, so saving waits until you're back online */
+  sync: 'idle' | 'saving' | 'saved' | 'error' | 'offline';
   savedAt: number;
   /** this device and the account both have a game: which one to keep? */
   choose: { cloud: GameSave; local: GameSave } | null;
 }
 
 const AUTOSAVE_MS = 45_000;
+const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
 export class AccountStore {
   state: AccountState = { session: null, busy: false, error: '', note: '', sync: 'idle', savedAt: 0, choose: null };
   private subs = new Set<() => void>();
   private timer: ReturnType<typeof setInterval> | undefined;
   private started = false;
+  /** this device's game has been compared with the account's since signing in (needs a connection) */
+  private checked = false;
   /** reloads the page so the game picks up a save (tests replace it) */
   reload: () => void = () => window.location.reload();
 
@@ -45,6 +49,10 @@ export class AccountStore {
     this.timer = setInterval(() => { void this.save(); }, AUTOSAVE_MS);
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void this.save(false, true); });
+    }
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('online', () => { if (this.state.sync === 'offline') this.set({ sync: 'idle' }); void this.save(); });
+      window.addEventListener('offline', () => { if (this.state.session) this.set({ sync: 'offline' }); });
     }
   }
   stop() { clearInterval(this.timer); this.started = false; }
@@ -66,6 +74,7 @@ export class AccountStore {
   }
 
   private forget() {
+    this.checked = false;
     storeSession(null);
     this.set({ session: null, sync: 'idle', choose: null });
   }
@@ -102,8 +111,10 @@ export class AccountStore {
     let acc;
     try { acc = await fetchAccount(s); } catch (e) {
       if (e instanceof AccountError && e.code === '401') { const n = await this.fresh(); if (n) return this.afterSignIn(n, fresh); }
-      return; // offline: try again on the next save
+      if (this.state.session && isOffline()) this.set({ sync: 'offline' });
+      return; // offline: compare again on the next save
     }
+    this.checked = true;
     const session = { ...s, user: acc.user };
     storeSession(session);
     this.set({ session });
@@ -133,6 +144,13 @@ export class AccountStore {
   /** Saves the game to the account if it changed (or always with `force`). */
   save = async (force = false, keepalive = false) => {
     if (!this.state.session || this.state.choose || this.state.sync === 'saving') return;
+    if (isOffline()) { this.set({ sync: 'offline' }); return; }
+    // Started offline? Then compare with the account first, so a newer game saved from another device isn't overwritten.
+    if (!this.checked) {
+      const s = await this.fresh();
+      if (s) await this.afterSignIn(s, false);
+      return;
+    }
     const snap = snapshot();
     if (!force && !changedSinceSync(snap)) return;
     const s = await this.fresh();
@@ -143,7 +161,7 @@ export class AccountStore {
       markSynced(snap);
       this.set({ sync: 'saved', savedAt: snap.at });
     } catch {
-      this.set({ sync: 'error' });
+      this.set({ sync: isOffline() ? 'offline' : 'error' });
     }
   };
 
