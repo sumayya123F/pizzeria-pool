@@ -2,7 +2,7 @@
 // Soft, toy-like colours: lavender roads with cream pavements and rounded kerbs, mint-green grass, round trees,
 // buildings as rounded tiles with puffy roofs. World units, called with the camera transform already set.
 
-import { TOWN, footCorners, inBay, type Bay, type Fillet, type Footprint, type House, type Pt, type Rect, type Shop, type Tree } from '../../game/drive';
+import { TOWN, carParkLot, footCorners, inBay, type Bay, type Fillet, type Footprint, type House, type Pt, type Rect, type Shop, type Tree } from '../../game/drive';
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
@@ -365,7 +365,9 @@ export function paintTown(ctx: Ctx, v: Rect | null, o: { detail: boolean; t?: nu
     ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.ellipse(dx, dy, 7, 5, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#FFC23A'; ctx.beginPath(); ctx.arc(dx + 5, dy - 2, 2.5, 0, TAU); ctx.fill();
   }
-  // the car park by the pizzeria
+  // the car park by the pizzeria, and its driveway off the road
+  const lots = carParkLot(T);
+  if (lots) inFootFrame(ctx, lots.drive, () => { const d = lots.drive; ctx.fillStyle = '#A9AED2'; ctx.fillRect(-d.hw, -d.hd, d.hw * 2, d.hd * 2); });
   inFootFrame(ctx, T.carPark, () => {
     const c = T.carPark;
     ctx.fillStyle = '#A9AED2'; rr(ctx, -c.hw, -c.hd, c.hw * 2, c.hd * 2, 16); ctx.fill();
@@ -378,6 +380,7 @@ export function paintTown(ctx: Ctx, v: Rect | null, o: { detail: boolean; t?: nu
   for (const h of T.houses) if (inView(h, v)) drawHouse(ctx, h, o.detail);
   drawPizzeria(ctx, o.detail);
   drawSchool(ctx, o.detail);
+  drawPrison(ctx, o.detail);
   const tv = (c: Pt & { r: number }) => !v || (c.x > v.x - 60 && c.x < v.x + v.w + 60 && c.y > v.y - 60 && c.y < v.y + v.h + 60);
   for (const c of T.deco) if (tv(c)) drawTree(ctx, c);
   for (const c of T.trees) if (tv(c)) drawTree(ctx, { ...c, k: 'round' });
@@ -448,6 +451,22 @@ function drawSchool(ctx: Ctx, detail: boolean) {
     if (detail) {
       ctx.fillStyle = '#FFFFFF'; ctx.font = `700 17px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('SCHOOL', 0, S.hd - 18);
+    }
+  });
+}
+
+function drawPrison(ctx: Ctx, detail: boolean) {
+  const P = TOWN.prison;
+  if (!(P.hw > 0)) return;
+  inFootFrame(ctx, P, () => {
+    // the yard inside the fence, the grey block at the back, a watchtower in each back corner
+    ctx.fillStyle = '#D7D2C4'; rr(ctx, -P.hw, -P.hd, P.hw * 2, P.hd * 2, 6); ctx.fill();
+    ctx.strokeStyle = '#6B7280'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]); rr(ctx, -P.hw + 2, -P.hd + 2, P.hw * 2 - 4, P.hd * 2 - 4, 6); ctx.stroke(); ctx.setLineDash([]);
+    puffy(ctx, P.hw * 0.65, P.hd * 0.45, '#9CA3AF', '#C9CDD3', 8);
+    for (const sx of [-1, 1]) { ctx.fillStyle = '#4B5563'; ctx.beginPath(); ctx.arc(sx * (P.hw - 8), -P.hd + 8, 7, 0, TAU); ctx.fill(); }
+    if (detail) {
+      ctx.fillStyle = '#FFFFFF'; ctx.font = `700 13px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('PRISON', 0, -P.hd * 0.35 + 2);
     }
   });
 }

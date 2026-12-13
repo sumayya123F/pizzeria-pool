@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BAY_HW, CAR_HL, CAR_HW, HOUSES, MARKET_STOP, PARK_SPEED, PIZZERIA_STOP, SHOP_STOPS, TOWN, arrived, bayLocal, collide, createTraffic, inBay,
+  BAY_HW, CAR_HL, CAR_HW, HOUSES, MARKET_STOP, PARK_SPEED, PIZZERIA_PARK, PIZZERIA_STOP, carParkLot, SHOP_STOPS, TOWN, arrived, bayLocal, collide, createTraffic, inBay,
   inFoot, laneOf, leaveFrom, parkedIn, projectOn, roadSD, startCar, stepCar, stepTraffic, walkFrom, type Bay, type CarState, type House, type Pt,
 } from '../src/game/drive';
 import { seeded } from '../src/lib/svg';
@@ -142,6 +142,44 @@ describe('parkedIn', () => {
       }
       expect(parked, st2.id).toBe(true);
     }
+  });
+});
+
+describe('the pizzeria car park', () => {
+  it('has a driveway off the road, and room to drive about in front of the parked cars', () => {
+    const { lot, drive } = carParkLot(TOWN)!;
+    const F = { x: Math.cos(lot.facing), y: Math.sin(lot.facing) }, U = { x: -F.y, y: F.x };
+    const pt = (f: typeof lot, u: number, z: number) => ({ x: f.cx + U.x * u + F.x * z, y: f.cy + U.y * u + F.y * z });
+    for (let u = -lot.hw + 2; u <= lot.hw - 2; u += 6) for (let z = -lot.hd + 2; z <= lot.hd - 2; z += 6) expect(roadSD(TOWN, pt(lot, u, z).x, pt(lot, u, z).y).d).toBeLessThan(0);
+    // the driveway joins the car park to the road, all the way
+    for (let z = -drive.hd; z <= drive.hd; z += 4) expect(roadSD(TOWN, pt(drive, 0, z).x, pt(drive, 0, z).y).d).toBeLessThan(0);
+    // the pizzeria itself is still solid ground
+    expect(roadSD(TOWN, TOWN.pizzeria.cx, TOWN.pizzeria.cy).d).toBeGreaterThan(0);
+    // and the parked cars along the back are off limits
+    const c = TOWN.carPark;
+    expect(roadSD(TOWN, c.cx - F.x * (c.hd - 10), c.cy - F.y * (c.hd - 10)).d).toBeGreaterThan(0);
+  });
+
+  it('lets you drive in off the street and park any way round, then go into the pizzeria', () => {
+    const { lot, drive } = carParkLot(TOWN)!;
+    const F = { x: Math.cos(lot.facing), y: Math.sin(lot.facing) };
+    // on the street outside, pointing in
+    const p0 = { x: drive.cx + F.x * (drive.hd + 14), y: drive.cy + F.y * (drive.hd + 14) };
+    const car = startCar(TOWN, { ...p0, a: Math.atan2(-F.y, -F.x) });
+    expect(roadSD(TOWN, car.x, car.y).d).toBeLessThan(0);
+    let parked = false;
+    for (let i = 0; i < 60 * 10 && !parked; i++) {
+      const left = Math.hypot(lot.cx - car.x, lot.cy - car.y);
+      const d = Math.atan2(Math.sin(Math.atan2(lot.cy - car.y, lot.cx - car.x) - car.a), Math.cos(Math.atan2(lot.cy - car.y, lot.cx - car.x) - car.a));
+      const v = Math.hypot(car.vx, car.vy), vd = Math.max(0, Math.min(45, left * 0.8 - 4));
+      stepCar(car, { up: v < vd - 2, down: v > vd + 4 && v > 2, right: Math.max(0, Math.min(1, d * 3)), left: Math.max(0, Math.min(1, -d * 3)) }, 1 / 60, opts);
+      parked = parkedIn(car, PIZZERIA_PARK);
+    }
+    expect(parked).toBe(true);
+    expect(car.bumps ?? 0).toBe(0);
+    // and it's the pizzeria you walk into
+    expect(PIZZERIA_PARK.id).toBe('pizzeria');
+    expect(PIZZERIA_PARK.bay!.free).toBe(true);
   });
 });
 

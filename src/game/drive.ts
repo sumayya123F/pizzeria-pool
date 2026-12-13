@@ -54,7 +54,7 @@ export interface House extends Rect, Footprint {
  * the traffic lane. Its centre, its heading along the road (with the shop on your right, like `leaveFrom`), half its
  * length and half its width.
  */
-export interface Bay { x: number; y: number; a: number; hl: number; hw: number }
+export interface Bay { x: number; y: number; a: number; hl: number; hw: number; /** a car park: stop anywhere in it, any way round */ free?: boolean }
 
 /** A shop in town: `kind` is what it sells (Bakery, Market…), `name` what its sign says. */
 export interface Shop extends Rect, Footprint { name: string; kind: string; color: string; door: Pt; curb: Pt; edge: number; street: string; bay: Bay }
@@ -119,6 +119,8 @@ export interface Town {
   orchard: Rect;
   pizzeria: Footprint & Rect & { door: Pt };
   carPark: Footprint;
+  /** The town prison, out on Cliff Road: where you end up if the police catch you driving off. */
+  prison: Footprint & Rect & { door: Pt; curb: Pt; edge: number; street: string };
   /** "Welcome to Slice Street" signs by the slip roads into town. */
   signs: { x: number; y: number; a: number }[];
   /** The highway's junction signs. */
@@ -157,6 +159,8 @@ const YARD = 20;
 export const CAR_HL = 20;
 export const CAR_HW = 10;
 /** Parking bays: half their length and width, and how far their middle line is past the road's edge. */
+/** The prison's half width and depth. */
+export const PRISON_HW = 60, PRISON_HD = 50;
 export const BAY_HL = 44;
 export const BAY_HW = 16;
 const BAY_OUT = 8;
@@ -316,7 +320,9 @@ interface Geo {
   bars: Seg[];
   cell: number;
   x0: number; y0: number; cols: number; rows: number;
-  /** For each grid cell: indices into segs; fillets (as -1 - index); park circles (as -1000 - index). */
+  /** The pizzeria's car park and its driveway: boxes you can drive on. */
+  lots: Footprint[];
+  /** For each grid cell: indices into segs; fillets (as -1 - index); park circles (as -1000 - index); lots (as -3000 - index). */
   grid: number[][];
   bgrid: number[][];
 }
@@ -355,8 +361,11 @@ function geoOf(town: Town): Geo {
     put(grid, -1 - i, Math.min(...xs) - REACH, Math.min(...ys) - REACH, Math.max(...xs) + REACH, Math.max(...ys) + REACH);
   });
   town.park.forEach((c, i) => put(grid, -1000 - i, c.x - c.r - REACH, c.y - c.r - REACH, c.x + c.r + REACH, c.y + c.r + REACH));
+  const cl = carParkLot(town);
+  const lots = cl ? [cl.lot, cl.drive] : [];
+  lots.forEach((f, i) => { const m = Math.hypot(f.hw, f.hd) + REACH; put(grid, -3000 - i, f.cx - m, f.cy - m, f.cx + m, f.cy + m); });
   bars.forEach((s, i) => { const m = s.r + 30; put(bgrid, i, Math.min(s.ax, s.bx) - m, Math.min(s.ay, s.by) - m, Math.max(s.ax, s.bx) + m, Math.max(s.ay, s.by) + m); });
-  g = { segs, bars, cell: CELL, x0, y0, cols, rows, grid, bgrid };
+  g = { segs, bars, lots, cell: CELL, x0, y0, cols, rows, grid, bgrid };
   GEO.set(town, g);
   return g;
 }
@@ -415,6 +424,21 @@ export function roadSD(town: Town, x: number, y: number): RoadHit {
       const dd = Math.hypot(x - f.o.x, y - f.o.y);
       const d = f.r - dd;
       if (d < out.d) { out.d = d; out.edge = -1; if (dd > 1e-6) { out.nx = (x - f.o.x) / dd; out.ny = (y - f.o.y) / dd; } }
+    } else if (i <= -3000) {
+      // a box: signed distance, and the way back into it
+      const f = g.lots[-3000 - i];
+      const ux = Math.cos(f.facing), uy = Math.sin(f.facing), dx = x - f.cx, dy = y - f.cy;
+      const lz = dx * ux + dy * uy, lx = -dx * uy + dy * ux;
+      const qx = Math.abs(lx) - f.hw, qz = Math.abs(lz) - f.hd;
+      const ox = Math.max(qx, 0), oz = Math.max(qz, 0), far = Math.hypot(ox, oz);
+      const d = far > 0 ? far : Math.max(qx, qz);
+      if (d < out.d) {
+        out.d = d; out.edge = -1;
+        // towards the box: in local terms, back along whichever side you're past
+        let nx = 0, nz = 0;
+        if (far > 0) { nx = -Math.sign(lx) * ox / far; nz = -Math.sign(lz) * oz / far; } else if (qx > qz) nx = -Math.sign(lx); else nz = -Math.sign(lz);
+        out.nx = nz * ux - nx * uy; out.ny = nz * uy + nx * ux;
+      }
     } else {
       const c = town.park[-1000 - i];
       const dd = Math.hypot(c.x - x, c.y - y);
@@ -748,6 +772,7 @@ export function buildTown(seed = TOWN_SEED): Town {
     orchard: { x: 2190, y: 480, w: 280, h: 140 },
     pizzeria: { cx: 0, cy: 0, facing: 0, hw: 0, hd: 0, x: 0, y: 0, w: 0, h: 0, door: { x: 0, y: 0 } },
     carPark: { cx: 0, cy: 0, facing: 0, hw: 0, hd: 0 },
+    prison: { cx: 0, cy: 0, facing: 0, hw: 0, hd: 0, x: 0, y: 0, w: 0, h: 0, door: { x: 0, y: 0 }, curb: { x: 0, y: 0 }, edge: -1, street: '' },
     signs: [], exits: [], tails, coast, sea, start: { x: 0, y: 0, a: 0 }, solids: [], circles,
   };
   GEO.delete(town);
@@ -908,6 +933,23 @@ export function buildTown(seed = TOWN_SEED): Town {
     }
   }
 
+  // ----- the prison: out on Cliff Road at the edge of town, set back behind a fence (placed after the houses, so
+  // it never moves anyone's house) -----
+  let jail: Town['prison'] | null = null;
+  find: for (const name of ['Cliff Road', 'Piston Road', 'Bramble Close']) {
+    for (const e of edges) {
+      if (e.kind !== 'street' || e.name !== name) continue;
+      for (let st = 40; st < e.len - 40; st += 10) for (const side of [1, -1] as const) for (const yard of [40, 60]) {
+        const sp = front(e, st, side, PRISON_HW, PRISON_HD, yard);
+        if (!fits(sp.foot, 24)) continue;
+        jail = { ...aabb(sp.foot), ...sp.foot, door: sp.door, curb: sp.curb, edge: e.id, street: e.name };
+        break find;
+      }
+    }
+  }
+  if (!jail) noRoom('the prison');
+  solids.push(jail!);
+
   // ----- trees: back gardens, the orchard, empty corners, the countryside; bushes by the doors -----
   const treeOk = (p: Pt, r: number, gap = 10) =>
     roadSD(town, p.x, p.y).d > r + (WALK + 4) && !solids.some((f) => inFoot(p, f, r + gap)) && !inFoot(p, carPark, r + 6) &&
@@ -985,7 +1027,7 @@ export function buildTown(seed = TOWN_SEED): Town {
     }
   });
 
-  Object.assign(town, { houses, shops, trees, deco, school, pizzeria, carPark, start, solids: solids.filter((f) => f.cx !== carPark.cx || f.cy !== carPark.cy), signs, exits });
+  Object.assign(town, { houses, shops, trees, deco, school, pizzeria, carPark, prison: jail, start, solids: solids.filter((f) => f.cx !== carPark.cx || f.cy !== carPark.cy), signs, exits });
   GEO.delete(town);
   return town;
 }
@@ -1087,6 +1129,28 @@ export function pizzeriaStop(town: Town = TOWN): House {
 }
 
 /**
+ * The part of the pizzeria's car park you can drive on (the front, in front of the parked cars along the back) and
+ * the driveway across the pavement into it from the road. Null before the town is built.
+ */
+export function carParkLot(town: Town = TOWN): { lot: Footprint; drive: Footprint } | null {
+  const c = town.carPark;
+  if (!(c.hw > 0)) return null;
+  const ux = Math.cos(c.facing), uy = Math.sin(c.facing);
+  // the back 46 is the parked cars; the front of the car park faces the road
+  const lot: Footprint = { cx: c.cx + ux * 23, cy: c.cy + uy * 23, facing: c.facing, hw: c.hw - 2, hd: c.hd - 23 };
+  const drive: Footprint = { cx: c.cx + ux * (c.hd + 23), cy: c.cy + uy * (c.hd + 23), facing: c.facing, hw: 26, hd: 27 };
+  return { lot, drive };
+}
+
+/** Pizzeria Pool as a place to park: anywhere in its car park, any way round. Then you go in and open up. */
+export function pizzeriaPark(town: Town = TOWN): House {
+  const st = pizzeriaStop(town), cl = carParkLot(town);
+  if (!cl) return st;
+  const f = cl.lot;
+  return { ...st, bay: { x: f.cx, y: f.cy, a: wrapA(f.facing + Math.PI / 2), hl: f.hw, hw: f.hd, free: true } };
+}
+
+/**
  * Pulling away from a stop: on its kerb (or in its parking bay), pointing along the road with the stop on your right
  * (everyone drives on the right).
  */
@@ -1103,6 +1167,17 @@ export function stopById(id: string): House | undefined {
   return id === 'pizzeria' ? PIZZERIA_STOP : SHOP_STOPS.find((x) => x.id === id);
 }
 export const PIZZERIA_STOP: House = pizzeriaStop();
+/** The prison's kerb: where you come out, and where your car's been left for you. */
+export function prisonStop(town: Town = TOWN): House {
+  const p = town.prison;
+  return {
+    id: 'prison', label: `Town Prison, ${p.street}`, num: 0, street: p.street, x: p.x, y: p.y, w: p.w, h: p.h, cx: p.cx, cy: p.cy, facing: p.facing, hw: p.hw, hd: p.hd,
+    door: p.door, curb: p.curb, color: '#6B7280', trim: '#4B5563', wall: '#D1D5DB', lot: aabb(p, 24), edge: p.edge,
+  };
+}
+export const PRISON_STOP: House = prisonStop();
+/** Pizzeria Pool's car park, as a stop on any drive (and where a trip back to the pizzeria ends). */
+export const PIZZERIA_PARK: House = pizzeriaPark();
 
 /** Speed (units/s) a good, careful driver averages on town streets, corners and all (faster on the highway). */
 export const PAR_SPEED = 70;
@@ -1374,6 +1449,7 @@ export function parkedIn(car: CarState, stop: House): boolean {
   if (!b) return false;
   const q = bayLocal(car, b);
   if (Math.abs(q.along) > b.hl - CAR_HL + 6 + 1e-6 || Math.abs(q.across) > b.hw - CAR_HW + 1e-6) return false;
+  if (b.free) return speedOf(car) < PARK_SPEED;
   const turn = Math.abs(wrapA(car.a - b.a));
   return Math.min(turn, Math.PI - turn) <= PARK_ANGLE && speedOf(car) < PARK_SPEED;
 }
@@ -1382,6 +1458,7 @@ export function parkedIn(car: CarState, stop: House): boolean {
 export function walkFrom(car: Pt, stop: House): Pt {
   const b = stop.bay;
   if (!b) return { x: stop.curb.x, y: stop.curb.y };
+  if (b.free) return { x: r1(car.x), y: r1(car.y) };
   const ux = Math.cos(b.a), uy = Math.sin(b.a), l = b.hl - b.hw;
   const along = Math.max(-l, Math.min(l, bayLocal(car, b).along)), out = b.hw + 3;
   return { x: r1(b.x + ux * along - uy * out), y: r1(b.y + uy * along + ux * out) };

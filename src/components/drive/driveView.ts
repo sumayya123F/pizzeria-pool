@@ -80,6 +80,8 @@ export interface OtherCar {
   work?: string;
   /** parked outside a place they went into: its name ("Rosa’s Bakery"); the car stands in its bay */
   place?: string;
+  /** a police car (lights flashing): it's coming for you */
+  police?: boolean;
 }
 
 export interface DriveFrame {

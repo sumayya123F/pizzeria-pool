@@ -266,8 +266,10 @@ export function buildPlaces(town: Town = TOWN): Place[] {
       names: ['duck pond', 'pond', 'ducks', 'duck', 'lake', 'water'] },
     { id: 'orchard', name: 'Apple Orchard', icon: '🍎', what: 'Orchard', address: near({ x: town.orchard.x + town.orchard.w / 2, y: town.orchard.y + town.orchard.h / 2 }),
       at: { x: town.orchard.x + town.orchard.w / 2, y: town.orchard.y + town.orchard.h / 2 }, names: ['apple orchard', 'orchard', 'apples', 'apple', 'fruit trees', 'fruit', 'farm'] },
+    { id: 'prison', name: 'Town Prison', icon: '🚔', what: 'Prison', address: town.prison.street || near({ x: town.prison.cx, y: town.prison.cy }), at: { x: town.prison.cx, y: town.prison.cy },
+      names: ['town prison', 'prison', 'jail', 'police', 'police station', 'cell', 'cops'], info: ['Where drivers go if they run from the police', 'Stop at red lights!'] },
     { id: 'carpark', name: 'Pizzeria Car Park', icon: '🅿️', what: 'Car park', address: 'Next to Pizzeria Pool', at: { x: town.carPark.cx, y: town.carPark.cy },
-      names: ['pizzeria car park', 'car park', 'parking', 'parking lot', 'park the car', 'carpark'] },
+      names: ['pizzeria car park', 'car park', 'parking', 'parking lot', 'park the car', 'carpark'], info: ['Drive in and park anywhere to go into Pizzeria Pool'] },
   ];
   for (const l of landmarks) out.push({ ...l, kind: 'landmark', goal: streetGoal(town, l.at) });
   // the roundabouts

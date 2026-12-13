@@ -105,9 +105,10 @@ describe('the town of Slice Street', () => {
   });
 
   it('keeps buildings apart from each other and off the roads and pavements', () => {
-    // a shop's parking bay is cut into the pavement right in front of it: there, the shop only has to keep off the street
+    // a shop's parking bay is cut into the pavement right in front of it (and the pizzeria's car park is beside it):
+    // there, a building only has to keep off the street
     const offStreets = (p: { x: number; y: number }) => Math.min(...TOWN.edges.map((e) => projectOn(e.pts, p).d - e.hw));
-    const byBay = (p: { x: number; y: number }) => TOWN.shops.some((s) => inBay(p, s.bay, TOWN.walk + 4));
+    const byBay = (p: { x: number; y: number }) => TOWN.shops.some((s) => inBay(p, s.bay, TOWN.walk + 4)) || inFoot(p, TOWN.carPark, TOWN.walk + 4);
     for (const [i, b] of buildings.entries()) {
       for (const p of footCorners(b)) expect(byBay(p) ? offStreets(p) : roadSD(TOWN, p.x, p.y).d).toBeGreaterThan(TOWN.walk);
       for (const [j, o] of buildings.entries()) if (j !== i) for (const p of footCorners(o)) expect(inFoot(p, b)).toBe(false);

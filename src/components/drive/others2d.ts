@@ -7,16 +7,31 @@ import { FONT, drawCarTop, rr } from './paint2d';
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
 const near = (c: OtherCar, v: Rect, pad = 60) => c.x > v.x - pad && c.x < v.x + v.w + pad && c.y > v.y - pad && c.y < v.y + v.h + pad;
-const label = (c: OtherCar) => (c.place ? `${c.name} is in ${c.place}` : c.pizza ? `🍕 ${c.name}` : c.name);
+const label = (c: OtherCar) => (c.police ? '🚨 Police' : c.place ? `${c.name} is in ${c.place}` : c.pizza ? `🍕 ${c.name}` : c.name);
 
 /** The cars themselves (world transform set; drawn with the traffic, under the night shade). */
-export function drawOtherCars(ctx: Ctx, cars: readonly OtherCar[], view: Rect) {
+export function drawOtherCars(ctx: Ctx, cars: readonly OtherCar[], view: Rect, t = 0) {
   for (const c of cars) {
     if (!near(c, view)) continue;
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a);
     drawCarTop(ctx, c.color, { roofSign: c.roofSign, work: c.work, stripes: c.model === 'sport', brake: Math.abs(c.v) < 6, hl: CAR_HL, hw: CAR_HW });
+    if (c.police) policeBar(ctx, t);
     ctx.restore();
   }
+}
+
+/** A police car's light bar from above: red and blue taking turns, with a glow. */
+function policeBar(ctx: Ctx, t: number) {
+  const red = Math.floor(t * 5) % 2 === 0;
+  ctx.save();
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = red ? '#FF2A3A' : '#2F6BFF';
+  ctx.beginPath(); ctx.arc(0, 0, 26, 0, TAU); ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#1F2937'; rr(ctx, -3, -9, 6, 18, 2); ctx.fill();
+  ctx.fillStyle = red ? '#FF2A3A' : '#5A1015'; rr(ctx, -3, -9, 6, 8, 2); ctx.fill();
+  ctx.fillStyle = red ? '#16306E' : '#2F6BFF'; rr(ctx, -3, 1, 6, 8, 2); ctx.fill();
+  ctx.restore();
 }
 
 /** Their name tags and "BEEP!"s (world transform set; drawn last so they stay bright at night). */
@@ -48,7 +63,7 @@ export function drawOthersMini(ctx: Ctx, cars: readonly OtherCar[], ms: number, 
   for (const c of cars) {
     ctx.save(); ctx.translate(c.x, c.y); ctx.scale(1 / ms, 1 / ms);
     if (c.id === follow) { ctx.strokeStyle = '#FFC94A'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, 8.5, 0, TAU); ctx.stroke(); }
-    ctx.fillStyle = c.color; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.8;
+    ctx.fillStyle = c.police ? '#1E3A8A' : c.color; ctx.strokeStyle = c.police ? '#FF2A3A' : '#FFFFFF'; ctx.lineWidth = 1.8;
     ctx.beginPath(); ctx.arc(0, 0, 4.8, 0, TAU); ctx.fill(); ctx.stroke();
     ctx.font = `800 9px ${FONT}`;
     ctx.lineWidth = 2.6; ctx.strokeStyle = 'rgba(43,33,24,.85)'; ctx.lineJoin = 'round';

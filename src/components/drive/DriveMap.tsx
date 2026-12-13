@@ -1,5 +1,5 @@
 import { memo, type KeyboardEvent } from 'react';
-import { HOUSES, HOUSE_BY, TOWN, footCorners, type Fillet, type Footprint, type Pt } from '../../game/drive';
+import { HOUSES, HOUSE_BY, TOWN, carParkLot, footCorners, type Fillet, type Footprint, type Pt } from '../../game/drive';
 import { PAL, mixHex, offset, trimmed } from './paint2d';
 import './drive.css';
 
@@ -51,6 +51,7 @@ const STATIC = (() => {
  * The town's ground, roads, parks and buildings (not the houses): everything on the map that never changes.
  * Drawn in world units, for an <svg> whose viewBox is in world units (DriveMap, the phone's maps app).
  */
+const LOTS = carParkLot(TOWN);
 export const TownGround = memo(function TownGround() {
   const T = TOWN;
   const P = T.pizzeria, S = T.school;
@@ -81,7 +82,12 @@ export const TownGround = memo(function TownGround() {
       <ellipse cx={T.field.x} cy={T.field.y} rx={T.field.rx - 16} ry={T.field.ry - 16} fill="#7DD35E" />
       <ellipse cx={T.pond.x} cy={T.pond.y} rx={T.pond.rx + 8} ry={T.pond.ry + 8} fill={PAL.walk} />
       <ellipse cx={T.pond.x} cy={T.pond.y} rx={T.pond.rx} ry={T.pond.ry} fill={PAL.water} />
+      {LOTS && <g transform={frame(LOTS.drive)}><rect x={-LOTS.drive.hw} y={-LOTS.drive.hd} width={LOTS.drive.hw * 2} height={LOTS.drive.hd * 2} fill="#A9AED2" /></g>}
       <g transform={frame(T.carPark)}><rect x={-T.carPark.hw} y={-T.carPark.hd} width={T.carPark.hw * 2} height={T.carPark.hd * 2} rx={16} fill="#A9AED2" /></g>
+      <g transform={frame(T.prison)}>
+        <rect x={-T.prison.hw} y={-T.prison.hd} width={T.prison.hw * 2} height={T.prison.hd * 2} rx={6} fill="#D7D2C4" stroke="#6B7280" strokeWidth={4} strokeDasharray="8 5" />
+        <rect x={-T.prison.hw * 0.65} y={-T.prison.hd * 0.8} width={T.prison.hw * 1.3} height={T.prison.hd * 0.9} rx={8} fill="#9CA3AF" />
+      </g>
       {T.deco.filter((c) => c.x > 0 && c.x < T.w && c.y > 0 && c.y < T.h).map((c, i) => (
         <circle key={i} cx={r1(c.x)} cy={r1(c.y)} r={c.r} fill={c.k === 'pine' ? PAL.pine : c.k === 'bush' ? PAL.bush : PAL.tree} />
       ))}

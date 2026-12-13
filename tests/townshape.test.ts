@@ -7,7 +7,7 @@ import { HIGHWAY, TOWN, footCorners, inSea, projectOn, roadSD, type Footprint } 
 const buildings = (): [string, Footprint][] => [
   ...TOWN.houses.map((h) => [h.id, h] as [string, Footprint]),
   ...TOWN.shops.map((s) => ['shop:' + s.kind, s] as [string, Footprint]),
-  ['pizzeria', TOWN.pizzeria], ['school', TOWN.school], ['car park', TOWN.carPark],
+  ['pizzeria', TOWN.pizzeria], ['school', TOWN.school], ['prison', TOWN.prison],
 ];
 
 /** Every node you can reach from `from` along any road. */

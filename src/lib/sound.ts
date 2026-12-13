@@ -3,7 +3,7 @@
 
 export type Sfx =
   | 'plop' | 'whoosh' | 'ding' | 'bell' | 'chaching' | 'cheer' | 'aww' | 'sizzle' | 'timer' | 'alarm' | 'slice' | 'chop'
-  | 'fanfare' | 'levelup' | 'pop' | 'tap' | 'horn' | 'bump' | 'start' | 'arrive' | 'shutter' | 'pour' | 'join' | 'jingle';
+  | 'fanfare' | 'levelup' | 'pop' | 'tap' | 'horn' | 'bump' | 'start' | 'arrive' | 'shutter' | 'pour' | 'join' | 'jingle' | 'siren';
 
 type Ctor = typeof AudioContext;
 
@@ -96,6 +96,8 @@ export class SoundBoard {
         case 'shutter': this.noise(ac, 0.05, 0.4, 0, { type: 'highpass', f0: 2000 }); this.noise(ac, 0.06, 0.3, 0.09, { type: 'highpass', f0: 1500 }); break;
         case 'pour': this.noise(ac, 0.5, 0.12, 0, { type: 'bandpass', f0: 600, f1: 1400 }); break;
         case 'join': this.tone(ac, 'sine', 660, 660, 0.12, 0.12); this.tone(ac, 'sine', 990, 990, 0.18, 0.12, 0.1); break;
+        case 'siren': // a police siren: up and down, twice
+          for (let i = 0; i < 2; i++) { this.tone(ac, 'square', 620, 980, 0.42, 0.05, i * 0.84); this.tone(ac, 'square', 980, 620, 0.42, 0.05, i * 0.84 + 0.42); } break;
         case 'jingle': // the ice cream van's tune: a bright little music-box run
           [784, 988, 1175, 988, 1319, 1175].forEach((f, i) => this.tone(ac, 'triangle', f, f, 0.16, 0.1, i * 0.11)); break;
       }

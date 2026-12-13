@@ -10,7 +10,7 @@
 // (so what's behind the camera can be skipped), windows, lamps, signs and the boost pads.
 
 import * as THREE from 'three';
-import { BOOST_PADS, HIGHWAY, TOWN, inSea, projectOn, roadSD, type Bay, type Footprint, type House, type Pt, type Shop, type Tree } from '../../../game/drive';
+import { BOOST_PADS, HIGHWAY, TOWN, carParkLot, inSea, projectOn, roadSD, type Bay, type Footprint, type House, type Pt, type Shop, type Tree } from '../../../game/drive';
 import type { DriveWeather } from '../driveView';
 import { LAMPS, PAL, bayBox, bayOutline, bayPt, guardRails, offset, trimmed } from '../paint2d';
 import { parkedCarGeometry } from './car';
@@ -266,6 +266,15 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
   const cp = frameOf(T.carPark);
   const cpPts = [cp.at(-cp.hw, -cp.hd), cp.at(cp.hw, -cp.hd), cp.at(cp.hw, cp.hd), cp.at(-cp.hw, cp.hd)];
   ground.flat(cpPts, 0, '#7F8489');
+  // its driveway across the pavement, and white lines: bays along the back, a big P in the middle
+  const lotOf = carParkLot(T);
+  if (lotOf) {
+    const D = frameOf(lotOf.drive);
+    ground.flat([D.at(-D.hw, -D.hd), D.at(D.hw, -D.hd), D.at(D.hw, D.hd), D.at(-D.hw, D.hd)], 0, '#7F8489');
+    for (let k = -3; k <= 2; k++) { const x = (k + 0.5) * 2.2; ground.flat([cp.at(x - 0.07, -cp.hd + 0.4), cp.at(x + 0.07, -cp.hd + 0.4), cp.at(x + 0.07, -cp.hd + 4.4), cp.at(x - 0.07, -cp.hd + 4.4)], 0, '#FFFFFF'); }
+    const L = frameOf(lotOf.lot), bar = (x0: number, z0: number, x1: number, z1: number) => ground.flat([L.at(x0, z0), L.at(x1, z0), L.at(x1, z1), L.at(x0, z1)], 0, '#FFFFFF');
+    bar(-1.2, -1.6, -0.75, 1.6); bar(-0.75, 1.15, 0.6, 1.6); bar(-0.75, -0.1, 0.6, 0.35); bar(0.6, -0.1, 1.05, 1.6);
+  }
   // the roads: streets, the highway, the roundabout rings, round junctions and kerb corners
   for (const e of T.edges) ground.ribbon(e.pts.map(W2), -e.hw * S, e.hw * S, 0, e.kind === 'highway' ? PAL.highway : PAL.road);
   for (const n of T.nodes) {
@@ -396,6 +405,19 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     for (const e of T.edges) for (const s of [-1, 1]) collect(offset(resample(e.pts, 4), s * e.hw));
     for (const f of T.fillets) collect(filletArc(f));
     for (const s of T.shops) collect(bayOutline(s.bay, 4));
+    // round the car park and its driveway
+    const lots = carParkLot(T);
+    if (lots) for (const f of [lots.lot, lots.drive]) {
+      const ux = Math.cos(f.facing), uy = Math.sin(f.facing), c = (lx: number, lz: number): Pt => ({ x: f.cx + ux * lz - uy * lx, y: f.cy + uy * lz + ux * lx });
+      const corners = [c(-f.hw, -f.hd), c(f.hw, -f.hd), c(f.hw, f.hd), c(-f.hw, f.hd), c(-f.hw, -f.hd)];
+      const pts: Pt[] = [];
+      for (let i = 1; i < corners.length; i++) {
+        const a = corners[i - 1], b = corners[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4));
+        for (let k = 0; k < n; k++) pts.push({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n });
+      }
+      const k0 = pts.findIndex((p) => !keep(p));
+      if (k0 >= 0) collect([...pts.slice(k0), ...pts.slice(0, k0 + 1)]);
+    }
     for (const c of T.bulbs) {
       const m = Math.ceil((c.r * Math.PI * 2) / 4);
       const pts = Array.from({ length: m + 1 }, (_, k) => ({ x: c.x + Math.cos((k / m) * Math.PI * 2) * c.r, y: c.y + Math.sin((k / m) * Math.PI * 2) * c.r }));
@@ -683,6 +705,63 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
       for (const dz of [-1.6, 1.6]) gm.add(SHAPES.cyl8, x, 0, z + dz, 0.16, 1.6, 0.16, '#FFFFFF');
       gm.add(SHAPES.cyl8, x, 1.6, z - 1.6, 0.16, 3.2, 0.16, '#FFFFFF', 0, Math.PI / 2);
     }
+  }
+
+  // --- the prison on Cliff Road: a grey block behind a tall fence, watchtowers at the back corners ---
+  {
+    const Pr = T.prison, F = frameOf(Pr), m = tileAt(F.cx, F.cz);
+    const W = F.hw * 1.3, D = F.hd * 0.9, H = 5.2, bz = -F.hd * 0.35;
+    F.add(m, roundBox(W, H, D, 0.35), 0, 0, bz, 1, 1, 1, '#C9CDD3');
+    F.add(m, roundBox(W * 1.03, 0.45, D * 1.05, 0.2), 0, H - 0.1, bz, 1, 1, 1, '#6B7280');
+    for (const y of [1.5, 3.6]) for (let k = 0; k < 7; k++) {
+      const lx = -W / 2 + ((k + 0.5) / 7) * W;
+      if (Math.abs(lx) < 1.3) continue;
+      F.add(m, roundBox(0.9, 0.9, 0.12, 0.1), lx, y - 0.45, bz + D / 2, 1, 1, 1, '#2B2E33');
+      for (const dx of [-0.25, 0, 0.25]) F.add(m, SHAPES.cyl6, lx + dx, y - 0.45, bz + D / 2 + 0.08, 0.06, 0.9, 0.06, '#9AA0A6');
+    }
+    F.add(m, roundBox(2, 2.6, 0.3, 0.15), 0, 0, bz + D / 2 + 0.1, 1, 1, 1, '#4B5563');
+    // the fence all round, with a gate at the front
+    const fh = 2.4, step = 0.9;
+    const fence = (x0: number, z0: number, x1: number, z1: number) => {
+      const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / step));
+      for (let k = 0; k <= n; k++) {
+        const lx = x0 + ((x1 - x0) * k) / n, lz = z0 + ((z1 - z0) * k) / n;
+        if (Math.abs(lz - F.hd) < 0.01 && Math.abs(lx) < 1.4) continue;
+        F.add(m, SHAPES.cyl6, lx, 0, lz, 0.1, fh, 0.1, '#7C838C');
+      }
+      const ry = Math.atan2(x1 - x0, z1 - z0);
+      for (const y of [0.3, fh - 0.15]) F.add(m, SHAPES.box, (x0 + x1) / 2, y, (z0 + z1) / 2, 0.06, 0.08, len, '#7C838C', ry);
+      F.add(m, SHAPES.cyl8, (x0 + x1) / 2, fh + 0.15, (z0 + z1) / 2, 0.3, len, 0.3, '#B8BEC6', ry, Math.PI / 2);
+    };
+    const hw = F.hw - 0.2, hd = F.hd - 0.2;
+    fence(-hw, -hd, hw, -hd); fence(-hw, -hd, -hw, hd); fence(hw, -hd, hw, hd); fence(-hw, hd, -1.4, hd); fence(1.4, hd, hw, hd);
+    for (let k = -3; k <= 3; k++) F.add(m, SHAPES.cyl6, k * 0.4, 0, hd, 0.08, fh, 0.08, '#4B5563');
+    F.add(m, SHAPES.box, 0, fh - 0.1, hd, 2.8, 0.12, 0.1, '#4B5563');
+    // watchtowers
+    for (const sx of [-1, 1]) {
+      const x = sx * (hw - 0.6), z = -hd + 0.6;
+      for (const dx of [-0.35, 0.35]) for (const dz of [-0.35, 0.35]) F.add(m, SHAPES.cyl6, x + dx, 0, z + dz, 0.12, 4.6, 0.12, '#6B7280');
+      F.add(m, roundBox(1.4, 1.1, 1.4, 0.15), x, 4.6, z, 1, 1, 1, '#9CA3AF');
+      F.add(m, SHAPES.cone16, x, 5.7, z, 1.8, 0.7, 1.8, '#4B5563');
+      F.add(m, SHAPES.ballLo, x, 5.2, z + 0.75, 0.22, 0.22, 0.22, '#FFE27A');
+    }
+    // a police car parked by the gate
+    const pc = F.at(3.2, hd - 1.8), pg = parkedCarGeometry(0, '#1E3A8A');
+    m.copy(pg, new THREE.Matrix4().compose(V(pc.x, 0, pc.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, F.r + Math.PI / 2, 0)), V(0.92, 0.92, 0.92)));
+    pg.dispose();
+    F.add(m, SHAPES.box, 3.2 - 0.25, 1.45, hd - 1.8, 0.4, 0.18, 0.3, '#E0302B');
+    F.add(m, SHAPES.box, 3.2 + 0.25, 1.45, hd - 1.8, 0.4, 0.18, 0.3, '#2F6FE0');
+    const sign = atlas.cell(256, 64, (c, w, hh) => {
+      c.fillStyle = '#FFFFFF'; roundRectPath(c, 0, 0, w, hh, hh * 0.3); c.fill();
+      c.fillStyle = '#374151'; roundRectPath(c, 5, 5, w - 10, hh - 10, hh * 0.25); c.fill();
+      c.fillStyle = '#FFFFFF'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 34px ${FONT}`;
+      c.fillText('TOWN PRISON', w / 2, hh / 2 + 2);
+    });
+    F.board(signs, 0, fh + 0.9, hd + 0.08, 4.4, 1.1, sign);
+    F.add(m, SHAPES.cyl6, -1.9, 0, hd + 0.05, 0.1, fh + 1.4, 0.1, '#4B5563');
+    F.add(m, SHAPES.cyl6, 1.9, 0, hd + 0.05, 0.1, fh + 1.4, 0.1, '#4B5563');
+    blobShadow(F.cx + F.Fx * bz, F.cz + F.Fz * bz, W * 0.6, D * 0.62, -F.r);
+    walls.push({ cx: F.cx, cz: F.cz, ux: F.Ux, uz: F.Uz, hw: F.hw, hd: F.hd, h: 6 });
   }
 
   // --- trees and bushes ---
