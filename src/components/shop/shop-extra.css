@@ -70,3 +70,7 @@
 /* delivery address on the ticket */
 .ticket-map { display: grid; justify-items: center; gap: 4px; margin: 6px 0 8px; font-weight: 700; font-size: 0.9rem; }
 .ticket-map svg { max-width: 100%; height: auto; border-radius: 10px; }
+/* while a shop's site loads (src/components/shop/ShopVisit.tsx is loaded on demand) */
+.ss-loading{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;gap:12px;background:#1E1A17;color:#FFF4E0;font:800 18px Nunito,sans-serif}
+.ss-loading-dot{width:18px;height:18px;border-radius:50%;background:#FFC94A;animation:pulse .6s ease-in-out infinite alternate}
+@media (prefers-reduced-motion:reduce){.ss-loading-dot{animation:none}}

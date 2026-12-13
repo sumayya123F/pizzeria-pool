@@ -1,5 +1,5 @@
 import { levelOf } from '../../game/kitchen';
-import { useState, type KeyboardEvent } from 'react';
+import { lazy, Suspense, useState, type KeyboardEvent } from 'react';
 import { ICONS, ING, ING_BY } from '../../data/ingredients';
 import { AISLES, cartTotal, MARKET, MARKET_BY, PACK_SIZE, packPrice, perks, type Cart } from '../../game/market';
 import { Shape } from '../art';
@@ -11,7 +11,14 @@ import { CoinIcon } from './ShopCounter';
 import { HomeButton } from '../room/RoomButton';
 import { DeliveryDrive, type DriveResult } from '../drive/DeliveryDrive';
 import { MARKET_STOP, PIZZERIA_STOP, SHOP_STOPS, leaveFrom, stopById } from '../../game/drive';
-import { ShopVisit } from './ShopVisit';
+
+// Each shop in town is its own little website and game: only loaded when you go in.
+const ShopVisit = lazy(() => import('./ShopVisit'));
+
+/** Shown for a moment while a shop's site loads. */
+function ShopLoading() {
+  return <div className="ss-loading" role="status"><span className="ss-loading-dot" aria-hidden="true" />Opening the shop…</div>;
+}
 
 /** Your car, side view. Paint and roof sign come from the market. */
 export function Car({ owned, size = 220 }: { owned: string[]; size?: number }) {
@@ -80,7 +87,7 @@ export function MarketTrip() {
   if (!s.trip) return null;
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => trapFocus(e, () => s.trip === 'market' && store.driveBack());
 
-  if (s.trip === 'visit') return <ShopVisit />;
+  if (s.trip === 'visit') return <Suspense fallback={<ShopLoading />}><ShopVisit /></Suspense>;
   if (s.trip !== 'market') {
     // you drive there and back yourself, the same as a delivery, and can pull up at any shop on the way
     const back = s.trip === 'back';
