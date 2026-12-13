@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { BUSINESS_BY, rememberBusiness } from './businesses';
 import { Overlays } from './components/builder/DragGhost';
 import { PizzaBuilder } from './components/builder/PizzaBuilder';
 import { ReviewDialog } from './components/checkout/ReviewDialog';
@@ -37,10 +38,31 @@ function OfflineBanner() {
   );
 }
 
+/**
+ * One of your own shops (Sundae Shore, Bakery Bay, Snip Lagoon) opened from town on a drive: it runs on top, and
+ * closing it puts you back on the pavement outside, as in the app.
+ */
+function OwnShopHost() {
+  const { s, store } = usePizzaBuilder();
+  const [run, setRun] = useState<string | null>(null);
+  useEffect(() => {
+    if (s.openBiz) { setRun(s.openBiz); rememberBusiness(s.openBiz); store.businessOpened(); }
+  }, [s.openBiz, store]);
+  const Biz = run ? BUSINESS_BY[run]?.component : undefined;
+  if (!Biz) return null;
+  return (
+    <Suspense fallback={<p className="title-loading" role="status">Opening the shop…</p>}>
+      <div className={s.trip ? 'biz-over' : undefined}><Biz wallet={s.wallet} earn={store.earnWallet} spend={store.spendWallet} sfx={(x) => store.sfx(x)} soundOn={s.soundOn} reduced={store.reduced()} onExit={() => setRun(null)} /></div>
+    </Suspense>
+  );
+}
+
 export default function App() {
   const [store] = useState(() => new BuilderStore());
   useEffect(() => {
     store.mount();
+    // dev builds only: lets browser checks reach the game (stripped from real builds)
+    if (import.meta.env.DEV) (window as unknown as { __ppStore?: BuilderStore }).__ppStore = store;
     account.start();
     return () => store.unmount();
   }, [store]);
@@ -71,6 +93,7 @@ export default function App() {
       <DecorateDialog />
       <ProgressPopups />
       <RoomHub />
+      <OwnShopHost />
       <ChooseSave />
       </div>
     </StoreContext.Provider>

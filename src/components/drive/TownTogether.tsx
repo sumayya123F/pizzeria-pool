@@ -2,7 +2,7 @@
 // name over it, or parked outside the shop they went into ("Sam is in Rosa’s Bakery"). A "👥 N in town" chip
 // on the drive lists who is where, lets you follow someone, and has the "Show me in town" switch.
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { leaveFrom, stopById, type CarState } from '../../game/drive';
+import { CAR_HL, leaveFrom, stopById, type CarState } from '../../game/drive';
 import { HONK_MOD } from '../../mp/drivers';
 import { town, type TownCar, type TownLook } from '../../mp/town';
 import type { DriveSfx } from './DeliveryDrive';
@@ -20,6 +20,27 @@ const toOther = (c: TownCar): OtherCar => ({
   id: c.id, name: c.name, x: c.x, y: c.y, a: c.a, v: c.v, color: c.color, model: c.model, roofSign: c.roof, horn: c.horn,
   ...(c.work ? { work: c.work } : {}), ...(c.place ? { place: placeLabel(c.place) } : {}),
 });
+/**
+ * Several people in the same shop all report its parking bay, so their cars would sit on top of each other. Line
+ * them up nose to tail along the bay instead (two fit in it, more queue along the kerb), the same order for
+ * everyone (by id), so each player sees the same row.
+ */
+export function spreadParked<T extends { id: string; x: number; y: number; a: number; place?: string }>(cars: readonly T[]): T[] {
+  const groups = new Map<string, T[]>();
+  for (const c of cars) if (c.place) groups.set(c.place, [...(groups.get(c.place) ?? []), c]);
+  const moved = new Map<string, T>();
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    const row = [...g].sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
+    const gap = CAR_HL * 2 + 6;
+    row.forEach((c, i) => {
+      const off = (i - (row.length - 1) / 2) * gap;
+      moved.set(c.id, { ...c, x: c.x + Math.cos(c.a) * off, y: c.y + Math.sin(c.a) * off });
+    });
+  }
+  return cars.map((c) => moved.get(c.id) ?? c);
+}
+
 /** Hear someone's horn when they're closer than this. */
 const HEAR = 600;
 
@@ -56,7 +77,7 @@ export function useTownDrive(car: CarLook, o: { sfx?: (n: DriveSfx) => void } = 
   const base = useMemo<Omit<DriveTogether, 'hud'>>(() => ({
     cars() {
       const m = mine.current;
-      frame.current = town().cars(Date.now(), m ?? undefined).map(toOther);
+      frame.current = spreadParked(town().cars(Date.now(), m ?? undefined)).map(toOther);
       return frame.current;
     },
     report(c) {
@@ -74,7 +95,7 @@ export function useTownDrive(car: CarLook, o: { sfx?: (n: DriveSfx) => void } = 
   const t = town();
   const shown = t.shown();
   const m = mine.current;
-  const list = shown ? t.cars(Date.now(), m ?? undefined).map(toOther) : [];
+  const list = shown ? spreadParked(t.cars(Date.now(), m ?? undefined)).map(toOther) : [];
   const all = shown ? t.count() : 0;
   const gone = !!follow && !list.some((x) => x.id === follow);
   useEffect(() => { if (gone) setFollow(null); }, [gone]);

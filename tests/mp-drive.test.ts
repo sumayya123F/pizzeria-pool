@@ -386,3 +386,34 @@ describe('the public town', () => {
     await tick();
   });
 });
+
+describe('people parked at the same shop', async () => {
+  const { spreadParked } = await import('../src/components/drive/TownTogether');
+  const { CAR_HL } = await import('../src/game/drive');
+  const at = (id: string, place?: string) => ({ id, x: 100, y: 200, a: 0, ...(place ? { place } : {}) });
+  it('lines up cars in the same bay nose to tail, the same way for everyone', () => {
+    const a = spreadParked([at('b', 'shop:Bakery'), at('a', 'shop:Bakery')]);
+    const b = spreadParked([at('a', 'shop:Bakery'), at('b', 'shop:Bakery')]);
+    const xa = a.find((c) => c.id === 'a')!.x, xb = a.find((c) => c.id === 'b')!.x;
+    expect(Math.abs(xa - xb)).toBeGreaterThanOrEqual(CAR_HL * 2);
+    expect(b.find((c) => c.id === 'a')!.x).toBe(xa);
+    expect((xa + xb) / 2).toBeCloseTo(100);
+  });
+  it('leaves people driving and people alone in a shop where they are', () => {
+    const cars = [at('a'), at('b', 'shop:Bank'), at('c', 'shop:Bakery')];
+    expect(spreadParked(cars)).toEqual(cars);
+  });
+});
+
+describe('bumping into other players', async () => {
+  const { bumpOthers } = await import('../src/components/drive/together');
+  const { TOWN, SHOP_STOPS: STOPS } = await import('../src/game/drive');
+  it('a friend parked in a shop does not block its bay', () => {
+    const stop = STOPS.find((s) => s.bay)!;
+    const bay = stop.bay!;
+    const car = { x: bay.x, y: bay.y, a: bay.a, vx: 0, vy: 0, steer: 0, bumps: 0 } as never;
+    const friend = { id: 'f', name: 'Kim', x: bay.x, y: bay.y, a: bay.a, v: 0, color: '#f00', roofSign: false, model: 'hatch', horn: 0, place: stop.label };
+    expect(bumpOthers(car, [friend])).toBe(0);
+    void TOWN;
+  });
+});

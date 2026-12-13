@@ -28,6 +28,7 @@ import { fmt } from './lib/svg';
 import { levelOf } from './game/kitchen';
 import { BuilderStore, SITE_NAME } from './state/store';
 import { StoreContext, usePizzaBuilder } from './state/usePizzaBuilder';
+import { IS_APP } from './lib/env';
 import { BUSINESSES, BUSINESS_BY, lastBusiness, rememberBusiness } from './businesses';
 import { NO_WEBGL_REASON, WORLD_STYLE_LABEL, effectiveWorldStyle, loadWorldStyle, otherWorldStyle, saveWorldStyle, webglAvailable } from './components/drive/worldStyle';
 import { onTownNews } from './state/townlife';
@@ -113,7 +114,7 @@ function TitleScreen({ onRun }: { onRun: (id: string) => void }) {
         </p>
       )}
       <MenuBoard className="title-board" />
-      <a className="btn btn-ghost btn-lg title-order" href={WEBSITE_URL} target="_blank" rel="noopener">
+      <a className="btn btn-ghost btn-lg title-order" {...(IS_APP ? { href: WEBSITE_URL, target: '_blank', rel: 'noopener' } : { href: '#' })}>
         Order a real pizza on our website
       </a>
       <p className="title-foot">
@@ -186,7 +187,8 @@ export default function GameApp() {
     account.start();
     // dev builds only: lets browser checks reach the game (stripped from real builds)
     if (import.meta.env.DEV) (window as unknown as { __ppStore?: BuilderStore }).__ppStore = store;
-    return () => store.unmount();
+    // on the website the game is #play: leaving it goes back to the website, which doesn't use the app look
+    return () => { store.unmount(); if (!IS_APP) document.documentElement.classList.remove('is-app'); };
   }, [store]);
   return (
     <StoreContext.Provider value={store}>

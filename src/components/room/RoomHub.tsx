@@ -158,7 +158,7 @@ export function RoomHub() {
               <nav className="rm-tiles" aria-label={house ? "Your house" : "Back room"}>
                 <Tile id="reviews" tone="t-cork" emoji="⭐" title="Reviews" onClick={() => goto('reviews')}
                   sub={sum.count ? `${sum.avg.toFixed(1)} ★ · ${sum.count} ${sum.count === 1 ? 'review' : 'reviews'}` : 'See what people say'} />
-                <Tile id="market" tone="t-market" emoji="🛒" title="Market" onClick={spots.market} sub={`Shop with ${fmt(s.wallet)}`} />
+                <Tile id="market" tone="t-market" emoji="🚗" title="Drive out" onClick={spots.market} sub={`To the market and town · ${fmt(s.wallet)}`} />
                 <Tile id="photos" tone="t-photo" emoji="📸" title="Photos" onClick={() => goto('photos')}
                   sub={photos === null ? 'Your photo album' : photos ? `${photos} ${photos === 1 ? 'photo' : 'photos'}` : 'No photos yet'} />
                 <Tile id="menu" tone="t-chalk" emoji="✏️" title="Write a new menu" onClick={() => goto('menu')}
