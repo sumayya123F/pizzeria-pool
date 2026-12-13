@@ -7,13 +7,13 @@ import { trimmed, offset } from '../paint2d';
 import { LAWN, PAVE } from './town';
 import { Merge, S, SHAPES, blob, hashStr, rng, textSprite, toon } from './kit';
 
-const HEAD = new THREE.SphereGeometry(1, 10, 8), BIT = new THREE.SphereGeometry(1, 6, 4);
+export const HEAD = new THREE.SphereGeometry(1, 10, 8), BIT = new THREE.SphereGeometry(1, 6, 4);
 const SKIN = ['#F1C9A5', '#E3B48F', '#C68B62', '#8D5A3B', '#F5D7BE'];
 const SHIRTS = ['#FF7A6B', '#5B9BE8', '#3FC7A8', '#FFC23A', '#A07BE0', '#FF8FB1', '#7ED66C', '#FF9F5A', '#6FD3F0', '#FFFFFF'];
 const HAIR = ['#3B2A20', '#7A4B2A', '#F2C45A', '#C2552E', '#4A3A5A'];
 const PANTS = ['#4A5A9A', '#6E5E92', '#3E7DB8', '#5C6E8A', '#8A6AB0', '#4F8F7A'];
 
-interface PersonLook { skin: string; shirt: string; hair: string; pants: string }
+export interface PersonLook { skin: string; shirt: string; hair: string; pants: string }
 function lookFrom(seed: number): PersonLook {
   const r = rng(seed + 7);
   const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length) % xs.length];
@@ -35,7 +35,7 @@ function personGeometry(l: PersonLook, withArms: boolean) {
   if (withArms) for (const x of [-0.3, 0.3]) m.add(blob(2, 2, 8, 6), x, 0.86, 0, 0.07, 0.24, 0.08, l.shirt);
   return m.build();
 }
-function armGeometry(l: PersonLook) {
+export function armGeometry(l: PersonLook) {
   const m = new Merge();
   m.add(blob(2, 2, 8, 6), 0, -0.25, 0, 0.07, 0.25, 0.08, l.shirt);
   m.add(BIT, 0, -0.52, 0, 0.075, 0.075, 0.075, l.skin);

@@ -44,7 +44,11 @@ export type DriveEvent =
   | { kind: 'bump'; hit: number }
   | { kind: 'honk' }
   | { kind: 'boost' }
-  | { kind: 'arrive' };
+  | { kind: 'arrive' }
+  | { kind: 'walkIn'; from: { x: number; y: number }; door: { x: number; y: number } };
+
+/** How long you take to get out of the car and walk into a shop (the drive waits this long, then opens it). */
+export const WALK_IN_SECONDS = 1.8;
 
 export interface DriveFrame {
   car: CarState;

@@ -307,6 +307,19 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
       return;
     }
     const miniTown = document.createElement('canvas');
+    if (import.meta.env.DEV) {
+      // browser checks only: park outside a shop (the nearest, or one by kind) and walk in; call what it returns to drive on
+      (window as unknown as { __ppDriveWalkIn?: (kind?: string) => () => void }).__ppDriveWalkIn = (kind) => {
+        const d = (p: { x: number; y: number }) => Math.hypot(p.x - G.car.x, p.y - G.car.y);
+        const shop = TOWN.shops.find((x) => x.kind === kind) ?? [...TOWN.shops].sort((p, q) => d(p.curb) - d(q.curb))[0];
+        const was = { ...G.car }, phase = G.phase;
+        const nx = shop.door.x - shop.curb.x, ny = shop.door.y - shop.curb.y, l = Math.hypot(nx, ny) || 1;
+        Object.assign(G.car, { x: shop.curb.x, y: shop.curb.y, a: shop.facing + Math.PI / 2, vx: 0, vy: 0, steer: 0 });
+        G.phase = 'result';
+        G.events.push({ kind: 'walkIn', from: { x: shop.curb.x + (nx / l) * 29, y: shop.curb.y + (ny / l) * 29 }, door: shop.door });
+        return () => { Object.assign(G.car, was); G.phase = phase; };
+      };
+    }
     let dpr = 1, MW = 0, MH = 0, ms = 1;
 
     const resize = () => {
