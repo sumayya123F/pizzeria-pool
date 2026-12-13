@@ -14,14 +14,14 @@ const HAIR = ['#3B2A20', '#7A4B2A', '#F2C45A', '#C2552E', '#4A3A5A'];
 const PANTS = ['#2F3A55', '#4A4A55', '#36577A', '#4F5A6B', '#5A4A3A', '#3E5F55'];
 
 export interface PersonLook { skin: string; shirt: string; hair: string; pants: string }
-function lookFrom(seed: number): PersonLook {
+export function lookFrom(seed: number): PersonLook {
   const r = rng(seed + 7);
   const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length) % xs.length];
   return { skin: pick(SKIN), shirt: pick(SHIRTS), hair: pick(HAIR), pants: pick(PANTS) };
 }
 
 /** A person ~1.6 m tall facing +Z, all round shapes; arms are separate (they wave) unless `withArms`. */
-function personGeometry(l: PersonLook, withArms: boolean) {
+export function personGeometry(l: PersonLook, withArms: boolean) {
   const m = new Merge();
   for (const x of [-0.11, 0.11]) {
     m.add(SHAPES.cyl6, x, 0.08, 0, 0.16, 0.5, 0.16, l.pants);

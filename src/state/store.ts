@@ -1,6 +1,7 @@
 import { submitOrder } from '../api/order';
 import { DRINK_BY, MAX_PER_DRINK } from '../data/drinks';
 import { MAX_PER_SIDE, SIDE_BY } from '../data/sides';
+import { GROCERY_BY, addToPantry, isGrocery, type Pantry } from '../game/grocery';
 import { CANDY_PATIENCE, CANDY_TIP, GIFT_TIP, cartTotal, MARKET_BY, PACK_SIZE, packPrice, perks, START_STOCK, START_SUPPLY, SUPPLY_IDS, sideSupply, supplyUse, type Cart, type SupplyId } from '../game/market';
 import { applyEffects, arrivalGap, arrivalGroup, calledNumber, coinsFor, customersToday, nextOrderNo, effectNote, generateTicket, gradeOrder, regularTicket, replyTo, type OrderKind, type Question, type Ticket } from '../game/shop';
 import {
@@ -112,6 +113,7 @@ const CANDY_KEY = 'pp-shop-candies';
 const ORDER_NO_KEY = 'pp-order-no';
 const SUPPLY_KEY = 'pp-shop-supplies';
 const FIRST_ORDER_KEY = 'pp-ordered-before';
+export const PANTRY_KEY = 'pp-pantry';
 const pickReply = (xs: string[]) => xs[Math.floor(Math.random() * xs.length)];
 function loadStock(): Record<string, number> {
   let saved: Record<string, number> = {};
@@ -122,6 +124,14 @@ function loadSupplies(): Record<SupplyId, number> {
   let saved: Record<string, number> = {};
   try { saved = JSON.parse(lsGet(SUPPLY_KEY) || '{}') ?? {}; } catch { /* start fresh */ }
   return Object.fromEntries(SUPPLY_IDS.map((id) => [id, Number.isFinite(saved[id]) ? Math.max(0, saved[id]) : START_SUPPLY])) as Record<SupplyId, number>;
+}
+function loadPantry(): Pantry {
+  try {
+    const p = JSON.parse(lsGet(PANTRY_KEY) || '{}');
+    const out: Pantry = {};
+    if (p && typeof p === 'object') for (const [k, v] of Object.entries(p)) if (GROCERY_BY[k] && Number(v) > 0) out[k] = Math.min(99, Math.floor(Number(v)));
+    return out;
+  } catch { return {}; }
 }
 function loadOwned(): string[] {
   try {
@@ -192,6 +202,8 @@ export interface BuilderState {
   stock: Record<string, number>;
   /** potatoes, mozzarella, soda and brownies in the kitchen */
   supplies: Record<SupplyId, number>;
+  /** groceries you took home from the market (fruit, milk, soap…): id → how many */
+  pantry: Pantry;
   /** candies bought at the market, to give waiting customers */
   candies: number;
   checkout: null | 'review' | 'done';
@@ -271,7 +283,7 @@ export class BuilderStore {
       spread: false, bump: false, bumped: false, shownTotal: this.lastTotal, hintSeen: lsGet(HINT_KEY) === '1',
       soundOn: profile.sound ?? IS_APP, menuOpen: false, sheetOpen: false, confirmClear: false, drinksOpen: false, sidesOpen: false, online: navigator.onLine, shop: null, shopBest: Number(lsGet(SHOP_BEST_KEY)) || 0, shopEarned: Number(lsGet(SHOP_EARNED_KEY)) || 0, registerOpen: false, firstOrder: !lsGet(FIRST_ORDER_KEY),
       wallet: Number(lsGet(WALLET_KEY) ?? lsGet(SHOP_EARNED_KEY)) || 0, owned: loadOwned(), trip: null, tripAt: '', tripWas: 'there', openBiz: null, tripDone: [],
-      marketPhase: 'aisles', cart: {}, shopperAt: '', scanned: 0, lastReceipt: null, stock: loadStock(), supplies: loadSupplies(), candies: Number(lsGet(CANDY_KEY)) || 0, checkout: null, form: defaultForm(),
+      marketPhase: 'aisles', cart: {}, shopperAt: '', scanned: 0, lastReceipt: null, stock: loadStock(), supplies: loadSupplies(), pantry: loadPantry(), candies: Number(lsGet(CANDY_KEY)) || 0, checkout: null, form: defaultForm(),
       touched: {}, submitted: false, submitting: false, submitError: '', slots: [], order: null, orderDrive: false,
       profile, prep: null, book: null, decorOpen: false, photoOpen: false, stickers: [], levelUp: null, room: null, tripFromRoom: false,
       van: null,
@@ -881,7 +893,7 @@ export class BuilderStore {
   /** Price of one trolley line (a topping pack or a market item). */
   priceOf = (key: string) => {
     const [kind, id] = key.split(':');
-    return kind === 'ing' ? packPrice(ING_BY[id]?.price ?? 0) : MARKET_BY[id]?.price ?? 0;
+    return kind === 'ing' ? packPrice(ING_BY[id]?.price ?? 0) : kind === 'groc' ? GROCERY_BY[id]?.price ?? 0 : MARKET_BY[id]?.price ?? 0;
   };
   /** Give the waiting customer a candy: more patience, and a bigger tip if the pizza's good. */
   giveCandy = () => {
@@ -918,6 +930,7 @@ export class BuilderStore {
   addToCart = (key: string) => {
     const [kind, id] = key.split(':');
     const { cart, owned } = this.state;
+    if (kind === 'groc' ? !GROCERY_BY[id] : kind === 'item' ? !MARKET_BY[id] : !ING_BY[id]) return;
     const sweet = kind === 'item' && !!(MARKET_BY[id]?.candies || MARKET_BY[id]?.supply); // sweets and supplies can be bought again and again
     const need = kind === 'item' ? MARKET_BY[id]?.level ?? 0 : 0;
     if (need > levelOf(this.state.profile.rep).n) { this.toast(`Reach shop level ${need} to unlock the ${MARKET_BY[id].name.toLowerCase()}. Earn stars by serving great pizzas!`); return; }
@@ -928,7 +941,7 @@ export class BuilderStore {
     if ((cart[key] ?? 0) >= 10) { this.toast('Your trolley can’t fit any more of those!'); return; }
     this.setState({ cart: { ...cart, [key]: (cart[key] ?? 0) + 1 }, shopperAt: key });
     this.sfx('plop');
-    const name = kind === 'ing' ? `${ING_BY[id].name} (pack of ${PACK_SIZE})` : MARKET_BY[id].name;
+    const name = kind === 'ing' ? `${ING_BY[id].name} (pack of ${PACK_SIZE})` : kind === 'groc' ? GROCERY_BY[id].name : MARKET_BY[id].name;
     this.say(`${name} in your trolley. Trolley total ${fmt(cartTotal({ ...cart, [key]: (cart[key] ?? 0) + 1 }, this.priceOf))}.`);
   };
   removeFromCart = (key: string) => {
@@ -960,6 +973,7 @@ export class BuilderStore {
     for (const [key, n] of Object.entries(cart)) {
       const [kind, id] = key.split(':');
       if (kind === 'ing') nextStock[id] = (nextStock[id] ?? 0) + n * PACK_SIZE;
+      else if (kind === 'groc') continue; // groceries go home: the pantry, below
       else if (MARKET_BY[id]?.supply) nextSupplies[MARKET_BY[id].supply!.id] += MARKET_BY[id].supply!.qty * n;
       else if (MARKET_BY[id]?.candies) candies += MARKET_BY[id].candies! * n;
       else if (!nextOwned.includes(id)) nextOwned.push(id);
@@ -970,7 +984,9 @@ export class BuilderStore {
     lsSet(STOCK_KEY, JSON.stringify(nextStock));
     lsSet(SUPPLY_KEY, JSON.stringify(nextSupplies));
     lsSet(CANDY_KEY, String(candies));
-    this.setState({ wallet: nextWallet, owned: nextOwned, stock: nextStock, supplies: nextSupplies, candies, cart: {}, marketPhase: 'paid', lastReceipt: { cart, total } });
+    const pantry = Object.keys(cart).some(isGrocery) ? addToPantry(this.state.pantry, cart) : this.state.pantry;
+    if (pantry !== this.state.pantry) lsSet(PANTRY_KEY, JSON.stringify(pantry));
+    this.setState({ wallet: nextWallet, owned: nextOwned, stock: nextStock, supplies: nextSupplies, pantry, candies, cart: {}, marketPhase: 'paid', lastReceipt: { cart, total } });
     this.sfx('ding');
     this.say(`Paid ${fmt(total)}. ${fmt(nextWallet)} left in your wallet.`);
   };
