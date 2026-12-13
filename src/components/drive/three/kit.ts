@@ -1,10 +1,12 @@
-// Small helpers for the 3D drive: merging lots of little low-poly shapes into one mesh (one draw call),
-// flat-shaded materials, soft textures and a label atlas for signs.
+// Small helpers for the 3D drive: merging lots of little rounded shapes into one mesh (one draw call),
+// soft toon materials, superellipsoid "blobs" (rounded boxes, pillows, jelly beans), sweeps along a path,
+// soft textures and a label atlas for signs.
 //
 // Units are metres. The town's map units are 10 cm: x → X, y → Z, and up is +Y (so the map seen from above
 // is not mirrored). A map heading a (0 = +x, +PI/2 = +y) is a three.js rotation.y of PI/2 - a.
 
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 export const S = 0.1;
 export const yawOf = (a: number) => Math.PI / 2 - a;
@@ -33,6 +35,9 @@ function shapeOf(g: THREE.BufferGeometry): Shape {
   return s;
 }
 
+/** A colour for each triangle, from its centre (x, y, z) in the shape's own coordinates (null: leave it out). */
+export type TriColor = (x: number, y: number, z: number) => THREE.ColorRepresentation | null;
+
 /** Unit shapes, base on y = 0 where that makes sense. */
 export const SHAPES = {
   box: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
@@ -46,7 +51,87 @@ export const SHAPES = {
   flat: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
   /** A flat disc facing up. */
   disc: new THREE.CircleGeometry(0.5, 20).rotateX(-Math.PI / 2),
+  /** Smooth shapes for the toon look (radius 1 spheres, centred). */
+  ball: new THREE.SphereGeometry(1, 14, 10),
+  ballLo: new THREE.SphereGeometry(1, 9, 6),
+  cyl16: new THREE.CylinderGeometry(0.5, 0.5, 1, 16).translate(0, 0.5, 0),
+  cyl24: new THREE.CylinderGeometry(0.5, 0.5, 1, 24).translate(0, 0.5, 0),
+  cone16: new THREE.ConeGeometry(0.5, 1, 16).translate(0, 0.5, 0),
+  /** A ring tube lying flat (radius 1, tube 0.25). */
+  torus: new THREE.TorusGeometry(1, 0.25, 8, 20).rotateX(Math.PI / 2),
+  /** Half a cylinder lying along X, flat side down (radius 0.5, length 1): rounded "loaf" roofs and awnings. */
+  loaf: new THREE.CylinderGeometry(0.5, 0.5, 1, 18, 1, false, -Math.PI / 2, Math.PI).rotateZ(Math.PI / 2),
 };
+
+const blobCache = new Map<string, THREE.BufferGeometry>();
+/**
+ * A superellipsoid of half-size 1, centred: `plan` squares off its outline seen from above (2 = round,
+ * 4 = a rounded square), `side` its profile (2 = round, bigger = flatter top and bottom). Built from a sphere
+ * with its poles on ±Z, pushed out along each vertex's direction, so the sphere's rings and meridians stay
+ * exact lines on it: colour bands (windows, stripes) by direction come out straight.
+ */
+export function blob(plan = 3, side = 2.6, ws = 28, hs = 18): THREE.BufferGeometry {
+  const key = `${plan}:${side}:${ws}:${hs}`;
+  let g = blobCache.get(key);
+  if (g) return g;
+  g = new THREE.SphereGeometry(1, ws, hs).rotateX(Math.PI / 2);
+  const p = g.getAttribute('position') as THREE.BufferAttribute, n = g.getAttribute('normal') as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+    const A = ax ** plan + az ** plan;
+    const r = (A ** (side / plan) + ay ** side) ** (1 / side) || 1;
+    p.setXYZ(i, x / r, y / r, z / r);
+    // the surface normal: the gradient of the implicit function at the projected point
+    const px = ax / r, py = ay / r, pz = az / r, Ap = px ** plan + pz ** plan;
+    const k = Ap > 1e-9 ? Ap ** (side / plan - 1) : 0;
+    const gx = k * px ** (plan - 1) * Math.sign(x), gz = k * pz ** (plan - 1) * Math.sign(z), gy = py ** (side - 1) * Math.sign(y);
+    const l = Math.hypot(gx, gy, gz) || 1;
+    n.setXYZ(i, gx / l, gy / l, gz / l);
+  }
+  blobCache.set(key, g);
+  return g;
+}
+
+/** Direction angles of a point on a blob: `fwd` 0 at the nose (+Z) to 180 at the tail, `round` 0 on top, ±90 at the sides (+ = +X), 180 underneath. Degrees. */
+export function blobAngles(x: number, y: number, z: number) {
+  const l = Math.hypot(x, y, z) || 1;
+  return { fwd: (Math.acos(Math.max(-1, Math.min(1, z / l))) * 180) / Math.PI, round: (Math.atan2(x, y) * 180) / Math.PI };
+}
+
+/** A box with rounded edges and corners (radius r), base on y = 0, centred in x and z. */
+export function roundBox(w: number, h: number, d: number, r: number, segments = 3): THREE.BufferGeometry {
+  return new RoundedBoxGeometry(w, h, d, segments, Math.min(r, w / 2 - 1e-3, h / 2 - 1e-3, d / 2 - 1e-3)).translate(0, h / 2, 0);
+}
+
+/**
+ * Sweep a cross-section along a path on the ground: `profile` points are (across, up), listed from one foot,
+ * over the top, to the other (across increasing). Smooth normals round the profile; the path is (x, z) in metres.
+ */
+export function sweep(m: Merge, path: { x: number; z: number }[], profile: [number, number][], color: THREE.ColorRepresentation, y0 = 0, closed = false) {
+  if (path.length < 2) return;
+  const n = path.length;
+  const side = path.map((_, i) => {
+    const a = path[closed ? (i - 1 + n) % n : Math.max(0, i - 1)], b = path[closed ? (i + 1) % n : Math.min(n - 1, i + 1)];
+    const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
+    return { x: dz / l, z: -dx / l };
+  });
+  // profile normals: perpendicular to each profile edge, averaged at the corners
+  const pn = profile.map((_, k) => {
+    const a = profile[Math.max(0, k - 1)], b = profile[Math.min(profile.length - 1, k + 1)];
+    const da = b[0] - a[0], du = b[1] - a[1], l = Math.hypot(da, du) || 1;
+    return [-du / l, da / l] as [number, number];
+  });
+  const P = (i: number, k: number) => V(path[i].x + side[i].x * profile[k][0], y0 + profile[k][1], path[i].z + side[i].z * profile[k][0]);
+  const N = (i: number, k: number) => V(side[i].x * pn[k][0], pn[k][1], side[i].z * pn[k][0]).normalize();
+  const segs = closed ? n : n - 1;
+  for (let i = 0; i < segs; i++) {
+    const j = (i + 1) % n;
+    for (let k = 0; k < profile.length - 1; k++) {
+      m.smoothQuad([P(i, k), P(j, k), P(j, k + 1), P(i, k + 1)], [N(i, k), N(j, k), N(j, k + 1), N(i, k + 1)], color);
+    }
+  }
+}
 
 /**
  * Collects coloured triangles; build() makes one BufferGeometry with a colour per vertex.
@@ -83,24 +168,53 @@ export class Merge {
     }
   }
 
-  /** Add a geometry with a transform and a colour. */
-  geo(g: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.ColorRepresentation) {
+  /**
+   * Add a geometry with a transform and a colour; `color` may be a function of each triangle's centre in the
+   * shape's own coordinates (stripes, windows and painted caps on one smooth shape).
+   */
+  geo(g: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.ColorRepresentation | TriColor) {
     const s = shapeOf(g);
-    _c.set(color);
+    const fn = typeof color === 'function' ? color : null;
+    if (!fn) _c.set(color as THREE.ColorRepresentation);
     _nm.getNormalMatrix(m);
-    for (let i = 0; i < s.pos.length; i += 3) {
-      _v.set(s.pos[i], s.pos[i + 1], s.pos[i + 2]).applyMatrix4(m);
-      _n.set(s.nor[i], s.nor[i + 1], s.nor[i + 2]).applyMatrix3(_nm).normalize();
+    const q = s.pos;
+    for (let t = 0; t < q.length; t += 9) {
+      if (fn) {
+        const c = fn((q[t] + q[t + 3] + q[t + 6]) / 3, (q[t + 1] + q[t + 4] + q[t + 7]) / 3, (q[t + 2] + q[t + 5] + q[t + 8]) / 3);
+        if (c === null) continue;
+        _c.set(c);
+      }
+      for (let i = t; i < t + 9; i += 3) {
+        _v.set(q[i], q[i + 1], q[i + 2]).applyMatrix4(m);
+        _n.set(s.nor[i], s.nor[i + 1], s.nor[i + 2]).applyMatrix3(_nm).normalize();
+        this.pos.push(_v.x, _v.y, _v.z);
+        this.nor.push(_n.x, _n.y, _n.z);
+        this.col.push(_c.r, _c.g, _c.b);
+        if (this.world) { if (i === t + 6) this.worldUv(); } else if (this.uv) this.uv.push(0, 0);
+      }
+    }
+    return this;
+  }
+
+  /** Copy a built geometry (with its own vertex colours) under a transform. */
+  copy(g: THREE.BufferGeometry, m: THREE.Matrix4) {
+    const pos = g.getAttribute('position'), nor = g.getAttribute('normal'), col = g.getAttribute('color');
+    _nm.getNormalMatrix(m);
+    const n = g.index ? g.index.count : pos.count;
+    for (let k = 0; k < n; k++) {
+      const i = g.index ? g.index.getX(k) : k;
+      _v.fromBufferAttribute(pos, i).applyMatrix4(m);
+      _n.fromBufferAttribute(nor, i).applyMatrix3(_nm).normalize();
       this.pos.push(_v.x, _v.y, _v.z);
       this.nor.push(_n.x, _n.y, _n.z);
-      this.col.push(_c.r, _c.g, _c.b);
-      if (this.world) { if (i % 9 === 6) this.worldUv(); } else if (this.uv) this.uv.push(0, 0);
+      if (col) this.col.push(col.getX(i), col.getY(i), col.getZ(i)); else this.col.push(1, 1, 1);
+      if (this.uv) this.uv.push(0, 0);
     }
     return this;
   }
 
   /** Add a shape placed at (x, y, z), scaled, turned round Y (then X, Z). */
-  add(g: THREE.BufferGeometry, x: number, y: number, z: number, sx: number, sy: number, sz: number, color: THREE.ColorRepresentation, rotY = 0, rotX = 0, rotZ = 0) {
+  add(g: THREE.BufferGeometry, x: number, y: number, z: number, sx: number, sy: number, sz: number, color: THREE.ColorRepresentation | TriColor, rotY = 0, rotX = 0, rotZ = 0) {
     _e.set(rotX, rotY, rotZ, 'YXZ');
     _q.setFromEuler(_e);
     _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz));
@@ -147,6 +261,50 @@ export class Merge {
     return this;
   }
 
+  /** A quad with its own normal at each corner (for smooth sweeps); flipped if it faces away from them. */
+  smoothQuad(q: THREE.Vector3[], n: THREE.Vector3[], color: THREE.ColorRepresentation) {
+    _c.set(color);
+    const face = new THREE.Vector3().subVectors(q[1], q[0]).cross(new THREE.Vector3().subVectors(q[2], q[0]));
+    const flip = face.dot(n[0].clone().add(n[2])) < 0;
+    const order = flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3];
+    for (const i of order) {
+      this.pos.push(q[i].x, q[i].y, q[i].z); this.nor.push(n[i].x, n[i].y, n[i].z); this.col.push(_c.r, _c.g, _c.b);
+      if (this.uv) this.uv.push(0, 0);
+    }
+    return this;
+  }
+
+  /** A flat triangle fan from the first point, on the ground at height y, facing up (outline in x, z; any winding). */
+  flat(pts: { x: number; z: number }[], y: number, color: THREE.ColorRepresentation) {
+    _c.set(color);
+    let area = 0;
+    for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a.x * b.z - b.x * a.z; }
+    // counter-clockwise seen from above (+Y)
+    for (let i = 1; i < pts.length - 1; i++) for (const p of area > 0 ? [pts[0], pts[i + 1], pts[i]] : [pts[0], pts[i], pts[i + 1]]) {
+      this.pos.push(p.x, y, p.z); this.nor.push(0, 1, 0); this.col.push(_c.r, _c.g, _c.b);
+      if (this.uv) this.uv.push(0, 0);
+    }
+    return this;
+  }
+
+  /** A flat strip on the ground along a path (x, z), `w` wide each side of it (or from `w0` to `w1` across). */
+  ribbon(path: { x: number; z: number }[], w0: number, w1: number, y: number, color: THREE.ColorRepresentation) {
+    const n = path.length;
+    for (let i = 0; i < n - 1; i++) {
+      const s = (k: number) => {
+        const a = path[Math.max(0, k - 1)], b = path[Math.min(n - 1, k + 1)];
+        const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
+        return { x: dz / l, z: -dx / l };
+      };
+      const sa = s(i), sb = s(i + 1), a = path[i], b = path[i + 1];
+      this.flat([
+        { x: a.x + sa.x * w0, z: a.z + sa.z * w0 }, { x: b.x + sb.x * w0, z: b.z + sb.z * w0 },
+        { x: b.x + sb.x * w1, z: b.z + sb.z * w1 }, { x: a.x + sa.x * w1, z: a.z + sa.z * w1 },
+      ], y, color);
+    }
+    return this;
+  }
+
   build(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
@@ -161,9 +319,27 @@ export class Merge {
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 export { V };
 
-/** Flat-shaded colour-per-vertex material (the whole town is one of these). */
+/** Flat-shaded colour-per-vertex material. */
 export const vertexLambert = (opts: THREE.MeshLambertMaterialParameters = {}) =>
   new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...opts });
+
+let gradient: THREE.DataTexture | null = null;
+/** The toon ramp: three soft bands of light (shade, mid, lit), so round things read as round without any texture. */
+export function toonRamp(): THREE.DataTexture {
+  if (gradient) return gradient;
+  const v = [150, 205, 255];
+  const data = new Uint8Array(v.length * 4);
+  v.forEach((x, i) => data.set([x, x, x, 255], i * 4));
+  gradient = new THREE.DataTexture(data, v.length, 1, THREE.RGBAFormat);
+  gradient.minFilter = gradient.magFilter = THREE.NearestFilter;
+  gradient.generateMipmaps = false;
+  gradient.needsUpdate = true;
+  return gradient;
+}
+
+/** Smooth toon-shaded colour-per-vertex material (the whole town and the cars are these). */
+export const toon = (opts: THREE.MeshToonMaterialParameters = {}) =>
+  new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), ...opts });
 
 /** A canvas texture drawn by `draw`, in sRGB. */
 export function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void): THREE.CanvasTexture {

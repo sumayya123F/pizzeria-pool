@@ -1,29 +1,16 @@
 // The drive's minimap: the whole town drawn once into an offscreen canvas, then the cars, the target and the camera on top.
 
-import { TOWN, type CarState, type House, type Npc } from '../../game/drive';
+import { type CarState, type House, type Npc } from '../../game/drive';
 import type { MapView } from './driveView';
+import { footPath, paintTown } from './paint2d';
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
 
 export function paintMiniTown(ctx: Ctx, s: number) {
-  const T = TOWN;
   ctx.save();
   ctx.scale(s, s);
-  ctx.fillStyle = '#93C764'; ctx.fillRect(0, 0, T.w, T.h);
-  ctx.fillStyle = '#7A7F88'; ctx.fillRect(0, 0, T.w, T.h);
-  for (const b of T.blocks) {
-    ctx.fillStyle = b.kind === 'shops' ? '#E9DECA' : b.kind === 'park' ? '#86C25A' : b.kind === 'field' ? '#7DBE55' : '#A6D47C';
-    ctx.fillRect(b.x, b.y, b.w, b.h);
-  }
-  ctx.fillStyle = '#86C25A'; ctx.fillRect(T.park.x, T.park.y, T.park.w, T.park.h);
-  ctx.fillStyle = '#4FA3D1'; ctx.beginPath(); ctx.ellipse(T.pond.x, T.pond.y, T.pond.rx, T.pond.ry, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#C9B99B'; for (const sh of T.shops) ctx.fillRect(sh.x, sh.y, sh.w, sh.h);
-  ctx.fillStyle = '#C77B52'; ctx.fillRect(T.school.x, T.school.y, T.school.w, T.school.h);
-  for (const h of T.houses) { ctx.fillStyle = h.trim; ctx.fillRect(h.x, h.y, h.w, h.h); }
-  const P = T.pizzeria;
-  ctx.fillStyle = '#E63B2E'; ctx.fillRect(P.x, P.y, P.w, P.h);
-  ctx.fillStyle = '#FFE29A'; ctx.beginPath(); ctx.arc(P.x + P.w / 2, P.y + P.h / 2, 34, 0, TAU); ctx.fill();
+  paintTown(ctx, null, { detail: false });
   ctx.restore();
 }
 /** Draw a frame of the minimap: the painted town (`town`, same pixel size as the minimap), the view, the cars, the house. */
@@ -51,8 +38,9 @@ export function drawMinimap(mctx: Ctx, town: HTMLCanvasElement, o: {
   for (const n of o.npcs) { mctx.beginPath(); mctx.arc(n.x, n.y, 3 / ms, 0, TAU); mctx.fill(); }
   const blink = o.reduced || Math.sin(t * 6) > -0.4;
   mctx.strokeStyle = '#FFC94A'; mctx.lineWidth = 3 / ms;
-  mctx.strokeRect(house.x - 3 / ms, house.y - 3 / ms, house.w + 6 / ms, house.h + 6 / ms);
-  mctx.save(); mctx.translate(house.x + house.w / 2, house.y + house.h / 2); mctx.scale(1 / ms, 1 / ms);
+  mctx.lineJoin = 'round';
+  footPath(mctx, house, 3 / ms); mctx.stroke();
+  mctx.save(); mctx.translate(house.cx, house.cy); mctx.scale(1 / ms, 1 / ms);
   if (blink) { mctx.fillStyle = 'rgba(255,201,74,.45)'; mctx.beginPath(); mctx.arc(0, 0, 11, 0, TAU); mctx.fill(); }
   mctx.fillStyle = '#E63B2E'; mctx.strokeStyle = '#FFFFFF'; mctx.lineWidth = 1.5;
   mctx.beginPath(); mctx.moveTo(0, 0); mctx.bezierCurveTo(-2, -4, -6, -7, -6, -11); mctx.arc(0, -11, 6, Math.PI, 0); mctx.bezierCurveTo(6, -7, 2, -4, 0, 0); mctx.closePath(); mctx.fill(); mctx.stroke();

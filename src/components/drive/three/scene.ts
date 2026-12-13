@@ -6,9 +6,9 @@ import * as THREE from 'three';
 import { CAR_HL, NPC_HL, TOP_SPEED, type Npc } from '../../../game/drive';
 import type { CreateRenderer, DriveEvent, DriveFrame, DriveRenderer, DriveSetup, MapView } from '../driveView';
 import { CameraRig } from './camera';
-import { HATCH, SPORT, buildCar, buildCockpit, type CarModel } from './car';
+import { HATCH, SPORT, buildCar, buildCockpit, buildNpcCar, type CarModel } from './car';
 import { createBeacon, createConfetti, createPuffs, createRain, createSkids } from './fx';
-import { S, mix, softDot, textSprite, yawOf } from './kit';
+import { S, softDot, textSprite, yawOf } from './kit';
 import { skyTexture } from './textures';
 import { buildCustomer, buildWalkers } from './people';
 import { buildTown, disposeTree } from './town';
@@ -19,19 +19,20 @@ interface Look {
   hemiSky: string; hemiGround: string; hemiI: number; exposure: number;
 }
 
-// Natural light: a warm low sun and a soft blue sky by day; a flat grey overcast in the rain; moonlight at night.
+// Toy-town light: a bright soft sun and a clear candy-blue sky by day; a lilac overcast in the rain;
+// a deep blue-violet night with a big moon.
 const LOOKS: Record<DriveSetup['weather'], Look> = {
   clear: {
-    sky: '#2F69AE', horizon: '#BFD2E2', fog: '#BCCCD9', fogNear: 70, fogFar: 420,
-    sun: '#FFE9CF', sunI: 2.9, sunDir: [-0.55, 0.62, 0.52], hemiSky: '#B9D0E6', hemiGround: '#7A715E', hemiI: 1.25, exposure: 1.0,
+    sky: '#4FB3FF', horizon: '#D8F1FF', fog: '#D2ECFF', fogNear: 90, fogFar: 460,
+    sun: '#FFF4E0', sunI: 2.2, sunDir: [-0.5, 0.75, 0.45], hemiSky: '#DDF0FF', hemiGround: '#B8E39A', hemiI: 1.25, exposure: 1.0,
   },
   rain: {
-    sky: '#5E6874', horizon: '#8D959E', fog: '#878F98', fogNear: 25, fogFar: 170,
-    sun: '#C9D2DC', sunI: 0.7, sunDir: [-0.3, 0.8, 0.5], hemiSky: '#A3ACB7', hemiGround: '#4E4C48', hemiI: 1.7, exposure: 1.0,
+    sky: '#9C9AC8', horizon: '#D9D6EE', fog: '#C9C6E2', fogNear: 35, fogFar: 230,
+    sun: '#F2F0FF', sunI: 1.0, sunDir: [-0.3, 0.8, 0.5], hemiSky: '#E6E4F6', hemiGround: '#A9C99A', hemiI: 1.6, exposure: 1.0,
   },
   night: {
-    sky: '#060A18', horizon: '#1A2238', fog: '#121A2C', fogNear: 35, fogFar: 230,
-    sun: '#9FB4DA', sunI: 0.35, sunDir: [0.35, 0.8, -0.45], hemiSky: '#3A4A70', hemiGround: '#14141A', hemiI: 0.55, exposure: 1.05,
+    sky: '#1B1850', horizon: '#4A4192', fog: '#2E2A6A', fogNear: 50, fogFar: 300,
+    sun: '#B9C4FF', sunI: 0.75, sunDir: [0.35, 0.8, -0.45], hemiSky: '#6E6AC0', hemiGround: '#2E3A5A', hemiI: 0.9, exposure: 1.0,
   },
 };
 
@@ -44,8 +45,8 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   const maxRatio = lowPower ? 1.5 : 2;
   let ratio = Math.min(window.devicePixelRatio || 1, maxRatio);
   renderer.setPixelRatio(ratio);
-  // a gentle film-like curve: bright sunlit walls roll off instead of clipping, colours stay true
-  renderer.toneMapping = THREE.NeutralToneMapping;
+  // bright toy colours, straight through
+  renderer.toneMapping = THREE.NoToneMapping;
   renderer.toneMappingExposure = L.exposure;
   if (!lowPower) {
     renderer.shadowMap.enabled = true;
@@ -57,22 +58,28 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(L.horizon);
   scene.fog = new THREE.Fog(L.fog, L.fogNear, L.fogFar);
-  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
+  // nothing past the fog can be seen: stop drawing there (the sky dome sits just inside)
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, L.fogFar + 60);
 
   // ----- sky: a dome painted with the gradient, haze and clouds; the sun's glare or the moon; stars at night -----
   const sky = new THREE.Group();
   const skyTex = skyTexture(weather, L.sky, L.horizon, lowPower);
-  const domeGeo = new THREE.SphereGeometry(800, 32, 16);
+  const DOME = L.fogFar + 30, DK = DOME / 800;
+  const domeGeo = new THREE.SphereGeometry(DOME, 32, 16);
   const dome = new THREE.Mesh(domeGeo, new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
+  // drawn before everything (the ground doesn't write depth, so nothing may be drawn over it afterwards)
+  dome.renderOrder = -10;
   sky.add(dome);
   const sunDir = new THREE.Vector3(...L.sunDir).normalize();
   if (!rain) {
-    const glare = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(128, 0.05), color: night ? '#C8D4EA' : '#FFF4DC', transparent: true, opacity: night ? 0.35 : 0.9, fog: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
-    glare.position.copy(sunDir).multiplyScalar(740);
-    glare.scale.setScalar(night ? 90 : 260);
+    const glare = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(128, 0.3), color: night ? '#B8B0FF' : '#FFF0B0', transparent: true, opacity: night ? 0.35 : 0.7, fog: false, depthWrite: false, toneMapped: false }));
+    glare.position.copy(sunDir).multiplyScalar(740 * DK);
+    glare.scale.setScalar((night ? 110 : 150) * DK);
+    glare.renderOrder = -9;
     sky.add(glare);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(night ? 11 : 16, 24), new THREE.MeshBasicMaterial({ color: night ? '#E8EEF8' : '#FFFBF0', fog: false, depthWrite: false, toneMapped: false }));
-    disc.position.copy(sunDir).multiplyScalar(745);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry((night ? 22 : 26) * DK, 40), new THREE.MeshBasicMaterial({ color: night ? '#FFF6D8' : '#FFE873', fog: false, depthWrite: false, toneMapped: false }));
+    disc.renderOrder = -8;
+    disc.position.copy(sunDir).multiplyScalar(745 * DK);
     disc.lookAt(0, 0, 0);
     sky.add(disc);
   }
@@ -80,11 +87,13 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     const n = 700, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, e = 0.18 + Math.random() * 1.3;
-      pos[i * 3] = Math.cos(a) * Math.cos(e) * 760; pos[i * 3 + 1] = Math.sin(e) * 760; pos[i * 3 + 2] = Math.sin(a) * Math.cos(e) * 760;
+      pos[i * 3] = Math.cos(a) * Math.cos(e) * 760 * DK; pos[i * 3 + 1] = Math.sin(e) * 760 * DK; pos[i * 3 + 2] = Math.sin(a) * Math.cos(e) * 760 * DK;
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    sky.add(new THREE.Points(g, new THREE.PointsMaterial({ color: '#DDE4F0', size: 1.5, sizeAttenuation: false, fog: false, depthWrite: false, transparent: true, opacity: 0.8 })));
+    const stars = new THREE.Points(g, new THREE.PointsMaterial({ color: '#FFF4D0', size: 2, sizeAttenuation: false, fog: false, depthWrite: false, transparent: true, opacity: 0.85 }));
+    stars.renderOrder = -9;
+    sky.add(stars);
   }
   scene.add(sky);
 
@@ -126,10 +135,10 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   // ----- the player's car -----
   const fast = setup.car.fast;
   const shape = fast ? SPORT : HATCH;
-  const player = buildCar(shape, { paint: setup.car.color, roofSign: setup.car.roofSign, stripes: fast, wing: fast, scale: fast ? 0.98 : 1 });
+  const player = buildCar(shape, { paint: setup.car.color, roofSign: setup.car.roofSign, stripes: fast, wing: fast, scale: fast ? 0.98 : 1, outline: true });
   castShadows(player.root);
   scene.add(player.root);
-  const cockpit = buildCockpit(shape, house.id !== 'market' && house.id !== 'pizzeria');
+  const cockpit = buildCockpit(shape, setup.car.color, house.id !== 'market' && house.id !== 'pizzeria');
   player.root.add(cockpit.group);
   const head = new THREE.SpotLight('#FFF1D0', night ? 60 : 25, 55, 0.55, 0.55, 1.2);
   head.position.set(0, 0.8, 1.6);
@@ -145,7 +154,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   const npcModel = (n: Npc) => {
     let o = npcModels.get(n.id);
     if (!o) {
-      const model = buildCar(n.id % 3 === 2 ? SPORT : HATCH, { paint: mix(n.color, '#6C6F73', 0.3), scale: (NPC_HL / CAR_HL) * (n.id % 3 === 2 ? 0.97 : 1) });
+      const model = buildNpcCar(n.model, n.color, NPC_HL / CAR_HL, lowPower);
       const bang = textSprite('!', { fg: '#E63B2E', height: 0.9 });
       bang.position.y = 2.6;
       bang.visible = false;
@@ -237,9 +246,9 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       } else if (ev.kind === 'arrive') {
         celebrate = true;
         // swing round to watch the customer: from across the street, a little to one side
-        const fv = house.facing === 'n' ? [0, -1] : house.facing === 's' ? [0, 1] : house.facing === 'w' ? [-1, 0] : [1, 0];
-        const side = (house.facing === 'n' || house.facing === 's' ? Math.sign(C.x - house.door.x) : Math.sign(C.y - house.door.y)) || 1;
-        const ux = fv[1] === 0 ? 0 : 1, uz = fv[1] === 0 ? 1 : 0;
+        const fv = [Math.cos(house.facing), Math.sin(house.facing)];
+        const ux = -fv[1], uz = fv[0];
+        const side = Math.sign((C.x - house.door.x) * ux + (C.y - house.door.y) * uz) || 1;
         const cx = house.curb.x * S, cz = house.curb.y * S;
         rig.showcase = {
           pos: new THREE.Vector3(cx + fv[0] * 6.5 + ux * side * 5, 3.2, cz + fv[1] * 6.5 + uz * side * 5),
@@ -305,7 +314,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     // ----- people, the beacon, the town -----
     customer.update(dt, t, { carX: C.x * S, carZ: C.y * S, arrived: celebrate, reduced });
     walkers.update(dt, t, reduced);
-    const camDist = camera.position.distanceTo(v3.set((house.x + house.w / 2) * S, 0, (house.y + house.h / 2) * S));
+    const camDist = camera.position.distanceTo(v3.set(house.cx * S, 0, house.cy * S));
     beacon.update(t, f.phase === 'arrived' || f.phase === 'result', reduced, camDist);
     town.update(t, reduced);
     puffs.update(dt, camera.quaternion);
@@ -329,8 +338,8 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     cockpit.group.visible = rig.blend > 0.35;
     cockpit.update(dt, { steer: C.steer, kmh: Math.abs(vF) * S * 3.6, horn: f.horn > 0.25, lat: latAcc, bump: sinceBump, wipers: rain, t, reduced });
     head.visible = (night || rain);
-    // from inside, the roof sign would get in the way
-    player.chassis.children.forEach((c, i) => { if (i > 2) c.visible = !inside; });
+    // from inside, the roof sign and the outline would get in the way
+    player.setInside(inside);
 
     // night lamps: move the few real lights to the lamps closest to the car
     if (lampLights.length) {
