@@ -4,6 +4,7 @@ import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import type { Sfx } from './lib/sound';
 import { lsGet, lsSet } from './lib/storage';
 import { DAY_KEY } from './state/store';
+import { parseSave, SAVE_KEY as BAKERY_SAVE } from './bakery/save';
 
 /** What a business gets from the game: the shared wallet, sounds and a way back to the title screen. */
 export interface BusinessBridge {
@@ -38,6 +39,7 @@ const savedDay = (key: string) => {
 export const BUSINESSES: Business[] = [
   { id: 'pizzeria', name: 'Pizzeria Pool', tagline: 'Build pizzas to order', icon: '🍕', day: () => Math.max(1, Number(lsGet(DAY_KEY)) || 1) },
   { id: 'icecream', name: 'Sundae Shore', tagline: 'Churn, scoop & swirl by the sea', icon: '🍦', day: () => savedDay('ss-sundae-shore-v1'), component: lazy(() => import('./icecream/SundaeShore')) },
+  { id: 'bakery', name: 'Bakery Bay', tagline: 'Knead, bake and decorate by the sea', icon: '🥐', day: () => parseSave(lsGet(BAKERY_SAVE)).day, component: lazy(() => import('./bakery/BakeryBay')) },
 ];
 export const BUSINESS_BY = Object.fromEntries(BUSINESSES.map((b) => [b.id, b])) as Record<string, Business>;
 

@@ -137,7 +137,7 @@ const WALLS = ['#FFF4DE', '#FFE7EF', '#E8F6FF', '#F1FFE6', '#FFF1C9', '#F3EBFF',
 const SHOPS = ['Bakery', 'Books', 'Flowers', 'Toys', 'Café', 'Market', 'Barber', 'Pets', 'Music', 'Bikes', 'Deli', 'Sweets', 'Tailor', 'Cinema', 'Pharmacy', 'Shoes', 'Library'];
 /** Every shop's own name, on its sign. */
 export const SHOP_NAMES: Record<string, string> = {
-  Bakery: 'Rosa’s Bakery', Books: 'Dog-Ear Books', Flowers: 'Petal & Stem', Toys: 'Tiny Town Toys',
+  Bakery: 'Bakery Bay', Books: 'Dog-Ear Books', Flowers: 'Petal & Stem', Toys: 'Tiny Town Toys',
   Café: 'Bean There Café', Market: 'Green Basket Market', Barber: 'Sharp Eddie’s', Pets: 'Paws Corner', Music: 'Vinyl Grove',
   Bikes: 'Spoke & Pedal', Deli: 'Salt & Thyme Deli', Sweets: 'Sugar Cube', Tailor: 'Fine Stitch', Cinema: 'Starlight Cinema',
   Pharmacy: 'Corner Pharmacy', Shoes: 'Sole Mates', Library: 'Town Library',

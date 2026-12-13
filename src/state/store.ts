@@ -1043,6 +1043,18 @@ export class BuilderStore {
     return pay;
   };
 
+  /**
+   * Another business you run (Bakery Bay…) pays into the shared wallet (delta > 0) or spends from it (delta < 0).
+   * Spending more than you have does nothing and returns false.
+   */
+  changeWallet = (delta: number): boolean => {
+    if (!Number.isFinite(delta)) return false;
+    const wallet = r2(this.state.wallet + delta);
+    if (wallet < 0) return false;
+    lsSet(WALLET_KEY, String(wallet));
+    this.setState({ wallet });
+    return true;
+  };
   /** Can this good go in a basket now? '' if yes, otherwise why not. */
   townGoodBlock = (good: TownGood, n = 1): string => {
     const e = good.effect;
