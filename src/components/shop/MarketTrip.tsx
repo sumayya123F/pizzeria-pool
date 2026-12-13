@@ -14,7 +14,7 @@ import { trapFocus } from '../checkout/ReviewDialog';
 import { CoinIcon } from './ShopCounter';
 import { HomeButton } from '../room/RoomButton';
 import { DeliveryDrive, type DriveResult } from '../drive/DeliveryDrive';
-import { MARKET_STOP, PIZZERIA_STOP, SHOP_STOPS, leaveFrom } from '../../game/drive';
+import { MARKET_STOP, PIZZERIA_PARK, SHOP_STOPS, leaveFrom } from '../../game/drive';
 import { useMyHouse } from '../../state/house';
 import { HOUSE_BY, type House } from '../../game/drive';
 import { town } from '../../mp/town';
@@ -148,7 +148,7 @@ export function MarketTrip() {
       <InTown key={s.trip + s.tripAt} car={car} sfx={store.sfx.bind(store)}>
         {(together) => (
           <DeliveryDrive purpose={back ? (home ? 'house' : 'home') : 'market'} customerName={back ? (home ? 'Home' : 'Your team') : 'The shopkeeper'} houseId=""
-            stop={back ? home ?? PIZZERIA_STOP : MARKET_STOP} from={parked ? leaveFrom(parked) : undefined} car={car} stops={[...SHOP_STOPS, ...friendStops(houseId)]}
+            stop={back ? home ?? PIZZERIA_PARK : MARKET_STOP} from={parked ? leaveFrom(parked) : undefined} car={car} stops={[PIZZERIA_PARK, ...SHOP_STOPS, ...friendStops(houseId)]}
             reducedMotion={store.reduced()} sfx={store.sfx.bind(store)} onDone={done} together={together} />
         )}
       </InTown>

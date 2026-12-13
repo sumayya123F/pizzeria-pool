@@ -5,7 +5,7 @@
 // Painting all that texture is slow, so the town is painted once into square tiles (offscreen canvases) as the
 // camera reaches them, and each frame only copies the tiles it can see. Everything that moves is drawn on top.
 
-import { TOWN, footCorners, type Footprint, type House, type Pt, type Rect, type Shop, type Tree } from '../../game/drive';
+import { TOWN, carParkLot, footCorners, type Footprint, type House, type Pt, type Rect, type Shop, type Tree } from '../../game/drive';
 import { inSea, projectOn, roadSD } from '../../game/drive';
 import { seeded } from '../../lib/svg';
 import { FONT, LAMPS, bayBox, bayPt, guardRails, inFootFrame, mixHex, offset, rr, trimmed } from './paint2d';
@@ -452,7 +452,9 @@ const sunIn = (rot: number, len: number): Pt => ({ x: (SUN.x * Math.cos(rot) + S
 
 function paintCarPark(ctx: Ctx, r: Rect) {
   const c = TOWN.carPark;
-  if (!hits(footBox(c, 10), r)) return;
+  if (!hits(footBox(c, 60), r)) return;
+  const lots = carParkLot(TOWN);
+  if (lots) inFootFrame(ctx, lots.drive, () => { const d = lots.drive; ctx.fillStyle = SAT.road; ctx.fillRect(-d.hw, -d.hd, d.hw * 2, d.hd * 2); });
   inFootFrame(ctx, c, () => {
     ctx.fillStyle = SAT.walk; rr(ctx, -c.hw - 3, -c.hd - 3, c.hw * 2 + 6, c.hd * 2 + 6, 10); ctx.fill();
     ctx.fillStyle = SAT.road; rr(ctx, -c.hw, -c.hd, c.hw * 2, c.hd * 2, 8); ctx.fill();
@@ -656,6 +658,17 @@ function drawSatPizzeria(ctx: Ctx) {
   });
 }
 
+function drawSatPrison(ctx: Ctx) {
+  const P = TOWN.prison;
+  inFootFrame(ctx, P, () => {
+    ctx.fillStyle = '#BDB7A8'; ctx.fillRect(-P.hw, -P.hd, P.hw * 2, P.hd * 2);
+    ctx.strokeStyle = 'rgba(70,74,80,.9)'; ctx.lineWidth = 2; ctx.strokeRect(-P.hw + 2, -P.hd + 2, P.hw * 2 - 4, P.hd * 2 - 4);
+  });
+  const block: Footprint = { cx: P.cx - Math.cos(P.facing) * P.hd * 0.35, cy: P.cy - Math.sin(P.facing) * P.hd * 0.35, facing: P.facing, hw: P.hw * 0.65, hd: P.hd * 0.45 };
+  shadowOf(ctx, block, H_BIG);
+  inFootFrame(ctx, block, () => flatRoof(ctx, block, '#8F959C', 3, 77));
+}
+
 function drawSatSchool(ctx: Ctx) {
   const S = TOWN.school;
   inFootFrame(ctx, S, () => {
@@ -777,13 +790,14 @@ export function paintSatellite(ctx: Ctx, r: Rect) {
   paintCarPark(ctx, r);
   const houses = T.houses.filter((h) => hits(footBox(h, 40), r));
   const shops = T.shops.filter((s) => hits(footBox(s, 60), r));
-  const pz = hits(footBox(T.pizzeria, 50), r), sc = hits(footBox(T.school, 60), r);
+  const pz = hits(footBox(T.pizzeria, 50), r), sc = hits(footBox(T.school, 60), r), pr = T.prison.hw > 0 && hits(footBox(T.prison, 60), r);
   ctx.lineJoin = 'miter';
   for (const h of houses) houseGround(ctx, h);
   for (const h of houses) shadowOf(ctx, h, H_HOUSE);
   for (const s of shops) shadowOf(ctx, s, H_SHOP * (SHOP_TALL[s.kind] ?? 1));
   if (pz) shadowOf(ctx, T.pizzeria, H_SHOP);
   if (sc) shadowOf(ctx, T.school, H_BIG);
+  if (pr) drawSatPrison(ctx);
   for (const s of shops) drawSatShop(ctx, s);
   for (const h of houses) drawSatHouse(ctx, h);
   if (pz) drawSatPizzeria(ctx);
@@ -801,6 +815,7 @@ export function paintSatellite(ctx: Ctx, r: Rect) {
   for (const s of shops) label(ctx, s.name, s.cx, s.cy, 11, s.hw * 2 + 8);
   if (pz) label(ctx, 'Pizzeria Pool', T.pizzeria.cx, T.pizzeria.cy + 30, 13, 200);
   if (sc) label(ctx, 'School', T.school.cx, T.school.cy - 34, 13, 200);
+  if (pr) label(ctx, 'Town Prison', T.prison.cx, T.prison.cy, 13, 200);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

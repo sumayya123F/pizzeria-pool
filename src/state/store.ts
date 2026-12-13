@@ -26,6 +26,7 @@ import {
   HINT_KEY, STORE_KEY, decodeShare, defaultForm, defaultPizza, encodeShare, loadSaved, lsDel, lsGet, lsSet, timeSlots, validate,
 } from '../lib/storage';
 import { fmt, r2, rnd3, seeded } from '../lib/svg';
+import { onPolice, type PoliceNews } from '../game/police';
 import type { CheckoutForm, OrderPayload, Pizza, PlacedPiece } from '../lib/types';
 
 export const SITE_NAME = 'Pizzeria Pool';
@@ -108,6 +109,8 @@ const SHOP_BEST_KEY = 'pp-shop-best';
 export const DAY_KEY = 'pp-shop-day';
 const SHOP_EARNED_KEY = 'pp-shop-earned';
 const WALLET_KEY = 'pp-shop-wallet';
+/** How many times you've been arrested (taken to the Town Prison). */
+const ARREST_KEY = 'pp-arrests';
 const OWNED_KEY = 'pp-shop-owned';
 const STOCK_KEY = 'pp-shop-stock';
 const CANDY_KEY = 'pp-shop-candies';
@@ -325,7 +328,27 @@ export class BuilderStore {
     window.addEventListener('online', this.onOnline);
     window.addEventListener('offline', this.onOffline);
     window.addEventListener('pp-offline-ready', this.onOfflineReady);
+    this.offPolice?.();
+    this.offPolice = onPolice(this.onPolice);
   }
+  /* ---------- the police: red light tickets come out of the wallet ---------- */
+  private offPolice?: () => void;
+  private onPolice = (n: PoliceNews) => {
+    if (n.kind === 'fine') this.payFine(n.amount);
+    else if (n.kind === 'arrest') lsSet(ARREST_KEY, String((Number(lsGet(ARREST_KEY)) || 0) + 1));
+  };
+  /** A ticket: the fine comes out of your wallet (all you have, if that's less). Returns what was paid. */
+  payFine = (amount: number): number => {
+    const { wallet } = this.state;
+    const paid = r2(Math.max(0, Math.min(amount, wallet)));
+    const next = r2(wallet - paid);
+    lsSet(WALLET_KEY, String(next));
+    this.setState({ wallet: next });
+    this.toast(paid < amount
+      ? `🎫 Red light ticket: ${fmt(amount)}. You only had ${fmt(paid)}, so they took that.`
+      : `🎫 Red light ticket: ${fmt(amount)} fine paid. ${fmt(next)} left in your wallet.`);
+    return paid;
+  };
   private onOfflineReady = () => this.toast('✅ Ready to play offline. The whole game is saved on this device.');
   private onOnline = () => {
     this.setState({ online: true, submitError: '' });
@@ -339,6 +362,7 @@ export class BuilderStore {
     window.removeEventListener('online', this.onOnline);
     window.removeEventListener('offline', this.onOffline);
     window.removeEventListener('pp-offline-ready', this.onOfflineReady);
+    this.offPolice?.(); this.offPolice = undefined;
     clearInterval(this.shopTimer);
     this.unbindWin();
     Object.values(this.timers).forEach(clearTimeout);
@@ -1009,6 +1033,7 @@ export class BuilderStore {
     const was = this.state.trip;
     if (!was || was === 'market' || was === 'visit') return;
     if (id === 'market') { this.arriveAtMarket(); return; }
+    if (id === 'pizzeria') { this.enterPizzeria(); return; }
     if (id.startsWith('house:')) {
       // a friend's house: MarketTrip shows it (components/house/HouseWalk)
       if (!HOUSE_BY[id.slice(6)]) return;
@@ -1024,6 +1049,15 @@ export class BuilderStore {
     const shop = TOWN_SHOPS[kind];
     const name = SHOP_NAMES[kind] ?? kind;
     this.say(shop ? `You’re at ${name}. ${shop.keeper.name} says: ${shop.hello}` : OWN_SHOPS[kind] ? `You’re at ${name}, your own shop.` : `You’re at ${name}.`);
+  };
+  /** You parked at Pizzeria Pool on a drive and went in: the trip's over, and the shop opens for the day. */
+  enterPizzeria = () => {
+    const was = this.state.trip;
+    if (!was || was === 'market' || was === 'visit') return;
+    const day = this.state.tripFromRoom ? Math.max(1, Number(lsGet(DAY_KEY)) || 1) : this.tripDay;
+    document.body.style.overflow = '';
+    this.setState({ trip: null, tripAt: '', tripFromRoom: false, room: null });
+    this.startShift(day);
   };
   /** Out of a building in town and back in the car: carry on to the market, or home. */
   leaveVisit = () => {

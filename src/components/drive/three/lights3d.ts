@@ -33,6 +33,12 @@ export function buildSignals3D(night: boolean, lowPower: boolean): Signals3D {
       posts.add(roundBox(0.58, 1.5, 0.38, 0.09, 2), x, HEAD_Y - 0.75, z, 1, 1, 1, BOX, rot);
       // a white edge so it reads against the sky, and the little visors over each lamp
       posts.add(roundBox(0.66, 1.58, 0.32, 0.1, 2), x - fx * 0.05, HEAD_Y - 0.79, z - fz * 0.04, 1, 1, 1, '#F4F4F0', rot);
+      // the red-light camera on top: a white housing with a dark lens looking down the lane at the stop line
+      posts.add(SHAPES.cyl8, x, HEAD_Y + 0.1, z, 0.08, 0.55, 0.08, POLE);
+      posts.add(roundBox(0.3, 0.26, 0.62, 0.06, 2), x + fx * 0.12, HEAD_Y + 0.72, z + fz * 0.12, 1, 1, 1, '#E9ECEF', rot, 0.18);
+      posts.add(roundBox(0.38, 0.06, 0.72, 0.03, 1), x + fx * 0.14, HEAD_Y + 0.88, z + fz * 0.14, 1, 1, 1, '#9AA3AD', rot, 0.18);
+      posts.add(SHAPES.cyl12, x + fx * 0.44, HEAD_Y + 0.66, z + fz * 0.44, 0.17, 0.05, 0.17, '#111418', rot, Math.PI / 2 + 0.18);
+      posts.add(SHAPES.ball, x + fx * 0.3 + fz * 0.1, HEAD_Y + 0.82, z + fz * 0.3 - fx * 0.1, 0.05, 0.05, 0.05, '#FF3B30');
       ORDER.forEach((_, i) => {
         const y = HEAD_Y + STEP - i * STEP;
         posts.add(SHAPES.box, x + fx * 0.27, y + 0.16, z + fz * 0.27, 0.42, 0.05, 0.18, BOX, rot);

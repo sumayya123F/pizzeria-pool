@@ -231,3 +231,32 @@
 @media (prefers-reduced-motion: reduce){
   .dv-look-hint{animation:none}
 }
+
+/* the police: a camera flash, the chase banner, the ticket */
+.dv-flash{position:absolute;inset:0;background:#fff;pointer-events:none;z-index:6;animation:dvFlash .45s ease-out forwards}
+@keyframes dvFlash{from{opacity:.85}to{opacity:0}}
+.dv-hint.dv-cop{background:#1E3A8A;color:#fff;box-shadow:0 0 0 4px rgba(255,42,58,.55),0 10px 30px rgba(0,0,0,.3)}
+.dv-hint.dv-cop small{font-weight:700;opacity:.9}
+.dv-hint.dv-cop.now{animation:dvCop .5s steps(1) infinite}
+@keyframes dvCop{50%{box-shadow:0 0 0 4px rgba(47,107,255,.7),0 10px 30px rgba(0,0,0,.3)}}
+.dv-hint.dv-ticket{background:#FFF4C2;color:#2B2118;border:2px dashed #B45309}
+.dv-hint.dv-ticket small{font-weight:700;opacity:.8}
+@media (prefers-reduced-motion: reduce){.dv-hint.dv-cop.now{animation:none}}
+
+/* the Town Prison */
+.dv-jail-bd{z-index:8;background:rgba(17,24,39,.72)}
+.dv-jail{max-width:460px;padding:18px 20px 20px}
+.dv-jail h3{font-size:26px;margin-top:10px}
+.dv-cell{display:block;width:100%;height:auto;border-radius:16px;background:#8C939C}
+.dv-cell .dv-me{transition:transform .25s ease}
+.dv-cell .dv-me.down{transform:translate(124px,74px) scaleY(.82)}
+.dv-cell .dv-bars{transition:transform .9s cubic-bezier(.5,0,.3,1)}
+.dv-cell .dv-bars.open{transform:translateX(200px)}
+.dv-jail-time{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-weight:800;font-variant-numeric:tabular-nums}
+.dv-jail-bar{display:block;height:10px;border-radius:6px;background:var(--line,#E5E7EB);overflow:hidden}
+.dv-jail-bar i{display:block;height:100%;background:#16A34A;border-radius:6px;transition:width .2s linear}
+.dv-jail p.dv-jail-line{min-height:3em;color:var(--text);font-weight:700}
+.dv-jail-do{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+.dv-jail-do .btn[aria-disabled="true"]{opacity:.5}
+.dv-jail p.dv-jail-note{font-size:14px;margin-top:10px}
+@media (prefers-reduced-motion: reduce){.dv-cell .dv-bars,.dv-cell .dv-me,.dv-jail-bar i{transition:none}}

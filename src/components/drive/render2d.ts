@@ -153,7 +153,7 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     }
     if (f.others?.length) {
       for (const o of f.others) if (inView({ x: o.x - 30, y: o.y - 30, w: 60, h: 60 }, view)) carShadow(ctx, o.x, o.y, o.a, CAR_HL, CAR_HW);
-      drawOtherCars(ctx, f.others, view);
+      drawOtherCars(ctx, f.others, view, f.clock);
     }
     carShadow(ctx, C.x, C.y, C.a, CAR_HL, CAR_HW);
     // you, under the car while you're still getting out

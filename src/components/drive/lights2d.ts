@@ -49,6 +49,11 @@ export function drawSignalHeads(ctx: Ctx, view: Rect, t: number, night: boolean)
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, by + 6 + ORDER.indexOf(l) * 9, 22, 0, Math.PI * 2); ctx.fill();
       }
       ctx.fillStyle = '#3A3F46'; ctx.fillRect(x - 1.2, by + 26, 2.4, 8);
+      // the red-light camera on top
+      ctx.fillStyle = '#E9ECEF'; ctx.strokeStyle = '#3A3F46'; ctx.lineWidth = 1.2;
+      rr(ctx, x - 6, by - 9, 12, 7, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#111418'; ctx.beginPath(); ctx.arc(x + 6, by - 5.5, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#FF3B30'; ctx.beginPath(); ctx.arc(x - 3, by - 5.5, 1.1, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#23262B'; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.5;
       rr(ctx, bx, by - 1, 14, 28, 4); ctx.fill(); ctx.stroke();
       ORDER.forEach((c, i) => {
