@@ -54,6 +54,24 @@ export interface SalonCustomer {
   patience: number;
   maxPatience: number;
   regular?: boolean;
+  /** who this is: an everyday customer, or someone special */
+  kind?: 'normal' | 'regular' | 'critic' | 'influencer' | 'bride' | 'family';
+  /** a regular's id (see people.ts) */
+  regularId?: string;
+  /** a kid who won't sit still: snips and dye wobble until you calm them */
+  wriggly?: boolean;
+  /** delicate hair: blow-dry on low heat only */
+  delicate?: boolean;
+  /** shows a picture of the look instead of saying it */
+  picture?: boolean;
+  /** arrived with a family or a wedding party */
+  group?: number;
+  /** came in during the rush */
+  rush?: boolean;
+  /** asked for the season's look (bonus pay) */
+  seasonal?: boolean;
+  /** extra words they say first (a regular's story, the critic's warning) */
+  intro?: string;
 }
 
 export const COLOURS: Record<ColourId | 'mud', { name: string; hex: string; dark: string }> = {
@@ -125,7 +143,7 @@ export const PRICES: Record<Service, number> = { wash: 4, cut: 8, colour: 10, st
 
 /* ---------- the day ---------- */
 
-/** What's open on a given day: new things to do unlock as the days go by. */
+/** What's open at a salon level: new things to do unlock as you level up (level n opens what day n used to). */
 export function unlocked(day: number): Set<Service | 'art' | 'fancy'> {
   const u = new Set<Service | 'art' | 'fancy'>(['wash', 'cut']);
   if (day >= 2) u.add('colour');
@@ -146,19 +164,20 @@ export const customersOn = (day: number) => Math.min(8, 4 + day);
 
 /* ---------- customers ---------- */
 
-const NAMES = ['Ava', 'Leo', 'Mia', 'Noah', 'Zara', 'Ollie', 'Priya', 'Sam', 'Ivy', 'Kofi', 'Luna', 'Ben', 'Aisha', 'Tom', 'Rosa', 'Kai', 'Nell', 'Jude', 'Maya', 'Finn', 'Ruby', 'Omar', 'Lily', 'Theo'];
-const SKINS = ['#F5D0B0', '#E8B48F', '#C68B5E', '#A86F4C', '#7A4B2C', '#5A3820'];
-const SHIRTS = ['#3B6FB6', '#E08A1E', '#2F8F46', '#C42F20', '#8E4FA3', '#F28DB2', '#2E9E8A'];
-const pick = <T,>(r: Rnd, a: readonly T[]): T => a[Math.floor(r() * a.length)];
+export const NAMES = ['Ava', 'Leo', 'Mia', 'Noah', 'Zara', 'Ollie', 'Priya', 'Sam', 'Ivy', 'Kofi', 'Luna', 'Ben', 'Aisha', 'Tom', 'Rosa', 'Kai', 'Nell', 'Jude', 'Maya', 'Finn', 'Ruby', 'Omar', 'Lily', 'Theo'];
+export const SKINS = ['#F5D0B0', '#E8B48F', '#C68B5E', '#A86F4C', '#7A4B2C', '#5A3820'];
+export const SHIRTS = ['#3B6FB6', '#E08A1E', '#2F8F46', '#C42F20', '#8E4FA3', '#F28DB2', '#2E9E8A'];
+export const pick = <T,>(r: Rnd, a: readonly T[]): T => a[Math.floor(r() * a.length)];
 
 export function freshLook(over: Partial<HairLook> = {}): HairLook {
   return { length: 6, fringe: false, colour: 'brown', streaks: null, style: 'loose', dirty: 0, messy: 0, wet: 0, lather: 0, acc: [], nails: null, nailArt: null, ...over };
 }
 
 /** A new customer for this day: their hair as it is now, what they'd like, and how they say it. */
-export function makeCustomer(day: number, id: number, r: Rnd): SalonCustomer {
+export function makeCustomer(day: number, id: number, r: Rnd, opts: { kid?: number; push?: number; patience?: number } = {}): SalonCustomer {
   const u = unlocked(day);
-  const kid = r() < 0.35;
+  const kid = r() < (opts.kid ?? 0.35);
+  const more = opts.push ?? 0; // later in the day and later in the game, people ask for more
   const colour = pick(r, NATURAL);
   const curlyHair = r() < 0.3;
   const startLen = r() < 0.25 ? 2 + r() * 2 : 5 + r() * 5;
@@ -169,7 +188,7 @@ export function makeCustomer(day: number, id: number, r: Rnd): SalonCustomer {
   const cuts = LENGTHS.filter((x) => x.at <= start.length - 1);
   if (cuts.length && r() < 0.75) { want.length = pick(r, cuts).at; services.push('cut'); if (r() < 0.2) want.fringe = true; }
   const len = want.length ?? start.length;
-  if (u.has('colour') && r() < (kid ? 0.5 : 0.4)) {
+  if (u.has('colour') && r() < (kid ? 0.5 : 0.4) + more) {
     const opts = (kid || r() < 0.4 ? FUN : NATURAL).filter((c) => c !== start.colour);
     want.colour = pick(r, opts); services.push('colour');
   }
@@ -177,13 +196,13 @@ export function makeCustomer(day: number, id: number, r: Rnd): SalonCustomer {
     const base = want.colour ?? start.colour;
     want.streaks = pick(r, FUN.filter((c) => c !== base)); services.push('streaks');
   }
-  if (u.has('style') && r() < 0.55) {
+  if (u.has('style') && r() < 0.55 + more) {
     const basic: HairStyle[] = ['waves', 'curls', 'sleek'];
     const fancy: HairStyle[] = ['braid', 'bun', 'ponytail', 'spikes', 'puffs'];
     const opts = [...basic, ...(u.has('fancy') ? fancy : [])].filter((s) => s !== start.style && styleFits(s, len));
     if (opts.length) { want.style = pick(r, opts); services.push('style'); }
   }
-  if (u.has('nails') && r() < (kid ? 0.45 : 0.3)) {
+  if (u.has('nails') && r() < (kid ? 0.45 : 0.3) + more) {
     want.nails = pick(r, [...FUN, 'auburn', 'black'] as ColourId[]); services.push('nails');
     if (u.has('art') && r() < 0.5) want.nailArt = pick(r, ['dots', 'stars', 'hearts'] as NailArt[]);
   }
@@ -200,7 +219,7 @@ export function makeCustomer(day: number, id: number, r: Rnd): SalonCustomer {
     else { want.style = start.style === 'curls' ? 'loose' : 'curls'; services.push('style'); }
   }
   const name = pick(r, NAMES);
-  const patience = 55 + r() * 30 - Math.min(20, day * 2);
+  const patience = Math.max(25, (55 + r() * 30 - Math.min(20, day * 2)) * (opts.patience ?? 1));
   return {
     id, name, kid,
     look: { skin: pick(r, SKINS), hair: COLOURS[colour].hex, hairStyle: start.length < 3 ? 0 : curlyHair ? 2 : 3, shirt: pick(r, SHIRTS) },
@@ -228,10 +247,13 @@ export function speech(w: Want, kid: boolean, r: Rnd = Math.random): string {
 /* ---------- grading ---------- */
 
 export interface Mark { ok: boolean; part: number; note: string }
-export interface Grade { marks: Mark[]; score: number; stars: 0 | 1 | 2 | 3; pay: number; tip: number }
+export interface Grade { marks: Mark[]; score: number; stars: 0 | 1 | 2 | 3; pay: number; tip: number; mistakes: number; fine: number }
+/** Each big mistake (a mark with nothing right) costs this much off the bill. */
+export const MISTAKE_FINE = 1;
 
-/** How close the finished hair is to what they asked for. */
-export function grade(c: Pick<SalonCustomer, 'want' | 'services' | 'start'>, h: HairLook, chairLeft = 1): Grade {
+/** How close the finished hair is to what they asked for. `strict`: a critic or influencer, who wants it spot on.
+ * `hot`: the dryer was on high heat. */
+export function grade(c: Pick<SalonCustomer, 'want' | 'services' | 'start'> & { delicate?: boolean }, h: HairLook, chairLeft = 1, opts: { strict?: boolean; hot?: boolean } = {}): Grade {
   const w = c.want;
   const marks: Mark[] = [];
   const add = (part: number, ok: boolean, note: string) => marks.push({ ok, part, note });
@@ -259,14 +281,20 @@ export function grade(c: Pick<SalonCustomer, 'want' | 'services' | 'start'>, h: 
     add(have / w.acc.length, have === w.acc.length, have === w.acc.length ? 'Sparkly finishing touch' : `Missing ${w.acc.filter((a) => !h.acc.includes(a)).map((a) => ACCS[a].name).join(' and ')}`);
   }
   const extras = h.acc.filter((a) => !(w.acc ?? []).includes(a)).length + (h.nails && !w.nails ? 1 : 0);
-  if (extras) add(Math.max(0, 1 - extras * 0.5), false, 'A few extras I didn’t ask for');
+  if (extras) add(Math.max(0, 1 - extras * (opts.strict ? 1 : 0.5)), false, 'A few extras I didn’t ask for');
+  if (c.delicate && opts.hot) add(0, false, 'Ouch, that dryer was too hot for my delicate hair');
 
   const score = marks.reduce((a, m) => a + m.part, 0) / marks.length;
-  const stars = (score >= 0.95 ? 3 : score >= 0.75 ? 2 : score >= 0.45 ? 1 : 0) as Grade['stars'];
+  const stars = (opts.strict
+    ? (score >= 0.99 ? 3 : score >= 0.85 ? 2 : score >= 0.55 ? 1 : 0)
+    : (score >= 0.95 ? 3 : score >= 0.75 ? 2 : score >= 0.45 ? 1 : 0)) as Grade['stars'];
   const price = c.services.reduce((a, s) => a + PRICES[s], 0);
-  const pay = Math.round(price * [0, 0.5, 0.8, 1][stars] * 100) / 100;
+  const full = Math.round(price * [0, 0.5, 0.8, 1][stars] * 100) / 100;
+  const mistakes = marks.filter((m) => m.part === 0).length;
+  const fine = Math.min(full, mistakes * MISTAKE_FINE);
+  const pay = Math.round((full - fine) * 100) / 100;
   const tip = stars === 3 ? Math.round(price * 0.3 * Math.max(0, Math.min(1, chairLeft)) * 100) / 100 : 0;
-  return { marks, score, stars, pay, tip };
+  return { marks, score, stars, pay, tip, mistakes, fine };
 }
 
 /** The finished look the customer asked for (for the "I want this" picture). */
@@ -278,14 +306,5 @@ export function wantedLook(c: Pick<SalonCustomer, 'want' | 'start'>): HairLook {
   });
 }
 
-/* ---------- saved progress ---------- */
-
+/* ---------- saved progress: see progress.ts ---------- */
 export const SALON_KEY = 'pp-salon';
-export interface SalonSave { day: number; best: number; earned: number; perfect: number }
-export function loadSalon(raw: string | null): SalonSave {
-  try {
-    const v = JSON.parse(raw ?? '');
-    const n = (x: unknown, lo = 0) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(lo, x) : lo);
-    return { day: Math.floor(n(v?.day, 1)), best: n(v?.best), earned: n(v?.earned), perfect: Math.floor(n(v?.perfect)) };
-  } catch { return { day: 1, best: 0, earned: 0, perfect: 0 }; }
-}

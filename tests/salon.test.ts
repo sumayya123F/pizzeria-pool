@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { seeded } from '../src/lib/svg';
 import {
-  COLOURS, LENGTHS, PRICES, customersOn, freshLook, grade, loadSalon, makeCustomer, mixDye, recipeFor, speech, styleFits,
+  COLOURS, LENGTHS, PRICES, customersOn, freshLook, grade, makeCustomer, mixDye, recipeFor, speech, styleFits,
   unlocked, wantedLook, type ColourId,
 } from '../src/salon/look';
+import { loadSalon } from '../src/salon/progress';
 import { lengthY, strandAt, strandX, yToLength, STRANDS } from '../src/salon/Hair';
 
 describe('Snip Lagoon dye mixing', () => {
@@ -86,7 +87,8 @@ describe('Snip Lagoon hair geometry', () => {
 
 describe('Snip Lagoon save', () => {
   it('reads a broken save as a fresh start', () => {
-    expect(loadSalon('nope')).toEqual({ day: 1, best: 0, earned: 0, perfect: 0 });
+    const fresh = loadSalon('nope');
+    expect([fresh.day, fresh.best, fresh.earned, fresh.perfect, fresh.xp]).toEqual([1, 0, 0, 0, 0]);
     expect(loadSalon(JSON.stringify({ day: 4, best: 30, earned: 70, perfect: 2 })).day).toBe(4);
     expect(loadSalon(JSON.stringify({ day: -3 })).day).toBe(1);
   });
