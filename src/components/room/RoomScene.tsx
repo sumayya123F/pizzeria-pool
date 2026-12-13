@@ -8,7 +8,7 @@ const SPOTS: { id: Spot; label: string; x: number; y: number; w: number; h: numb
   { id: 'menu', label: 'Menu chalkboard', x: 392, y: 104, w: 150, h: 100 },
   { id: 'trophy', label: 'Trophy shelf', x: 392, y: 30, w: 172, h: 66 },
   { id: 'photos', label: 'Fridge photos', x: 580, y: 56, w: 104, h: 244 },
-  { id: 'market', label: 'Back door to the market', x: 698, y: 40, w: 96, h: 262 },
+  { id: 'market', label: 'Door out to your car: drive out into town', x: 698, y: 40, w: 96, h: 262 },
 ];
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
@@ -146,7 +146,7 @@ export function RoomScene({ onSpot, reviews, menu }: { onSpot: (s: Spot) => void
           <rect x="10" y="236" width="14" height="8" rx="2" fill="#8A969C" /><rect x="72" y="236" width="14" height="8" rx="2" fill="#8A969C" />
         </g>
 
-        {/* back door to the market */}
+        {/* the door out to your car */}
         <g transform="translate(704 44)">
           <rect x="-6" y="-6" width="96" height="262" rx="4" fill="#6B4320" />
           <rect width="84" height="256" rx="3" fill="#A0652A" />
@@ -158,11 +158,13 @@ export function RoomScene({ onSpot, reviews, menu }: { onSpot: (s: Spot) => void
           <g transform="translate(14 96)">
             <rect width="56" height="34" rx="5" fill="#2A8C88" />
             <path d="M0 0h56v8c-4 4-10 4-14 0-4 4-10 4-14 0-4 4-10 4-14 0-4 4-10 4-14 0z" fill="#FFF4E0" opacity=".9" />
-            <text x="28" y="27" textAnchor="middle" fontFamily="Fredoka, sans-serif" fontWeight="700" fontSize="12" fill="#fff">MARKET</text>
+            <text x="28" y="27" textAnchor="middle" fontFamily="Fredoka, sans-serif" fontWeight="700" fontSize="11" fill="#fff" textLength="50" lengthAdjust="spacingAndGlyphs">DRIVE OUT</text>
           </g>
-          <g transform="translate(26 140) scale(.7)">
-            <path d="M2 6h10l8 26h32l6-18H16" fill="none" stroke="#FFF4E0" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-            <circle cx="24" cy="40" r="4" fill="#FFF4E0" /><circle cx="48" cy="40" r="4" fill="#FFF4E0" />
+          <g transform="translate(14 140) scale(.7)">
+            {/* a little car */}
+            <path d="M4 30v-8l8-3 8-11h24l10 11 6 3v8z" fill="none" stroke="#FFF4E0" strokeWidth="4" strokeLinejoin="round" />
+            <path d="M22 19l5-7h15l6 7" fill="none" stroke="#FFF4E0" strokeWidth="3" strokeLinejoin="round" />
+            <circle cx="18" cy="32" r="5" fill="#FFF4E0" /><circle cx="48" cy="32" r="5" fill="#FFF4E0" />
           </g>
         </g>
 
