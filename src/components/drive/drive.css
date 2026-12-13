@@ -33,6 +33,14 @@
 .dv-delivered.anim{animation:dvPop .6s cubic-bezier(.3,1.6,.5,1) both}
 @keyframes dvPop{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}30%{transform:translate(-50%,-50%) scale(1.1);opacity:1}55%{transform:translate(-50%,-50%) scale(1)}100%{transform:translate(-50%,-50%) scale(1);opacity:1}}
 .dv-hint{position:absolute;left:50%;top:calc(110px + env(safe-area-inset-top));transform:translateX(-50%);padding:10px 18px;border-radius:999px;background:var(--cheese);color:#3A2600;font-weight:800;font-size:16px;box-shadow:0 6px 16px rgba(0,0,0,.25);pointer-events:none;white-space:nowrap}
+/* parked in a shop's bay: the big "Go in" button */
+.dv-goin{position:absolute;left:50%;bottom:calc(64px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);padding:14px 24px;border:4px solid #fff;border-radius:999px;background:#2F9E55;color:#fff;font:800 20px/1.1 Nunito,sans-serif;box-shadow:0 6px 0 rgba(0,0,0,.28),0 10px 24px rgba(0,0,0,.25);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:dv-goin .35s cubic-bezier(.3,1.6,.5,1) backwards;-webkit-tap-highlight-color:transparent}
+.dv-goin>span{font-size:26px;line-height:1}
+.dv-goin kbd{display:inline-flex;align-items:center;height:24px;padding:0 7px;border-radius:7px;background:#fff;color:#1F6B39;font:800 13px Nunito,sans-serif;box-shadow:0 2px 0 rgba(0,0,0,.3)}
+.dv-goin:hover{background:#278A49}
+.dv-goin:active{transform:translate(-50%,3px);box-shadow:0 3px 0 rgba(0,0,0,.28)}
+.dv-goin:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+@keyframes dv-goin{from{opacity:0;transform:translate(-50%,16px) scale(.9)}}
 .dv-keys{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:rgba(43,33,24,.72);color:#FFF4E0;font-weight:700;font-size:13px;white-space:nowrap;pointer-events:none}
 .dv-keys kbd{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 5px;border-radius:6px;background:#FFF4E0;color:var(--charcoal);font:800 12px Nunito,sans-serif;box-shadow:0 2px 0 rgba(0,0,0,.4)}
 
@@ -89,7 +97,8 @@
   .dv-dist{display:none!important}
   .dv-skip{order:2;padding:0 12px}
   .dv-mini{width:128px;top:calc(140px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right))}
-  .dv-hint,.dv-3d .dv-hint{top:auto;bottom:calc(150px + env(safe-area-inset-bottom));font-size:14px}
+  .dv-hint,.dv-3d .dv-hint{top:auto;bottom:calc(176px + env(safe-area-inset-bottom));font-size:14px}
+  .dv-goin{bottom:calc(176px + env(safe-area-inset-bottom));padding:12px 18px;font-size:17px}
   .dv-guide{top:calc(140px + env(safe-area-inset-top));font-size:15px;padding:2px 12px 2px 4px}
   .dv-guide-arrow{width:38px;height:38px}
   .dv-cam{top:calc(140px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left))}
@@ -108,6 +117,7 @@
   .dv-bd,.dv-layer{animation:none}
   .dv-card{animation:fade .2s ease}
   .dv-count.anim,.dv-delivered.anim,.dv-wheel.anim{animation:none}
+  .dv-goin{animation:none}
 }
 
 /* DriveMap: a read-only (or pick-a-house) map of the same town */

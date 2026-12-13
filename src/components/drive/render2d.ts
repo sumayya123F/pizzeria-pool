@@ -196,7 +196,9 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     // the pin and the arrow stay bright, whatever the weather
     world(ctx);
     const bob = reducedMotion ? 0 : Math.abs(Math.sin(t * 3)) * -8;
-    const pinX = house.door.x - Math.cos(house.facing) * 22, pinY = house.door.y - Math.sin(house.facing) * 22;
+    // over a shop the pin stands on its roof, so it doesn't hide the car parked in its bay
+    const pinIn = house.bay ? house.hd : 22;
+    const pinX = house.door.x - Math.cos(house.facing) * pinIn, pinY = house.door.y - Math.sin(house.facing) * pinIn;
     if (!isVan) drawPin(ctx, pinX, pinY + bob, 1.25 / Math.max(0.9, zoom), house.num ? String(house.num) : house.id === 'market' ? 'M' : 'P');
     if (isVan && f.van) drawJingle(ctx, f.van, C.x, C.y, t, reducedMotion);
     // on a van round the arrow points to a phone order, if there is one
