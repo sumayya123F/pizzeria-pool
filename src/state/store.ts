@@ -214,6 +214,8 @@ export interface BuilderState {
   order: Order | null;
   /** driving a website delivery order yourself */
   orderDrive: boolean;
+  /** an ice cream van round being played (its stock, and a key that changes each round) */
+  van: null | { stock: Record<string, number>; key: number; from?: string };
 }
 
 /** Pages of the back room. */
@@ -267,6 +269,7 @@ export class BuilderStore {
       marketPhase: 'aisles', cart: {}, shopperAt: '', scanned: 0, lastReceipt: null, stock: loadStock(), supplies: loadSupplies(), candies: Number(lsGet(CANDY_KEY)) || 0, checkout: null, form: defaultForm(),
       touched: {}, submitted: false, submitting: false, submitError: '', slots: [], order: null, orderDrive: false,
       profile, prep: null, book: null, decorOpen: false, photoOpen: false, stickers: [], levelUp: null, room: null, tripFromRoom: false,
+      van: null,
     };
   }
 
@@ -1019,6 +1022,27 @@ export class BuilderStore {
     this.say(`Paid ${fmt(amount)} for ${what}. ${fmt(next)} left in your wallet.`);
     return true;
   };
+  /* ---------- the ice cream van ---------- */
+  /** Start an ice cream van round with this stock (flavour id → servings). Shows components/van/VanRound. */
+  startVanRound = (stock: Record<string, number>, from?: string) => {
+    if (this.state.van) return;
+    document.body.style.overflow = 'hidden';
+    this.setState({ van: { stock: { ...stock }, key: Date.now(), from } });
+    this.say('The ice cream van is ready. Park, then beep the horn: people come out for ice cream.');
+  };
+  /** The van round is over: its takings go into the wallet like a shift's (capped the same way). Returns the pay. */
+  endVanRound = (earned: number) => {
+    if (!this.state.van) return 0;
+    const pay = shiftTotal(earned);
+    const wallet = r2(this.state.wallet + pay);
+    lsSet(WALLET_KEY, String(wallet));
+    document.body.style.overflow = '';
+    this.setState({ van: null, wallet });
+    if (pay > 0) this.sfx('chaching');
+    this.say(pay > 0 ? `Van round done! You earned ${fmt(pay)}. You have ${fmt(wallet)}.` : 'Van round over. No takings this time.');
+    return pay;
+  };
+
   /** Can this good go in a basket now? '' if yes, otherwise why not. */
   townGoodBlock = (good: TownGood, n = 1): string => {
     const e = good.effect;

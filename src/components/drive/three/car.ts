@@ -113,7 +113,7 @@ export interface CarModel {
   dispose(): void;
 }
 
-export interface CarLook { paint: string; roofSign?: boolean; stripes?: boolean; wing?: boolean; scale?: number; shadow?: boolean; outline?: boolean; detail?: 'full' | 'low' | 'tiny'; model?: number }
+export interface CarLook { paint: string; /** the pizza on the doors (default on) */ logo?: boolean; roofSign?: boolean; stripes?: boolean; wing?: boolean; scale?: number; shadow?: boolean; outline?: boolean; detail?: 'full' | 'low' | 'tiny'; model?: number }
 
 const blobTex = (() => { let t: THREE.Texture | null = null; return () => (t ??= softRect(64, 0.36)); })();
 
@@ -144,7 +144,7 @@ function bodyInto(m: Merge, shape: CarShape, look: CarLook, segs: [number, numbe
   const my = van ? b.y + b.hy * 0.25 : b.y + b.hy * 0.95, mz = (B ? B.z + B.hz * 0.55 : b.z + b.hz * 0.6);
   const mx = (B ? surfX(B, my, mz) : surfX(b, my, mz)) + 0.08;
   for (const s of [-1, 1]) m.add(blob(2.4, 2.2, 12, 8), s * mx, my + 0.04, mz, 0.12, 0.08, 0.07, paint);
-  if (!look.detail || look.detail === 'full') pizzaLogo(m, shape, van ? 0.36 : 0.27);
+  if ((!look.detail || look.detail === 'full') && look.logo !== false) pizzaLogo(m, shape, van ? 0.36 : 0.27);
   if (look.wing) {
     const y = top(b) + 0.26, z = b.z - b.hz + 0.28;
     m.add(blob(3.4, 2.6, 18, 10), 0, y, z, 0.86, 0.05, 0.2, '#FFFFFF');
@@ -326,9 +326,10 @@ export interface Cockpit {
 /**
  * The inside of the car for the driver's seat view: the bubble's painted frame from inside, a soft round
  * dashboard with a round speedometer, the steering wheel, and the pizza box on the passenger seat.
- * `pizza`: a pizza box rides on the passenger seat (not on trips to the market).
+ * `pizza`: a pizza box rides on the passenger seat (not on trips to the market); 'cone' puts a big toy ice cream
+ * cone there instead (the ice cream van).
  */
-export function buildCockpit(shape: CarShape, paint: string, pizza = true): Cockpit {
+export function buildCockpit(shape: CarShape, paint: string, pizza: boolean | 'cone' = true): Cockpit {
   const g = new THREE.Group();
   g.visible = false;
   const m = new Merge();
@@ -412,8 +413,20 @@ export function buildCockpit(shape: CarShape, paint: string, pizza = true): Cock
   const boxHome = new THREE.Vector3(-0.26, floor + 0.14, shape.eye[2] + 0.62);
   box.position.copy(boxHome);
   box.rotation.y = Math.PI + 0.25;   // the lid's top edge away from you, so HOT! reads the right way up
-  box.visible = pizza;
+  box.visible = pizza === true;
   g.add(box);
+  if (pizza === 'cone') {
+    // a cone (pointing down) with two scoops, wedged on the passenger seat
+    const cm = new Merge();
+    cm.add(SHAPES.cone16, 0, 0.32, 0, 0.2, 0.3, 0.2, (x, _y, z) => ((Math.floor((Math.atan2(z, x) + Math.PI) * 3) % 2) ? '#E8A45C' : '#D48A3E'), 0, Math.PI);
+    cm.add(SHAPES.ball, 0, 0.38, 0, 0.13, 0.12, 0.13, '#FFB3C7');
+    cm.add(SHAPES.ball, 0, 0.53, 0, 0.11, 0.1, 0.11, '#BFF0D8');
+    cm.add(SHAPES.ball, 0.02, 0.66, 0, 0.035, 0.035, 0.035, '#E0303F');
+    const cone = new THREE.Mesh(cm.build(), toon({ emissive: '#2A2340', emissiveIntensity: 0.2 }));
+    cone.position.set(boxHome.x, floor + 0.02, boxHome.z - 0.1);
+    cone.rotation.z = -0.25;
+    g.add(cone);
+  }
 
   // a pizza-slice air freshener swinging under the roof
   const fresh = new THREE.Group();

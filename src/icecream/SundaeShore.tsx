@@ -162,6 +162,17 @@ export default function SundaeShore(b: Bridge) {
     b.onExit();
   };
 
+  /** Load every tub onto the ice cream van and drive it round town. What doesn't sell comes back to the freezer. */
+  const loadVan = () => {
+    const stock: Record<string, number> = {};
+    for (const [f, t] of Object.entries(saveRef.current.tubs)) if (t.n > 0) stock[f] = t.n;
+    if (!Object.keys(stock).length || !b.van) return;
+    const flavours = ctx.menu.flavours.map((f) => ({ id: f.id, name: f.name, color: f.color }));
+    lsSet(SAVE_KEY, JSON.stringify({ ...saveRef.current, tubs: {} }));
+    hum(false);
+    b.van(stock, flavours);
+    b.onExit();
+  };
   const churned = (f: string, n: number, tex: 'runny' | 'creamy' | 'icy') => {
     setSave((s) => fillTub(s, f, n, tex));
     setWork(null);
@@ -213,7 +224,7 @@ export default function SundaeShore(b: Bridge) {
         {phase === 'morning' && (
           <Morning save={save} tab={tab} setTab={setTab} ctx={ctx} work={work} setWork={setWork} onOpen={open} onChurned={churned}
             onInvent={(f) => { const s = saveInvention(save, f); if (!s) return false; setSave(s); sfx('fanfare'); pop(`${f.name} is on the board! Churn a tub so you can serve it.`); return true; }}
-            onDrop={(id) => setSave((s) => dropInvention(s, id))} onBuy={buy} wallet={b.wallet} />
+            onDrop={(id) => setSave((s) => dropInvention(s, id))} onBuy={buy} wallet={b.wallet} onVan={b.van ? loadVan : undefined} />
         )}
         {phase === 'open' && day && (
           <div className="ic-open">
@@ -249,9 +260,9 @@ export default function SundaeShore(b: Bridge) {
 
 /* ---------- morning: freezer, lab, upgrades ---------- */
 
-function Morning({ save, tab, setTab, ctx, work, setWork, onOpen, onChurned, onInvent, onDrop, onBuy, wallet }: {
+function Morning({ save, tab, setTab, ctx, work, setWork, onOpen, onChurned, onInvent, onDrop, onBuy, wallet, onVan }: {
   save: IceSave; tab: 'freezer' | 'lab' | 'shop'; setTab: (t: 'freezer' | 'lab' | 'shop') => void; ctx: StationCtx; work: Work; setWork: (w: Work) => void;
-  onOpen: () => void; onChurned: (f: string, n: number, tex: 'runny' | 'creamy' | 'icy') => void; onInvent: (f: Flavour) => boolean; onDrop: (id: string) => void; onBuy: (what: string, label: string) => void; wallet: number;
+  onOpen: () => void; onChurned: (f: string, n: number, tex: 'runny' | 'creamy' | 'icy') => void; onInvent: (f: Flavour) => boolean; onDrop: (id: string) => void; onBuy: (what: string, label: string) => void; wallet: number; onVan?: () => void;
 }) {
   const total = Object.values(save.tubs).reduce((a, t) => a + t.n, 0);
   if (work?.kind === 'churn') {
@@ -270,6 +281,7 @@ function Morning({ save, tab, setTab, ctx, work, setWork, onOpen, onChurned, onI
           <h1>Sundae Shore</h1>
           <p>Churn your tubs, dream up a new flavour, then open the doors. {total ? `${total} servings in the freezer.` : 'The freezer is empty: churn a tub or two first!'}</p>
           <button type="button" className="ic-btn go big" onClick={onOpen}>☀️ Open the shop</button>
+          {onVan && <button type="button" className="ic-btn alt ic-van-btn" disabled={!total} onClick={onVan} title={total ? undefined : 'Churn some tubs first'}>🚐 Take the van out</button>}
           {save.best > 0 && <p className="ic-stat">Best day <strong>{fmt(save.best)}</strong> · Earned here <strong>{fmt(save.earned)}</strong> · Served <strong>{save.served}</strong></p>}
         </div>
       </section>

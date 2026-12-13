@@ -1,6 +1,6 @@
 // The game-only app (the version for the App Store). No real ordering here: the
 // app links to the website for that. Built with `npm run build:app`.
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { inviteFromHash } from './mp/nearby';
 import { Logo } from './components/art';
 import { Overlays } from './components/builder/DragGhost';
@@ -12,6 +12,8 @@ import { CashRegister } from './components/shop/CashRegister';
 import { Customer } from './components/shop/Customer';
 import { MarketTrip } from './components/shop/MarketTrip';
 import { ShopKitchen } from './components/kitchen/ShopKitchen';
+import { VanRoundHost } from './components/van/VanRoundHost';
+import { addVanFlavours } from './game/vanServe';
 import { PhotoMode } from './components/PhotoMode';
 import { ChefBook, DecorateDialog, ProgressPopups } from './components/progress/ChefBook';
 import { ShiftResults } from './components/shop/ShiftResults';
@@ -101,6 +103,16 @@ function Game() {
   const { s, store } = usePizzaBuilder();
   const [run, setRun] = useState<string | null>(null);
   const Biz = run ? BUSINESS_BY[run]?.component : undefined;
+  // after a van round, go back to the shop that loaded the van
+  const vanFrom = useRef<string | null>(null);
+  useEffect(() => {
+    if (!s.van && vanFrom.current) { setRun(vanFrom.current); vanFrom.current = null; }
+  }, [s.van]);
+  const van = (stock: Record<string, number>, flavours: { id: string; name: string; color: string }[]) => {
+    addVanFlavours(flavours);
+    vanFrom.current = run;
+    store.startVanRound(stock, run ?? undefined);
+  };
   // a quick market run from the back room on the title screen isn't "playing"
   const playing = !!s.shop || (!!s.trip && !s.tripFromRoom);
   return (
@@ -114,7 +126,7 @@ function Game() {
       {playing ? <main><PizzaBuilder /></main> : <TitleScreen onRun={setRun} />}
       {Biz && (
         <Suspense fallback={<p className="title-loading" role="status">Opening the shop…</p>}>
-          <Biz wallet={s.wallet} earn={store.earnWallet} spend={store.spendWallet} sfx={(x) => store.sfx(x)} soundOn={s.soundOn} reduced={store.reduced()} onExit={() => setRun(null)} />
+          <Biz wallet={s.wallet} earn={store.earnWallet} spend={store.spendWallet} sfx={(x) => store.sfx(x)} soundOn={s.soundOn} reduced={store.reduced()} onExit={() => setRun(null)} van={van} />
         </Suspense>
       )}
       <Overlays />
@@ -124,6 +136,7 @@ function Game() {
       <CashRegister />
       <MarketTrip />
       <ShopKitchen />
+      <VanRoundHost />
       <PhotoMode />
       <ChefBook />
       <DecorateDialog />
