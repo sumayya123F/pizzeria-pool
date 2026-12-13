@@ -12,7 +12,8 @@ import { MENU_MAX, sanitizeMenu, type MenuPizza } from '../game/menu';
 import { addReview, makeReview, WALKOUT_REVIEW } from '../game/reviews';
 import { SoundBoard, type Sfx } from '../lib/sound';
 import { HOUSE_BY, SHOP_NAMES, pickHouse } from '../game/drive';
-import { TOWN_SHOPS, kindOfStop, oncePerTrip, shiftPay } from '../game/town';
+import { TOWN_SHOPS, kindOfStop, oncePerTrip, type TownGood } from '../game/town';
+import { shiftTotal } from '../game/shopgame';
 import { IS_APP } from '../lib/env';
 import { CHEESE_BY, CRUST_BY, ING, ING_BY, PRESETS, RT, SAUCE_BY, SIZE_BY } from '../data/ingredients';
 import { badgesOf, genName } from '../lib/combos';
@@ -41,7 +42,7 @@ export interface PieceDrag { pid: string; x: number; y: number; out: boolean }
 export interface Confetto { key: string; left: number; bg: string; delay: number; w: number }
 export interface Order {
   id: string; at: Date; step: number; payload: OrderPayload;
-  /** delivery orders: the house in Slice City you drive the pizza to */
+  /** delivery orders: the house on Slice Street you drive the pizza to */
   house?: string;
   /** how your drive went (or that our driver took it) */
   drive?: { seconds: number; bumps: number; stars: number; skipped: boolean };
@@ -987,51 +988,72 @@ export class BuilderStore {
     this.sfx('bell');
     this.say(`You’re at ${SHOP_NAMES[kind] ?? kind}. ${shop.keeper.name} says: ${shop.hello}`);
   };
-  /** Paid for a shift behind another shop's counter (once per shop each trip). */
-  earnShift = (kind: string, correct: number) => {
-    if (this.state.trip !== 'visit' || this.state.tripDone.includes('work:' + kind)) return 0;
-    const pay = shiftPay(correct);
+  /**
+   * Paid for a shift behind another shop's counter: what the shift earned (pay and tips), up to SHIFT_CAP.
+   * Once per shop each trip; another go is just for fun and pays nothing. Returns what went in your wallet.
+   */
+  earnShift = (kind: string, earned: number) => {
+    if (this.state.trip !== 'visit' || !TOWN_SHOPS[kind] || this.state.tripDone.includes('work:' + kind)) return 0;
+    const pay = shiftTotal(earned);
     const wallet = r2(this.state.wallet + pay);
     lsSet(WALLET_KEY, String(wallet));
     this.setState((s) => ({ wallet, tripDone: [...s.tripDone, 'work:' + kind] }));
     if (pay > 0) this.sfx('chaching');
-    this.say(pay > 0 ? `Shift done! You earned ${fmt(pay)}. You have ${fmt(wallet)}.` : 'Shift over. No pay this time: try to be quicker next trip!');
+    this.say(pay > 0 ? `Shift done! You earned ${fmt(pay)}. You have ${fmt(wallet)}.` : 'Shift over. No pay this time: it gets easier with practice!');
     return pay;
   };
-  /** Buy something in a shop in town: it's paid from your wallet and helps the pizzeria straight away. */
-  buyInTown = (kind: string, goodId: string): boolean => {
-    const good = TOWN_SHOPS[kind]?.goods.find((g) => g.id === goodId);
-    if (!good || this.state.trip !== 'visit') return false;
-    const { wallet, owned } = this.state;
+  /** Can this good go in a basket now? '' if yes, otherwise why not. */
+  townGoodBlock = (good: TownGood, n = 1): string => {
     const e = good.effect;
-    if (e.kind === 'own' && owned.includes(e.id)) { this.toast(`You already have the ${good.name.toLowerCase()}.`); return false; }
-    if (oncePerTrip(good) && this.state.tripDone.includes('good:' + good.id)) { this.toast('Once is enough for this trip!'); return false; }
-    if (good.price > wallet) { this.toast(`That’s ${fmt(good.price)} but you only have ${fmt(wallet)}. Work a shift to earn some more!`); return false; }
-    const nextWallet = r2(wallet - good.price);
-    lsSet(WALLET_KEY, String(nextWallet));
-    const done = oncePerTrip(good) ? [...this.state.tripDone, 'good:' + good.id] : this.state.tripDone;
-    if (e.kind === 'candies') {
-      const candies = this.state.candies + e.n;
-      lsSet(CANDY_KEY, String(candies));
-      this.setState({ wallet: nextWallet, candies, tripDone: done });
-    } else if (e.kind === 'supply') {
-      const supplies = { ...this.state.supplies, [e.id]: this.state.supplies[e.id] + e.n };
-      lsSet(SUPPLY_KEY, JSON.stringify(supplies));
-      this.setState({ wallet: nextWallet, supplies, tripDone: done });
-    } else if (e.kind === 'stock') {
-      const stock = { ...this.state.stock, [e.id]: (this.state.stock[e.id] ?? 0) + e.n };
-      lsSet(STOCK_KEY, JSON.stringify(stock));
-      this.setState({ wallet: nextWallet, stock, tripDone: done });
-    } else if (e.kind === 'own') {
-      const nextOwned = [...owned, e.id];
-      lsSet(OWNED_KEY, JSON.stringify(nextOwned));
-      this.setState({ wallet: nextWallet, owned: nextOwned, tripDone: done });
-    } else {
-      this.setState({ wallet: nextWallet, tripDone: done });
-      this.updateProfile((p) => ({ ...p, rep: p.rep + e.n }));
+    if (e.kind === 'own' && this.state.owned.includes(e.id)) return 'yours';
+    if (oncePerTrip(good) && this.state.tripDone.includes('good:' + good.id)) return 'done';
+    if (oncePerTrip(good) && n > 1) return 'once';
+    return '';
+  };
+  /** Buy something in a shop in town: it's paid from your wallet and helps the pizzeria straight away. */
+  buyInTown = (kind: string, goodId: string): boolean => this.checkoutInTown(kind, { [goodId]: 1 });
+  /**
+   * Pay for a whole basket in a shop in town (good id → how many). All or nothing: if anything can't be
+   * bought, or it costs more than your wallet, nothing is bought.
+   */
+  checkoutInTown = (kind: string, basket: Record<string, number>): boolean => {
+    const shop = TOWN_SHOPS[kind];
+    if (!shop || this.state.trip !== 'visit') return false;
+    const lines = Object.entries(basket).filter(([, n]) => n > 0).map(([id, n]) => ({ good: shop.goods.find((g) => g.id === id), n: Math.floor(n) }));
+    if (!lines.length || lines.some((l) => !l.good)) return false;
+    for (const { good, n } of lines) {
+      const why = this.townGoodBlock(good!, n);
+      if (why) { this.toast(why === 'yours' ? `You already have the ${good!.name.toLowerCase()}.` : 'Once is enough for this trip!'); return false; }
     }
-    this.sfx('ding');
-    this.say(`Bought: ${good.name}${good.price ? ` for ${fmt(good.price)}` : ''}. ${fmt(nextWallet)} left.`);
+    const total = r2(lines.reduce((t, l) => t + l.good!.price * l.n, 0));
+    const { wallet } = this.state;
+    if (total > wallet) { this.toast(`That’s ${fmt(total)} but you only have ${fmt(wallet)}. Work a shift to earn some more!`); return false; }
+    let candies = this.state.candies;
+    const supplies = { ...this.state.supplies };
+    const stock = { ...this.state.stock };
+    const owned = [...this.state.owned];
+    const done = [...this.state.tripDone];
+    let rep = 0;
+    for (const { good, n } of lines) {
+      const e = good!.effect;
+      if (oncePerTrip(good!)) done.push('good:' + good!.id);
+      if (e.kind === 'candies') candies += e.n * n;
+      else if (e.kind === 'supply') supplies[e.id] += e.n * n;
+      else if (e.kind === 'stock') stock[e.id] = (stock[e.id] ?? 0) + e.n * n;
+      else if (e.kind === 'own') { if (!owned.includes(e.id)) owned.push(e.id); }
+      else rep += e.n;
+    }
+    const nextWallet = r2(wallet - total);
+    lsSet(WALLET_KEY, String(nextWallet));
+    lsSet(CANDY_KEY, String(candies));
+    lsSet(SUPPLY_KEY, JSON.stringify(supplies));
+    lsSet(STOCK_KEY, JSON.stringify(stock));
+    lsSet(OWNED_KEY, JSON.stringify(owned));
+    this.setState({ wallet: nextWallet, candies, supplies, stock, owned, tripDone: done });
+    if (rep) this.updateProfile((p) => ({ ...p, rep: p.rep + rep }));
+    this.sfx('chaching');
+    const names = lines.map((l) => (l.n > 1 ? `${l.n} × ${l.good!.name}` : l.good!.name)).join(', ');
+    this.say(`Bought ${names}${total ? ` for ${fmt(total)}` : ''}. ${fmt(nextWallet)} left.`);
     return true;
   };
   private finishCustomer(res: ServeResult, mood: 'happy' | 'ok' | 'upset', text: string, hearts: ShopState['hearts'] = null) {
