@@ -13,7 +13,7 @@ export interface DriveSetup {
   customerName: string;
   weather: DriveWeather;
   reducedMotion: boolean;
-  car: { color: string; roofSign: boolean; fast: boolean; model?: string };
+  car: { color: string; roofSign: boolean; fast: boolean; model?: string; /** whose logo it carries */ work?: 'none' | 'pizza' | 'icecream' | 'bakery' | 'salon' };
   /** A phone or tablet: draw less (pixel ratio, particles). */
   lowPower: boolean;
   /** What you drive: the delivery car (the default) or the ice cream van (a van round: no house to drive to). */

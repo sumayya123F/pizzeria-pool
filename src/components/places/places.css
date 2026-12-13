@@ -110,3 +110,23 @@
   .pl-long{display:none}
   .pl-short{display:inline}
 }
+/* My car */
+.mc-root{z-index:95}
+.mc-show{display:grid;gap:10px;align-items:center}
+@media (min-width:640px){.mc-show{grid-template-columns:auto 1fr}}
+.mc-car{display:flex;justify-content:center;background:var(--pl-card2);border-radius:16px;padding:10px 6px 0}
+.mc-car svg{max-width:100%;height:auto}
+.mc-stats{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--pl-muted);margin-top:6px}
+.mc-stats strong{color:var(--pl-ink)}
+.mc-cars{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.mc-pick{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px 10px;border-radius:16px;border:2px solid var(--pl-line);background:var(--pl-card2);color:var(--pl-ink);font:inherit;cursor:pointer}
+.mc-pick svg{max-width:100%;height:auto}
+.mc-pick strong{font:700 16px Fredoka,sans-serif}
+.mc-pick small{color:var(--pl-muted);font-size:12px;font-weight:700}
+.mc-pick.on{border-color:var(--pl-c);box-shadow:0 0 0 3px color-mix(in srgb,var(--pl-c) 30%,transparent)}
+.mc-pick:disabled{cursor:not-allowed;opacity:.6}
+.mc-paints{display:flex;flex-wrap:wrap;gap:10px}
+.mc-paint{width:44px;height:44px;border-radius:50%;border:3px solid var(--pl-card);box-shadow:0 0 0 2px var(--pl-line);cursor:pointer}
+.mc-paint.on{box-shadow:0 0 0 3px var(--pl-ink)}
+.mc-sign{margin-top:4px}
+.mc-sign input{width:22px;height:22px}

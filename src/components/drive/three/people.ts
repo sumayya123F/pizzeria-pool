@@ -2,18 +2,18 @@
 // strolling along the pavements who jump when you honk.
 
 import * as THREE from 'three';
-import { TOWN, type House } from '../../../game/drive';
-import { trimmed, offset } from '../paint2d';
+import { TOWN, bayLocal, type House, type Pt } from '../../../game/drive';
+import { bayPt, trimmed, offset } from '../paint2d';
 import { LAWN, PAVE } from './town';
 import { Merge, S, SHAPES, blob, hashStr, rng, textSprite, toon } from './kit';
 
-const HEAD = new THREE.SphereGeometry(1, 10, 8), BIT = new THREE.SphereGeometry(1, 6, 4);
+export const HEAD = new THREE.SphereGeometry(1, 10, 8), BIT = new THREE.SphereGeometry(1, 6, 4);
 const SKIN = ['#F1C9A5', '#E3B48F', '#C68B62', '#8D5A3B', '#F5D7BE'];
-const SHIRTS = ['#FF7A6B', '#5B9BE8', '#3FC7A8', '#FFC23A', '#A07BE0', '#FF8FB1', '#7ED66C', '#FF9F5A', '#6FD3F0', '#FFFFFF'];
+const SHIRTS = ['#C8553F', '#3F6FA8', '#3A8F7A', '#D9A33A', '#6E5E8E', '#C77A8E', '#6E9E4E', '#D9803F', '#4F8FB0', '#F2F0EA'];
 const HAIR = ['#3B2A20', '#7A4B2A', '#F2C45A', '#C2552E', '#4A3A5A'];
-const PANTS = ['#4A5A9A', '#6E5E92', '#3E7DB8', '#5C6E8A', '#8A6AB0', '#4F8F7A'];
+const PANTS = ['#2F3A55', '#4A4A55', '#36577A', '#4F5A6B', '#5A4A3A', '#3E5F55'];
 
-interface PersonLook { skin: string; shirt: string; hair: string; pants: string }
+export interface PersonLook { skin: string; shirt: string; hair: string; pants: string }
 function lookFrom(seed: number): PersonLook {
   const r = rng(seed + 7);
   const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length) % xs.length];
@@ -35,7 +35,7 @@ function personGeometry(l: PersonLook, withArms: boolean) {
   if (withArms) for (const x of [-0.3, 0.3]) m.add(blob(2, 2, 8, 6), x, 0.86, 0, 0.07, 0.24, 0.08, l.shirt);
   return m.build();
 }
-function armGeometry(l: PersonLook) {
+export function armGeometry(l: PersonLook) {
   const m = new Merge();
   m.add(blob(2, 2, 8, 6), 0, -0.25, 0, 0.07, 0.25, 0.08, l.shirt);
   m.add(BIT, 0, -0.52, 0, 0.075, 0.075, 0.075, l.skin);
@@ -114,6 +114,25 @@ export interface Walkers {
   dispose(): void;
 }
 
+/** A pavement path that steps round the shops' parking bays (behind them, in front of the doors). */
+function roundBays(line: Pt[]): Pt[] {
+  if (line.length < 2) return line;
+  const pts: Pt[] = [line[0]];
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 8));
+    for (let k = 1; k <= n; k++) pts.push({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n });
+  }
+  return pts.map((p) => {
+    for (const s of TOWN.shops) {
+      const b = s.bay, q = bayLocal(p, b), want = b.hw + 7;
+      if (q.across >= want || q.across < -b.hw - 30) continue;
+      const k = Math.max(0, Math.min(1, (b.hl + 18 - Math.abs(q.along)) / 18));
+      if (k > 0) return bayPt(b, q.along, q.across + (want - q.across) * k);
+    }
+    return p;
+  });
+}
+
 /** People walking up and down the pavements: most on the shopping streets, a few on the others. */
 export function buildWalkers(count: number): Walkers {
   const g = new THREE.Group();
@@ -127,7 +146,7 @@ export function buildWalkers(count: number): Walkers {
   for (let i = 0; i < count; i++) {
     const e = edges[i % Math.min(edges.length, Math.max(4, Math.ceil(count * 0.6)))];
     const side = (i >> 1) % 2 ? 1 : -1;
-    const line = trimmed(offset(e.pts, side * (e.hw + TOWN.walk * 0.5)), 70);
+    const line = roundBays(trimmed(offset(e.pts, side * (e.hw + TOWN.walk * 0.5)), 70));
     if (line.length < 2) continue;
     const path = line.map((p) => new THREE.Vector3(p.x * S, PAVE, p.y * S));
     const cum = [0];

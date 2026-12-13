@@ -2,7 +2,7 @@
 // Soft, toy-like colours: lavender roads with cream pavements and rounded kerbs, mint-green grass, round trees,
 // buildings as rounded tiles with puffy roofs. World units, called with the camera transform already set.
 
-import { TOWN, footCorners, type Fillet, type Footprint, type House, type Pt, type Rect, type Shop, type Tree } from '../../game/drive';
+import { TOWN, footCorners, inBay, type Bay, type Fillet, type Footprint, type House, type Pt, type Rect, type Shop, type Tree } from '../../game/drive';
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
@@ -10,11 +10,11 @@ export const FONT = 'Fredoka, Nunito, system-ui, sans-serif';
 
 /** The town's colours (shared with the 3D town and the SVG map, so every view looks like the same toy town). */
 export const PAL = {
-  grass: '#8FD86B', grassDark: '#7FCB5E', meadow: '#A6E37E', walk: '#FFE6BD', kerb: '#F2C98E',
-  road: '#9196BE', highway: '#8A8FBA', ramp: '#9196BE', line: '#FFF6D8', edgeLine: '#FFFFFF', barrier: '#FF8A73',
-  water: '#5FC9F3', waterLight: '#9BE3FF', island: '#9BE071', flower: '#FF8FB1',
-  tree: '#4FB65A', treeLight: '#7ED66C', pine: '#3E9E62', fruit: '#FF6B6B', bush: '#5CC46A', trunk: '#B07A4E',
-  shadow: 'rgba(40,60,90,.16)',
+  grass: '#7DB85A', grassDark: '#6CA64C', meadow: '#8EC167', walk: '#D9D5CC', kerb: '#BAB5AB',
+  road: '#6E7379', highway: '#63686E', ramp: '#6E7379', line: '#F1EEE2', edgeLine: '#F4F3EE', barrier: '#C4553F',
+  water: '#4D9CC3', waterLight: '#7EBCD8', island: '#86B865', flower: '#E0889C',
+  tree: '#4C9748', treeLight: '#69AD58', pine: '#3A7C50', fruit: '#D4534A', bush: '#539B4C', trunk: '#86603F',
+  shadow: 'rgba(20,30,40,.2)',
 };
 
 export function rr(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
@@ -54,6 +54,53 @@ function fillet(ctx: Ctx, f: Fillet) {
   ctx.closePath();
 }
 
+// ----- parking bays in front of the shops (shared with the 3D town) -----
+
+/** A point in a bay's frame: `u` along the road from its middle, `v` across it (towards the shop is plus). */
+export function bayPt(b: Bay, u: number, v: number): Pt {
+  const ux = Math.cos(b.a), uy = Math.sin(b.a);
+  return { x: b.x + ux * u - uy * v, y: b.y + uy * u + ux * v };
+}
+/** The bay's lay-by outline (a stadium: straight sides, round ends), starting on the road side. */
+export function bayOutline(b: Bay, step = 4): Pt[] {
+  const l = b.hl - b.hw, out: Pt[] = [];
+  const n = Math.max(6, Math.ceil((Math.PI * b.hw) / step)), m = Math.max(2, Math.ceil((2 * l) / step));
+  for (let k = 0; k < m; k++) out.push(bayPt(b, -l + (2 * l * k) / m, -b.hw));
+  for (let k = 0; k <= n; k++) { const t = -Math.PI / 2 + (Math.PI * k) / n; out.push(bayPt(b, l + Math.cos(t) * b.hw, Math.sin(t) * b.hw)); }
+  for (let k = 1; k < m; k++) out.push(bayPt(b, l - (2 * l * k) / m, b.hw));
+  for (let k = 0; k <= n; k++) { const t = Math.PI / 2 + (Math.PI * k) / n; out.push(bayPt(b, -l + Math.cos(t) * b.hw, Math.sin(t) * b.hw)); }
+  return out;
+}
+/** The painted box round a bay (bay frame: half its length and width). */
+export const bayBox = (b: Bay) => ({ u: b.hl - b.hw + 4, v: b.hw - 2 });
+/** How far the paving in front of a shop reaches, past its bay's middle (up to the shop's door). */
+const PLAZA = 32;
+
+/** Where a bay's ends are on a straight segment (for a road-coloured capsule stroke). */
+function bayEnds(b: Bay): [Pt, Pt] {
+  const l = b.hl - b.hw;
+  return [bayPt(b, -l, 0), bayPt(b, l, 0)];
+}
+
+/** The white lines of a bay, a big "P", and a little tag in the shop's colour on the pavement at its end. */
+function bayMarks(ctx: Ctx, s: Shop) {
+  const b = s.bay, box = bayBox(b);
+  ctx.save();
+  ctx.translate(b.x, b.y); ctx.rotate(b.a);
+  ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+  ctx.strokeRect(-box.u, -box.v, box.u * 2, box.v * 2);
+  ctx.restore();
+  // the letters stand upright on the screen (the map is never turned)
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.font = `700 20px ${FONT}`;
+  ctx.fillText('P', b.x, b.y + 1);
+  const t = bayPt(b, b.hl + 7, 6);
+  ctx.fillStyle = '#FFFFFF'; rr(ctx, t.x - 8, t.y - 8, 16, 16, 5); ctx.fill();
+  ctx.fillStyle = s.color; rr(ctx, t.x - 6.5, t.y - 6.5, 13, 13, 4); ctx.fill();
+  ctx.fillStyle = '#FFFFFF'; ctx.font = `700 10px ${FONT}`;
+  ctx.fillText('P', t.x, t.y + 0.5);
+}
+
 /** The ground: grass, pavements, the park, roads with their markings, roundabout islands, the highway's barriers. */
 export function paintRoads(ctx: Ctx, v: Rect | null, o: { detail: boolean; scale?: number } = { detail: true }) {
   const T = TOWN;
@@ -67,6 +114,13 @@ export function paintRoads(ctx: Ctx, v: Rect | null, o: { detail: boolean; scale
   }
   ctx.fillStyle = PAL.walk;
   ctx.beginPath(); for (const f of T.walkFillets) fillet(ctx, f); ctx.fill();
+  // paving in front of each shop, from its parking bay up to the door
+  const shops = T.shops.filter((s) => inView({ x: s.bay.x - s.bay.hl, y: s.bay.y - s.bay.hl, w: s.bay.hl * 2, h: s.bay.hl * 2 }, v, 40));
+  for (const s of shops) {
+    const b = s.bay, l = b.hl + 4;
+    const q = [bayPt(b, -l, 0), bayPt(b, l, 0), bayPt(b, l, PLAZA), bayPt(b, -l, PLAZA)];
+    ctx.beginPath(); ctx.moveTo(q[0].x, q[0].y); for (const p of q.slice(1)) ctx.lineTo(p.x, p.y); ctx.closePath(); ctx.fill();
+  }
   // the park: open grass, drawn over the pavement where you can drive in
   for (const c of T.park) {
     ctx.fillStyle = PAL.meadow;
@@ -79,12 +133,15 @@ export function paintRoads(ctx: Ctx, v: Rect | null, o: { detail: boolean; scale
       ctx.strokeStyle = PAL.kerb; ctx.lineWidth = 2 * e.hw + 5;
       ctx.beginPath(); line(ctx, e.pts); ctx.stroke();
     }
+    for (const s of shops) { ctx.strokeStyle = PAL.kerb; ctx.lineWidth = 2 * s.bay.hw + 5; ctx.beginPath(); line(ctx, bayEnds(s.bay)); ctx.stroke(); }
   }
   for (const e of vis) {
     ctx.strokeStyle = e.kind === 'highway' ? PAL.highway : PAL.road;
     ctx.lineWidth = 2 * e.hw;
     ctx.beginPath(); line(ctx, e.pts); ctx.stroke();
   }
+  // the parking bays: lay-bys off the side of the street
+  for (const s of shops) { ctx.strokeStyle = PAL.road; ctx.lineWidth = 2 * s.bay.hw; ctx.beginPath(); line(ctx, bayEnds(s.bay)); ctx.stroke(); }
   ctx.fillStyle = PAL.road;
   ctx.beginPath(); for (const f of T.fillets) fillet(ctx, f); ctx.fill();
   // roundabout islands: grass and flowers in a round kerb
@@ -113,6 +170,7 @@ export function paintRoads(ctx: Ctx, v: Rect | null, o: { detail: boolean; scale
   for (const e of vis) if (e.kind === 'highway') { for (const s of [-1, 1]) line(ctx, offset(e.pts, s * 33)); }
   ctx.stroke();
   ctx.setLineDash([]);
+  for (const s of shops) bayMarks(ctx, s);
   ctx.lineCap = 'round';
   for (const b of T.barriers) {
     ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 9; ctx.beginPath(); line(ctx, b.pts); ctx.stroke();
@@ -363,6 +421,7 @@ export const LAMPS: Pt[] = (() => {
       side = -side;
       const q = { x: p.x - p.dy * side * (e.hw + T.walk * 0.55), y: p.y + p.dx * side * (e.hw + T.walk * 0.55) };
       if (doors.some((d) => Math.hypot(d.x - q.x, d.y - q.y) < 46)) continue;
+      if (T.shops.some((s) => inBay(q, s.bay, 30))) continue;   // clear of the parking bays
       if (T.edges.some((f) => f !== e && near(f.pts, q, f.hw + 6))) continue;
       if (out.some((o) => Math.hypot(o.x - q.x, o.y - q.y) < 90)) continue;
       out.push({ x: Math.round(q.x), y: Math.round(q.y) });
@@ -392,7 +451,7 @@ function offsetAlong(pts: Pt[], from: number, step: number) {
 }
 
 /** The pizza pod (or any car) from above, pointing along +x, centred on (0, 0). */
-export function drawCarTop(ctx: Ctx, paint: string, o: { roofSign?: boolean; stripes?: boolean; hl: number; hw: number; brake?: boolean; npc?: number }) {
+export function drawCarTop(ctx: Ctx, paint: string, o: { roofSign?: boolean; /** whose roof sign (default the pizza) */ work?: string; stripes?: boolean; hl: number; hw: number; brake?: boolean; npc?: number }) {
   const { hl, hw } = o;
   const dark = mixHex(paint, '#000000', 0.25), light = mixHex(paint, '#FFFFFF', 0.4);
   ctx.fillStyle = 'rgba(30,40,80,.22)'; rr(ctx, -hl + 3, -hw + 4, hl * 2, hw * 2, hw); ctx.fill();
@@ -414,7 +473,15 @@ export function drawCarTop(ctx: Ctx, paint: string, o: { roofSign?: boolean; str
   for (const y of [-hw * 0.55, hw * 0.55]) { ctx.beginPath(); ctx.arc(hl - 4, y, 2.6, 0, TAU); ctx.fill(); }
   ctx.fillStyle = o.brake ? '#FF3B2A' : '#FF8A7A';
   for (const y of [-hw * 0.55, hw * 0.55]) { ctx.beginPath(); ctx.arc(-hl + 3, y, 2.2, 0, TAU); ctx.fill(); }
-  if (o.roofSign) {
+  const ROOF_BADGE: Record<string, [string, string]> = { icecream: ['#FFF6EC', '#FF9DB8'], bakery: ['#FFF6EC', '#C98236'], salon: ['#E4F5F2', '#1F9A94'] };
+  if (o.roofSign && o.work && ROOF_BADGE[o.work]) {
+    // another shop's round sign, seen from above: its colours in rings
+    const x = -hl * 0.2, [bg, fg] = ROOF_BADGE[o.work];
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.arc(x + 1.5, 2, 9, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#3B3550'; ctx.beginPath(); ctx.arc(x, 0, 9, 0, TAU); ctx.fill();
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(x, 0, 7.4, 0, TAU); ctx.fill();
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(x, 0, 4.4, 0, TAU); ctx.fill();
+  } else if (o.roofSign) {
     const x = -hl * 0.2;
     ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.arc(x + 1.5, 2, 9.5, 0, TAU); ctx.fill();
     ctx.fillStyle = '#E8A45C'; ctx.beginPath(); ctx.arc(x, 0, 9.5, 0, TAU); ctx.fill();
