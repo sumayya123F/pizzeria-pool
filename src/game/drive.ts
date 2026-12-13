@@ -1421,6 +1421,22 @@ export function arrived(car: CarState, house: House): boolean {
   return Math.hypot(car.x - house.curb.x, car.y - house.curb.y) < ARRIVE_R && speedOf(car) < ARRIVE_SPEED;
 }
 
+/**
+ * Houses you're asked about before you go in (rather than arriving as soon as you stop): your own home, the friend
+ * you're driving to, and any friend's house you stop at on the way. Deliveries, shops and the pizzeria don't ask.
+ */
+export function asksFirst(stop: House, purpose: string): boolean {
+  if (stop.bay) return false;
+  if (purpose === 'house' || purpose === 'friend') return true;
+  return purpose === 'stop' && stop.id.startsWith('house:');
+}
+
+/** The question at the door. */
+export function doorAsk(stop: House, purpose: string, goal: House): string {
+  if (stop === goal && purpose === 'house') return 'You’re home! Go inside?';
+  return `You’re at ${stop.label.split(',')[0]}. Go inside?`;
+}
+
 // ----- parking bays -----
 
 /** Parked means almost stopped (units/s)... */
@@ -1689,7 +1705,7 @@ export function stepTraffic(npcs: Npc[], dt: number, player: { x: number; y: num
  * Stars and tip for a drive: on time (at or under par) with at most one bump is 3 stars.
  * Each step slower (up to 1.4x par, 2x par, 3x par) loses a star; 2+ bumps lose one, 5+ lose two.
  */
-export function driveScore({ seconds, bumps, par }: { seconds: number; bumps: number; par: number }): { stars: number; tipMult: number; label: string } {
+export function driveScore({ seconds, bumps, par }: { seconds: number; bumps: number; par: number }): { stars: number; tipMult: number; label: string; trip: string } {
   const ratio = seconds / Math.max(1, par);
   const timeStars = ratio <= 1 ? 3 : ratio <= 1.4 ? 2 : ratio <= 2 ? 1 : 0;
   const penalty = bumps <= 1 ? 0 : bumps <= 4 ? 1 : 2;
@@ -1702,7 +1718,13 @@ export function driveScore({ seconds, bumps, par }: { seconds: number; bumps: nu
     : stars === 2 ? (timeStars === 3 ? 'Quick, but a bit bumpy' : 'Nice driving!')
     : stars === 1 ? (timeStars >= 2 ? 'Bumpy ride, pizza a bit squashed' : 'A little late, still warm')
     : 'Cold pizza, sorry!';
-  return { stars, tipMult, label };
+  // the same, for a drive with no pizza in the car (to the market, home, a friend's)
+  const trip =
+    stars === 3 ? (bumps === 0 ? 'Perfect driving!' : 'Speedy trip!')
+    : stars === 2 ? (timeStars === 3 ? 'Quick, but a bit bumpy' : 'Nice driving!')
+    : stars === 1 ? (timeStars >= 2 ? 'A bumpy ride, but you made it' : 'Took a while, but you made it')
+    : 'A long, bumpy trip. You made it!';
+  return { stars, tipMult, label, trip };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

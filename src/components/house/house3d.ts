@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { floorOf, footprint, roomAt, spotAt, standAt, type Furn, type Plan, type Room, type SpotId } from '../../game/home';
+import type { HouseStyle } from '../../game/houseStyle';
 import type { P2 } from '../../game/walkgrid';
 import type { Look } from '../../game/shop';
 import type { TownWalker } from '../../mp/town';
@@ -43,6 +44,8 @@ export interface HouseOptions {
   plan: Plan;
   /** the house's colours and address (for the outside) */
   wall: string; roof: string; label: string; car: string;
+  /** how this house looks (every house is a bit different): see game/houseStyle.ts */
+  style: HouseStyle;
   look: Look;
   reduced: boolean;
   lowPower: boolean;
@@ -55,11 +58,16 @@ export interface HouseOptions {
 
 /* ---------- colours ---------- */
 
-const FLOORS: Record<Room['kind'], [string, string, 'planks' | 'tiles' | 'carpet']> = {
-  hall: ['#C99A66', '#BD8D59', 'planks'], landing: ['#C99A66', '#BD8D59', 'planks'], kitchen: ['#F2EDE4', '#D6CBB9', 'tiles'],
-  bathroom: ['#D3ECF5', '#B3D6E4', 'tiles'], living: ['#B8834F', '#AA7543', 'planks'], bedroom: ['#C9B6E0', '#C1ADD9', 'carpet'],
-  library: ['#8C6A4A', '#80603F', 'planks'], games: ['#9ED3B0', '#94CBA7', 'carpet'], guest: ['#F2C9B8', '#EDC0AE', 'carpet'],
-};
+/** The floor of each kind of room, in this house's colours. */
+function floorsOf(st: HouseStyle): Record<Room['kind'], [string, string, 'planks' | 'tiles' | 'carpet']> {
+  const [w1, w2] = st.wood, [c1, c2] = st.carpet, [t1, t2] = st.tiles;
+  const dark = (c: string) => mix(c, '#3A2614', 0.3);
+  return {
+    hall: [w1, w2, 'planks'], landing: [w1, w2, 'planks'], kitchen: [t1, t2, 'tiles'],
+    bathroom: [mix(t1, '#D3ECF5', 0.6), mix(t2, '#B3D6E4', 0.6), 'tiles'], living: [w1, w2, 'planks'], bedroom: [c1, c2, 'carpet'],
+    library: [dark(w1), dark(w2), 'planks'], games: [mix(c1, '#9ED3B0', 0.6), mix(c2, '#94CBA7', 0.6), 'carpet'], guest: [mix(c1, '#F2C9B8', 0.6), mix(c2, '#EDC0AE', 0.6), 'carpet'],
+  };
+}
 const BOOKS = ['#C8321F', '#3B6FB6', '#2F8F46', '#E0A02A', '#7D3F98', '#2B2E33', '#E0508A', '#3BA7C9', '#8C6A3F'];
 
 /** Rectangles covering a room's floor, leaving out a hole (the stairwell). */
@@ -81,7 +89,7 @@ function local(m: Merge, f: Furn, y0: number) {
     m.add(g, f.x + lx * c + lz * s, y0 + f.y + ly, f.z - lx * s + lz * c, sx, sy, sz, color, f.yaw + rot, rx, rz);
 }
 
-function furnInto(m: Merge, f: Furn, y0: number, r: () => number, trim: string, stairs?: { floor0: boolean }) {
+function furnInto(m: Merge, f: Furn, y0: number, r: () => number, trim: string, st: HouseStyle, stairs?: { floor0: boolean }) {
   const a = local(m, f, y0), B = SHAPES.box, C = SHAPES.cyl12, O = SHAPES.ball;
   const { w, d, h } = f;
   switch (f.kind) {
@@ -134,7 +142,7 @@ function furnInto(m: Merge, f: Furn, y0: number, r: () => number, trim: string, 
       for (const [x, z] of [[0, -d / 2 - 0.22], [0, d / 2 + 0.22]]) { a(B, x, 0.42, z, 0.4, 0.05, 0.38, '#C28A52'); for (const lx of [-0.16, 0.16]) for (const lz of [-0.15, 0.15]) a(B, x + lx, 0, z + lz, 0.04, 0.42, 0.04, '#8B5A2B'); }
       break;
     case 'sofa': {
-      const col = mix(trim, '#5A6A9A', 0.5);
+      const col = st.sofa;
       a(B, 0, 0, 0, w, 0.42, d, col); a(B, 0, 0.42, -d / 2 + 0.12, w, 0.42, 0.24, col);
       for (const x of [-w / 2 + 0.1, w / 2 - 0.1]) a(B, x, 0.42, 0, 0.2, 0.22, d, col);
       for (const x of [-w / 4, w / 4]) a(B, x, 0.42, 0.05, w / 2 - 0.25, 0.1, d - 0.3, mix(col, '#FFFFFF', 0.2));
@@ -170,7 +178,7 @@ function furnInto(m: Merge, f: Furn, y0: number, r: () => number, trim: string, 
     case 'bed': {
       a(B, 0, 0, 0, w + 0.06, 0.3, d, '#8B5A2B'); a(B, 0, 0, -d / 2 + 0.04, w + 0.06, 0.95, 0.08, '#8B5A2B');
       a(B, 0, 0.3, 0.02, w - 0.04, 0.2, d - 0.1, '#FFFFFF');
-      a(B, 0, 0.5, 0.25, w, 0.08, d * 0.65, f.room.startsWith('guest') ? '#F2B05A' : mix(trim, '#3B6FB6', 0.4));
+      a(B, 0, 0.5, 0.25, w, 0.08, d * 0.65, f.room.startsWith('guest') ? mix(st.bedding, '#F2B05A', 0.6) : st.bedding);
       for (const x of (w > 1.5 ? [-w / 4, w / 4] : [0])) a(B, x, 0.5, -d / 2 + 0.3, 0.55, 0.14, 0.32, '#F4F4F4');
       break;
     }
@@ -247,7 +255,7 @@ function furnInto(m: Merge, f: Furn, y0: number, r: () => number, trim: string, 
       a(B, 0, h - 0.25, d / 2 + 0.01, w, 0.2, 0.02, '#F26B5B');
       break;
     case 'rug':
-      a(B, 0, 0, 0, w, 0.02, d, '#C8321F'); a(B, 0, 0.005, 0, w - 0.2, 0.02, d - 0.2, '#E8B45A');
+      a(B, 0, 0, 0, w, 0.02, d, st.rug[0]); a(B, 0, 0.005, 0, w - 0.2, 0.02, d - 0.2, st.rug[1]);
       break;
   }
 }
@@ -255,7 +263,8 @@ function furnInto(m: Merge, f: Furn, y0: number, r: () => number, trim: string, 
 /* ---------- the scene ---------- */
 
 export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseScene {
-  const { plan } = o;
+  const { plan, style: st } = o;
+  const FLOORS = floorsOf(st);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !o.lowPower, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, o.lowPower ? 1.25 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -277,16 +286,60 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
   /* the garden outside */
   const yard = new Merge();
   yard.box(0, -0.06, 0, 80, 0.05, 80, '#8FBF6A');
-  yard.box(0, -0.04, B.z1 + 3.2, 1.6, 0.05, 6.4, '#D9CFC0');            // the garden path
-  for (let i = 0; i < 6; i++) yard.box(0, -0.02, B.z1 + 0.8 + i * 1.05, 1.4, 0.03, 0.9, i % 2 ? '#CFC4B2' : '#E2D8C6');
+  // the garden path: stepping stones, bricks or gravel
+  if (st.path === 'stones') {
+    yard.box(0, -0.04, B.z1 + 3.2, 1.6, 0.05, 6.4, '#D9CFC0');
+    for (let i = 0; i < 6; i++) yard.box(0, -0.02, B.z1 + 0.8 + i * 1.05, 1.4, 0.03, 0.9, i % 2 ? '#CFC4B2' : '#E2D8C6');
+  } else if (st.path === 'bricks') {
+    yard.box(0, -0.04, B.z1 + 3.2, 1.6, 0.05, 6.4, '#9A4A32');
+    for (let i = 0; i < 16; i++) for (let j = 0; j < 3; j++) yard.box(-0.52 + j * 0.52 + (i % 2) * 0.13 - 0.06, -0.02, B.z1 + 0.3 + i * 0.4, 0.46, 0.03, 0.34, i % 3 ? '#C2603E' : '#B5553C');
+  } else {
+    yard.box(0, -0.035, B.z1 + 3.2, 1.7, 0.05, 6.4, '#E3D9C6');
+    for (let i = 0; i < 40; i++) yard.add(SHAPES.ball, (r() - 0.5) * 1.5, -0.02, B.z1 + 0.2 + r() * 6.2, 0.08, 0.05, 0.08, r() < 0.5 ? '#CFC4B2' : '#BDB2A0');
+    for (const s2 of [-1, 1]) yard.box(s2 * 0.9, -0.03, B.z1 + 3.2, 0.1, 0.08, 6.4, '#9A8C78');
+  }
   yard.box(0, -0.05, B.z1 + 8.5, 80, 0.05, 3.5, '#C9C4BA');              // the pavement
   yard.box(0, -0.055, B.z1 + 13, 80, 0.05, 6, '#5A5E66');                // the road
   for (let x = -30; x <= 30; x += 4) yard.box(x, -0.03, B.z1 + 13, 2, 0.02, 0.15, '#FFFFFF');
-  // a low hedge along the front of the garden, with a gap for the path
-  for (const s of [-1, 1]) yard.add(SHAPES.box, s * (W / 4 + 1.2), 0, B.z1 + 6.6, W / 2 - 0.4, 0.7, 0.6, '#3E8A4A');
-  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) yard.add(SHAPES.ball, s * (1.6 + i * 0.9), 0.25, B.z1 + 1.2, 0.3, 0.3, 0.3, ['#E8304A', '#F2C230', '#FFFFFF', '#C98AE0'][i]);
+  // along the front of the garden, with a gap for the path: a hedge, a picket fence, a low stone wall, or nothing
+  const fz = B.z1 + 6.6, fx0 = 1.4, fx1 = W / 2 + 1.0;
+  for (const sd of [-1, 1]) {
+    const cx = sd * (fx0 + fx1) / 2, len = fx1 - fx0;
+    if (st.fence === 'hedge') {
+      yard.add(SHAPES.box, cx, 0, fz, len, 0.7, 0.6, '#3E8A4A');
+      for (let x = fx0 + 0.3; x < fx1; x += 0.7) yard.add(SHAPES.ball, sd * x, 0.68, fz, 0.36, 0.2, 0.32, '#4A9A56');
+    } else if (st.fence === 'picket') {
+      for (let x = fx0; x <= fx1 + 1e-6; x += 0.3) {
+        yard.box(sd * x, 0, fz, 0.09, 0.8, 0.05, st.fenceColor);
+        yard.add(SHAPES.cone6, sd * x, 0.8, fz, 0.12, 0.12, 0.06, st.fenceColor);
+      }
+      for (const y of [0.22, 0.58]) yard.box(cx, y, fz - 0.05, len, 0.07, 0.04, mix(st.fenceColor, '#000000', 0.08));
+      yard.box(sd * fx0, 0, fz, 0.16, 1.0, 0.16, st.fenceColor);
+    } else if (st.fence === 'stone') {
+      yard.box(cx, 0, fz, len, 0.55, 0.45, '#B9B3A8');
+      yard.box(cx, 0.55, fz, len + 0.06, 0.08, 0.52, '#D6D0C4');
+      for (let x = fx0 + 0.25, k = 0; x < fx1; x += 0.55, k++) yard.box(sd * x, 0.08 + (k % 2) * 0.22, fz + 0.226, 0.02, 0.2, 0.01, '#9C968B');
+      yard.box(sd * fx0, 0, fz, 0.4, 0.8, 0.5, '#C9C3B8');
+      yard.add(SHAPES.ball, sd * fx0, 0.85, fz, 0.2, 0.16, 0.2, '#D6D0C4');
+    }
+  }
+  // flowers along the front of the house
+  for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) yard.add(SHAPES.ball, sd * (1.6 + i * 0.9), 0.25, B.z1 + 1.2, 0.3, 0.3, 0.3, st.flowers[i % st.flowers.length]);
+  // trees in the garden
+  for (const t of st.trees) {
+    const tx = Math.sign(t.x) * (W / 2 + 0.6 + Math.abs(t.x) * 1.4), tz = B.z1 + 3.4 + Math.abs(t.x) * 1.2;
+    yard.add(SHAPES.cyl8, tx, 0, tz, 0.3, t.kind === 'pine' ? 1.0 : 1.7, 0.3, '#7A5230');
+    if (t.kind === 'pine') {
+      for (let k = 0; k < 3; k++) yard.add(SHAPES.cone16, tx, 0.9 + k * 0.85, tz, 2.2 - k * 0.55, 1.4, 2.2 - k * 0.55, k % 2 ? '#2F7A44' : '#2A6E3D');
+    } else {
+      const c = t.kind === 'blossom' ? ['#F7C8DC', '#F2A6C4', '#FFE3EE'] : ['#4A9A56', '#3E8A4A', '#5AAE5E'];
+      yard.add(SHAPES.ball, tx, 2.4, tz, 1.15, 1.0, 1.15, c[0]);
+      yard.add(SHAPES.ball, tx - 0.55, 2.9, tz + 0.2, 0.75, 0.65, 0.75, c[1]);
+      yard.add(SHAPES.ball, tx + 0.5, 3.1, tz - 0.2, 0.7, 0.6, 0.7, c[2]);
+    }
+  }
   // the post box with the house number, and your car at the kerb
-  yard.box(1.6, 0, B.z1 + 6.2, 0.1, 1, 0.1, '#5A3A22'); yard.box(1.6, 1, B.z1 + 6.2, 0.4, 0.3, 0.5, '#C8321F');
+  yard.box(1.6, 0, B.z1 + 6.2, 0.1, 1, 0.1, '#5A3A22'); yard.box(1.6, 1, B.z1 + 6.2, 0.4, 0.3, 0.5, st.postbox);
   const carX = 3.4, carZ = B.z1 + 11.2;
   yard.add(SHAPES.box, carX, 0.25, carZ, 3.6, 0.6, 1.6, o.car); yard.add(SHAPES.box, carX - 0.2, 0.85, carZ, 2, 0.5, 1.45, o.car);
   yard.add(SHAPES.box, carX - 0.2, 0.9, carZ, 2.02, 0.35, 1.47, '#BFE3F2');
@@ -330,11 +383,13 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       const h = back ? 2.6 : w.outer ? (front ? 0.5 : 1.5) : 1.15;
       const len = along ? w.x1 - w.x0 : w.z1 - w.z0;
       const cx = (w.x0 + w.x1) / 2, cz = (w.z0 + w.z1) / 2;
-      m.add(SHAPES.box, cx, y0, cz, along ? len + 0.14 : 0.14, h, along ? 0.14 : len + 0.14, w.outer ? o.wall : '#FFF6E6');
+      m.add(SHAPES.box, cx, y0, cz, along ? len + 0.14 : 0.14, h, along ? 0.14 : len + 0.14, w.outer ? o.wall : st.wallpaper);
+      // a painted band along the inside walls, in some houses
+      if (st.stripe && !w.outer) m.add(SHAPES.box, cx, y0 + 0.7, cz, along ? len + 0.15 : 0.16, 0.16, along ? 0.16 : len + 0.15, st.stripe);
       m.add(SHAPES.box, cx, y0 + h, cz, along ? len + 0.16 : 0.17, 0.05, along ? 0.17 : len + 0.16, o.roof);
       if (back) for (let x = w.x0 + 1; x < w.x1 - 0.6; x += 2.2) { m.box(x + 0.5, y0 + 1, w.z0 + 0.08, 1, 1.1, 0.03, '#BFE3F2'); m.box(x + 0.5, y0 + 1.53, w.z0 + 0.09, 1.04, 0.05, 0.03, '#FFFFFF'); m.box(x + 0.5, y0 + 1, w.z0 + 0.09, 0.05, 1.1, 0.03, '#FFFFFF'); }
     }
-    for (const f of plan.furn.filter((x) => x.floor === fl)) furnInto(m, f, y0, r, o.roof, { floor0: fl === 0 });
+    for (const f of plan.furn.filter((x) => x.floor === fl)) furnInto(m, f, y0, r, o.roof, st, { floor0: fl === 0 });
     const geo = m.build();
     geos.push(geo);
     g.add(new THREE.Mesh(geo, mat));
@@ -357,23 +412,92 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     m.box((B.x1 + 0.6) / 2, 0, z, B.x1 - 0.6, H, 0.16, o.wall);
     m.box(0, 2.1, z, 1.2, H - 2.1, 0.16, o.wall);
     m.box(0, 2.1, z + 0.1, 1.5, 0.12, 0.1, '#FFFFFF');
+    // boards or bricks across the front
+    if (st.siding !== 'plain') {
+      const line = mix(o.wall, '#5A3A22', st.siding === 'bricks' ? 0.3 : 0.16), step = st.siding === 'boards' ? 0.3 : 0.24;
+      for (let y = step, k = 0; y < H - 0.05; y += step, k++) {
+        for (const [x0, x1] of y < 2.2 ? [[B.x0, -0.6], [0.6, B.x1]] : [[B.x0, B.x1]]) {
+          m.box((x0 + x1) / 2, y, z + 0.085, x1 - x0, 0.03, 0.01, line);
+          if (st.siding === 'bricks') for (let x = x0 + (k % 2 ? 0.25 : 0.5); x < x1 - 0.1; x += 0.5) m.box(x, y - step, z + 0.085, 0.03, step, 0.01, line);
+        }
+      }
+    }
     // windows in the front, two on each side of the door, on every floor
+    const ww = st.window === 'tall' ? 0.8 : 1.15, wh = st.window === 'tall' ? 1.55 : 1.2;
     for (let fl = 0; fl < plan.floors; fl++) for (const x of [-W / 2 + W / 6, -W / 4 - 0.4, W / 4 + 0.4, W / 2 - W / 6]) {
       if (Math.abs(x) < 1.2) continue;
-      const y = fl * FLOOR_H + 0.9;
-      m.box(x, y - 0.06, z + 0.09, 1.3, 1.32, 0.03, '#FFFFFF');
-      m.box(x, y, z + 0.11, 1.15, 1.2, 0.02, '#BFE3F2');
-      m.box(x, y, z + 0.12, 0.05, 1.2, 0.02, '#FFFFFF'); m.box(x, y + 0.58, z + 0.12, 1.15, 0.05, 0.02, '#FFFFFF');
-      m.box(x, y - 0.12, z + 0.2, 1.3, 0.12, 0.2, '#8B5A2B');
-      for (let i = 0; i < 4; i++) m.add(SHAPES.ball, x - 0.45 + i * 0.3, y + 0.02, z + 0.22, 0.12, 0.1, 0.1, ['#E8304A', '#F2C230', '#C98AE0', '#FFFFFF'][i]);
+      const y = fl * FLOOR_H + (st.window === 'tall' ? 0.7 : 0.9);
+      m.box(x, y - 0.06, z + 0.09, ww + 0.15, wh + 0.12, 0.03, '#FFFFFF');
+      m.box(x, y, z + 0.11, ww, wh, 0.02, '#BFE3F2');
+      if (st.window === 'arched') {
+        m.add(SHAPES.cyl24, x, y + wh, z + 0.09, ww + 0.15, 0.03, ww + 0.15, '#FFFFFF', 0, Math.PI / 2);
+        m.add(SHAPES.cyl24, x, y + wh, z + 0.11, ww, 0.02, ww, '#BFE3F2', 0, Math.PI / 2);
+      }
+      m.box(x, y, z + 0.12, 0.05, wh, 0.02, '#FFFFFF'); m.box(x, y + wh / 2 - 0.02, z + 0.12, ww, 0.05, 0.02, '#FFFFFF');
+      if (st.shutters) for (const sd of [-1, 1]) {
+        const sx = x + sd * (ww / 2 + 0.28);
+        m.box(sx, y - 0.02, z + 0.1, 0.4, wh + 0.04, 0.05, st.shutters);
+        for (let k = 1; k < 6; k++) m.box(sx, y + (k * wh) / 6, z + 0.13, 0.32, 0.03, 0.01, mix(st.shutters, '#000000', 0.2));
+      }
+      if (st.windowBoxes) {
+        m.box(x, y - 0.12, z + 0.2, ww + 0.15, 0.12, 0.2, '#8B5A2B');
+        for (let i = 0; i < 4; i++) m.add(SHAPES.ball, x - ww * 0.39 + i * ww * 0.26, y + 0.02, z + 0.22, 0.12, 0.1, 0.1, st.flowers[i % st.flowers.length]);
+      } else m.box(x, y - 0.1, z + 0.12, ww + 0.25, 0.06, 0.12, '#FFFFFF');
     }
-    // the roof: a gable over the front
-    const yR = H, ridge = yR + Math.min(3, W * 0.25), zb = B.z0 - 0.4;
-    m.tri({ x: B.x0 - 0.4, y: yR, z: z + 0.1 }, { x: B.x1 + 0.4, y: yR, z: z + 0.1 }, { x: 0, y: ridge, z: z + 0.1 }, o.roof);
-    m.tri({ x: B.x0 - 0.4, y: yR, z: z + 0.6 }, { x: 0, y: ridge, z: z + 0.6 }, { x: 0, y: ridge, z: zb }, mix(o.roof, '#000000', 0.15));
-    m.tri({ x: B.x0 - 0.4, y: yR, z: z + 0.6 }, { x: 0, y: ridge, z: zb }, { x: B.x0 - 0.4, y: yR, z: zb }, mix(o.roof, '#000000', 0.15));
-    m.tri({ x: B.x1 + 0.4, y: yR, z: z + 0.6 }, { x: B.x1 + 0.4, y: yR, z: zb }, { x: 0, y: ridge, z: zb }, o.roof);
-    m.tri({ x: B.x1 + 0.4, y: yR, z: z + 0.6 }, { x: 0, y: ridge, z: zb }, { x: 0, y: ridge, z: z + 0.6 }, o.roof);
+    // the roof: a pointed gable, a sloping hip roof, two gables side by side, or flat with plants on top
+    const yR = H, rise = Math.min(3, W * 0.25), zf = z + 0.6, zb = B.z0 - 0.4, xa = B.x0 - 0.4, xb = B.x1 + 0.4;
+    const roofC = o.roof, roofD = mix(o.roof, '#000000', 0.15);
+    const V = (x: number, y: number, zz: number) => new THREE.Vector3(x, y, zz);
+    const inside = V(0, yR, (zf + zb) / 2);
+    let chimneyTop = yR + rise;
+    if (st.roof === 'flat') {
+      m.box(0, yR, (zf + zb) / 2, xb - xa, 0.25, zf - zb, roofD);
+      for (const [cx, cz, w2, d2] of [[0, zf, xb - xa, 0.2], [0, zb, xb - xa, 0.2], [xa, (zf + zb) / 2, 0.2, zf - zb], [xb, (zf + zb) / 2, 0.2, zf - zb]] as const) m.box(cx, yR, cz, w2, 0.6, d2, roofC);
+      for (let i = 0; i < 4; i++) m.add(SHAPES.ball, xa + 1.2 + i * ((xb - xa - 2.4) / 3), yR + 0.45, zf - 1.1, 0.38, 0.32, 0.38, i % 2 ? '#4A9A56' : '#3E8A4A');
+      m.box(xa + 1.0, yR + 0.25, (zf + zb) / 2, 0.9, 0.5, 0.9, '#C9CED3');
+      chimneyTop = yR + 0.6;
+    } else if (st.roof === 'twin') {
+      // two gables side by side, each over half the house
+      for (const [x0, x1] of [[xa, 0], [0, xb]]) {
+        const xm = (x0 + x1) / 2, r2 = rise * 0.75, inner = V(xm, yR, (zf + zb) / 2);
+        m.poly([V(x0, yR, z + 0.1), V(x1, yR, z + 0.1), V(xm, yR + r2, z + 0.1)], roofC, V(xm, yR, z - 1));
+        m.poly([V(x0, yR, zf), V(xm, yR + r2, zf), V(xm, yR + r2, zb), V(x0, yR, zb)], roofD, inner);
+        m.poly([V(x1, yR, zf), V(xm, yR + r2, zf), V(xm, yR + r2, zb), V(x1, yR, zb)], roofC, inner);
+      }
+      chimneyTop = yR + rise * 0.75;
+    } else if (st.roof === 'hip') {
+      const i = Math.min((xb - xa) / 2, (zf - zb) / 2) * 0.8;
+      const pf = V(0, yR + rise, zf - i), pb = V(0, yR + rise, zb + i);
+      m.poly([V(xa, yR, zf), V(xb, yR, zf), pf], roofC, inside);
+      m.poly([V(xa, yR, zb), V(xb, yR, zb), pb], roofD, inside);
+      m.poly([V(xa, yR, zf), pf, pb, V(xa, yR, zb)], roofD, inside);
+      m.poly([V(xb, yR, zf), pf, pb, V(xb, yR, zb)], roofC, inside);
+    } else {
+      m.tri({ x: B.x0 - 0.4, y: yR, z: z + 0.1 }, { x: B.x1 + 0.4, y: yR, z: z + 0.1 }, { x: 0, y: yR + rise, z: z + 0.1 }, roofC);
+      m.poly([V(xa, yR, zf), V(0, yR + rise, zf), V(0, yR + rise, zb), V(xa, yR, zb)], roofD, inside);
+      m.poly([V(xb, yR, zf), V(0, yR + rise, zf), V(0, yR + rise, zb), V(xb, yR, zb)], roofC, inside);
+      // a round attic window in the gable
+      m.add(SHAPES.cyl24, 0, yR + rise * 0.38, z + 0.1, 0.85, 0.04, 0.85, '#FFFFFF', 0, Math.PI / 2);
+      m.add(SHAPES.cyl24, 0, yR + rise * 0.38, z + 0.13, 0.65, 0.03, 0.65, '#BFE3F2', 0, Math.PI / 2);
+    }
+    // gutters along the front
+    if (st.roof !== 'flat') m.box(0, yR - 0.08, zf, xb - xa, 0.1, 0.12, '#FFFFFF');
+    if (st.chimney) {
+      const cx = W * 0.28 * st.chimneySide, cz = (zf + zb) / 2 - 0.4;
+      m.box(cx, yR - 0.2, cz, 0.7, chimneyTop - yR + 0.9, 0.7, '#B5553C');
+      m.box(cx, chimneyTop + 0.7, cz, 0.85, 0.15, 0.85, '#8C8C8C');
+      for (let k = 1; k < 5; k++) m.box(cx, yR - 0.2 + k * 0.25 * (chimneyTop - yR + 0.9) / 1.25, cz + 0.36, 0.7, 0.03, 0.01, '#8E3E28');
+    }
+    if (st.porch) {
+      // a little roof over the front door, on two white posts
+      for (const sd of [-1, 1]) m.add(SHAPES.cyl12, sd * 1.15, 0, z + 1.35, 0.16, 2.5, 0.16, '#FFFFFF');
+      const pz0 = z + 0.1, pz1 = z + 1.55, py = 2.5, pr = 0.65;
+      m.box(0, py - 0.1, (pz0 + pz1) / 2, 2.7, 0.12, pz1 - pz0, '#FFFFFF');
+      const pin = V(0, py, (pz0 + pz1) / 2 - 0.3);
+      m.poly([V(-1.45, py, pz1), V(1.45, py, pz1), V(0, py + pr, pz1)], '#FFFFFF', V(0, py, pz0));
+      m.poly([V(-1.5, py, pz1 + 0.05), V(0, py + pr, pz1 + 0.05), V(0, py + pr, pz0), V(-1.5, py, pz0)], roofD, pin);
+      m.poly([V(1.5, py, pz1 + 0.05), V(0, py + pr, pz1 + 0.05), V(0, py + pr, pz0), V(1.5, py, pz0)], roofC, pin);
+    }
     m.box(0, 0, z + 0.4, 2, 0.12, 0.8, '#C9C4BA'); // the doorstep
     m.box(0.95, 1.6, z + 0.12, 0.16, 0.2, 0.04, '#E0A02A'); // the bell
     const geo = m.build();
@@ -384,8 +508,8 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
   const doorPivot = new THREE.Group();
   {
     const m = new Merge();
-    m.box(0.6, 0, 0, 1.18, 2.08, 0.07, '#C8321F');
-    for (const [y, hh] of [[0.25, 0.7], [1.1, 0.75]]) m.box(0.6, y, 0.04, 0.9, hh, 0.02, '#B3291B');
+    m.box(0.6, 0, 0, 1.18, 2.08, 0.07, st.door);
+    for (const [y, hh] of [[0.25, 0.7], [1.1, 0.75]]) m.box(0.6, y, 0.04, 0.9, hh, 0.02, mix(st.door, '#000000', 0.15));
     m.add(SHAPES.ball, 1.05, 1.0, 0.07, 0.05, 0.05, 0.05, '#E0A02A');
     m.box(0.6, 1.5, 0.045, 0.3, 0.08, 0.01, '#E0A02A');
     const geo = m.build(); geos.push(geo);

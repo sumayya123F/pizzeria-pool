@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARRIVE_SPEED, BOOST_MULT, HIGHWAY, BOOST_PADS, CAR_HL, DRIVE_HOUSES, HIGHWAY_MULT, HOUSES, HOUSE_BY, PIZZERIA_STOP, SHOP_STOPS, TOP_SPEED, TOWN,
-  arrived, boostPadAt, boostTop, buildTown, carCorners, carOpts, collide, createTraffic, driveScore, edgeAt, footCorners, inBay, inFoot, kickCar,
+  arrived, asksFirst, boostPadAt, boostTop, buildTown, doorAsk, carCorners, carOpts, collide, createTraffic, driveScore, edgeAt, footCorners, inBay, inFoot, kickCar,
   laneOf, leaveFrom, parFor, pickHouse, pointAt, projectOn, roadSD, routeDistance, startCar, stepCar, stepTraffic, type CarState, type Footprint,
 } from '../src/game/drive';
 import { seeded } from '../src/lib/svg';
@@ -420,5 +420,33 @@ describe('driving to the market and back', () => {
     expect(d.collide(car)).toBe(0);
     expect(d.arrived(car, m)).toBe(true);
     expect(d.arrived(car, p)).toBe(false);
+  });
+});
+
+describe('trips that are not deliveries', () => {
+  it('never talk about cold or squashed pizza', () => {
+    for (const seconds of [10, 25, 40, 80]) for (const bumps of [0, 2, 6]) {
+      const t = driveScore({ seconds, bumps, par: 20 }).trip;
+      expect(t).not.toMatch(/pizza/i);
+    }
+    expect(driveScore({ seconds: 200, bumps: 9, par: 20 }).label).toBe('Cold pizza, sorry!');
+    expect(driveScore({ seconds: 200, bumps: 9, par: 20 }).trip).toMatch(/made it/);
+  });
+});
+
+describe('asking at the door', () => {
+  const home = HOUSES[0];
+  it('asks before you go into your home or a friend’s house', () => {
+    expect(asksFirst(home, 'house')).toBe(true);
+    expect(asksFirst({ ...home, id: 'house:' + home.id }, 'friend')).toBe(true);
+    expect(asksFirst({ ...home, id: 'house:' + home.id }, 'stop')).toBe(true);
+    expect(doorAsk(home, 'house', home)).toBe('You’re home! Go inside?');
+    expect(doorAsk({ ...home, label: 'Sam’s house, ' + home.label }, 'friend', home)).toBe('You’re at Sam’s house. Go inside?');
+  });
+  it('doesn’t ask on deliveries, at shops or at the pizzeria', () => {
+    expect(asksFirst(home, 'delivery')).toBe(false);
+    expect(asksFirst(home, 'stop')).toBe(false);
+    expect(asksFirst(PIZZERIA_STOP, 'home')).toBe(false);
+    for (const s of SHOP_STOPS) expect(asksFirst(s, 'stop')).toBe(false);
   });
 });

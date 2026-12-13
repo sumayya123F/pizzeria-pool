@@ -48,6 +48,20 @@
 .dv-goin:active{transform:translate(-50%,3px);box-shadow:0 3px 0 rgba(0,0,0,.28)}
 .dv-goin:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 @keyframes dv-goin{from{opacity:0;transform:translate(-50%,16px) scale(.9)}}
+/* stopped at a house's door: go inside, or not now? */
+.dv-ask{position:absolute;left:50%;bottom:calc(64px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(380px,calc(100% - 24px));padding:14px 16px 16px;border:4px solid #fff;border-radius:22px;background:#FFF8EC;color:var(--charcoal,#2B2118);box-shadow:0 6px 0 rgba(0,0,0,.22),0 12px 28px rgba(0,0,0,.28);text-align:center;animation:dv-goin .35s cubic-bezier(.3,1.6,.5,1) backwards}
+.dv-ask p{margin:0 0 12px;font:800 20px/1.2 Nunito,sans-serif}
+.dv-ask p span{font-size:26px;vertical-align:-3px;margin-right:4px}
+.dv-ask>div{display:flex;gap:10px}
+.dv-ask button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 14px;border:0;border-radius:999px;font:800 17px Nunito,sans-serif;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.25);-webkit-tap-highlight-color:transparent}
+.dv-ask button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.dv-ask button:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.dv-ask-yes{background:#2F9E55;color:#fff}
+.dv-ask-yes:hover{background:#278A49}
+.dv-ask-no{background:#E9E0D2;color:#4A3B2C}
+.dv-ask-no:hover{background:#DDD2C1}
+.dv-ask kbd{display:inline-flex;align-items:center;height:22px;padding:0 6px;border-radius:6px;background:rgba(255,255,255,.9);color:#1F6B39;font:800 12px Nunito,sans-serif}
+.dv-ask-no kbd{background:#fff;color:#4A3B2C}
 .dv-keys{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:rgba(43,33,24,.72);color:#FFF4E0;font-weight:700;font-size:13px;white-space:nowrap;pointer-events:none}
 .dv-keys kbd{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 5px;border-radius:6px;background:#FFF4E0;color:var(--charcoal);font:800 12px Nunito,sans-serif;box-shadow:0 2px 0 rgba(0,0,0,.4)}
 
@@ -115,6 +129,7 @@
   .dv-mini{width:128px;top:calc(140px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right))}
   .dv-hint,.dv-3d .dv-hint{top:auto;bottom:calc(176px + env(safe-area-inset-bottom));font-size:14px}
   .dv-goin{bottom:calc(176px + env(safe-area-inset-bottom));padding:12px 18px;font-size:17px}
+  .dv-ask{bottom:calc(176px + env(safe-area-inset-bottom))}
   .dv-guide{top:calc(140px + env(safe-area-inset-top));font-size:15px;padding:2px 12px 2px 4px}
   .dv-guide-arrow{width:38px;height:38px}
   .dv-views{top:calc(140px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));max-width:calc(100% - 160px);flex-direction:column;align-items:flex-start;flex-wrap:nowrap}
@@ -136,7 +151,7 @@
   .dv-bd,.dv-layer{animation:none}
   .dv-card{animation:fade .2s ease}
   .dv-count.anim,.dv-delivered.anim,.dv-wheel.anim{animation:none}
-  .dv-goin{animation:none}
+  .dv-goin,.dv-ask{animation:none}
 }
 
 /* DriveMap: a read-only (or pick-a-house) map of the same town */
@@ -206,6 +221,8 @@
 @keyframes dvLookHint{0%{opacity:0;transform:translate(-50%,8px)}8%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 /* parked in a shop's bay, the "Go in" button takes the spot: the bar moves up */
 .dv-dlg:has(.dv-goin) .dv-look{bottom:calc(140px + env(safe-area-inset-bottom))}
+.dv-dlg:has(.dv-ask) .dv-look{bottom:calc(200px + env(safe-area-inset-bottom))}
+.dv-dlg:has(.dv-ask) .dv-look-hint{bottom:calc(256px + env(safe-area-inset-bottom))}
 .dv-dlg:has(.dv-goin) .dv-look-hint{bottom:calc(196px + env(safe-area-inset-bottom))}
 /* a van serving: the panel sits bottom left on wide screens, so the bar goes bottom right (the horn is hidden then) */
 @media (min-width:1000px){
@@ -221,7 +238,7 @@
   .dv-look-dial{width:32px;height:32px}
   .dv-look-ahead,.dv-look-auto{padding:0 10px;font-size:13px}
   .dv-look-hint{bottom:calc(300px + env(safe-area-inset-bottom));font-size:14px}
-  .dv-dlg:has(.dv-goin) .dv-look{bottom:calc(174px + env(safe-area-inset-bottom))}
+  .dv-dlg:has(.dv-goin) .dv-look,.dv-dlg:has(.dv-ask) .dv-look{bottom:calc(174px + env(safe-area-inset-bottom))}
   /* serving from the van: the panel covers the bottom and the top is full, so the bar steps aside (swiping still works) */
   .dv-dlg:has(.vr-serve) .dv-look{display:none}
 }
