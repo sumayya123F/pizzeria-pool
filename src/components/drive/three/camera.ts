@@ -45,6 +45,14 @@ export class CameraRig {
   private walkK = 0;
   private walkPos = new THREE.Vector3();
   private walkLook = new THREE.Vector3();
+  /**
+   * Turning your head in the driver's seat (look.ts): yaw (+ left) and tilt (+ up) added to the seat's own
+   * line of sight, and how far the eye moves from the seat (car-local metres: leaning round to the back seat,
+   * or getting up to stand at the van's hatch).
+   */
+  head = { yaw: 0, pitch: 0, move: new THREE.Vector3() };
+  private eyeL = new THREE.Vector3();
+  private lookL = new THREE.Vector3();
 
   constructor(camera: THREE.PerspectiveCamera, private root: THREE.Object3D, private eye: THREE.Vector3, private lookAt: THREE.Vector3) {
     this.camera = camera;
@@ -109,8 +117,13 @@ export class CameraRig {
     const step = dt / SWITCH_SECONDS;
     this.k += Math.max(-step, Math.min(step, (this.view === 'driver' ? 1 : 0) - this.k));
     this.root.updateMatrixWorld();
-    this.eyeW.copy(this.eye).applyMatrix4(this.root.matrixWorld);
-    this.lookW.copy(this.lookAt).applyMatrix4(this.root.matrixWorld);
+    // the seat's line of sight, turned by the head
+    const dx = this.lookAt.x - this.eye.x, dy = this.lookAt.y - this.eye.y, dz = this.lookAt.z - this.eye.z;
+    const yaw = Math.atan2(dx, dz) + this.head.yaw, pitch = Math.atan2(dy, Math.hypot(dx, dz)) + this.head.pitch;
+    this.eyeL.copy(this.eye).add(this.head.move);
+    this.lookL.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(10).add(this.eyeL);
+    this.eyeW.copy(this.eyeL).applyMatrix4(this.root.matrixWorld);
+    this.lookW.copy(this.lookL).applyMatrix4(this.root.matrixWorld);
 
     const e = this.blend;
     const cam = this.camera;

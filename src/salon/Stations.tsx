@@ -7,6 +7,7 @@ import {
   ACCS, ARTS, COLOURS, FUN, LENGTHS, STYLES, TUBES, mixDye, styleFits, unlocked,
   type AccId, type ColourId, type HairLook, type HairStyle, type NailArt, type SalonCustomer, type Tube,
 } from './look';
+import type { Supply } from './progress';
 
 export type Pt = { x: number; y: number };
 export interface StationProps {
@@ -22,6 +23,19 @@ export interface StationProps {
   /** nails in progress live with the chair, so they survive switching stations */
   nails: NailWork;
   setNails: (n: NailWork) => void;
+  /** take from the bottle on the shelf (once per customer); false if it's empty */
+  use: (s: Supply) => boolean;
+  /** the customer said ouch (water or dryer too hot or cold): no care bonus */
+  ouch: () => void;
+  /** a kid who won't sit still (and hasn't been calmed) */
+  wriggle: boolean;
+  /** upgrades: wash speed, dryer speed and how fast it heats up */
+  perks: { wash: number; dryerSpeed: number; dryerHeat: number };
+  /** the dryer: 0..1 how hot, and whether it's broken */
+  dryer: { heat: number; broken: null | 'jam' | 'hot' };
+  heatDryer: (n: number) => void;
+  /** the dryer was on high for someone with delicate hair */
+  setHot: () => void;
 }
 export interface NailWork { cols: (ColourId | null)[]; arts: (NailArt | null)[]; dried: boolean }
 export const emptyNails = (): NailWork => ({ cols: [null, null, null, null, null], arts: [null, null, null, null, null], dried: false });
@@ -95,14 +109,15 @@ export function Wash(p: StationProps) {
   const told = useRef(false);
   const move = (pt: Pt, prev: Pt) => {
     if (!onHair(pt, hair)) return;
-    const d = dist(pt, prev);
+    const d = dist(pt, prev) * p.perks.wash;
     if (tool === 'shampoo') {
+      if (!p.use('shampoo')) return;
       setHair((h) => ({ ...h, lather: clamp01(h.lather + d / 900), dirty: h.lather > 0.4 ? clamp01(h.dirty - d / 1300) : h.dirty, wet: Math.max(h.wet, 0.3) }));
       if ((noise.current += d) > 260) { noise.current = 0; sfx('pop'); }
     } else {
       setHair((h) => ({ ...h, lather: clamp01(h.lather - d / 600), wet: clamp01(h.wet + d / 500) }));
       if ((noise.current += d) > 300) { noise.current = 0; sfx('pour'); }
-      if (temp !== 'warm' && !told.current) { told.current = true; react('wince'); say(temp === 'cold' ? 'Brrr! That’s freezing!' : 'Ouch! Too hot!'); }
+      if (temp !== 'warm' && !told.current) { told.current = true; p.ouch(); react('wince'); say(temp === 'cold' ? 'Brrr! That’s freezing!' : 'Ouch! Too hot!'); }
     }
   };
   const up = () => {
@@ -152,7 +167,8 @@ export function Cut(p: StationProps) {
     if (!l) return;
     const a = l.a;
     if (Math.abs(b.x - a.x) < 50) { say('Swipe right across the hair to cut it.'); return; }
-    const y = (a.y + b.y) / 2;
+    let y = (a.y + b.y) / 2;
+    if (p.wriggle) { y += (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 18); react('wince'); say('Whoa, they wriggled! Give them a lolly to keep still.'); }
     if (y > 64 && y < 104 && Math.min(a.x, b.x) < 100 && Math.max(a.x, b.x) > 140) {
       if (hair.fringe) { say('They already have a fringe.'); return; }
       setHair((h) => ({ ...h, fringe: true }));
@@ -209,7 +225,7 @@ export function Colour(p: StationProps) {
   const paint = (pt: Pt) => {
     if (!dye) { say('Squeeze some dye into the bowl first.'); return; }
     if (!onHair(pt, hair)) return;
-    const i = strandAt(pt.x);
+    const i = strandAt(pt.x) + (p.wriggle && Math.random() < 0.3 ? (Math.random() < 0.5 ? -2 : 2) : 0);
     if (i < 0 || i >= STRANDS || paintedRef.current[i]) return;
     const next = paintedRef.current.map((v, k) => v || k === i);
     setPainted(next);
@@ -242,7 +258,7 @@ export function Colour(p: StationProps) {
         <div className="sl-mix">
           <div className="sl-tubes">
             {(Object.keys(TUBES) as Tube[]).map((t) => (
-              <button key={t} type="button" className="sl-tube" aria-label={`Squeeze ${t}`} disabled={tubes.length >= 3} onClick={() => { setTubes([...tubes, t]); sfx('pour'); }}>
+              <button key={t} type="button" className="sl-tube" aria-label={`Squeeze ${t}`} disabled={tubes.length >= 3} onClick={() => { if (!tubes.length && !p.use('dye')) return; setTubes([...tubes, t]); sfx('pour'); }}>
                 <svg viewBox="0 0 30 50" width="26" height="44" aria-hidden="true"><rect x="5" y="10" width="20" height="36" rx="5" fill="#fff" stroke="#999" strokeWidth="1.5" /><rect x="5" y="22" width="20" height="16" fill={TUBES[t]} /><rect x="10" y="2" width="10" height="9" rx="2" fill="#666" /></svg>
                 <span>{t}</span>
               </button>
@@ -295,6 +311,8 @@ export function Style(p: StationProps) {
   const u = unlocked(day);
   const tools: StyleTool[] = ['brush', 'dryer', ...(u.has('style') ? (['curls', 'waves', 'sleek'] as StyleTool[]) : []), ...(u.has('fancy') ? (['braid', 'bun', 'ponytail', 'spikes', 'puffs'] as StyleTool[]) : [])];
   const [tool, setTool] = useState<StyleTool>(hair.wet > 0.3 ? 'dryer' : 'brush');
+  const [heat, setHeat] = useState<'low' | 'med' | 'high'>('med');
+  const hotTold = useRef(false);
   const [marks, setMarksState] = useState<boolean[]>(() => Array(STRANDS).fill(false));
   const marksRef = useRef(marks);
   const setMarks = (v: boolean[]) => { marksRef.current = v; setMarksState(v); };
@@ -319,6 +337,7 @@ export function Style(p: StationProps) {
     return true;
   };
   const finish = (s: HairStyle) => {
+    if (!p.use('spray')) { reset(); return; }
     setHair((h) => ({ ...h, style: s, messy: Math.min(h.messy, 0.1) }));
     reset(); sfx('ding'); react('wow'); say(`Ta-da: ${STYLES[s].name}!`);
   };
@@ -329,7 +348,11 @@ export function Style(p: StationProps) {
       if (onHair(pt, hair) && pt.y > prev.y) setHair((h) => ({ ...h, messy: clamp01(h.messy - d / 700) }));
       if ((noise.current += d) > 400) { noise.current = 0; sfx('tap'); }
     } else if (tool === 'dryer') {
-      if (onHair(pt, hair)) setHair((h) => ({ ...h, wet: clamp01(h.wet - d / 650), messy: clamp01(h.messy - d / 2400) }));
+      if (p.dryer.broken) { if ((noise.current += d) > 400) { noise.current = 0; say(p.dryer.broken === 'hot' ? 'The dryer overheated! Fix it with the 🔧 button.' : 'The dryer is jammed! Fix it with the 🔧 button.'); } return; }
+      const rate = { low: 0.5, med: 1, high: 1.8 }[heat] * p.perks.dryerSpeed;
+      if (onHair(pt, hair)) setHair((h) => ({ ...h, wet: clamp01(h.wet - (d * rate) / 650), messy: clamp01(h.messy - d / 2400) }));
+      p.heatDryer(heat === 'high' ? d / 1400 : heat === 'med' ? d / 6000 : -d / 3000);
+      if (heat === 'high' && p.c.delicate && !hotTold.current && onHair(pt, hair)) { hotTold.current = true; p.setHot(); p.ouch(); react('wince'); say('Ow! My hair is delicate: low heat, please!'); }
       if ((noise.current += d) > 500) { noise.current = 0; sfx('whoosh'); }
     } else if (tool === 'curls' || tool === 'waves' || tool === 'sleek') {
       if (!onHair(pt, hair)) return;
@@ -413,6 +436,19 @@ export function Style(p: StationProps) {
         )}
         {tool === 'ponytail' && <button type="button" className="sl-btn go" disabled={!swept} onClick={() => finish('ponytail')}>🎀 Put the band on</button>}
         {tool === 'spikes' && gel && <p className="sl-now">Flicks: {flicks}/5</p>}
+        {tool === 'dryer' && (
+          <>
+            <div className="sl-temp" role="radiogroup" aria-label="Dryer heat">
+              {(['low', 'med', 'high'] as const).map((h) => (
+                <button key={h} type="button" role="radio" aria-checked={heat === h} className={'sl-chip t-' + h + (heat === h ? ' on' : '')} onClick={() => setHeat(h)}>
+                  {h === 'low' ? '🌬️ Low' : h === 'med' ? '🌤️ Medium' : '🔥 High'}
+                </button>
+              ))}
+            </div>
+            <Meter label={p.dryer.broken ? 'Broken!' : 'Dryer heat'} v={p.dryer.broken ? 1 : p.dryer.heat} tone={p.dryer.heat > 0.75 || p.dryer.broken ? '#E2412F' : '#FFB347'} />
+            {p.c.delicate && <p className="sl-hint">🪶 Delicate hair: keep the heat low.</p>}
+          </>
+        )}
         <Meter label="Dry" v={1 - hair.wet} tone="#FFB347" />
         <Meter label="Tidy" v={1 - hair.messy} tone="#7BD394" />
       </Panel>
@@ -432,7 +468,7 @@ export function Nails(p: StationProps) {
   const paintNail = (i: number) => {
     const cols = [...nails.cols], arts = [...nails.arts];
     if (art) { if (!cols[i]) { say('Paint the nail first, then add the art.'); return; } arts[i] = art; sfx('pop'); }
-    else { cols[i] = polish; arts[i] = null; sfx('tap'); }
+    else { if (!nails.cols.some(Boolean) && !p.use('polish')) return; cols[i] = polish; arts[i] = null; sfx('tap'); }
     setNails({ cols, arts, dried: false });
   };
   const startDry = () => {

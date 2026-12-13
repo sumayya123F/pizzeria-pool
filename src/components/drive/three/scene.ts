@@ -6,14 +6,15 @@ import * as THREE from 'three';
 import { CAR_HL, HOUSE_BY, NPC_HL, TOP_SPEED, type Npc } from '../../../game/drive';
 import type { CreateRenderer, DriveEvent, DriveFrame, DriveRenderer, DriveSetup, MapView } from '../driveView';
 import { CameraRig } from './camera';
-import { HATCH, PLAYER_SHAPES, SPORT, buildCar, buildCockpit, buildNpcCar, type CarModel } from './car';
+import { HATCH, PLAYER_SHAPES, SPORT, buildCar, buildCockpit, buildNpcCar, carHeadPoses, type CarModel } from './car';
+import { between, stopsFor } from '../look';
 import { createBeacon, createConfetti, createPuffs, createRain, createSkids } from './fx';
 import { S, softDot, textSprite, yawOf } from './kit';
 import { skyTexture } from './textures';
 import { buildCustomer, buildWalkers } from './people';
 import { createRemoteCars } from './remoteCars';
 import { buildTown, disposeTree } from './town';
-import { VAN, buildIceVan, buildVanPeople, createVanFx, type VanModel } from './van';
+import { VAN, VAN_HEAD, buildIceVan, buildVanPeople, createVanFx, type VanModel } from './van';
 import { createWalkInFx, type WalkInFx } from './walker';
 
 interface Look {
@@ -144,7 +145,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   castShadows(player.root);
   scene.add(player.root);
   const work = setup.car.work ?? 'pizza';
-  const cockpit = buildCockpit(shape, isVan ? '#8FE3CF' : setup.car.color, isVan || work === 'icecream' ? 'cone' : work === 'bakery' ? 'cake' : work === 'pizza' && house.id !== 'market' && house.id !== 'pizzeria', isVan ? 'icecream' : work);
+  const cockpit = buildCockpit(shape, isVan ? '#8FE3CF' : setup.car.color, isVan || work === 'icecream' ? 'cone' : work === 'bakery' ? 'cake' : work === 'pizza' && house.id !== 'market' && house.id !== 'pizzeria', isVan ? 'icecream' : work, !isVan);
   player.root.add(cockpit.group);
   const head = new THREE.SpotLight('#FFF1D0', night ? 60 : 25, 55, 0.55, 0.55, 1.2);
   head.position.set(0, 0.8, 1.6);
@@ -156,6 +157,19 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   // the van is taller: the chase camera sits higher and further back
   if (isVan) rig.cfg = { back: 8.2, height: 3.9, lookY: 1.7 };
   rig.intro = reduced ? 0 : 1;
+  // looking round from the seat (look.ts): each stop's eye position and tilt, blended between neighbours
+  const lookStops = stopsFor(isVan);
+  const heads = isVan ? VAN_HEAD : carHeadPoses(shape);
+  // `lift`: tilt up this much at the van's hatch (a tall phone serving: the panel covers the bottom of the screen)
+  const placeHead = (yaw: number, lift: number) => {
+    const { a, b, t } = between(lookStops, yaw);
+    const s = t * t * (3 - 2 * t);
+    const A = heads[lookStops[a].id], B = heads[lookStops[b].id];
+    const atHatch = (lookStops[a].id === 'hatch' ? 1 - s : 0) + (lookStops[b].id === 'hatch' ? s : 0);
+    rig.head.yaw = yaw;
+    rig.head.pitch = A.pitch + (B.pitch - A.pitch) * s + lift * atHatch;
+    rig.head.move.set(A.move[0] + (B.move[0] - A.move[0]) * s, A.move[1] + (B.move[1] - A.move[1]) * s, A.move[2] + (B.move[2] - A.move[2]) * s);
+  };
 
   // ----- traffic: one model per NPC, built when first seen -----
   const npcModels = new Map<number, { model: CarModel; react: number; bang: THREE.Sprite; last: number; yaw: number }>();
@@ -379,6 +393,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     // while you walk into a shop the camera steps out of the car to watch
     rig.walk = walkIn ? walkIn.update(dt, C, reduced) : null;
     rig.view = rig.walk ? 'chase' : f.view;
+    placeHead(f.look ?? 0, isVan && f.van?.hatch && W / H < 0.8 ? 0.22 : 0);
     rig.update(dt > 0 ? dt : 1 / 60, { x: C.x * S, z: C.y * S, heading: yawOf(C.a), yawRate, speed: vF * S, top: (TOP_SPEED * S) * (fast ? 1.28 : 1) },
       { reduced, aspect: W / H, boost: f.boost > 0 ? Math.min(1, f.boost) * Math.max(0, 1 - (t - lastBoost) * 0.4) : 0 });
     const inside = rig.inside;

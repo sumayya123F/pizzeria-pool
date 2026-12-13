@@ -106,6 +106,10 @@ export interface Flavour {
   /** inventions: the flavour it's built on */
   base?: string;
   created?: number;
+  /** unlocked by a parlour level instead of a day */
+  level?: number;
+  /** only on the board in this season */
+  season?: string;
 }
 
 export const FLAVOURS: Flavour[] = [
@@ -119,6 +123,15 @@ export const FLAVOURS: Flavour[] = [
   { id: 'blueberry', name: 'Blueberry Wave', color: '#A9B8F2', adds: ['blueberries'], ribbon: '#4F5FC9', day: 6 },
   { id: 'bubblegum', name: 'Bubblegum', color: '#FF9AD5', adds: ['bubblegum'], bits: ['rainbow'], day: 7 },
   { id: 'banana', name: 'Banana Boat', color: '#FFE89A', adds: ['banana', 'caramel'], day: 8 },
+  // level unlocks (day 999: never by the calendar)
+  { id: 'honeycomb', name: 'Honeycomb Crunch', color: '#F7D27A', adds: ['vanilla-pod', 'mix:honeycomb'], bits: ['honeycomb'], day: 999, level: 2 },
+  { id: 'cookiedough', name: 'Cookie Dough', color: '#F3E3C3', adds: ['vanilla-pod', 'mix:cookie'], bits: ['cookie'], day: 999, level: 5 },
+  { id: 'lighthouse', name: 'Lighthouse Swirl', color: '#FFFFFF', adds: ['vanilla-pod', 'strawberries'], ribbon: '#E8475F', day: 999, level: 7 },
+  // seasonal flavours
+  { id: 'gingerbread', name: 'Gingerbread', color: '#C98A5A', adds: ['caramel', 'mix:cookie'], bits: ['cookie'], day: 999, season: 'winter' },
+  { id: 'blossom', name: 'Cherry Blossom', color: '#FFC6D9', adds: ['strawberries', 'vanilla-pod'], day: 999, season: 'spring' },
+  { id: 'watermelon', name: 'Watermelon Splash', color: '#FF8A98', adds: ['strawberries', 'choc-chips'], bits: ['choc-chips'], day: 999, season: 'summer' },
+  { id: 'pumpkin', name: 'Pumpkin Spice', color: '#F0A050', adds: ['caramel', 'mango'], day: 999, season: 'autumn' },
 ];
 export const FLAVOUR_BY = Object.fromEntries(FLAVOURS.map((f) => [f.id, f])) as Record<string, Flavour>;
 

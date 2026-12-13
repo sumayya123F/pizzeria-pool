@@ -8,8 +8,8 @@ import * as THREE from 'three';
 import { randomLook } from '../../../game/shop';
 import { seeded } from '../../../lib/svg';
 import type { VanView } from '../driveView';
-import { buildCar, type CarModel, type CarShape } from './car';
-import { Merge, S, SHAPES, blob, mix, textSprite, toon, yawOf } from './kit';
+import { buildCar, type CarModel, type CarShape, type HeadPoses } from './car';
+import { FONT, Merge, S, SHAPES, blob, canvasTexture, mix, roundRect, textSprite, toon, yawOf } from './kit';
 
 /** The van: a long low body, the glass cab at the front (the cockpit view sits in it). */
 export const VAN: CarShape = {
@@ -24,7 +24,28 @@ export const VAN_PAINT = '#8FE3CF';
 const PARLOUR = '#FFB8D0', CREAM = '#FFF4DF', MINT = '#8FE3CF';
 /** The parlour box on the back: centre and half sizes. */
 const BOX = { y: 1.55, z: -0.95, hx: 0.98, hy: 0.75, hz: 1.25 };
-const HATCH_Z = -0.75;
+/** The serving hatch on the right (-X): centre along the van, half width, centre height, half height. */
+const HATCH_Z = -0.8, HATCH_W = 0.74, HATCH_Y = BOX.y + 0.14, HATCH_H = 0.44;
+/** The van's floor inside (the top of its body). */
+const FLOOR = VAN.body.y + VAN.body.hy;
+
+/** Where the server stands at the hatch (car-local): inside the parlour, a step back from the counter, near its front end. */
+const HATCH_EYE: [number, number, number] = [-0.12, 1.88, -0.12];
+/** Standing in the middle of the parlour, looking back at the freezer and the menu. */
+const PARLOUR_EYE: [number, number, number] = [0.12, 1.92, -0.05];
+const fromSeat = (p: [number, number, number]): [number, number, number] => [p[0] - VAN.eye[0], p[1] - VAN.eye[1], p[2] - VAN.eye[2]];
+/**
+ * The van's look stops: for the hatch you get up out of the cab and stand at the counter, looking out and a little
+ * back along the queue (people line up from the hatch towards the back, game/van.ts queueSpot); turning right
+ * round, you stand in the parlour looking at the freezer and the menu.
+ */
+export const VAN_HEAD: HeadPoses = {
+  front: { move: [0, 0, 0], pitch: 0 },
+  left: { move: [0.06, 0.02, 0.04], pitch: -0.18 },
+  back: { move: fromSeat(PARLOUR_EYE), pitch: -0.3 },
+  hatch: { move: fromSeat(HATCH_EYE), pitch: -0.3 },
+  right: { move: [-0.1, 0.02, 0.04], pitch: -0.18 },
+};
 
 export interface VanModel extends CarModel {
   /** Open the serving hatch (the shutter slides away). */
@@ -52,45 +73,159 @@ export function buildIceVan(): VanModel {
     const a = (i / 22) * Math.PI * 2, x = Math.cos(a) * BOX.hx * 0.96, z = BOX.z + Math.sin(a) * BOX.hz * 0.97;
     m.add(SHAPES.cyl8, x, roof - 0.2 + (i % 3) * 0.05, z, 0.04, 0.12, 0.04, sprinkle[i % sprinkle.length], a, 0, Math.PI / 2 + (i % 2 ? 0.5 : -0.5));
   }
-  // the serving hatch on the right (-X): a cream frame round a dark window, a counter shelf below
+  // the serving hatch on the right (-X): a cream frame round a dark window
   const hx = -BOX.hx - 0.005;
-  m.add(blob(4, 4, 16, 12), hx, BOX.y + 0.12, HATCH_Z, 0.04, 0.42, 0.66, CREAM);
-  m.add(blob(4, 4, 16, 12), hx - 0.02, BOX.y + 0.12, HATCH_Z, 0.03, 0.34, 0.56, '#5A3A57');
-  m.box(hx - 0.12, BOX.y - 0.3, HATCH_Z, 0.26, 0.06, 1.3, CREAM);
-  // a menu board with three little cones on the side, by the hatch
-  m.add(blob(4, 4, 12, 8), hx, BOX.y + 0.1, HATCH_Z - 1.0, 0.03, 0.32, 0.2, '#FFFDF6');
+  m.add(blob(4, 4, 16, 12), hx, HATCH_Y, HATCH_Z, 0.04, HATCH_H + 0.08, HATCH_W + 0.1, CREAM);
+  m.add(blob(4, 4, 16, 12), hx - 0.02, HATCH_Y, HATCH_Z, 0.03, HATCH_H, HATCH_W, '#5A3A57');
+  // a menu board with three little cones on the side, behind the hatch
+  const menuZ = HATCH_Z - HATCH_W - 0.3;
+  m.add(blob(4, 4, 12, 8), hx + 0.01, BOX.y + 0.1, menuZ, 0.03, 0.3, 0.17, '#FFFDF6');
   for (const [k, c] of ['#FFB3C7', '#BFF0D8', '#A8684A'].entries()) {
-    m.add(SHAPES.ball, hx - 0.03, BOX.y + 0.3 - k * 0.2, HATCH_Z - 1.0, 0.03, 0.06, 0.06, c);
+    m.add(SHAPES.ball, hx - 0.02, BOX.y + 0.3 - k * 0.2, menuZ, 0.03, 0.06, 0.06, c);
   }
-  // the striped awning: slats leaning out over the hatch, scalloped edge
-  const slats = 7, aw = 1.5;
+  // the counter shelf under the hatch and the striped awning over it (seen from inside too, through the hatch)
+  const out = new Merge();
+  out.box(hx - 0.13, HATCH_Y - HATCH_H - 0.06, HATCH_Z, 0.28, 0.06, HATCH_W * 2 + 0.16, CREAM);
+  const slats = 8, aw = HATCH_W * 2 + 0.2;
   for (let i = 0; i < slats; i++) {
     const z = HATCH_Z - aw / 2 + (i + 0.5) * (aw / slats);
-    m.add(SHAPES.box, hx - 0.25, BOX.y + 0.62, z, 0.56, 0.04, aw / slats + 0.005, i % 2 ? '#FFFFFF' : '#FF7FA6', 0, 0, 0.42);
-    m.add(SHAPES.ball, hx - 0.5, BOX.y + 0.5, z, 0.05, 0.07, aw / slats / 2, i % 2 ? '#FFFFFF' : '#FF7FA6');
+    out.add(SHAPES.box, hx - 0.25, HATCH_Y + HATCH_H + 0.1, z, 0.56, 0.04, aw / slats + 0.005, i % 2 ? '#FFFFFF' : '#FF7FA6', 0, 0, 0.42);
+    out.add(SHAPES.ball, hx - 0.5, HATCH_Y + HATCH_H - 0.02, z, 0.05, 0.07, aw / slats / 2, i % 2 ? '#FFFFFF' : '#FF7FA6');
   }
   // a little round loudspeaker on the cab roof (it plays the jingle)
   const B = VAN.bubble!;
   m.add(SHAPES.cyl12, 0, B.y + B.hy - 0.04, B.z - 0.3, 0.08, 0.14, 0.08, '#3B3550');
   m.add(SHAPES.cone16, 0, B.y + B.hy + 0.1, B.z - 0.3 + 0.05, 0.26, 0.24, 0.26, '#FFD45C', 0, Math.PI / 2);
-  const geo = m.build();
+  const geo = m.build(), outGeo = out.build();
   const mat = toon();
   const extra = new THREE.Mesh(geo, mat);
-  car.chassis.add(extra);
+  car.chassis.add(extra, new THREE.Mesh(outGeo, mat));
   // the parlour's outline (the cab and body have theirs)
   const outlineGeo = new Merge().add(blob(3.6, 3.4, 20, 14), 0, BOX.y, BOX.z, BOX.hx + 0.035, BOX.hy + 0.035, BOX.hz + 0.035, '#000000').build();
   const outlineMat = new THREE.MeshBasicMaterial({ color: mix(PARLOUR, '#2A1E3A', 0.78), side: THREE.BackSide });
   const outline = new THREE.Mesh(outlineGeo, outlineMat);
   car.chassis.add(outline);
   // the shutter that covers the hatch while driving
-  const shutterGeo = new Merge().add(blob(4, 4, 12, 8), hx - 0.035, BOX.y + 0.12, HATCH_Z, 0.02, 0.33, 0.55, (_x, y) => (Math.floor((y + 1) * 4) % 2 ? '#FFD6E4' : '#FFC2D6')).build();
+  const shutterGeo = new Merge().add(blob(4, 4, 12, 8), hx - 0.035, HATCH_Y, HATCH_Z, 0.02, HATCH_H - 0.01, HATCH_W - 0.01, (_x, y) => (Math.floor((y + 1) * 4) % 2 ? '#FFD6E4' : '#FFC2D6')).build();
   const shutter = new THREE.Mesh(shutterGeo, mat);
   car.chassis.add(shutter);
+  // the inside of the parlour, for the driver's seat view when you get up to serve (shown with the cockpit)
+  const inside = buildParlourInside();
+  car.chassis.add(inside.group);
   return {
     ...car,
-    setHatch(open) { shutter.visible = !open; },
-    setInside(inside) { car.setInside(inside); outline.visible = !inside; extra.visible = !inside; },
-    dispose() { car.dispose(); geo.dispose(); mat.dispose(); outlineGeo.dispose(); outlineMat.dispose(); shutterGeo.dispose(); },
+    setHatch(open) { shutter.visible = !open; inside.setHatch(open); },
+    setInside(on) { car.setInside(on); outline.visible = !on; extra.visible = !on; inside.group.visible = on; },
+    dispose() { car.dispose(); geo.dispose(); outGeo.dispose(); mat.dispose(); outlineGeo.dispose(); outlineMat.dispose(); shutterGeo.dispose(); inside.dispose(); },
+  };
+}
+
+/** The parlour's menu: three cones and their prices, on a board on the back wall. */
+function menuTexture() {
+  return canvasTexture(256, 192, (c) => {
+    c.fillStyle = '#FFFDF6'; roundRect(c, 4, 4, 248, 184, 22); c.fill();
+    c.strokeStyle = '#FF7FA6'; c.lineWidth = 8; roundRect(c, 8, 8, 240, 176, 18); c.stroke();
+    c.fillStyle = '#E0607A'; c.font = `700 34px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('MENU', 128, 38);
+    const cone = (x: number, scoops: string[]) => {
+      c.fillStyle = '#E8A45C';
+      c.beginPath(); c.moveTo(x - 16, 112); c.lineTo(x + 16, 112); c.lineTo(x, 160); c.closePath(); c.fill();
+      scoops.forEach((s, i) => { c.fillStyle = s; c.beginPath(); c.arc(x, 104 - i * 20, 17, 0, Math.PI * 2); c.fill(); });
+    };
+    cone(56, ['#FFF1C9']); cone(128, ['#FFB3C7', '#A8684A']); cone(200, ['#BFF0D8', '#FFB3C7', '#FFF1C9']);
+  });
+}
+
+export interface ParlourInside { group: THREE.Group; setHatch(open: boolean): void; dispose(): void }
+
+/**
+ * The inside of the parlour: cream walls with a pink dado and a mint ceiling, a checked floor, the counter at the
+ * hatch (an opening in the wall you see the queue through, with a little bell, a cone stand and a tip jar on it),
+ * the freezer of tubs along the other side, and the menu on the back wall. Drawn only from inside.
+ */
+export function buildParlourInside(): ParlourInside {
+  const g = new THREE.Group();
+  g.visible = false;
+  const lining = new Merge();
+  const ihx = BOX.hx - 0.03, ihy = BOX.hy - 0.03, ihz = BOX.hz - 0.03;
+  lining.add(blob(3.6, 3.4, 40, 30), 0, BOX.y, BOX.z, ihx, ihy, ihz, (x, y, z) => {
+    const wx = x * ihx, wy = BOX.y + y * ihy, wz = BOX.z + z * ihz;
+    // the hatch: a hole in the wall
+    if (wx < -0.3 && Math.abs(wz - HATCH_Z) < HATCH_W && Math.abs(wy - HATCH_Y) < HATCH_H) return null;
+    // the way through to the cab
+    if (wz > BOX.z + ihz - 0.4 && Math.abs(wx) < 0.62 && wy > FLOOR + 0.1 && wy < BOX.y + 0.5) return null;
+    if (wy > BOX.y + 0.58) return '#C9F2DE';
+    if (wy < FLOOR + 0.34) return '#FFB8D0';
+    if (wy < FLOOR + 0.4) return '#FF7FA6';
+    return CREAM;
+  });
+  const shellGeo = lining.build();
+  const shellMat = toon({ side: THREE.BackSide, emissive: '#FFF4DF', emissiveIntensity: 0.18 });
+  g.add(new THREE.Mesh(shellGeo, shellMat));
+
+  const m = new Merge();
+  // a checked floor
+  const T = 0.3;
+  for (let ix = -3; ix < 3; ix++) for (let iz = 0; iz < 8; iz++) {
+    const x0 = ix * T, z0 = BOX.z + BOX.hz - 0.05 - (iz + 1) * T;
+    m.flat([{ x: x0, z: z0 }, { x: x0 + T, z: z0 }, { x: x0 + T, z: z0 + T }, { x: x0, z: z0 + T }], FLOOR + 0.01, (ix + iz) % 2 ? '#FFFFFF' : '#FFC2D6');
+  }
+  // the counter at the hatch: a mint cupboard up to the opening, a cream top that runs out over the outside shelf
+  const top = HATCH_Y - HATCH_H, wall = -BOX.hx + 0.04;
+  m.box(wall + 0.17, FLOOR, HATCH_Z, 0.34, top - FLOOR - 0.04, HATCH_W * 2 + 0.1, MINT);
+  m.box(wall + 0.12, top - 0.04, HATCH_Z, 0.5, 0.05, HATCH_W * 2 + 0.16, CREAM);
+  m.box(wall + 0.36, top - 0.04, HATCH_Z, 0.02, 0.05, HATCH_W * 2 + 0.16, '#FF7FA6');
+  // on the counter: a bell at the front end, a cone stand and a tip jar at the back end (the middle stays clear)
+  const zf = HATCH_Z + HATCH_W - 0.12, zb = HATCH_Z - HATCH_W + 0.14;
+  m.add(SHAPES.cyl12, wall + 0.2, top + 0.01, zf, 0.12, 0.015, 0.12, '#3B3550');
+  m.add(SHAPES.ball, wall + 0.2, top + 0.03, zf, 0.06, 0.06, 0.06, '#FFC94A');
+  m.add(SHAPES.cyl12, wall + 0.24, top + 0.01, zb, 0.14, 0.04, 0.14, '#FF7FA6');
+  for (const [k, sc] of ['#FFB3C7', '#FFF1C9', '#BFF0D8'].entries()) {
+    const cz = zb + (k - 1) * 0.05;
+    m.add(SHAPES.cone16, wall + 0.24, top + 0.05, cz, 0.06, 0.12, 0.06, '#E8A45C', 0, Math.PI);
+    m.add(SHAPES.ball, wall + 0.24, top + 0.16, cz, 0.035, 0.035, 0.035, sc);
+  }
+  m.add(SHAPES.cyl12, wall + 0.24, top + 0.01, zb + 0.2, 0.08, 0.11, 0.08, '#CFEFFF');
+  m.add(SHAPES.ballLo, wall + 0.24, top + 0.05, zb + 0.2, 0.025, 0.02, 0.025, '#FFD45C');
+  // the freezer along the other side: white, with a row of tubs under its glass lid
+  const fx = BOX.hx - 0.3, fl = 1.5, fz = BOX.z - 0.1;
+  m.box(fx, FLOOR, fz, 0.48, 0.5, fl, '#FFFFFF');
+  m.box(fx, FLOOR + 0.06, fz, 0.49, 0.06, fl + 0.01, MINT);
+  const tubs = ['#FFB3C7', '#FFF1C9', '#A8684A', '#BFF0D8', '#FFD45C'];
+  tubs.forEach((c, k) => {
+    const tz = fz - fl / 2 + 0.17 + k * ((fl - 0.34) / (tubs.length - 1));
+    m.add(SHAPES.cyl16, fx, FLOOR + 0.42, tz, 0.26, 0.09, 0.24, '#E6EEF2');
+    m.add(SHAPES.ballLo, fx, FLOOR + 0.5, tz, 0.11, 0.04, 0.1, c);
+  });
+  // a shelf of cones and toppings on the back wall, under the menu
+  const bz = BOX.z - BOX.hz + 0.16;
+  m.box(0, BOX.y - 0.08, bz, 1.1, 0.04, 0.16, '#FF7FA6');
+  for (let k = 0; k < 5; k++) {
+    const x = -0.44 + k * 0.22;
+    if (k % 2) m.add(SHAPES.cyl12, x, BOX.y - 0.04, bz, 0.07, 0.2, 0.07, ['#E0303F', '#7A452E'][(k >> 1) % 2]);
+    else m.add(SHAPES.cone16, x, BOX.y - 0.04, bz, 0.08, 0.2, 0.08, '#E8A45C', 0, Math.PI);
+  }
+  const fitGeo = m.build();
+  const fitMat = toon({ emissive: '#FFF4DF', emissiveIntensity: 0.12 });
+  g.add(new THREE.Mesh(fitGeo, fitMat));
+  // the menu on the back wall
+  const menuTex = menuTexture();
+  const menu = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.6), new THREE.MeshBasicMaterial({ map: menuTex }));
+  menu.position.set(0, BOX.y + 0.3, BOX.z - BOX.hz + 0.1);
+  g.add(menu);
+  // the inside of the shutter, down while driving
+  const sm = new Merge();
+  for (let k = 0; k < 8; k++) sm.box(-BOX.hx + 0.02, HATCH_Y - HATCH_H + (k * HATCH_H) / 4, HATCH_Z, 0.02, HATCH_H / 4, HATCH_W * 2, k % 2 ? '#FFD6E4' : '#FFB0C8');
+  const shutGeo = sm.build();
+  const shut = new THREE.Mesh(shutGeo, fitMat);
+  g.add(shut);
+  return {
+    group: g,
+    setHatch(open) { shut.visible = !open; },
+    dispose() {
+      shellGeo.dispose(); shellMat.dispose(); fitGeo.dispose(); fitMat.dispose(); shutGeo.dispose();
+      menu.geometry.dispose(); (menu.material as THREE.Material).dispose(); menuTex.dispose();
+    },
   };
 }
 
