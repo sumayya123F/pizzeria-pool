@@ -106,6 +106,8 @@ export function createTown(o: TownOptions = {}): TownLink {
     t.onStatus((s) => { if (tr === t) { status = s; changed(); } });
     t.onRoster((list) => {
       if (tr !== t) return;
+      // someone new: tell them where I am at the next report, not up to TOWN_PARKED_MS later
+      if (list.some((p) => p.id !== meId && !names.has(p.id))) last.at = -Infinity;
       names = uniqueNames(list);
       for (const [id, n] of names) names.set(id, starRude(sanitizeName(n)));
       changed();
