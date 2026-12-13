@@ -224,7 +224,7 @@ export interface BuilderState {
 }
 
 /** Pages of the back room. */
-export type RoomTab = 'hub' | 'reviews' | 'photos' | 'menu';
+export type RoomTab = 'hub' | 'reviews' | 'photos' | 'menu' | 'books';
 
 type Patch = Partial<BuilderState> | null;
 

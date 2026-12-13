@@ -1,9 +1,10 @@
 // Walking into one of the town's places from a drive: the hospital, bank, post office, town hall, office
-// tower, garage or gas station; or one of your own shops (the ice cream parlour, the salon), which you can open
+// tower, garage, gas station or library; or one of your own shops (the ice cream parlour, the salon), which you can open
 // up and run right there. Loaded only when you go in.
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { Bank, Hospital, Office, PostOffice, TownHall, type PlaceApi } from './Civic';
 import { Garage, GasStation } from './Motors';
+import { Library } from './Library';
 import { BUSINESS_BY } from '../../businesses';
 import { OWN_SHOPS, isPlace } from '../../game/town';
 import { Card, OWN_INFO, PlaceShell, Says } from './kit';
@@ -29,6 +30,7 @@ export default function PlaceVisit({ kind, onLeave }: { kind: string; onLeave: (
     Office: <Office api={api} />,
     Garage: <Garage api={api} />,
     Gas: <GasStation api={api} />,
+    Library: <Library api={api} />,
   }[kind];
   return <PlaceShell kind={kind} wallet={s.wallet} onLeave={onLeave}>{body}</PlaceShell>;
 }

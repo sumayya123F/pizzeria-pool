@@ -59,6 +59,7 @@
 .t-chalk .rm-tile-t{font:700 27px/1 Caveat,'Comic Sans MS',cursive}
 .t-gold{background:#FFC94A;color:#3A2600}
 .t-book{background:#B3291B}
+.t-shelf{background:#6C4BB4}
 .t-paint{background:#B8326A}
 .t-friends{background:#56631A}
 .t-sound{background:var(--surface);color:var(--text);border:2px solid var(--line);box-shadow:0 5px 0 var(--line)}
