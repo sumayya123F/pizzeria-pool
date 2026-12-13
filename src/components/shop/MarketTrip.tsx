@@ -15,6 +15,7 @@ import { useMyHouse } from '../../state/house';
 import { HOUSE_BY } from '../../game/drive';
 import { myCar } from '../../state/garage';
 import { TOWN_SHOPS, kindOfStop } from '../../game/town';
+import { InTown, useTownStay } from '../drive/TownTogether';
 
 // Bakery Bay's website, and the town's buildings: only loaded when you go in.
 const ShopVisit = lazy(() => import('./ShopVisit'));
@@ -91,6 +92,8 @@ export function MarketTrip() {
   const { s, store } = usePizzaBuilder();
   const houseId = useMyHouse();
   const home = s.tripFromRoom ? HOUSE_BY[houseId] : undefined;
+  // in a shop (or the market) you're still out in town: your car waits in its bay for everyone to see
+  useTownStay(s.trip === 'visit' ? s.tripAt || null : s.trip === 'market' ? 'market' : null, myCar(s.owned));
   if (!s.trip) return null;
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => trapFocus(e, () => s.trip === 'market' && store.driveBack());
 
@@ -105,9 +108,13 @@ export function MarketTrip() {
     const parked = stopById(s.tripAt || (back ? 'market' : '')) ?? (!back ? home : undefined);
     const done = (r: DriveResult) => (r.at ? store.pullUpAt(r.at) : back ? store.arriveBack() : store.arriveAtMarket());
     return (
-      <DeliveryDrive key={s.trip + s.tripAt} purpose={back ? (home ? 'house' : 'home') : 'market'} customerName={back ? (home ? 'Home' : 'Your team') : 'The shopkeeper'} houseId=""
-        stop={back ? home ?? PIZZERIA_STOP : MARKET_STOP} from={parked ? leaveFrom(parked) : undefined} car={car} stops={SHOP_STOPS}
-        reducedMotion={store.reduced()} sfx={store.sfx.bind(store)} onDone={done} />
+      <InTown key={s.trip + s.tripAt} car={car} sfx={store.sfx.bind(store)}>
+        {(together) => (
+          <DeliveryDrive purpose={back ? (home ? 'house' : 'home') : 'market'} customerName={back ? (home ? 'Home' : 'Your team') : 'The shopkeeper'} houseId=""
+            stop={back ? home ?? PIZZERIA_STOP : MARKET_STOP} from={parked ? leaveFrom(parked) : undefined} car={car} stops={SHOP_STOPS}
+            reducedMotion={store.reduced()} sfx={store.sfx.bind(store)} onDone={done} together={together} />
+        )}
+      </InTown>
     );
   }
 

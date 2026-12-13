@@ -75,6 +75,10 @@ export interface OtherCar {
   horn: number;
   /** out delivering a pizza */
   pizza?: boolean;
+  /** whose logo the car carries (three/car.ts CarWork) */
+  work?: string;
+  /** parked outside a place they went into: its name ("Rosa’s Bakery"); the car stands in its bay */
+  place?: string;
 }
 
 export interface DriveFrame {

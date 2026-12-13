@@ -148,10 +148,11 @@ export interface CarMsg { k: 'car'; tid: string; x: number; y: number; a: number
 /**
  * A player driving round town (src/mp/drivers.ts packs and reads it), about 8 times a second.
  * `p` = [x, y, heading, speed]: whole map units, heading in 1/1024 turns, forward speed in units/s.
- * `c` = "<car model>:<paint rrggbb>[:r]" (r: a pizza sign on the roof). `h` counts honks (mod 64): a new
- * value is a honk. `t`: the ticket a chef is delivering. `off`: stopped driving (the car goes away).
+ * `c` = "<car model>:<paint rrggbb>[:r][:<work>]" (r: a sign on the roof; work: whose logo, e.g. bakery). `h`
+ * counts honks (mod 64): a new value is a honk. `t`: the ticket a chef is delivering. `w`: parked and gone into
+ * a place (its stop id; `p` is then its bay). `off`: stopped driving (the car goes away).
  */
-export interface DriveMsg { k: 'drv'; p?: number[]; c?: string; h?: number; t?: string; off?: 1 }
+export interface DriveMsg { k: 'drv'; p?: number[]; c?: string; h?: number; t?: string; w?: string; off?: 1 }
 export interface EmoteMsg { k: 'emote'; e: string }
 /** Something a player says out loud in the shop (everyone in the room hears it). */
 export interface SayMsg { k: 'say'; text: string }

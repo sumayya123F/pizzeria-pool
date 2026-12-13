@@ -34,7 +34,14 @@ export interface DriveState {
   honk: number;
   /** the ticket a chef is delivering */
   tid?: string;
+  /** whose logo the car carries ('pizza', 'bakery'…; see Work in state/garage.ts) */
+  work?: string;
+  /** parked and gone into a place: its stop id ('market', 'shop:Bakery'…); the position is its bay */
+  place?: string;
 }
+
+const WORK_RE = /^(none|pizza|icecream|bakery|salon)$/;
+const PLACE_RE = /^[\w:.-]{1,40}$/;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const clampInt = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(v)));
@@ -47,10 +54,11 @@ export function packDrive(s: DriveState): DriveMsg {
   const msg: DriveMsg = {
     k: 'drv',
     p: [clampInt(s.x, -MAX_COORD, MAX_COORD), clampInt(s.y, -MAX_COORD, MAX_COORD), turn, clampInt(s.v, -MAX_SPEED, MAX_SPEED)],
-    c: `${model}:${color}${s.roof ? ':r' : ''}`,
+    c: `${model}:${color}${s.roof ? ':r' : ''}${s.work && WORK_RE.test(s.work) ? ':' + s.work : ''}`,
     h: (((Math.round(s.honk) % HONK_MOD) + HONK_MOD) % HONK_MOD),
   };
   if (s.tid) msg.t = s.tid;
+  if (s.place && PLACE_RE.test(s.place)) msg.w = s.place;
   return msg;
 }
 
@@ -64,13 +72,15 @@ export function unpackDrive(raw: unknown): DriveState | 'off' | null {
   if (!Array.isArray(p) || p.length !== 4 || !p.every((v) => typeof v === 'number' && Number.isInteger(v))) return null;
   const [x, y, turn, v] = p as number[];
   if (Math.abs(x) > MAX_COORD || Math.abs(y) > MAX_COORD || turn < 0 || turn >= TURN || Math.abs(v) > MAX_SPEED) return null;
-  const look = typeof m.c === 'string' ? /^([a-z]{1,12}):([0-9a-f]{6})(:r)?$/i.exec(m.c) : null;
+  const look = typeof m.c === 'string' ? /^([a-z]{1,12}):([0-9a-f]{6})(:r)?(?::(none|pizza|icecream|bakery|salon))?$/i.exec(m.c) : null;
   const h = typeof m.h === 'number' && Number.isInteger(m.h) && m.h >= 0 && m.h < HONK_MOD ? m.h : 0;
   const s: DriveState = {
     x, y, a: wrap((turn / TURN) * TAU), v,
     model: look ? look[1].toLowerCase() : 'hatch', color: look ? '#' + look[2].toLowerCase() : '#c42f20', roof: !!look?.[3], honk: h,
   };
   if (typeof m.t === 'string' && m.t.length > 0 && m.t.length <= 40) s.tid = m.t;
+  if (look?.[4]) s.work = look[4].toLowerCase();
+  if (typeof m.w === 'string' && PLACE_RE.test(m.w)) s.place = m.w;
   return s;
 }
 
@@ -86,6 +96,8 @@ export interface RemoteDriver {
   color: string;
   roof: boolean;
   tid?: string;
+  work?: string;
+  place?: string;
   /** seconds of "BEEP!" left (0: not honking) */
   horn: number;
 }
@@ -158,7 +170,7 @@ export function createDriverBook(o: DriverBookOptions = {}): DriverBook {
         const p = at(tr, now - delay);
         const L = tr.last;
         const horn = Math.max(0, HORN_SECONDS - (now - tr.honkAt) / 1000);
-        out.push({ id, x: p.x, y: p.y, a: p.a, v: p.v, model: L.model, color: L.color, roof: L.roof, ...(L.tid ? { tid: L.tid } : {}), horn });
+        out.push({ id, x: p.x, y: p.y, a: p.a, v: p.v, model: L.model, color: L.color, roof: L.roof, ...(L.tid ? { tid: L.tid } : {}), ...(L.work ? { work: L.work } : {}), ...(L.place ? { place: L.place } : {}), horn });
       }
       return out;
     },

@@ -4,11 +4,14 @@
 
 import * as THREE from 'three';
 import type { OtherCar } from '../driveView';
-import { HATCH, PLAYER_SHAPES, SPORT, buildCar, type CarModel } from './car';
+import { HATCH, PLAYER_SHAPES, SPORT, buildCar, type CarModel, type CarWork } from './car';
 import { S, textSprite, yawOf } from './kit';
 
 interface Remote { key: string; model: CarModel; tag: THREE.Sprite; tagH: number; beep: THREE.Sprite; yaw: number; a: number; v: number; steer: number }
 
+const WORKS = new Set(['none', 'pizza', 'icecream', 'bakery', 'salon']);
+/** What floats over a car: their name, or where they went in. */
+export const tagText = (c: OtherCar) => (c.place ? `${c.name} is in ${c.place}` : c.pizza ? `🍕 ${c.name}` : c.name);
 const disposeSprite = (s: THREE.Sprite) => { (s.material as THREE.SpriteMaterial).map?.dispose(); s.material.dispose(); };
 
 export interface RemoteCars {
@@ -23,9 +26,9 @@ export function createRemoteCars(scene: THREE.Scene, o: { lowPower: boolean; cas
   const build = (c: OtherCar): Remote => {
     const fast = c.model === 'sport';
     const shape = PLAYER_SHAPES[c.model] ?? (fast ? SPORT : HATCH);
-    const model = buildCar(shape, { paint: c.color, roofSign: c.roofSign, stripes: fast, wing: fast, scale: fast ? 0.98 : 1, detail: o.lowPower ? 'low' : 'full' });
+    const model = buildCar(shape, { paint: c.color, work: (WORKS.has(c.work ?? '') ? c.work : 'pizza') as CarWork, roofSign: c.roofSign, stripes: fast, wing: fast, scale: fast ? 0.98 : 1, detail: o.lowPower ? 'low' : 'full' });
     o.castShadows(model.root);
-    const tag = textSprite(c.pizza ? `🍕 ${c.name}` : c.name, { bg: '#FFFFFF', stroke: c.color, height: 0.62, px: 48 });
+    const tag = textSprite(tagText(c), { bg: '#FFFFFF', stroke: c.color, height: 0.62, px: 48 });
     const beep = textSprite('BEEP!', { bg: '#FFF4C2', height: 0.75 });
     beep.visible = false;
     scene.add(model.root, tag, beep);
@@ -44,7 +47,7 @@ export function createRemoteCars(scene: THREE.Scene, o: { lowPower: boolean; cas
       const seen = new Set<string>();
       for (const c of cars) {
         seen.add(c.id);
-        const key = `${c.model}|${c.color}|${c.roofSign}|${c.name}|${!!c.pizza}`;
+        const key = `${c.model}|${c.color}|${c.roofSign}|${c.work}|${tagText(c)}`;
         let r = live.get(c.id);
         if (r && r.key !== key) { drop(c.id); r = undefined; }
         if (!r) { r = build(c); r.key = key; live.set(c.id, r); }

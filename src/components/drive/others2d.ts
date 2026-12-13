@@ -7,14 +7,14 @@ import { FONT, drawCarTop, rr } from './paint2d';
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
 const near = (c: OtherCar, v: Rect, pad = 60) => c.x > v.x - pad && c.x < v.x + v.w + pad && c.y > v.y - pad && c.y < v.y + v.h + pad;
-const label = (c: OtherCar) => (c.pizza ? `🍕 ${c.name}` : c.name);
+const label = (c: OtherCar) => (c.place ? `${c.name} is in ${c.place}` : c.pizza ? `🍕 ${c.name}` : c.name);
 
 /** The cars themselves (world transform set; drawn with the traffic, under the night shade). */
 export function drawOtherCars(ctx: Ctx, cars: readonly OtherCar[], view: Rect) {
   for (const c of cars) {
     if (!near(c, view)) continue;
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a);
-    drawCarTop(ctx, c.color, { roofSign: c.roofSign, stripes: c.model === 'sport', brake: Math.abs(c.v) < 6, hl: CAR_HL, hw: CAR_HW });
+    drawCarTop(ctx, c.color, { roofSign: c.roofSign, work: c.work, stripes: c.model === 'sport', brake: Math.abs(c.v) < 6, hl: CAR_HL, hw: CAR_HW });
     ctx.restore();
   }
 }

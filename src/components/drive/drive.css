@@ -138,3 +138,32 @@
 .dv-vanhorn span{font-size:40px;line-height:1}
 .dv-vanhorn.on,.dv-vanhorn:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.28);background:#F2668F}
 .dv-vanhorn:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+
+/* other players in town (multiplayer rooms and the public town): the panel over the drive */
+.dt-dot{flex:none;display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.35)}
+.dt-panel{position:absolute;left:calc(14px + env(safe-area-inset-left));top:calc(156px + env(safe-area-inset-top));width:min(260px,calc(100% - 180px));border-radius:18px;background:color-mix(in srgb,var(--surface) 90%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.25);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);overflow:hidden}
+.dv-dlg:not(.dv-3d) .dt-panel{top:calc(100px + env(safe-area-inset-top))}
+.dt-head{display:flex;align-items:center;gap:6px;width:100%;min-height:40px;padding:6px 12px;border:0;background:transparent;color:var(--text);font:800 14px Nunito,sans-serif;text-align:left;cursor:pointer}
+.dt-head:focus-visible,.dt-follow:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+.dt-caret{margin-left:auto;color:var(--muted)}
+.dt-list{list-style:none;margin:0;padding:0 8px 8px;display:grid;gap:4px;max-height:40vh;overflow:auto}
+.dt-list li{display:flex;align-items:center;gap:7px;padding:4px 4px 4px 6px;border-radius:12px;background:var(--surface-2)}
+.dt-name{flex:1;min-width:0;font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dt-far{font:700 13px Fredoka,sans-serif;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+.dt-follow{min-height:34px;padding:0 10px;border:0;border-radius:999px;background:var(--cheese);color:#3A2600;font:800 13px Nunito,sans-serif;cursor:pointer}
+.dt-follow.on{background:var(--basil);color:#fff}
+.dt-empty{margin:0;padding:0 12px 10px;font-size:13px;font-weight:700;color:var(--muted)}
+@media (max-width:640px){
+  .dt-panel{top:calc(196px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:min(230px,calc(100% - 158px))}
+  .dv-dlg:not(.dv-3d) .dt-panel{top:calc(140px + env(safe-area-inset-top))}
+  .dt-head{font-size:13px;min-height:36px}
+}
+@media (max-height:500px){
+  .dt-panel{top:calc(128px + env(safe-area-inset-top));width:220px}
+  .dt-list{max-height:30vh}
+}
+
+.dt-name small{font-weight:700;color:var(--muted)}
+.dt-chip{width:auto}
+.dt-toggle{display:flex;align-items:center;gap:8px;padding:6px 12px 10px;font-weight:800;font-size:13px;cursor:pointer}
+.dt-toggle input{width:18px;height:18px;accent-color:var(--basil)}

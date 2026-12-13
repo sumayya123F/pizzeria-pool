@@ -1,9 +1,10 @@
 // Driving together in a multiplayer room: anyone (chef or customer) can drive around the same town, and a chef
 // out delivering is seen by everyone driving. The room keeps a book of other players' cars (src/mp/drivers.ts);
 // this file wires it to the drive (DeliveryDrive's `together`), the "who's driving" panel and the room card.
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DeliveryDrive, type DriveSfx } from '../drive/DeliveryDrive';
 import { DriveMap } from '../drive/DriveMap';
+import { DrivePanel } from '../drive/DrivePanel';
 import type { OtherCar } from '../drive/driveView';
 import { ROAM_STOP, roamStart, type DriveTogether } from '../drive/together';
 import { DRIVE_MS } from '../../mp/config';
@@ -29,7 +30,7 @@ export interface DriveRoom {
 }
 
 const toOther = (d: RemoteDriver, name: string): RoomDriver => ({
-  id: d.id, name, x: d.x, y: d.y, a: d.a, v: d.v, color: d.color, model: d.model, roofSign: d.roof, horn: d.horn, pizza: !!d.tid, ...(d.tid ? { tid: d.tid } : {}),
+  id: d.id, name, x: d.x, y: d.y, a: d.a, v: d.v, color: d.color, model: d.model, roofSign: d.roof, horn: d.horn, pizza: !!d.tid, ...(d.tid ? { tid: d.tid } : {}), ...(d.work ? { work: d.work } : {}),
 });
 
 /** Sample the book: everyone driving who is still in the room. */
@@ -68,14 +69,12 @@ export function useDriving(names: () => Map<string, string>, meId: string) {
   return { book, drivers, onDriver, onHonk, reset };
 }
 
-const metres = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.round(Math.hypot(a.x - b.x, a.y - b.y) / 10);
 /** Hear a friend's horn when they're closer than this (map units, 10 cm each). */
 const HEAR = 600;
 
 /** DeliveryDrive's `together` for this player: sends my car, shows everyone else, and the follow panel. */
 export function useDriveTogether(room: DriveRoom, o: { car: MyCar; tid?: string; sfx?: (n: DriveSfx) => void }): DriveTogether {
   const [follow, setFollow] = useState<string | null>(null);
-  const [open, setOpen] = useState(true);
   const followRef = useRef(follow);
   followRef.current = follow;
   const roomRef = useRef(room);
@@ -112,7 +111,7 @@ export function useDriveTogether(room: DriveRoom, o: { car: MyCar; tid?: string;
       const { car: look, tid } = oRef.current;
       const fx = Math.cos(car.a), fy = Math.sin(car.a);
       const ok = roomRef.current.send(packDrive({
-        x: car.x, y: car.y, a: car.a, v: car.vx * fx + car.vy * fy, model: look.model, color: look.color, roof: look.roofSign, honk: honks.current, ...(tid ? { tid } : {}),
+        x: car.x, y: car.y, a: car.a, v: car.vx * fx + car.vy * fy, model: look.model, color: look.color, roof: look.roofSign, work: look.work, honk: honks.current, ...(tid ? { tid } : {}),
       }));
       if (ok) sent.current = { at: t, h: honks.current };
     },
@@ -124,39 +123,13 @@ export function useDriveTogether(room: DriveRoom, o: { car: MyCar; tid?: string;
     },
   }), []);
 
-  const me = mine.current;
-  const list = [...room.drivers].sort((a, b) => (me ? metres(a, me) - metres(b, me) : 0));
-  const pick = (id: string) => (e: MouseEvent<HTMLButtonElement>) => {
-    setFollow((f) => (f === id ? null : id));
-    // a tap: give the keys back to the drive (keyboard users keep their place)
-    if (e.detail > 0) (document.querySelector('.dv-stage') as HTMLElement | null)?.focus();
-  };
+  const n = room.drivers.length;
   const hud = (
-    <div className="dt-panel">
-      <button type="button" className="dt-head" aria-expanded={open} onClick={() => setOpen((x) => !x)}>
-        <span aria-hidden="true">🚗</span> {list.length ? `${list.length} driving with you` : 'Nobody else driving yet'}
-        <span className="dt-caret" aria-hidden="true">{open ? '▴' : '▾'}</span>
-      </button>
-      {open && list.length > 0 && (
-        <ul className="dt-list">
-          {list.map((d) => (
-            <li key={d.id}>
-              <span className="dt-dot" style={{ background: d.color }} aria-hidden="true" />
-              <span className="dt-name">{d.pizza ? '🍕 ' : ''}{d.name}</span>
-              <span className="dt-far">{me ? `${metres(d, me)} m` : ''}</span>
-              <button type="button" className={'dt-follow' + (follow === d.id ? ' on' : '')} aria-pressed={follow === d.id} onClick={pick(d.id)}
-                aria-label={follow === d.id ? `Stop following ${d.name}` : `Follow ${d.name}: the yellow arrow points to them`}>
-                {follow === d.id ? 'Following' : 'Follow'}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {open && !list.length && <p className="dt-empty">Tell your friends to tap 🚗 Drive around town!</p>}
-    </div>
+    <DrivePanel head={<><span aria-hidden="true">🚗</span> {n ? `${n} driving with you` : 'Nobody else driving yet'}</>}
+      drivers={room.drivers} me={mine.current} follow={follow} onFollow={setFollow} empty="Tell your friends to tap 🚗 Drive around town!" />
   );
   // on a delivery the panel only shows once someone else is out driving
-  return { ...base, hud: o.tid && !list.length ? null : hud };
+  return { ...base, hud: o.tid && !n ? null : hud };
 }
 
 /** A free drive around town with everyone in the room. */

@@ -9,6 +9,7 @@ import { createLinkHub, type LinkHub, type MeshLink } from '../src/mp/nearby';
 import { parseWire, wireBytes, type Player } from '../src/mp/protocol';
 import { createRoomSession, type CarEvent, type DriverEvent, type RoomSession } from '../src/mp/session';
 import { createMemoryHub, createMeshTransport, type Transport } from '../src/mp/transport';
+import { TOWN_CODE, TOWN_MAX, TOWN_SHOWN, createTown } from '../src/mp/town';
 
 const LOOK: Look = { skin: '#F5D0B0', hair: '#2B2118', hairStyle: 1, shirt: '#3B6FB6' };
 const player = (id: string, name: string, role: Player['role'], joinedAt: number): Player => ({ id, name, role, look: LOOK, joinedAt });
@@ -279,5 +280,109 @@ describe('the drive with friends', () => {
     expect(bumpOthers(lone, [other({ x: lone.x + 500, y: lone.y })])).toBe(0);
     expect(asSolid([f])[0]).toMatchObject({ x: f.x, y: f.y, a: f.a });
     expect(carCorners(me)).toHaveLength(4);
+  });
+});
+
+/* ======================= the public town ======================= */
+
+describe('the public town', () => {
+  const store = new Map<string, string>();
+  beforeEach(() => {
+    vi.useFakeTimers();
+    store.clear();
+    vi.stubGlobal('window', { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } } });
+  });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+  const tick = (ms = 300) => vi.advanceTimersByTimeAsync(ms);
+  const look = { model: 'sport', color: '#3b6fb6', roof: false, work: 'bakery' };
+
+  it('puts drivers in town with no code, shows who went into a shop, and keeps to 5 updates a second', async () => {
+    const hub = createMemoryHub({ maxPlayers: TOWN_MAX });
+    const ana = createTown({ transport: () => hub.create(TOWN_CODE), me: () => player('ana', 'Ana', 'customer', 1), linger: 0 });
+    const leo = createTown({ transport: () => hub.create(TOWN_CODE), me: () => player('leo', 'Leo', 'customer', 2), linger: 0 });
+    const offA = ana.hold(), offL = leo.hold();
+    await tick();
+    expect(ana.status()).toBe('online');
+    const start = hub.log.length;
+    for (let f = 0; f < 60; f++) { // one second of frames
+      ana.report({ x: 100 + f, y: 200, a: 0, v: 60, look });
+      await tick(1000 / 60);
+    }
+    const sent = hub.log.slice(start).filter((e) => e.from === 'ana');
+    expect(sent.length).toBeGreaterThanOrEqual(4);
+    expect(sent.length).toBeLessThanOrEqual(6);
+    expect(leo.cars()).toEqual([expect.objectContaining({ id: 'ana', name: 'Ana', model: 'sport', work: 'bakery' })]);
+    expect(leo.count()).toBe(1);
+    // Ana goes into the bakery: parked, labelled with the place
+    ana.report({ x: 500, y: 500, a: 0, v: 0, look, place: 'shop:Bakery' });
+    await tick();
+    expect(leo.cars()[0]).toMatchObject({ id: 'ana', place: 'shop:Bakery', x: 500, y: 500 });
+    // a parked car only says it's still there now and then
+    const before = hub.log.length;
+    for (let f = 0; f < 60; f++) { ana.report({ x: 500, y: 500, a: 0, v: 0, look, place: 'shop:Bakery' }); await tick(1000 / 60); }
+    expect(hub.log.slice(before).filter((e) => e.from === 'ana').length).toBeLessThanOrEqual(1);
+    // the drive ends: Ana leaves town and her car goes
+    offA();
+    await tick();
+    expect(leo.cars()).toEqual([]);
+    offL();
+    await tick();
+  });
+
+  it('only sends the name, the car look, where it is and the place', async () => {
+    const hub = createMemoryHub({ maxPlayers: TOWN_MAX });
+    const ana = createTown({ transport: () => hub.create(TOWN_CODE), me: () => player('ana', 'Ana', 'customer', 1), linger: 0 });
+    const off = ana.hold();
+    await tick();
+    ana.report({ x: 1, y: 2, a: 0, v: 0, look, place: 'shop:Bakery' });
+    await tick();
+    const msg = hub.log.filter((e) => e.from === 'ana').map((e) => e.msg).find((m) => m.k === 'drv')!;
+    expect(Object.keys(msg).sort()).toEqual(['c', 'h', 'k', 'p', 'w'].filter((k) => k in msg).sort());
+    expect(msg).not.toHaveProperty('t');
+    expect(wireBytes(msg)).toBeLessThan(80);
+    off();
+    await tick();
+  });
+
+  it('shows the nearest 12 of a busy town', async () => {
+    const hub = createMemoryHub({ maxPlayers: TOWN_MAX });
+    const towns = Array.from({ length: 16 }, (_, i) => createTown({ transport: () => hub.create(TOWN_CODE), me: () => player(`p${i}`, `P${i}`, 'customer', i), linger: 0 }));
+    const offs = towns.map((t) => t.hold());
+    await tick();
+    towns.forEach((t, i) => t.report({ x: i * 100, y: 0, a: 0, v: 0, look }));
+    await tick();
+    const me = towns[0];
+    expect(me.count()).toBe(15);
+    const near = me.cars(Date.now(), { x: 0, y: 0 });
+    expect(near).toHaveLength(TOWN_SHOWN);
+    expect(near.map((c) => c.id)).toEqual(Array.from({ length: 12 }, (_, i) => `p${i + 1}`));
+    offs.forEach((f) => f());
+    await tick();
+  });
+
+  it('"Show me in town" off: not in town at all, and it remembers', async () => {
+    const hub = createMemoryHub({ maxPlayers: TOWN_MAX });
+    const ana = createTown({ transport: () => hub.create(TOWN_CODE), me: () => player('ana', 'Ana', 'customer', 1), linger: 0 });
+    const leo = createTown({ transport: () => hub.create(TOWN_CODE), me: () => player('leo', 'Leo', 'customer', 2), linger: 0 });
+    const offA = ana.hold(), offL = leo.hold();
+    await tick();
+    ana.report({ x: 1, y: 2, a: 0, v: 0, look });
+    await tick();
+    expect(leo.count()).toBe(1);
+    ana.setShown(false); // (both share this fake device's storage, so this hides Leo too)
+    await tick();
+    expect(store.get('pp-town-show')).toBe('0');
+    expect(ana.status()).toBe('hidden');
+    expect(ana.cars()).toEqual([]);
+    expect(leo.cars()).toEqual([]);
+    ana.report({ x: 1, y: 2, a: 0, v: 0, look });
+    await tick();
+    expect(hub.log.filter((e) => e.from === 'ana' && e.msg.k === 'drv' && !e.msg.off).length).toBe(1);
+    ana.setShown(true);
+    leo.setShown(true);
+    await tick();
+    expect(ana.status()).toBe('online');
+    offA(); offL();
+    await tick();
   });
 });

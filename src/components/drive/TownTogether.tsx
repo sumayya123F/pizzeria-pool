@@ -1,0 +1,121 @@
+// The public town on your drives (see src/mp/town.ts): everyone else out in town shows up as a car with their
+// name over it, or parked outside the shop they went into ("Sam is in Rosa’s Bakery"). A "👥 N in town" chip
+// on the drive lists who is where, lets you follow someone, and has the "Show me in town" switch.
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { leaveFrom, stopById, type CarState } from '../../game/drive';
+import { HONK_MOD } from '../../mp/drivers';
+import { town, type TownCar, type TownLook } from '../../mp/town';
+import type { DriveSfx } from './DeliveryDrive';
+import { DrivePanel } from './DrivePanel';
+import type { OtherCar } from './driveView';
+import type { DriveTogether } from './together';
+
+type CarLook = { color: string; roofSign: boolean; model?: string; work?: string };
+const lookOf = (c: CarLook): TownLook => ({ model: c.model ?? 'hatch', color: c.color, roof: c.roofSign, ...(c.work ? { work: c.work } : {}) });
+
+/** "Rosa’s Bakery" for 'shop:Bakery'. */
+export const placeLabel = (id: string) => stopById(id)?.label.split(',')[0] ?? 'a shop';
+
+const toOther = (c: TownCar): OtherCar => ({
+  id: c.id, name: c.name, x: c.x, y: c.y, a: c.a, v: c.v, color: c.color, model: c.model, roofSign: c.roof, horn: c.horn,
+  ...(c.work ? { work: c.work } : {}), ...(c.place ? { place: placeLabel(c.place) } : {}),
+});
+/** Hear someone's horn when they're closer than this. */
+const HEAR = 600;
+
+/** Re-render twice a second, and whenever someone comes or goes. */
+function useTownTick() {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const t = town();
+    const off = t.subscribe(() => setTick((n) => n + 1));
+    const id = window.setInterval(() => setTick((n) => n + 1), 500);
+    return () => { off(); window.clearInterval(id); };
+  }, []);
+}
+
+/** DeliveryDrive's `together` for a drive in town on your own: you're in the public town while it lasts. */
+export function useTownDrive(car: CarLook, o: { sfx?: (n: DriveSfx) => void } = {}): DriveTogether {
+  const [look] = useState(() => lookOf(car));
+  const [follow, setFollow] = useState<string | null>(null);
+  const followRef = useRef(follow);
+  followRef.current = follow;
+  const sfxRef = useRef(o.sfx);
+  sfxRef.current = o.sfx;
+  const mine = useRef<CarState | null>(null);
+  const honks = useRef(0);
+  const frame = useRef<readonly OtherCar[]>([]);
+  useTownTick();
+
+  useEffect(() => town().hold(), []);
+  useEffect(() => town().onHonk((id) => {
+    const c = town().cars().find((x) => x.id === id), m = mine.current;
+    if (c && m && Math.hypot(c.x - m.x, c.y - m.y) < HEAR) sfxRef.current?.('horn');
+  }), []);
+
+  const base = useMemo<Omit<DriveTogether, 'hud'>>(() => ({
+    cars() {
+      const m = mine.current;
+      frame.current = town().cars(Date.now(), m ?? undefined).map(toOther);
+      return frame.current;
+    },
+    report(c) {
+      mine.current = c;
+      town().report({ x: c.x, y: c.y, a: c.a, v: c.vx * Math.cos(c.a) + c.vy * Math.sin(c.a), look, honk: honks.current });
+    },
+    honk() { honks.current = (honks.current + 1) % HONK_MOD; },
+    follow() {
+      const id = followRef.current;
+      const c = id ? frame.current.find((x) => x.id === id) : undefined;
+      return c ? { id: c.id, x: c.x, y: c.y } : null;
+    },
+  }), [look]);
+
+  const t = town();
+  const shown = t.shown();
+  const m = mine.current;
+  const list = shown ? t.cars(Date.now(), m ?? undefined).map(toOther) : [];
+  const all = shown ? t.count() : 0;
+  const gone = !!follow && !list.some((x) => x.id === follow);
+  useEffect(() => { if (gone) setFollow(null); }, [gone]);
+  const head = !shown ? <><span aria-hidden="true">👥</span> Town: hidden</>
+    : <><span aria-hidden="true">👥</span> {all ? `${all} in town` : t.status() === 'online' ? 'Just you in town' : 'Town'}</>;
+  const hud = (
+    <DrivePanel chip startOpen={false} head={head} drivers={list} me={m} follow={follow} onFollow={setFollow}
+      empty={!shown ? 'You’re hidden: nobody sees your car, and you don’t see theirs.' : t.status() === 'online' ? 'Nobody else is out in town right now.' : 'Can’t reach the town right now.'}
+      extra={(
+        <label className="dt-toggle">
+          <input type="checkbox" checked={shown} onChange={(e) => t.setShown(e.target.checked)} />
+          Show me in town
+        </label>
+      )} />
+  );
+  return { ...base, hud };
+}
+
+/** A drive on your own, in the public town (render prop: hooks need a component of their own). */
+export function InTown({ car, sfx, children }: { car: CarLook; sfx?: (n: DriveSfx) => void; children: (together: DriveTogether) => ReactElement }) {
+  const together = useTownDrive(car, { sfx });
+  return children(together);
+}
+
+/**
+ * Out in town but not driving (gone into a shop, or shopping at the market): stay in town, with your car parked in
+ * the place's bay so everyone sees "<name> is in <place>". `place` null: not in town.
+ */
+export function useTownStay(place: string | null, car: CarLook) {
+  const lookRef = useRef(lookOf(car));
+  lookRef.current = lookOf(car);
+  const inTown = place !== null;
+  useEffect(() => (inTown ? town().hold() : undefined), [inTown]);
+  useEffect(() => {
+    if (!place) return;
+    const stop = stopById(place);
+    if (!stop) return;
+    const at = stop.bay ? { x: stop.bay.x, y: stop.bay.y, a: stop.bay.a } : leaveFrom(stop);
+    const send = () => town().report({ ...at, v: 0, look: lookRef.current, place });
+    send();
+    const id = window.setInterval(send, 1000);
+    return () => window.clearInterval(id);
+  }, [place]);
+}
