@@ -9,6 +9,8 @@ import { trapFocus } from '../checkout/ReviewDialog';
 import { MenuWriter } from './MenuWriter';
 import { Photos } from './Photos';
 import { Reviews } from './Reviews';
+import { Bookshelf } from './Bookshelf';
+import { useShelf } from '../../state/books';
 import { HomeButton } from './RoomButton';
 import { HousePickerDialog } from './HousePicker';
 import { HOUSE_BY } from '../../game/drive';
@@ -24,6 +26,7 @@ const PAGES: Record<Exclude<RoomTab, 'hub'>, { title: string; emoji: string; blu
   reviews: { title: 'Customer reviews', emoji: '⭐', blurb: 'What people said about their visit' },
   photos: { title: 'Photo album', emoji: '📸', blurb: 'Every photo you took in Photo mode' },
   menu: { title: 'Write a new menu', emoji: '✏️', blurb: 'Your own pizzas, on the menu board' },
+  books: { title: 'My books', emoji: '📚', blurb: 'Books from the library, to read at home' },
 };
 
 /** How many photos are in the album (for the tile), kept up to date. */
@@ -56,7 +59,7 @@ function Tile({ emoji, title, sub, onClick, tone, pressed, id }: { emoji: string
 
 /**
  * Your room (in your house in town in the game; the shop's back room on the website): a cosy hub with doors to reviews, the market, the photo album,
- * the menu writer, Chef Challenges, the Chef's book, decorating and playing with friends.
+ * the menu writer, your bookshelf, Chef Challenges, the Chef's book, decorating and playing with friends.
  * Mounted once per app; opened with store.openRoom() (see RoomButton).
  */
 export function RoomHub() {
@@ -73,6 +76,7 @@ export function RoomHub() {
   const opener = useRef<Element | null>(null);
   const lastTile = useRef<string>('');
   const photos = usePhotoCount(open);
+  const shelf = useShelf();
 
   // remember what opened the room, lock the page scroll, and give focus back on close
   useEffect(() => {
@@ -159,6 +163,8 @@ export function RoomHub() {
                   sub={photos === null ? 'Your photo album' : photos ? `${photos} ${photos === 1 ? 'photo' : 'photos'}` : 'No photos yet'} />
                 <Tile id="menu" tone="t-chalk" emoji="✏️" title="Write a new menu" onClick={() => goto('menu')}
                   sub={s.profile.menu.length ? `${s.profile.menu.length} of your pizzas` : 'Invent your own pizza'} />
+                <Tile id="books" tone="t-shelf" emoji="📚" title="My books" onClick={() => goto('books')}
+                  sub={shelf.owned.length ? `${shelf.owned.length} ${shelf.owned.length === 1 ? 'book' : 'books'} to read` : 'Get books at the library'} />
                 <Tile id="challenges" tone="t-gold" emoji="🏆" title="Chef Challenges" onClick={fromTile('challenges', () => setChallenges(true))} sub="Race other chefs" />
                 <Tile id="book" tone="t-book" emoji="📖" title="Chef’s book" onClick={fromTile('book', () => store.openBook('levels'))} sub={`Level ${levelOf(s.profile.rep).n} · stickers`} />
                 <Tile id="decor" tone="t-paint" emoji="🎨" title="Decorate" onClick={fromTile('decor', store.openDecor)} sub="Themes & toys" />
@@ -180,6 +186,7 @@ export function RoomHub() {
                 {tab === 'reviews' && <Reviews />}
                 {tab === 'photos' && <Photos />}
                 {tab === 'menu' && <MenuWriter />}
+                {tab === 'books' && <Bookshelf />}
               </div>
             </>
           )}

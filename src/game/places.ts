@@ -188,6 +188,8 @@ const SHOP_INFO: Record<string, { icon: string; what: string; words: string[]; i
     info: ['Meet the mayor', 'Get your driving licence and permits'] },
   Office: { icon: '🏢', what: 'Office tower', words: ['office', 'offices', 'office tower', 'work', 'job', 'jobs', 'tower', 'lighthouse', 'meeting', 'business', 'skyscraper'],
     info: ['Offices with a view of the whole town', 'Meetings and work for the town’s businesses'] },
+  Library: { icon: '📚', what: 'Library', words: ['library', 'libary', 'books', 'book', 'book shop', 'bookshop', 'bookstore', 'read', 'reading', 'stories', 'story', 'comics', 'librarian'],
+    info: ['Books to buy and read at home', 'Your library card comes with a free book'] },
 };
 
 /** Words for each kind of road (so "highway" finds the Crust Loop, "roundabout" every circle). */
