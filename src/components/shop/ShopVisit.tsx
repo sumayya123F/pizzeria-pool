@@ -40,7 +40,7 @@ export function ShopVisit() {
         </div>
         <div className="dlg-h tv-head">
           <div>
-            <p className="eyebrow">A shop in Slice City</p>
+            <p className="eyebrow">A shop on Slice Street</p>
             <h2 id="tv-h">{name}</h2>
           </div>
           <span className="mk-wallet" aria-label={`You have ${fmt(s.wallet)}`}><CoinIcon size={22} /> {fmt(s.wallet)}</span>

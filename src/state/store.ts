@@ -41,7 +41,7 @@ export interface PieceDrag { pid: string; x: number; y: number; out: boolean }
 export interface Confetto { key: string; left: number; bg: string; delay: number; w: number }
 export interface Order {
   id: string; at: Date; step: number; payload: OrderPayload;
-  /** delivery orders: the house in Crustonbury you drive the pizza to */
+  /** delivery orders: the house on Slice Street you drive the pizza to */
   house?: string;
   /** how your drive went (or that our driver took it) */
   drive?: { seconds: number; bumps: number; stars: number; skipped: boolean };

@@ -52,7 +52,8 @@ function TitleScreen() {
         <div className="title-gift"><GiftBag size={70} /></div>
       </div>
       <p className="eyebrow">Home of Pizzeria Pool</p>
-      <h1 className="title-h">Crust<span>onbury</span></h1>
+      <h1 className="title-h">Slice <span>Street</span></h1>
+      <p className="title-tag">Shops, Snacks &amp; Smiles</p>
       <p className="title-sub">Run Pizzeria Pool: take orders, build pizzas and keep your customers happy. Then drive around town to the market, or work and shop at the other stores.</p>
       <button type="button" className="btn btn-primary btn-lg title-play" onClick={() => store.startShift(day)}>
         <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>

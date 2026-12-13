@@ -1,7 +1,7 @@
 {
-  "name": "Crustonbury — Home of Pizzeria Pool",
-  "short_name": "Crustonbury",
-  "description": "Run Pizzeria Pool in Crustonbury: build pizzas, drive them across town, work in other shops. Works offline.",
+  "name": "Slice Street – Shops, Snacks & Smiles",
+  "short_name": "Slice Street",
+  "description": "Pick a shop on Slice Street and run it: build pizzas at Pizzeria Pool, drive across town, work and shop at the other stores. Works offline.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -93,7 +93,7 @@ export function Confirmation() {
                 </svg>
                 <div>
                   <h3>Your pizza is in the car!</h3>
-                  <p>Drive it to {o.payload.customer.name.split(' ')[0] || 'the'}’s house yourself: <strong>{HOUSE_BY[o.house]?.label}</strong>, Crustonbury.</p>
+                  <p>Drive it to {o.payload.customer.name.split(' ')[0] || 'the'}’s house yourself: <strong>{HOUSE_BY[o.house]?.label}</strong>, Slice Street.</p>
                   <div className="od-b">
                     <button type="button" className="btn btn-primary btn-lg" onClick={store.startOrderDrive}>🚗 Drive the pizza</button>
                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => store.finishOrderDrive({ seconds: 0, bumps: 0, stars: 0, skipped: true })}>Let our driver take it</button>

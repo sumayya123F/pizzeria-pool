@@ -1,7 +1,7 @@
 import type { SupplyId } from './market';
 import type { Look } from './shop';
 
-// The other shops in Slice City. Park outside any of them on a drive and either work a quick shift behind the
+// The other shops on Slice Street. Park outside any of them on a drive and either work a quick shift behind the
 // counter (money for your wallet) or go in as a customer and buy things that help the pizzeria.
 
 export type TownEffect =
