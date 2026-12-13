@@ -168,6 +168,8 @@
   .dt-panel{top:calc(196px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:min(230px,calc(100% - 158px))}
   .dv-dlg:has(.dv-cam) .dt-panel{top:calc(244px + env(safe-area-inset-top))}
   .dt-head{font-size:13px;min-height:36px}
+  /* opened on a phone: a full-width card over the Maps button and the directions bar, not half on top of them */
+  .dt-panel:not(.dt-chip){right:calc(10px + env(safe-area-inset-right));width:auto;z-index:6;background:var(--surface)}
 }
 @media (max-height:500px){
   .dt-panel{top:calc(128px + env(safe-area-inset-top));width:220px}
