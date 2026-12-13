@@ -10,6 +10,9 @@ import { MenuWriter } from './MenuWriter';
 import { Photos } from './Photos';
 import { Reviews } from './Reviews';
 import { HomeButton } from './RoomButton';
+import { HousePickerDialog } from './HousePicker';
+import { HOUSE_BY } from '../../game/drive';
+import { useMyHouse } from '../../state/house';
 import { RoomScene, type Spot } from './RoomScene';
 import { getGallery } from './gallery';
 import './room.css';
@@ -51,7 +54,7 @@ function Tile({ emoji, title, sub, onClick, tone, pressed, id }: { emoji: string
 }
 
 /**
- * The shop's back room: a cosy hub with doors to reviews, the market, the photo album,
+ * Your room (in your house in town in the game; the shop's back room on the website): a cosy hub with doors to reviews, the market, the photo album,
  * the menu writer, Chef Challenges, the Chef's book, decorating and playing with friends.
  * Mounted once per app; opened with store.openRoom() (see RoomButton).
  */
@@ -61,6 +64,8 @@ export function RoomHub() {
   const open = tab !== null;
   const [challenges, setChallenges] = useState(false);
   const [party, setParty] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const house = HOUSE_BY[useMyHouse()];
   const box = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<Element | null>(null);
@@ -103,7 +108,7 @@ export function RoomHub() {
   const goto = (t: RoomTab) => { if (tab === 'hub') lastTile.current = t; store.setRoomTab(t); };
   const fromTile = (id: string, fn: () => void) => () => { lastTile.current = id; fn(); };
   const back = () => (tab === 'hub' ? store.closeRoom() : store.setRoomTab('hub'));
-  const nested = challenges || party;
+  const nested = challenges || party || moving;
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => { if (!nested) trapFocus(e, back); };
   const sum = reviewSummary(s.profile.reviews);
   const spots: Record<Spot, () => void> = {
@@ -120,7 +125,7 @@ export function RoomHub() {
         <div className="rm-wrap">
           <div className="rm-top">
             <button type="button" className="btn btn-soft btn-sm rm-back" onClick={back}>
-              ← {tab !== 'hub' ? 'Room' : inShop ? 'Back to the shop' : 'Back'}
+              ← {tab !== 'hub' ? (house ? 'House' : 'Room') : inShop ? 'Back to the shop' : 'Back'}
             </button>
             <span className="rm-wallet" aria-label={`You have ${fmt(s.wallet)}`}>🪙 {fmt(s.wallet)}</span>
             <HomeButton className="btn btn-ghost btn-sm" />
@@ -129,12 +134,22 @@ export function RoomHub() {
           {tab === 'hub' ? (
             <>
               <div className="rm-title">
-                <p className="eyebrow">Staff only · come on in!</p>
-                <h2 id="rm-h" ref={heading} tabIndex={-1}>The back room</h2>
+                {house ? (
+                  <>
+                    <p className="eyebrow">🏠 {house.label}</p>
+                    <h2 id="rm-h" ref={heading} tabIndex={-1}>Your house</h2>
+                    <button type="button" className="btn btn-soft btn-sm rm-move" onClick={() => setMoving(true)}>Move house</button>
+                  </>
+                ) : (
+                  <>
+                    <p className="eyebrow">Staff only · come on in!</p>
+                    <h2 id="rm-h" ref={heading} tabIndex={-1}>The back room</h2>
+                  </>
+                )}
                 {inShop && <p className="rm-paused" role="note">⏸️ The shop clock is paused while you’re in here.</p>}
               </div>
               <RoomScene onSpot={(k) => spots[k]()} reviews={s.profile.reviews.length} menu={s.profile.menu} />
-              <nav className="rm-tiles" aria-label="Back room">
+              <nav className="rm-tiles" aria-label={house ? "Your house" : "Back room"}>
                 <Tile id="reviews" tone="t-cork" emoji="⭐" title="Reviews" onClick={() => goto('reviews')}
                   sub={sum.count ? `${sum.avg.toFixed(1)} ★ · ${sum.count} ${sum.count === 1 ? 'review' : 'reviews'}` : 'See what people say'} />
                 <Tile id="market" tone="t-market" emoji="🛒" title="Market" onClick={spots.market} sub={`Shop with ${fmt(s.wallet)}`} />
@@ -169,6 +184,7 @@ export function RoomHub() {
       </div>
       {challenges && <ChallengesHub onClose={() => { setChallenges(false); setTimeout(() => box.current?.querySelector<HTMLElement>('[data-tile="challenges"]')?.focus(), 0); }} />}
       {party && <Suspense fallback={null}><MultiplayerHub onClose={() => { setParty(false); setTimeout(() => box.current?.querySelector<HTMLElement>('[data-tile="friends"]')?.focus(), 0); }} /></Suspense>}
+      {moving && <HousePickerDialog onClose={() => setMoving(false)} onDone={() => setMoving(false)} />}
     </>
   );
 }

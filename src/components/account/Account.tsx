@@ -1,6 +1,9 @@
 // The optional account: a button on the title screen, the sign-in dialog, and the "which game do you want to
 // keep?" question when this device and the account both have one. Nothing here ever stops you playing.
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { HouseMap, HousePickerDialog } from '../room/HousePicker';
+import { HOUSE_BY } from '../../game/drive';
+import { getMyHouse, rememberHouseForAccount, useMyHouse } from '../../state/house';
 import { CODE_MIN, cleanUsername, describeSave, USERNAME_RE, type GameSave } from '../../lib/account';
 import { fmt } from '../../lib/svg';
 import { levelOf } from '../../game/kitchen';
@@ -58,6 +61,10 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [uErr, setUErr] = useState('');
+  const [house, setHouse] = useState(getMyHouse);
+  const [hErr, setHErr] = useState('');
+  const myHouse = HOUSE_BY[useMyHouse()];
+  const [moving, setMoving] = useState(false);
   const [sure, setSure] = useState(false);
   useEffect(() => () => account.clearMessages(), []);
   const pick = (m: typeof mode) => { setMode(m); account.clearMessages(); };
@@ -72,6 +79,10 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
             : a.sync === 'offline' ? '📴 You’re offline. Keep playing: your game is safe on this device and saves to your account when you’re back online.'
             : a.sync === 'error' ? '⚠️ Couldn’t save just now. We’ll try again soon. Your game is safe on this device.' : '☁️ Your game saves to your account by itself as you play.'}
         </p>
+        <p className="acc-home">🏠 {myHouse ? <>Your house: <strong>{myHouse.label}</strong></> : 'You haven’t chosen your house yet.'}{' '}
+          <button type="button" className="acc-link" onClick={() => setMoving(true)}>{myHouse ? 'Move house' : 'Choose your house'}</button>
+        </p>
+        {moving && <HousePickerDialog onClose={() => setMoving(false)} onDone={() => setMoving(false)} />}
         <p className="muted">Sign in with the same username and secret code on another phone or computer to carry on from where you are.</p>
         {a.error && <p className="acc-err" role="alert">{a.error}</p>}
         <div className="acc-actions">
@@ -92,6 +103,8 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
     if (mode === 'in') void account.signIn(who, password);
     else if (mode === 'up') {
       if (!USERNAME_RE.test(cleanUsername(username))) { setUErr('Use 3 to 20 letters or numbers (dots and _ are OK too).'); return; }
+      if (!house) { setHErr('Choose your house: tap one on the map.'); document.getElementById('acc-house')?.scrollIntoView({ block: 'center' }); return; }
+      rememberHouseForAccount(house);
       void account.signUp(username, password, name, email);
     } else void account.resetPassword(email);
   };
@@ -137,6 +150,12 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
               <span>Email <small className="muted">(optional)</small></span>
               <input className="input" type="text" value={email} onChange={(e) => setEmail(e.target.value)} name="pp-reset-mail" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} data-1p-ignore data-lpignore="true" inputMode="email" placeholder="Only if you forget your code" />
             </label>
+            <fieldset className="acc-field acc-house" id="acc-house">
+              <legend>Choose your house</legend>
+              <p className="muted">Your room is in your house in town. It’s saved with your account.</p>
+              <HouseMap value={house} onPick={(h) => { setHouse(h); setHErr(''); }} />
+              {hErr && <p className="acc-err" role="alert">{hErr}</p>}
+            </fieldset>
           </>
         )}
         {mode === 'reset' && (

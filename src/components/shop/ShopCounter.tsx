@@ -19,7 +19,6 @@ import { HOUSE_BY } from '../../game/drive';
 import { DriveMap } from '../drive/DriveMap';
 import { FirstPersonScene, type BoardItem } from './FirstPersonScene';
 import { MenuBoardDialog, type MenuLine } from './MenuBoardDialog';
-import { RoomButton } from '../room';
 import { Doorstep } from './Doorstep';
 import type { MenuPizza } from '../../game/menu';
 import type { Preset } from '../../data/ingredients';
@@ -286,7 +285,6 @@ export function ShopCounter() {
       <div className="shop-top">
         <h3 id="shop-h" className="shop-day">Day {sh.day} · {here || r ? `Customer ${Math.min(served + (r ? 0 : 1), sh.total)} of ${sh.total}` : `${served} of ${sh.total} served`}</h3>
         <button type="button" className="btn btn-soft btn-sm" onClick={store.toggleSound} aria-pressed={s.soundOn} aria-label={s.soundOn ? 'Sound on. Turn sound off' : 'Sound off. Turn sound on'}>{s.soundOn ? '🔊' : '🔇'}</button>
-        <RoomButton size="sm" />
         <button type="button" className="btn btn-soft btn-sm" onClick={() => store.openBook('levels')} aria-haspopup="dialog">📖 Chef’s book</button>
         <button type="button" className="btn btn-soft btn-sm register-btn" onClick={store.openRegister} aria-haspopup="dialog">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2" /><path d="M6 11V6h9v5M15 8h3l2 3" /><path d="M7 15h2M11 15h2M15 15h2M7 18h10" /></svg>
