@@ -508,3 +508,59 @@ export function blindStandings(player: { name: string; score: number; right: num
     ...rivals.map(({ r, score, right }) => ({ id: r.id, name: r.name, score: Math.round(score), extra: `${right}/${BLIND_ROUNDS} right` }))]
     .sort((a, b) => b.score - a.score || (a.id === PLAYER_ID ? -1 : b.id === PLAYER_ID ? 1 : 0));
 }
+
+/* ---------- playing with friends ---------- */
+
+/** What a chef made, as sent to friends (each device rebuilds the pizza from it, so it's judged the same way). */
+export interface BakeWire { g?: Record<string, string>; x?: string[]; k?: number; o?: number }
+export interface PartyEntry { id: string; name: string; score: number; extra?: string; bk?: BakeWire }
+
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? clamp(Math.round(v)) : 0);
+
+/** A friend's pizza from what they sent, checked against the rules (budget, toppings, the shared basket). */
+export function readBake(game: ChallengeId, seed: number, id: string, name: string, bk: BakeWire | undefined): Bake | null {
+  if (!bk || typeof bk !== 'object') return null;
+  const xs = Array.isArray(bk.x) ? [...new Set(bk.x.filter((x): x is string => typeof x === 'string' && !!EXTRA_BY[x]))] : [];
+  if (game === 'basket') {
+    const basket = pickMysteryBasket(seeded01(seed));
+    const picks: string[] = [];
+    for (const x of xs) if (!basket.includes(x) && canAddPantry(picks, x)) picks.push(x);
+    return makeMysteryBake(id, name, basket, picks, num(bk.o));
+  }
+  if (game !== 'bake') return null;
+  const goods: Basket['goods'] = {};
+  for (const s of SLOTS) {
+    const gid = bk.g?.[s.id];
+    if (typeof gid !== 'string' || GOOD_BY[gid]?.slot !== s.id) return null;
+    goods[s.id] = gid;
+  }
+  const basket: Basket = { goods, extras: xs.slice(0, MAX_TOPPINGS) };
+  if (spent(basket) > BUDGET) return null;
+  return makeBake(id, name, basket, num(bk.k), num(bk.o));
+}
+
+/** The shared random numbers of a round: the same seed gives every friend the same quiz, road or basket. */
+export function seeded01(seed: number): Rnd {
+  let a = seed | 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Final standings for friends: judges vote on the pizzas in the baking games, the best score wins the others. */
+export function partyResults(game: ChallengeId, seed: number, entries: PartyEntry[]): { list: Standing[]; votes: Vote[] } {
+  const sorted = [...entries].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (game === 'bake' || game === 'basket') {
+    const bakes = sorted.map((e) => readBake(game, seed, e.id, e.name, e.bk)).filter((b): b is Bake => !!b);
+    if (!bakes.length) return { list: [], votes: [] };
+    const rnd = seeded01(seed ^ 0x2f6b1d);
+    const votes = castVotes(bakes, pickDiners(rnd), rnd);
+    return { list: tally(votes, bakes), votes };
+  }
+  const list = sorted.map((e) => ({ id: e.id, name: e.name, score: clamp(Math.round(e.score)), ...(e.extra ? { extra: e.extra } : {}) }))
+    .sort((a, b) => b.score - a.score || (a.name < b.name ? -1 : 1));
+  return { list, votes: [] };
+}

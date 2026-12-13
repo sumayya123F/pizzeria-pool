@@ -51,7 +51,7 @@ const HAIR_STYLES: { id: Look['hairStyle']; label: string }[] = [{ id: 0, label:
 const pick = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)];
 
 /** One id per browser tab (two tabs of one browser are two players), kept across reloads of that tab. */
-function myId(): string {
+export function myId(): string {
   let id = '';
   try { id = sessionStorage.getItem(ID_KEY) ?? ''; } catch { /* private mode */ }
   if (!/^[\w.:-]{1,64}$/.test(id)) {
@@ -80,7 +80,7 @@ function saveLooks(l: MyLooks) { lsSet(LOOK_KEY, JSON.stringify(l)); }
 function lookFor(l: MyLooks, role: Role): Look {
   return { skin: l.skin, hair: l.hair, hairStyle: l.hairStyle, shirt: role === 'chef' ? l.coat : l.shirt };
 }
-function myLook(role: Role): Look {
+export function myLook(role: Role): Look {
   return lookFor(loadLooks(), role);
 }
 
@@ -258,7 +258,7 @@ function Lobby({ onJoin, onClose, invite }: { onJoin: (j: Joined) => void; onClo
           <span className="muted">Same wifi as a friend who is in a room? Scan their code to join, no internet needed.</span>
         </div>
       )}
-      {nearby && <JoinNearby invite={nearby === 'invite' ? invite ?? undefined : undefined} onClose={() => setNearby('')} onJoined={(room) => { setNearby(''); go(room); }} />}
+      {nearby && <JoinNearby invite={nearby === 'invite' ? invite ?? undefined : undefined} onClose={() => setNearby('')} onJoined={(room) => { setNearby(''); if (room.startsWith('C-')) setErr('That invite is for Chef Challenges. Open 🏆 Chef Challenges, then 👥 Play with friends, and join there.'); else go(room); }} />}
     </div>
   );
 }

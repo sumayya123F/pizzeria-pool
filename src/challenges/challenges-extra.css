@@ -50,3 +50,22 @@
   .chx-basket li{animation:none}
   .chx-dome,.ch-timer.chx-hbar i{transition:none}
 }
+
+/* playing challenges with friends */
+.chp-open{align-self:center}
+.chp-back{align-self:flex-start;margin-bottom:6px}
+.chp-lobby h3,.chp-lobby .ch-lead{text-align:center}
+.chp-go{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center}
+.chp-join{display:flex;gap:8px}
+.chp-join .input{width:120px;min-height:52px;padding:0 14px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:var(--text);font:800 20px Nunito,sans-serif;letter-spacing:.2em;text-align:center}
+.chp-nearby{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;margin:0}
+.chp-nearby .muted{font-size:14px}
+.chp-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.chp-leave{margin-left:auto}
+.chp-players{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.chp-players li{display:grid;justify-items:center;gap:2px;min-width:96px;padding:18px 10px 10px;border-radius:18px;background:var(--surface);border:2px solid var(--line);text-align:center}
+.chp-players li.me{border-color:var(--tomato)}
+.chp-players small{font-size:12px;color:var(--muted)}
+.chp-strip{margin:0 0 10px;text-align:center;font-weight:800;font-size:14px;color:var(--muted)}
+.chp-wait{text-align:center}
+.chp-votes{max-width:520px;width:100%}
