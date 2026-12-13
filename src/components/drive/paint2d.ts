@@ -2,7 +2,7 @@
 // Soft, toy-like colours: lavender roads with cream pavements and rounded kerbs, mint-green grass, round trees,
 // buildings as rounded tiles with puffy roofs. World units, called with the camera transform already set.
 
-import { TOWN, footCorners, type Fillet, type Footprint, type House, type Pt, type Rect, type Shop, type Tree } from '../../game/drive';
+import { TOWN, footCorners, inBay, type Bay, type Fillet, type Footprint, type House, type Pt, type Rect, type Shop, type Tree } from '../../game/drive';
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
@@ -54,6 +54,53 @@ function fillet(ctx: Ctx, f: Fillet) {
   ctx.closePath();
 }
 
+// ----- parking bays in front of the shops (shared with the 3D town) -----
+
+/** A point in a bay's frame: `u` along the road from its middle, `v` across it (towards the shop is plus). */
+export function bayPt(b: Bay, u: number, v: number): Pt {
+  const ux = Math.cos(b.a), uy = Math.sin(b.a);
+  return { x: b.x + ux * u - uy * v, y: b.y + uy * u + ux * v };
+}
+/** The bay's lay-by outline (a stadium: straight sides, round ends), starting on the road side. */
+export function bayOutline(b: Bay, step = 4): Pt[] {
+  const l = b.hl - b.hw, out: Pt[] = [];
+  const n = Math.max(6, Math.ceil((Math.PI * b.hw) / step)), m = Math.max(2, Math.ceil((2 * l) / step));
+  for (let k = 0; k < m; k++) out.push(bayPt(b, -l + (2 * l * k) / m, -b.hw));
+  for (let k = 0; k <= n; k++) { const t = -Math.PI / 2 + (Math.PI * k) / n; out.push(bayPt(b, l + Math.cos(t) * b.hw, Math.sin(t) * b.hw)); }
+  for (let k = 1; k < m; k++) out.push(bayPt(b, l - (2 * l * k) / m, b.hw));
+  for (let k = 0; k <= n; k++) { const t = Math.PI / 2 + (Math.PI * k) / n; out.push(bayPt(b, -l + Math.cos(t) * b.hw, Math.sin(t) * b.hw)); }
+  return out;
+}
+/** The painted box round a bay (bay frame: half its length and width). */
+export const bayBox = (b: Bay) => ({ u: b.hl - b.hw + 4, v: b.hw - 2 });
+/** How far the paving in front of a shop reaches, past its bay's middle (up to the shop's door). */
+const PLAZA = 32;
+
+/** Where a bay's ends are on a straight segment (for a road-coloured capsule stroke). */
+function bayEnds(b: Bay): [Pt, Pt] {
+  const l = b.hl - b.hw;
+  return [bayPt(b, -l, 0), bayPt(b, l, 0)];
+}
+
+/** The white lines of a bay, a big "P", and a little tag in the shop's colour on the pavement at its end. */
+function bayMarks(ctx: Ctx, s: Shop) {
+  const b = s.bay, box = bayBox(b);
+  ctx.save();
+  ctx.translate(b.x, b.y); ctx.rotate(b.a);
+  ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+  ctx.strokeRect(-box.u, -box.v, box.u * 2, box.v * 2);
+  ctx.restore();
+  // the letters stand upright on the screen (the map is never turned)
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.font = `700 20px ${FONT}`;
+  ctx.fillText('P', b.x, b.y + 1);
+  const t = bayPt(b, b.hl + 7, 6);
+  ctx.fillStyle = '#FFFFFF'; rr(ctx, t.x - 8, t.y - 8, 16, 16, 5); ctx.fill();
+  ctx.fillStyle = s.color; rr(ctx, t.x - 6.5, t.y - 6.5, 13, 13, 4); ctx.fill();
+  ctx.fillStyle = '#FFFFFF'; ctx.font = `700 10px ${FONT}`;
+  ctx.fillText('P', t.x, t.y + 0.5);
+}
+
 /** The ground: grass, pavements, the park, roads with their markings, roundabout islands, the highway's barriers. */
 export function paintRoads(ctx: Ctx, v: Rect | null, o: { detail: boolean; scale?: number } = { detail: true }) {
   const T = TOWN;
@@ -67,6 +114,13 @@ export function paintRoads(ctx: Ctx, v: Rect | null, o: { detail: boolean; scale
   }
   ctx.fillStyle = PAL.walk;
   ctx.beginPath(); for (const f of T.walkFillets) fillet(ctx, f); ctx.fill();
+  // paving in front of each shop, from its parking bay up to the door
+  const shops = T.shops.filter((s) => inView({ x: s.bay.x - s.bay.hl, y: s.bay.y - s.bay.hl, w: s.bay.hl * 2, h: s.bay.hl * 2 }, v, 40));
+  for (const s of shops) {
+    const b = s.bay, l = b.hl + 4;
+    const q = [bayPt(b, -l, 0), bayPt(b, l, 0), bayPt(b, l, PLAZA), bayPt(b, -l, PLAZA)];
+    ctx.beginPath(); ctx.moveTo(q[0].x, q[0].y); for (const p of q.slice(1)) ctx.lineTo(p.x, p.y); ctx.closePath(); ctx.fill();
+  }
   // the park: open grass, drawn over the pavement where you can drive in
   for (const c of T.park) {
     ctx.fillStyle = PAL.meadow;
@@ -79,12 +133,15 @@ export function paintRoads(ctx: Ctx, v: Rect | null, o: { detail: boolean; scale
       ctx.strokeStyle = PAL.kerb; ctx.lineWidth = 2 * e.hw + 5;
       ctx.beginPath(); line(ctx, e.pts); ctx.stroke();
     }
+    for (const s of shops) { ctx.strokeStyle = PAL.kerb; ctx.lineWidth = 2 * s.bay.hw + 5; ctx.beginPath(); line(ctx, bayEnds(s.bay)); ctx.stroke(); }
   }
   for (const e of vis) {
     ctx.strokeStyle = e.kind === 'highway' ? PAL.highway : PAL.road;
     ctx.lineWidth = 2 * e.hw;
     ctx.beginPath(); line(ctx, e.pts); ctx.stroke();
   }
+  // the parking bays: lay-bys off the side of the street
+  for (const s of shops) { ctx.strokeStyle = PAL.road; ctx.lineWidth = 2 * s.bay.hw; ctx.beginPath(); line(ctx, bayEnds(s.bay)); ctx.stroke(); }
   ctx.fillStyle = PAL.road;
   ctx.beginPath(); for (const f of T.fillets) fillet(ctx, f); ctx.fill();
   // roundabout islands: grass and flowers in a round kerb
@@ -113,6 +170,7 @@ export function paintRoads(ctx: Ctx, v: Rect | null, o: { detail: boolean; scale
   for (const e of vis) if (e.kind === 'highway') { for (const s of [-1, 1]) line(ctx, offset(e.pts, s * 33)); }
   ctx.stroke();
   ctx.setLineDash([]);
+  for (const s of shops) bayMarks(ctx, s);
   ctx.lineCap = 'round';
   for (const b of T.barriers) {
     ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 9; ctx.beginPath(); line(ctx, b.pts); ctx.stroke();
@@ -363,6 +421,7 @@ export const LAMPS: Pt[] = (() => {
       side = -side;
       const q = { x: p.x - p.dy * side * (e.hw + T.walk * 0.55), y: p.y + p.dx * side * (e.hw + T.walk * 0.55) };
       if (doors.some((d) => Math.hypot(d.x - q.x, d.y - q.y) < 46)) continue;
+      if (T.shops.some((s) => inBay(q, s.bay, 30))) continue;   // clear of the parking bays
       if (T.edges.some((f) => f !== e && near(f.pts, q, f.hw + 6))) continue;
       if (out.some((o) => Math.hypot(o.x - q.x, o.y - q.y) < 90)) continue;
       out.push({ x: Math.round(q.x), y: Math.round(q.y) });

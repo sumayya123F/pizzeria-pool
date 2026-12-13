@@ -8,7 +8,7 @@
 import { TOWN, footCorners, type Footprint, type House, type Pt, type Rect, type Shop, type Tree } from '../../game/drive';
 import { roadSD } from '../../game/drive';
 import { seeded } from '../../lib/svg';
-import { FONT, LAMPS, guardRails, inFootFrame, mixHex, offset, rr, trimmed } from './paint2d';
+import { FONT, LAMPS, bayBox, bayPt, guardRails, inFootFrame, mixHex, offset, rr, trimmed } from './paint2d';
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
@@ -241,6 +241,12 @@ function paintRoads(ctx: Ctx, r: Rect) {
     ctx.beginPath(); line(ctx, e.pts); ctx.stroke();
   }
   ctx.fillStyle = SAT.walk; ctx.beginPath(); for (const f of wfil) fillet(ctx, f); ctx.fill();
+  // paving in front of each shop, from its parking bay up to the door
+  const shops = T.shops.filter((x) => ptIn(x.bay, r, x.bay.hl + 50));
+  for (const x of shops) {
+    const b = x.bay, l = b.hl + 4;
+    poly(ctx, [bayPt(b, -l, 0), bayPt(b, l, 0), bayPt(b, l, 32), bayPt(b, -l, 32)]); ctx.fill();
+  }
   // joints between the slabs: a dashed line as wide as the pavement draws thin lines across it
   ctx.lineCap = 'butt'; ctx.setLineDash([1.2, 13]); ctx.strokeStyle = 'rgba(60,58,50,.22)';
   for (const e of vis) {
@@ -275,7 +281,28 @@ function paintRoads(ctx: Ctx, r: Rect) {
       g.beginPath(); line(g, e.pts); g.stroke();
     }
     g.fillStyle = SAT.road; g.beginPath(); for (const f of fil) fillet(g, f); g.fill();
+    // the parking bays: lay-bys off the side of the street
+    for (const [c, w] of [[SAT.kerb, 5], [SAT.road, 0]] as const) {
+      g.strokeStyle = c;
+      for (const x of shops) {
+        const b = x.bay, l = b.hl - b.hw, p = bayPt(b, -l, 0), q = bayPt(b, l, 0);
+        g.lineWidth = 2 * b.hw + w; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
+      }
+    }
   });
+  // the bays' faded white box, a "P" and a little tag in the shop's colour
+  for (const x of shops) {
+    const b = x.bay, box = bayBox(b);
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a);
+    ctx.strokeStyle = 'rgba(238,234,220,.7)'; ctx.lineWidth = 2; ctx.strokeRect(-box.u, -box.v, box.u * 2, box.v * 2);
+    ctx.restore();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(238,234,220,.7)'; ctx.font = `700 18px ${FONT}`; ctx.fillText('P', b.x, b.y + 1);
+    const t = bayPt(b, b.hl + 7, 6);
+    ctx.fillStyle = '#EDEBE4'; rr(ctx, t.x - 7, t.y - 7, 14, 14, 3); ctx.fill();
+    ctx.fillStyle = mixHex(x.color, '#5A5A5A', 0.2); rr(ctx, t.x - 5.5, t.y - 5.5, 11, 11, 2.5); ctx.fill();
+    ctx.fillStyle = '#FFFFFF'; ctx.font = `700 9px ${FONT}`; ctx.fillText('P', t.x, t.y + 0.5);
+  }
   // darker wear where the wheels run, and the odd repair patch
   ctx.strokeStyle = 'rgba(20,20,24,.09)';
   for (const hwy of [false, true]) {

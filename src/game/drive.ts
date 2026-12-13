@@ -43,10 +43,19 @@ export interface House extends Rect, Footprint {
   lot: Rect;
   /** The road edge the curb point lies on. */
   edge: number;
+  /** Shops only: the marked parking bay in front of the door. You park in it, then choose to go in. */
+  bay?: Bay;
 }
 
+/**
+ * A marked parking bay: a lay-by cut into the pavement right in front of a shop's door, so a parked car is out of
+ * the traffic lane. Its centre, its heading along the road (with the shop on your right, like `leaveFrom`), half its
+ * length and half its width.
+ */
+export interface Bay { x: number; y: number; a: number; hl: number; hw: number }
+
 /** A shop in town: `kind` is what it sells (Bakery, Market…), `name` what its sign says. */
-export interface Shop extends Rect, Footprint { name: string; kind: string; color: string; door: Pt; curb: Pt; edge: number; street: string }
+export interface Shop extends Rect, Footprint { name: string; kind: string; color: string; door: Pt; curb: Pt; edge: number; street: string; bay: Bay }
 
 export type RoadKind = 'street' | 'highway' | 'ramp' | 'ring';
 export interface RoadNode { id: number; x: number; y: number; adj: { to: number; edge: number }[]; /** the roundabout it's on */ ring?: number }
@@ -127,6 +136,10 @@ const FILLET_R = 34;
 const YARD = 24;
 export const CAR_HL = 20;
 export const CAR_HW = 10;
+/** Parking bays: half their length and width, and how far their middle line is past the road's edge. */
+export const BAY_HL = 44;
+export const BAY_HW = 16;
+const BAY_OUT = 8;
 
 const ROOFS: [string, string][] = [
   ['#B85C3E', '#8F4430'], ['#5E6B78', '#47525E'], ['#8A5A3C', '#6B442D'], ['#9E3B32', '#7A2C25'],
@@ -256,6 +269,11 @@ function geoOf(town: Town): Geo {
   if (g) return g;
   const segs: Seg[] = [];
   for (const e of town.edges) for (let i = 1; i < e.pts.length; i++) segs.push({ ax: e.pts[i - 1].x, ay: e.pts[i - 1].y, bx: e.pts[i].x, by: e.pts[i].y, r: e.hw, e: e.id });
+  // each shop's parking bay is a short capsule off the side of its street
+  for (const s of town.shops) {
+    const b = s.bay, l = b.hl - b.hw, ux = Math.cos(b.a) * l, uy = Math.sin(b.a) * l;
+    segs.push({ ax: b.x - ux, ay: b.y - uy, bx: b.x + ux, by: b.y + uy, r: b.hw, e: s.edge });
+  }
   const bars: Seg[] = [];
   for (const b of town.barriers) for (let i = 1; i < b.pts.length; i++) bars.push({ ax: b.pts[i - 1].x, ay: b.pts[i - 1].y, bx: b.pts[i].x, by: b.pts[i].y, r: b.r, e: -1 });
   const x0 = -400, y0 = -400, cols = Math.ceil((town.w + 800) / CELL), rows = Math.ceil((town.h + 800) / CELL);
@@ -699,7 +717,10 @@ export function buildTown(seed = TOWN_SEED): Town {
       const sp = front(e, at, side, hw, hd, 18);
       if (!fits(sp.foot, 12)) continue;
       solids.push(sp.foot);
-      shops.push({ name: SHOP_NAMES[kind] ?? kind, kind, color: AWNING[kind], ...aabb(sp.foot), ...sp.foot, door: sp.door, curb: sp.curb, edge: e.id, street: e.name });
+      // its parking bay: in the pavement right in front of the door, along the road
+      const bo = e.hw + BAY_OUT, n = { x: -Math.cos(sp.foot.facing), y: -Math.sin(sp.foot.facing) };
+      const bay: Bay = { x: r1(sp.at.x + n.x * bo), y: r1(sp.at.y + n.y * bo), a: Math.round(wrapA(sp.foot.facing + Math.PI / 2) * 1e4) / 1e4, hl: BAY_HL, hw: BAY_HW };
+      shops.push({ name: SHOP_NAMES[kind] ?? kind, kind, color: AWNING[kind], ...aabb(sp.foot), ...sp.foot, door: sp.door, curb: sp.curb, edge: e.id, street: e.name, bay });
       si++;
       s = at + hw + 3;
     }
@@ -799,6 +820,8 @@ export function buildTown(seed = TOWN_SEED): Town {
   });
 
   Object.assign(town, { houses, shops, trees, deco, school, pizzeria, carPark, start, solids: solids.filter((f) => f.cx !== carPark.cx || f.cy !== carPark.cy), signs });
+  // the drivable area was worked out before there were shops: again, now with their parking bays
+  GEO.delete(town);
   return town;
 }
 
@@ -873,12 +896,16 @@ export function marketStop(town: Town = TOWN): House {
   return { ...shopStop(town.shops.find((x) => x.kind === 'Market') ?? town.shops[0], town), id: 'market' };
 }
 
-/** The kerb in front of any shop in town, as a stop you can pull up at. Its id is `shop:<kind>`. */
+/**
+ * Any shop in town, as a stop you can park at: you stop in its bay (so its `curb`, where you aim for, is the bay's
+ * middle), then choose to go in. Its id is `shop:<kind>`.
+ */
 export function shopStop(shop: Shop, _town: Town = TOWN): House {
   const f: Footprint = { cx: shop.cx, cy: shop.cy, facing: shop.facing, hw: shop.hw, hd: shop.hd };
   return {
     id: 'shop:' + shop.kind, label: `${shop.name}, ${shop.street}`, num: 0, street: shop.street, x: shop.x, y: shop.y, w: shop.w, h: shop.h, ...f,
-    door: shop.door, curb: shop.curb, color: shop.color, trim: shop.color, wall: '#FFF4DE', lot: aabb(f, 24), edge: shop.edge,
+    door: shop.door, curb: { x: shop.bay.x, y: shop.bay.y }, color: shop.color, trim: shop.color, wall: '#FFF4DE', lot: aabb(f, 24), edge: shop.edge,
+    bay: shop.bay,
   };
 }
 
@@ -894,8 +921,12 @@ export function pizzeriaStop(town: Town = TOWN): House {
   };
 }
 
-/** Pulling away from a stop: on its kerb, pointing along the road with the stop on your right (everyone drives on the right). */
+/**
+ * Pulling away from a stop: on its kerb (or in its parking bay), pointing along the road with the stop on your right
+ * (everyone drives on the right).
+ */
 export function leaveFrom(stop: House): { x: number; y: number; a: number } {
+  if (stop.bay) return { x: stop.bay.x, y: stop.bay.y, a: stop.bay.a };
   return { x: stop.curb.x, y: stop.curb.y, a: wrapA(stop.facing + Math.PI / 2) };
 }
 
@@ -1145,9 +1176,50 @@ export function carCorners(car: { x: number; y: number; a: number }): Pt[] {
   return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([f, l]) => ({ x: car.x + fx * CAR_HL * f + lx * CAR_HW * l, y: car.y + fy * CAR_HL * f + ly * CAR_HW * l }));
 }
 
-/** Has the car stopped by the house's door? */
+/** Has the car stopped by the house's door? (Houses and the pizzeria: shops have a bay to park in, see `parkedIn`.) */
 export function arrived(car: CarState, house: House): boolean {
   return Math.hypot(car.x - house.curb.x, car.y - house.curb.y) < ARRIVE_R && speedOf(car) < ARRIVE_SPEED;
+}
+
+// ----- parking bays -----
+
+/** Parked means almost stopped (units/s)... */
+export const PARK_SPEED = 8;
+/** ...and pointing along the bay, either way, within this angle. */
+export const PARK_ANGLE = (35 * Math.PI) / 180;
+
+/** Where p is in a bay's own frame: `along` the road from its middle, and `across` (towards the shop is plus). */
+export function bayLocal(p: Pt, bay: Bay): { along: number; across: number } {
+  const ux = Math.cos(bay.a), uy = Math.sin(bay.a), dx = p.x - bay.x, dy = p.y - bay.y;
+  return { along: dx * ux + dy * uy, across: -dx * uy + dy * ux };
+}
+
+/** Is p inside the bay's rectangle (grown by pad)? */
+export function inBay(p: Pt, bay: Bay, pad = 0): boolean {
+  const q = bayLocal(p, bay);
+  return Math.abs(q.along) <= bay.hl + pad && Math.abs(q.across) <= bay.hw + pad;
+}
+
+/**
+ * Is the car parked in the stop's bay? It's in the bay (far enough in that traffic can pass it), almost stopped,
+ * and pointing along the road (either way). False for stops without a bay.
+ */
+export function parkedIn(car: CarState, stop: House): boolean {
+  const b = stop.bay;
+  if (!b) return false;
+  const q = bayLocal(car, b);
+  if (Math.abs(q.along) > b.hl - CAR_HL + 6 || Math.abs(q.across) > b.hw - CAR_HW) return false;
+  const turn = Math.abs(wrapA(car.a - b.a));
+  return Math.min(turn, Math.PI - turn) <= PARK_ANGLE && speedOf(car) < PARK_SPEED;
+}
+
+/** Where you get out of a car parked in a bay: on the pavement beside the car, on the shop's side. */
+export function walkFrom(car: Pt, stop: House): Pt {
+  const b = stop.bay;
+  if (!b) return { x: stop.curb.x, y: stop.curb.y };
+  const ux = Math.cos(b.a), uy = Math.sin(b.a), l = b.hl - b.hw;
+  const along = Math.max(-l, Math.min(l, bayLocal(car, b).along)), out = b.hw + 3;
+  return { x: r1(b.x + ux * along - uy * out), y: r1(b.y + uy * along + ux * out) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
