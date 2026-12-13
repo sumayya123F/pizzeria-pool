@@ -36,7 +36,7 @@ export interface DeliveryDriveProps {
   /** Where the car starts (the pizzeria unless given). */
   from?: { x: number; y: number; a: number };
   /** What the drive is for: delivering a pizza (the default), going to the market, or going back to the pizzeria. */
-  purpose?: 'delivery' | 'market' | 'home';
+  purpose?: 'delivery' | 'market' | 'home' | 'house';
   /** Other places you may pull up at on the way (shops in town). Stopping at one ends the drive there. */
   stops?: House[];
 }
@@ -44,6 +44,7 @@ export interface DeliveryDriveProps {
 const WORDS = {
   delivery: { title: (n: string) => `Deliver to ${n}`, there: 'Delivered!', live: (n: string) => `Delivered to ${n}!`, skip: (n: string) => `The pizza still gets to ${n}, but the tip is smaller.`, help: 'Drive the pizza to', stop: 'to deliver' },
   market: { title: () => 'Drive to the market', there: 'At the market!', live: () => 'You’re at the market!', skip: () => 'You still get to the market.', help: 'Drive to', stop: 'to park' },
+  house: { title: () => 'Drive home', there: 'Home!', live: () => 'You’re home!', skip: () => 'You still get home.', help: 'Drive home to', stop: 'to park' },
   home: { title: () => 'Drive back to the pizzeria', there: 'Home!', live: () => 'You’re back at Pizzeria Pool!', skip: () => 'You still get back to the pizzeria.', help: 'Drive back to', stop: 'to park' },
 };
 

@@ -20,7 +20,7 @@ import { ChallengesHub } from './challenges/Challenges';
 import { AccountButton, ChooseSave } from './components/account/Account';
 import { FeedbackButton } from './components/feedback/Feedback';
 import { account } from './state/account';
-import { HomeButton, RoomButton, RoomHub } from './components/room';
+import { HomeButton, MyHouseButton, RoomHub } from './components/room';
 import { lsGet } from './lib/storage';
 import { fmt } from './lib/svg';
 import { levelOf } from './game/kitchen';
@@ -54,7 +54,7 @@ function TitleScreen() {
         {returning ? `Continue · Day ${day}` : 'Play'}
       </button>
       <div className="title-duo">
-        <RoomButton size="lg" />
+        <MyHouseButton size="lg" />
         <button type="button" className="btn btn-lg btn-drinks" onClick={() => setChallenges(true)}>🏆 Chef Challenges</button>
       </div>
       <button type="button" className="btn btn-ghost btn-lg title-order" onClick={() => setParty(true)}>👥 Play with friends</button>

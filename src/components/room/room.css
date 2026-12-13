@@ -241,3 +241,21 @@
 @media (max-width:360px){.title-duo{grid-template-columns:minmax(0,1fr)}}
 .hero-ctas.hero-play{margin-top:12px}
 @media (max-width:767px){.home-bd{padding:16px}.home-dlg{height:auto;max-height:calc(100vh - 32px);border-radius:28px}}
+
+/* ---------- your house: choosing it on the town map ---------- */
+.house-ic{flex:none}
+.hp-bd{z-index:80}
+.hp-dlg{width:min(560px,96vw);max-height:94vh;overflow:auto;padding-bottom:16px}
+.hp-dlg>.hp-why,.hp-dlg>.hp-map,.hp-dlg>.hp-acts{margin-left:16px;margin-right:16px}
+.hp-why{margin:.2rem 0 .8rem}
+.hp-map{display:grid;gap:.5rem}
+.hp-scroll{overflow:auto;border-radius:16px;border:2px solid var(--line);background:var(--surface-2);max-height:58vh;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.hp-scroll .dv-map{display:block;max-width:none}
+.hp-pick{margin:0;font-weight:700;min-height:1.4em}
+.hp-acts{display:flex;justify-content:flex-end;margin-top:.8rem}
+.rm-move{margin-top:.4rem}
+.acc-house{border:0;padding:0;margin:0;min-width:0}
+.acc-house legend{font-weight:700;padding:0;margin-bottom:.2rem}
+.acc-house .muted{margin:0 0 .4rem;font-size:.9rem}
+.acc-house .hp-scroll{max-height:42vh}
+.acc-home{margin:.2rem 0 .6rem}

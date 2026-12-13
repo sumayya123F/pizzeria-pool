@@ -11,6 +11,8 @@ import { CoinIcon } from './ShopCounter';
 import { HomeButton } from '../room/RoomButton';
 import { DeliveryDrive, type DriveResult } from '../drive/DeliveryDrive';
 import { MARKET_STOP, PIZZERIA_STOP, SHOP_STOPS, leaveFrom, stopById } from '../../game/drive';
+import { useMyHouse } from '../../state/house';
+import { HOUSE_BY } from '../../game/drive';
 
 // Each shop in town is its own little website and game: only loaded when you go in.
 const ShopVisit = lazy(() => import('./ShopVisit'));
@@ -84,6 +86,8 @@ export function ItemIcon({ id }: { id: string }) {
 /** Closing up, driving to the market, shopping, and driving back. */
 export function MarketTrip() {
   const { s, store } = usePizzaBuilder();
+  const houseId = useMyHouse();
+  const home = s.tripFromRoom ? HOUSE_BY[houseId] : undefined;
   if (!s.trip) return null;
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => trapFocus(e, () => s.trip === 'market' && store.driveBack());
 
@@ -92,11 +96,11 @@ export function MarketTrip() {
     // you drive there and back yourself, the same as a delivery, and can pull up at any shop on the way
     const back = s.trip === 'back';
     const car = { color: s.owned.includes('car-yellow') ? '#F2C230' : '#C42F20', roofSign: s.owned.includes('car-roof'), fast: perks(s.owned).fastCar };
-    const parked = stopById(s.tripAt || (back ? 'market' : ''));
+    const parked = stopById(s.tripAt || (back ? 'market' : '')) ?? (!back ? home : undefined);
     const done = (r: DriveResult) => (r.at ? store.pullUpAt(r.at) : back ? store.arriveBack() : store.arriveAtMarket());
     return (
-      <DeliveryDrive key={s.trip + s.tripAt} purpose={back ? 'home' : 'market'} customerName={back ? 'Your team' : 'The shopkeeper'} houseId=""
-        stop={back ? PIZZERIA_STOP : MARKET_STOP} from={parked ? leaveFrom(parked) : undefined} car={car} stops={SHOP_STOPS}
+      <DeliveryDrive key={s.trip + s.tripAt} purpose={back ? (home ? 'house' : 'home') : 'market'} customerName={back ? (home ? 'Home' : 'Your team') : 'The shopkeeper'} houseId=""
+        stop={back ? home ?? PIZZERIA_STOP : MARKET_STOP} from={parked ? leaveFrom(parked) : undefined} car={car} stops={SHOP_STOPS}
         reducedMotion={store.reduced()} sfx={store.sfx.bind(store)} onDone={done} />
     );
   }
