@@ -231,7 +231,7 @@ describe('driving to the market and back', () => {
   it('has a market stop and a pizzeria stop on the roads, a proper drive apart', async () => {
     const d = await import('../src/game/drive');
     const m = d.MARKET_STOP, p = d.PIZZERIA_STOP;
-    expect(d.TOWN.shops.some((s) => s.name === 'Market')).toBe(true);
+    expect(d.TOWN.shops.some((s) => s.kind === 'Market')).toBe(true);
     expect(m.edge).toBeGreaterThanOrEqual(0);
     expect(p.edge).toBeGreaterThanOrEqual(0);
     const there = d.routeDistance(m);
