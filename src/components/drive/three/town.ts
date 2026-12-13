@@ -9,9 +9,9 @@
 // (so what's behind the camera can be skipped), windows, lamps, signs and the boost pads.
 
 import * as THREE from 'three';
-import { BOOST_PADS, TOWN, projectOn, roadSD, type Footprint, type House, type Pt, type Shop, type Tree } from '../../../game/drive';
+import { BOOST_PADS, TOWN, projectOn, roadSD, type Bay, type Footprint, type House, type Pt, type Shop, type Tree } from '../../../game/drive';
 import type { DriveWeather } from '../driveView';
-import { LAMPS, PAL, guardRails, offset, trimmed } from '../paint2d';
+import { LAMPS, PAL, bayBox, bayOutline, bayPt, guardRails, offset, trimmed } from '../paint2d';
 import { parkedCarGeometry } from './car';
 import { FONT, LabelAtlas, Merge, S, SHAPES, V, blob, fitText, hashStr, mix, rng, roundBox, softDot, sweep, toon } from './kit';
 
@@ -212,6 +212,9 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
   };
   for (const h of T.houses) pathTo(h.door, h.facing, h.edge, 6);
   for (const s of T.shops) pathTo(s.door, s.facing, s.edge, 14);
+  // paving in front of each shop, from its parking bay up to the door
+  const BP = (b: Bay, u: number, v: number) => W2(bayPt(b, u, v));
+  for (const s of T.shops) { const b = s.bay, l = b.hl + 4; ground.flat([BP(b, -l, 0), BP(b, l, 0), BP(b, l, 32), BP(b, -l, 32)], 0, PAL.walk); }
   // the park, the school's field (track and pitch), the car park, the orchard's meadow
   for (const c of T.park) ground.flat(circlePts(c.x, c.y, c.r, 40), 0, PAL.meadow);
   const O = T.orchard;
@@ -231,6 +234,8 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     ground.flat(circlePts(n.x, n.y, hw, 20), 0, es.some((e) => e.kind === 'highway') ? PAL.highway : PAL.road);
   }
   for (const f of T.fillets) ground.flat(filletPts(f), 0, PAL.road);
+  // the parking bays: lay-bys cut into the pavement in front of the shops
+  for (const s of T.shops) ground.flat(bayOutline(s.bay, 3).map(W2), 0, PAL.road);
   // markings: dashed lines down two-way streets, lane lines on the highway, bays in the car park, lines on the pitch
   for (const e of T.edges) {
     if (e.kind === 'highway' || e.oneway) continue;
@@ -241,6 +246,18 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
   for (const e of T.edges) if (e.kind === 'highway') for (const s of [-1, 1]) {
     for (const d of dashes(offset(e.pts, s * 33), 22, 26)) ground.ribbon(d.map(W2), -0.14, 0.14, 0, '#FFFFFF');
     ground.ribbon(offset(e.pts, s * (e.hw - 6)).map(W2), -0.12, 0.12, 0, '#FFFFFF');
+  }
+  // each bay: a white box and a big P that reads from the road (its top towards the shop)
+  for (const s of T.shops) {
+    const b = s.bay, { u, v } = bayBox(b), w = 0.13;
+    for (const [p0, p1] of [[[-u, -v], [u, -v]], [[u, -v], [u, v]], [[u, v], [-u, v]], [[-u, v], [-u, -v]]] as const) ground.ribbon([BP(b, p0[0], p0[1]), BP(b, p1[0], p1[1])], -w, w, 0, '#FFFFFF');
+    // the letter, drawn with its right towards -u and its top towards +v
+    const L = (x: number, y: number) => BP(b, -x, y);
+    ground.ribbon([L(-3.5, -7), L(-3.5, 7.2)], -0.2, 0.2, 0, '#FFFFFF');
+    const bowl = [L(-3.5, 7)];
+    for (let k = 0; k <= 10; k++) { const t = Math.PI / 2 - (Math.PI * k) / 10; bowl.push(L(1 + Math.cos(t) * 3.6, 3.4 + Math.sin(t) * 3.6)); }
+    bowl.push(L(-3.5, -0.2));
+    ground.ribbon(bowl, -0.2, 0.2, 0, '#FFFFFF');
   }
   for (let k = -2; k <= 2; k++) {
     const a = cp.at(k * 2.2, -cp.hd + 0.8), b = cp.at(k * 2.2, -cp.hd + 4.2);
@@ -311,6 +328,7 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     };
     for (const e of T.edges) for (const s of [-1, 1]) collect(offset(resample(e.pts, 4), s * e.hw));
     for (const f of T.fillets) collect(filletArc(f));
+    for (const s of T.shops) collect(bayOutline(s.bay, 4));
     for (const n of T.nodes) {
       const es = n.adj.map((a) => T.edges[a.edge]);
       if (es.length < 2) continue;
@@ -450,6 +468,15 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     fitText(c, s.name, w - 28, 36, (p) => `700 ${p}px ${FONT}`);
     c.fillText(s.name, w / 2, hh / 2 + 2);
   });
+  const bayTag = (s: Shop) => atlas.cell(256, 80, (c, w, hh) => {
+    c.fillStyle = '#FFFFFF'; roundRectPath(c, 0, 0, w, hh, 18); c.fill();
+    c.fillStyle = s.color; roundRectPath(c, 4, 4, w - 8, hh - 8, 15); c.fill();
+    c.fillStyle = '#2F6FD6'; roundRectPath(c, 10, 10, hh - 20, hh - 20, 10); c.fill();
+    c.fillStyle = '#FFFFFF'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 46px ${FONT}`;
+    c.fillText('P', 10 + (hh - 20) / 2, hh / 2 + 2);
+    fitText(c, s.name, w - hh - 14, 30, (p) => `700 ${p}px ${FONT}`);
+    c.fillText(s.name, hh + (w - hh - 8) / 2, hh / 2 + 2);
+  });
   for (const s of T.shops) {
     const F = frameOf(s), m = tileAt(F.cx, F.cz);
     const W = F.hw * 2 * 0.96, D = F.hd * 2 * 0.96;
@@ -484,6 +511,13 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     rooftop(m, F, s.kind, H + 0.45, s.color);
     blobShadow(F.cx, F.cz, W * 0.62, D * 0.62, -F.r);
     walls.push({ cx: F.cx, cz: F.cz, ux: F.Ux, uz: F.Uz, hw: W / 2 + 0.3, hd: D / 2 + 0.3, h: H + 3 });
+    // a parking sign at the back of its bay: a blue P and the shop's name in its colour, facing the road
+    const b = s.bay, sp = bayPt(b, bayBox(b).u - 2, b.hw + 5);
+    const SF = frameOf({ cx: sp.x, cy: sp.y, facing: s.facing, hw: 14, hd: 1 }), sm = tileAt(SF.cx, SF.cz);
+    SF.add(sm, SHAPES.cyl8, 0, 0, 0, 0.16, 2.1, 0.16, POST);
+    SF.add(sm, roundBox(2.9, 0.95, 0.14, 0.2), 0, 1.75, 0, 1, 1, 1, '#FFFFFF');
+    SF.board(signs, 0, 2.22, 0.08, 2.8, 0.85, bayTag(s));
+    SF.board(signs, 0, 2.22, -0.08, 2.8, 0.85, bayTag(s), true);
   }
 
   // --- the pizzeria: red and cream, a striped awning, a giant pizza on the roof ---

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import {
   ARRIVE_R, ARRIVE_SPEED, BOOST_SECONDS, HOUSES, HOUSE_BY, TOWN, arrived, boostPadAt, boostTop, carOpts, createTraffic, driveScore,
-  kickCar, parFor, speedOf, startCar, stepCar, stepTraffic, type CarState, type House, type Npc,
+  inBay, kickCar, parFor, parkedIn, speedOf, startCar, stepCar, stepTraffic, walkFrom, type CarState, type House, type Npc,
 } from '../../game/drive';
 import { seeded } from '../../lib/svg';
 import { CAR_BY, CRAWL_SPEED, FUEL_PER_UNIT, drove, fuelOf, getGarage, updateGarage } from '../../state/garage';
 import { recordDrive } from '../../state/townlife';
 import { trapFocus } from '../checkout/ReviewDialog';
 import { drawMinimap, paintMiniTown } from './minimap';
-import type { CameraView, CreateRenderer, DriveEvent, DriveRenderer, VanView } from './driveView';
+import { WALK_IN_SECONDS, type CameraView, type CreateRenderer, type DriveEvent, type DriveRenderer, type VanView } from './driveView';
 import './drive.css';
 
 /** You drive from the driver's seat unless you switched to the view from behind (remembered). */
@@ -149,6 +149,10 @@ interface Game {
   events: DriveEvent[];
   /** the side stop you pulled up at, if any */
   side: House | null;
+  /** the shop whose bay you're parked in right now (you can go in) */
+  parked: House | null;
+  /** seconds the walk from the car into the shop lasts (0: you didn't walk in) */
+  walk: number;
   /** distance driven (world units) and where the car was last frame, for the fuel gauge */
   dist: number;
   lx: number;
@@ -168,6 +172,8 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   const start = from ?? TOWN.start;
   const sides = (isVan ? [] : stops ?? []).filter((x) => x.id !== house.id && Math.hypot(x.curb.x - start.x, x.curb.y - start.y) > ARRIVE_R);
   const [sideName, setSideName] = useState('');
+  /** the shop whose bay you're parked in: shows the "Go in" button */
+  const [parkedAt, setParkedAt] = useState<House | null>(null);
   const base = carOpts(carLook.fast, weather);
   const opts = { ...base, topSpeed: carLook.top ?? base.topSpeed };
   // fuel: the van round has its own; any other drive uses your car's tank
@@ -222,7 +228,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     g.current = {
       car, npcs: createTraffic(10, rnd), rnd, keys: { up: false, down: false, left: false, right: false }, touch: { up: false, down: false, left: false, right: false },
       time: 0, count: COUNT_STEP * 3, phase: 'count', arrivedAt: 0, shake: 0, horn: 0, bumpText: 0, boost: 0, emit: 0, hudTick: 0, clock: 0,
-      paused: false, goHidden: false, view: isVan ? 'chase' : savedView(), events: [], side: null,
+      paused: false, goHidden: false, view: isVan ? 'chase' : savedView(), events: [], side: null, parked: null, walk: 0,
       dist: 0, lx: car.x, ly: car.y, out: fuelLeft(0) <= 0,
     };
   }
@@ -275,6 +281,22 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     try { localStorage.setItem(VIEW_KEY, G.view); } catch { /* private mode */ }
   }, []);
 
+  /** Parked in a bay: get out and walk into the shop. The drive ends when the walk is over. */
+  const goIn = useCallback(() => {
+    const G = g.current!;
+    const s = G.parked;
+    if (!s || G.phase !== 'drive' || G.paused) return;
+    G.phase = 'arrived'; G.arrivedAt = G.clock; G.car.vx = 0; G.car.vy = 0; G.boost = 0;
+    G.walk = reducedMotion ? 0.01 : WALK_IN_SECONDS;
+    G.parked = null; setParkedAt(null);
+    if (s.id !== house.id) { G.side = s; setSideName(placeName(s)); }
+    setPhase('arrived');
+    setLive(`You get out and walk into ${placeName(s)}.`);
+    G.events.push({ kind: 'walkIn', from: walkFrom(G.car, s), door: s.door });
+    cb.current.sfx?.('arrive');
+    requestAnimationFrame(() => stageRef.current?.focus());
+  }, [house.id, reducedMotion]);
+
   const finish = useCallback((r: DriveResult) => { cb.current.onDone(r); }, []);
   const skip = useCallback(() => {
     const G = g.current!;
@@ -294,6 +316,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
       const k = KEYS[e.code];
       if (k) { e.preventDefault(); G.keys[k] = true; return; }
       if ((e.code === 'Space' || e.code === 'KeyH') && !onControl) { e.preventDefault(); if (!e.repeat) honk(); }
+      if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'KeyE') && !onControl && G.parked) { e.preventDefault(); if (!e.repeat) goIn(); }
       if (e.code === 'KeyC' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && modeRef.current === '3d') { e.preventDefault(); toggleView(); }
     };
     const up = (e: globalThis.KeyboardEvent) => { const k = KEYS[e.code]; if (k) { G.keys[k] = false; } };
@@ -309,7 +332,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
       window.removeEventListener('blur', clear);
       document.removeEventListener('visibilitychange', vis);
     };
-  }, [honk, toggleView]);
+  }, [honk, toggleView, goIn]);
 
   // focus the driving area on open; the result's button when it shows; "keep driving" when asked to skip
   useEffect(() => { stageRef.current?.focus(); }, []);
@@ -392,27 +415,43 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           if (!reducedMotion) G.shake = 0.3;
         }
         const vm = vanRef.current;
-        const side = vm || arrived(G.car, house) ? null : sides.find((x) => arrived(G.car, x));
+        // houses and the pizzeria: stop by the door. Shops have a bay: park in it, then choose to go in (goIn).
+        const atHouse = !vm && !house.bay && arrived(G.car, house);
+        const side = vm || atHouse ? null : sides.find((x) => !x.bay && arrived(G.car, x));
+        const bay = vm || atHouse || side ? null : [house, ...sides].find((x) => parkedIn(G.car, x)) ?? null;
+        if (bay !== G.parked) {
+          G.parked = bay; setParkedAt(bay);
+          if (bay) setLive(`Parked at ${placeName(bay)}. Press Enter to go in.`);
+        }
         if (vm) {
           // a van round: the round decides when it's over
           if (vm.tick(G.car, dt, !!input.up)) { G.phase = 'result'; setPhase('result'); setHintOnce(''); }
-        } else if (side || arrived(G.car, house)) {
+        } else if (side || atHouse) {
           G.phase = 'arrived'; G.arrivedAt = G.clock; G.car.vx = 0; G.car.vy = 0; G.boost = 0;
           setPhase('arrived'); setHintOnce('');
           if (side) { G.side = side; setSideName(placeName(side)); setLive(`You pulled up at ${placeName(side)}.`); } else setLive(words.live(customerName));
           G.events.push({ kind: 'arrive' });
           cb.current.sfx?.('arrive');
+        } else if (bay) {
+          setHintOnce('');   // the "Go in" button shows instead
         } else {
           const d = Math.hypot(G.car.x - house.curb.x, G.car.y - house.curb.y);
-          const near = d < ARRIVE_R * 2.6 ? null : sides.find((x) => Math.hypot(G.car.x - x.curb.x, G.car.y - x.curb.y) < ARRIVE_R * 1.6);
-          setHintOnce(d < ARRIVE_R * 2.6 && speedOf(G.car) >= ARRIVE_SPEED ? 'Slow down and stop by the door!' : near ? `Stop here to visit ${placeName(near)}` : G.out ? '⛽ Out of fuel! You can only crawl. Fill up at Pump Stop.' : '');
+          const toDoor = !house.bay && d < ARRIVE_R * 2.6;
+          // near a shop's bay (the place you're heading for first)
+          const nearBay = toDoor ? null : [house, ...sides].find((x) => x.bay && inBay(G.car, x.bay, 60));
+          const near = toDoor || nearBay ? null : sides.find((x) => !x.bay && Math.hypot(G.car.x - x.curb.x, G.car.y - x.curb.y) < ARRIVE_R * 1.6);
+          setHintOnce(toDoor && speedOf(G.car) >= ARRIVE_SPEED ? 'Slow down and stop by the door!'
+            : nearBay ? `Park in the bay to visit ${placeName(nearBay)}`
+            : near ? `Stop here to visit ${placeName(near)}`
+            : G.out ? '⛽ Out of fuel! You can only crawl. Fill up at Pump Stop.' : '');
         }
       } else if (G.phase === 'arrived') {
-        if (G.side && G.clock - G.arrivedAt > 1.2) {
+        // after walking into a shop the drive ends as soon as the walk is over
+        if (G.side && G.clock - G.arrivedAt > (G.walk || 1.2)) {
           // a stop on the way: no score, straight in
           G.phase = 'result';
           cb.current.onDone({ seconds: Math.round(G.time * 10) / 10, bumps: G.car.bumps, stars: 0, tipMult: 1, skipped: false, at: G.side.id });
-        } else if (!G.side && G.clock - G.arrivedAt > (modeRef.current === '3d' ? 2.2 : 1.4)) {
+        } else if (!G.side && G.clock - G.arrivedAt > (G.walk || (modeRef.current === '3d' ? 2.2 : 1.4))) {
           const sc = driveScore({ seconds: G.time, bumps: G.car.bumps, par });
           setResult({ seconds: Math.round(G.time * 10) / 10, bumps: G.car.bumps, stars: sc.stars, tipMult: sc.tipMult, skipped: false });
           G.phase = 'result'; setPhase('result');
@@ -545,7 +584,8 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
 
         <p id="dv-help" className="vh">
           {isVan ? <>Drive the ice cream van round town. Stop and press Space or the horn button to beep: people come out of nearby houses and queue at the hatch. Busy spots are on the map in pink; phone orders in yellow. Arrow keys or W A S D to drive.</> : <>{words.help} {house.label}</>}, marked with a big yellow arrow and a red pin. Arrow keys or W A S D to drive, Space to honk{is3d ? ', C to switch between the view behind the car and the driver’s seat' : ''}.
-          Stop in the yellow circle by the door {words.stop}.{sides.length > 0 && ' You can also stop outside any shop on the way to go in.'} Blue pads on the road give you a burst of speed. Press Escape to skip the drive.
+          {house.bay ? 'Park in the marked bay in front of it, then press Enter or the Go in button to walk in.' : <>Stop in the yellow circle by the door {words.stop}.</>}
+          {sides.length > 0 && ' You can also park in the bay outside any shop on the way and go in.'} Blue pads on the road give you a burst of speed. Press Escape to skip the drive.
         </p>
         <p className="vh" role="status" aria-live="polite">{live}</p>
 
@@ -556,7 +596,12 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           </div>
         )}
         {loaded && countLabel && <div className={'dv-count' + (reducedMotion ? '' : ' anim')} key={countLabel} aria-hidden="true">{countLabel}</div>}
-        {hint && phase === 'drive' && <div className="dv-hint" aria-live="polite">{hint}</div>}
+        {hint && phase === 'drive' && !parkedAt && <div className="dv-hint" aria-live="polite">{hint}</div>}
+        {parkedAt && phase === 'drive' && (
+          <button type="button" className="dv-goin" onClick={goIn} aria-keyshortcuts="Enter E">
+            <span aria-hidden="true">🚶</span> Go into {placeName(parkedAt)}{!touch && <kbd aria-hidden="true">Enter</kbd>}
+          </button>
+        )}
         {phase === 'arrived' && <div className={'dv-delivered' + (reducedMotion ? '' : ' anim')} aria-hidden="true">{sideName || words.there}</div>}
         {!touch && phase !== 'result' && (
           <p className="dv-keys" aria-hidden="true">

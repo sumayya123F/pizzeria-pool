@@ -2,8 +2,8 @@
 // strolling along the pavements who jump when you honk.
 
 import * as THREE from 'three';
-import { TOWN, type House } from '../../../game/drive';
-import { trimmed, offset } from '../paint2d';
+import { TOWN, bayLocal, type House, type Pt } from '../../../game/drive';
+import { bayPt, trimmed, offset } from '../paint2d';
 import { LAWN, PAVE } from './town';
 import { Merge, S, SHAPES, blob, hashStr, rng, textSprite, toon } from './kit';
 
@@ -114,6 +114,25 @@ export interface Walkers {
   dispose(): void;
 }
 
+/** A pavement path that steps round the shops' parking bays (behind them, in front of the doors). */
+function roundBays(line: Pt[]): Pt[] {
+  if (line.length < 2) return line;
+  const pts: Pt[] = [line[0]];
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 8));
+    for (let k = 1; k <= n; k++) pts.push({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n });
+  }
+  return pts.map((p) => {
+    for (const s of TOWN.shops) {
+      const b = s.bay, q = bayLocal(p, b), want = b.hw + 7;
+      if (q.across >= want || q.across < -b.hw - 30) continue;
+      const k = Math.max(0, Math.min(1, (b.hl + 18 - Math.abs(q.along)) / 18));
+      if (k > 0) return bayPt(b, q.along, q.across + (want - q.across) * k);
+    }
+    return p;
+  });
+}
+
 /** People walking up and down the pavements: most on the shopping streets, a few on the others. */
 export function buildWalkers(count: number): Walkers {
   const g = new THREE.Group();
@@ -127,7 +146,7 @@ export function buildWalkers(count: number): Walkers {
   for (let i = 0; i < count; i++) {
     const e = edges[i % Math.min(edges.length, Math.max(4, Math.ceil(count * 0.6)))];
     const side = (i >> 1) % 2 ? 1 : -1;
-    const line = trimmed(offset(e.pts, side * (e.hw + TOWN.walk * 0.5)), 70);
+    const line = roundBays(trimmed(offset(e.pts, side * (e.hw + TOWN.walk * 0.5)), 70));
     if (line.length < 2) continue;
     const path = line.map((p) => new THREE.Vector3(p.x * S, PAVE, p.y * S));
     const cum = [0];
