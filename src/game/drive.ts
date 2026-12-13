@@ -134,15 +134,25 @@ const ROOFS: [string, string][] = [
   ['#FFA75E', '#E5863B'], ['#B8D65A', '#95B43A'],
 ];
 const WALLS = ['#FFF4DE', '#FFE7EF', '#E8F6FF', '#F1FFE6', '#FFF1C9', '#F3EBFF', '#E6FFF8', '#FFEBDD'];
-const SHOPS = ['Bakery', 'Books', 'Flowers', 'Toys', 'Café', 'Market', 'Barber', 'Pets', 'Music', 'Bikes', 'Deli', 'Sweets', 'Tailor', 'Cinema', 'Pharmacy', 'Shoes', 'Library'];
-/** Every shop's own name, on its sign. */
+/**
+ * Everything on the high street, in the order the plots are handed out: the market, the businesses you run (the
+ * bakery, the ice cream parlour and the salon), then the town's buildings you visit as a customer.
+ */
+const SHOP_ORDER = ['Market', 'Bakery', 'IceCream', 'Salon', 'Gas', 'Garage', 'Hospital', 'Bank', 'PostOffice', 'TownHall', 'Office'] as const;
+export type ShopKind = (typeof SHOP_ORDER)[number];
+/** Every building's own name, on its sign. */
 export const SHOP_NAMES: Record<string, string> = {
-  Bakery: 'Bakery Bay', Books: 'Dog-Ear Books', Flowers: 'Petal & Stem', Toys: 'Tiny Town Toys',
-  Café: 'Bean There Café', Market: 'Green Basket Market', Barber: 'Sharp Eddie’s', Pets: 'Paws Corner', Music: 'Vinyl Grove',
-  Bikes: 'Spoke & Pedal', Deli: 'Salt & Thyme Deli', Sweets: 'Sugar Cube', Tailor: 'Fine Stitch', Cinema: 'Starlight Cinema',
-  Pharmacy: 'Corner Pharmacy', Shoes: 'Sole Mates', Library: 'Town Library',
+  Market: 'Green Basket Market', Bakery: 'Bakery Bay', IceCream: 'Sundae Shore', Salon: 'Snip Lagoon',
+  Hospital: 'Seaside Hospital', Bank: 'Golden Coin Bank', PostOffice: 'Post Office', TownHall: 'Town Hall',
+  Office: 'Lighthouse Tower', Garage: 'Gear Up Garage', Gas: 'Pump Stop',
 };
-const AWNINGS = ['#FF5A4E', '#3DBE6A', '#3C8CFF', '#FFC23A', '#D77BE0', '#FF9A4A'];
+/** The awning (and roof trim) colour of each building. */
+const AWNING: Record<ShopKind, string> = {
+  Market: '#FF5A4E', Bakery: '#3DBE6A', IceCream: '#FF8FB1', Salon: '#2FB5B0', Gas: '#2F8F46', Garage: '#F08A24',
+  Hospital: '#E2412F', Bank: '#B8860B', PostOffice: '#D93A2B', TownHall: '#3C8CFF', Office: '#2A8C88',
+};
+/** The big buildings get a bigger plot. */
+const BIG = new Set<string>(['Market', 'Hospital', 'TownHall', 'Office']);
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -672,30 +682,29 @@ export function buildTown(seed = TOWN_SEED): Town {
   const school = { ...aabb(sc.foot), ...sc.foot };
   solids.push(sc.foot);
 
-  // ----- shops: along Olive Road, the high street, and round Margherita Circle -----
+  // ----- shops and town buildings: along Olive Road, the high street, and round Margherita Circle -----
   const shops: Shop[] = [];
   const shopEdges = edges.filter((e) => e.name === 'Olive Road' || (e.name === 'Garlic Lane' && e.a === r1S) || (e.name === 'Mozzarella Avenue' && e.a === w1))
     .sort((p, q) => +(p.name !== 'Olive Road') - +(q.name !== 'Olive Road'));
-  const SHOP_ORDER = ['Market', 'Bakery', 'Café', 'Books', 'Toys', 'Flowers', 'Deli', 'Sweets', 'Pharmacy', 'Barber', 'Pets', 'Music', 'Bikes', 'Tailor', 'Cinema', 'Shoes', 'Library'];
   let si = 0;
   for (const e of shopEdges) for (const side of [1, -1] as const) {
     if (e.name === 'Garlic Lane' && side === -1) continue;   // the park side
     const need = endClear(e) - 12;
     for (let s = need; s < e.len - need && si < SHOP_ORDER.length; s += 10) {
       const kind = SHOP_ORDER[si];
-      const big = kind === 'Market' || kind === 'Cinema';
+      const big = BIG.has(kind);
       const hw = big ? 58 : 46, hd = big ? 54 : 46;
       const at = s + hw;
       if (!clearOfEnds(e, at, need)) break;
       const sp = front(e, at, side, hw, hd, 18);
       if (!fits(sp.foot, 12)) continue;
       solids.push(sp.foot);
-      shops.push({ name: SHOP_NAMES[kind] ?? kind, kind, color: AWNINGS[si % AWNINGS.length], ...aabb(sp.foot), ...sp.foot, door: sp.door, curb: sp.curb, edge: e.id, street: e.name });
+      shops.push({ name: SHOP_NAMES[kind] ?? kind, kind, color: AWNING[kind], ...aabb(sp.foot), ...sp.foot, door: sp.door, curb: sp.curb, edge: e.id, street: e.name });
       si++;
       s = at + hw + 3;
     }
   }
-  if (shops.length !== SHOPS.length) throw new Error(`Only ${shops.length} shops fit`);
+  if (shops.length !== SHOP_ORDER.length) throw new Error(`Only ${shops.length} shops fit`);
 
   // ----- houses along every other street -----
   const houses: House[] = [];

@@ -12,8 +12,9 @@ import { MENU_MAX, sanitizeMenu, type MenuPizza } from '../game/menu';
 import { addReview, makeReview, WALKOUT_REVIEW } from '../game/reviews';
 import { SoundBoard, type Sfx } from '../lib/sound';
 import { HOUSE_BY, SHOP_NAMES, pickHouse } from '../game/drive';
-import { TOWN_SHOPS, kindOfStop, oncePerTrip, type TownGood } from '../game/town';
-import { shiftTotal } from '../game/shopgame';
+import { OWN_SHOPS, TOWN_SHOPS, canVisit, kindOfStop, oncePerTrip, type TownGood } from '../game/town';
+import type { Gift } from './townlife';
+import { vanTotal } from '../game/vanServe';
 import { IS_APP } from '../lib/env';
 import { CHEESE_BY, CRUST_BY, ING, ING_BY, PRESETS, RT, SAUCE_BY, SIZE_BY } from '../data/ingredients';
 import { badgesOf, genName } from '../lib/combos';
@@ -172,6 +173,10 @@ export interface BuilderState {
   trip: null | 'there' | 'market' | 'back' | 'visit';
   /** where your car is parked on this trip: '' (the pizzeria), 'market' or 'shop:<kind>' */
   tripAt: string;
+  /** stopped at a building in town: whether you were on the way to the market or back, to carry on after */
+  tripWas: 'there' | 'back';
+  /** a business to open on top of everything (one of your own shops, from a drive past it): see GameApp */
+  openBiz: string | null;
   /** shops you've worked a shift at and once-only things you bought on this trip (`work:<kind>`, `good:<id>`) */
   tripDone: string[];
   /** at the market: walking the aisles, at the checkout, or paid */
@@ -265,7 +270,7 @@ export class BuilderStore {
       pizza, past: [], future: [], drag: null, pdrag: null, poofs: [], confetti: [], badge: '', toast: '', announce: '',
       spread: false, bump: false, bumped: false, shownTotal: this.lastTotal, hintSeen: lsGet(HINT_KEY) === '1',
       soundOn: profile.sound ?? IS_APP, menuOpen: false, sheetOpen: false, confirmClear: false, drinksOpen: false, sidesOpen: false, online: navigator.onLine, shop: null, shopBest: Number(lsGet(SHOP_BEST_KEY)) || 0, shopEarned: Number(lsGet(SHOP_EARNED_KEY)) || 0, registerOpen: false, firstOrder: !lsGet(FIRST_ORDER_KEY),
-      wallet: Number(lsGet(WALLET_KEY) ?? lsGet(SHOP_EARNED_KEY)) || 0, owned: loadOwned(), trip: null, tripAt: '', tripDone: [],
+      wallet: Number(lsGet(WALLET_KEY) ?? lsGet(SHOP_EARNED_KEY)) || 0, owned: loadOwned(), trip: null, tripAt: '', tripWas: 'there', openBiz: null, tripDone: [],
       marketPhase: 'aisles', cart: {}, shopperAt: '', scanned: 0, lastReceipt: null, stock: loadStock(), supplies: loadSupplies(), candies: Number(lsGet(CANDY_KEY)) || 0, checkout: null, form: defaultForm(),
       touched: {}, submitted: false, submitting: false, submitError: '', slots: [], order: null, orderDrive: false,
       profile, prep: null, book: null, decorOpen: false, photoOpen: false, stickers: [], levelUp: null, room: null, tripFromRoom: false,
@@ -980,30 +985,38 @@ export class BuilderStore {
     this.setState({ trip: 'there' });
     this.say('Drive to the market: follow the yellow arrow.');
   };
-  /** You pulled up at a shop on a drive: the market, or one of the other shops in town. */
+  /** You pulled up at a shop on a drive: the market, Bakery Bay, one of your own shops, or a building in town. */
   pullUpAt = (id: string) => {
-    if (!this.state.trip || this.state.trip === 'market' || this.state.trip === 'visit') return;
+    const was = this.state.trip;
+    if (!was || was === 'market' || was === 'visit') return;
     if (id === 'market') { this.arriveAtMarket(); return; }
     const kind = kindOfStop(id);
-    const shop = TOWN_SHOPS[kind];
-    if (!shop) return;
-    this.setState({ trip: 'visit', tripAt: id });
+    if (!canVisit(kind)) return;
+    this.setState({ trip: 'visit', tripAt: id, tripWas: was });
     this.sfx('bell');
-    this.say(`You’re at ${SHOP_NAMES[kind] ?? kind}. ${shop.keeper.name} says: ${shop.hello}`);
+    const shop = TOWN_SHOPS[kind];
+    const name = SHOP_NAMES[kind] ?? kind;
+    this.say(shop ? `You’re at ${name}. ${shop.keeper.name} says: ${shop.hello}` : OWN_SHOPS[kind] ? `You’re at ${name}, your own shop.` : `You’re at ${name}.`);
   };
-  /**
-   * Paid for a shift behind another shop's counter: what the shift earned (pay and tips), up to SHIFT_CAP.
-   * Once per shop each trip; another go is just for fun and pays nothing. Returns what went in your wallet.
-   */
-  earnShift = (kind: string, earned: number) => {
-    if (this.state.trip !== 'visit' || !TOWN_SHOPS[kind] || this.state.tripDone.includes('work:' + kind)) return 0;
-    const pay = shiftTotal(earned);
-    const wallet = r2(this.state.wallet + pay);
-    lsSet(WALLET_KEY, String(wallet));
-    this.setState((s) => ({ wallet, tripDone: [...s.tripDone, 'work:' + kind] }));
-    if (pay > 0) this.sfx('chaching');
-    this.say(pay > 0 ? `Shift done! You earned ${fmt(pay)}. You have ${fmt(wallet)}.` : 'Shift over. No pay this time: it gets easier with practice!');
-    return pay;
+  /** Out of a building in town and back in the car: carry on to the market, or home. */
+  leaveVisit = () => {
+    if (this.state.trip !== 'visit') return;
+    this.setState({ trip: this.state.tripWas });
+    this.say(this.state.tripWas === 'there' ? 'Back in the car. Follow the yellow arrow to the market.' : 'Back in the car. Follow the yellow arrow home.');
+  };
+  /** Open one of your own businesses on top of the drive (you parked outside it). Closing it brings you back. */
+  runBusiness = (id: string) => this.setState({ openBiz: id });
+  /** GameApp has opened it. */
+  businessOpened = () => this.setState({ openBiz: null });
+  /** Something from the town (a parcel, a bank gift, a snack): money, candies for customers, or chef points. */
+  townGift = (g: Gift) => {
+    if (!(g.n > 0)) return;
+    if (g.kind === 'cash') this.earnWallet(g.n);
+    else if (g.kind === 'candies') {
+      const candies = this.state.candies + Math.floor(g.n);
+      lsSet(CANDY_KEY, String(candies));
+      this.setState({ candies });
+    } else this.updateProfile((p) => ({ ...p, rep: p.rep + Math.floor(g.n) }));
   };
   /** Money earned running another business (Sundae Shore): straight into the shared wallet. */
   earnWallet = (amount: number) => {
@@ -1030,10 +1043,10 @@ export class BuilderStore {
     this.setState({ van: { stock: { ...stock }, key: Date.now(), from } });
     this.say('The ice cream van is ready. Park, then beep the horn: people come out for ice cream.');
   };
-  /** The van round is over: its takings go into the wallet like a shift's (capped the same way). Returns the pay. */
+  /** The van round is over: its takings go into the wallet (capped at VAN_CAP). Returns the pay. */
   endVanRound = (earned: number) => {
     if (!this.state.van) return 0;
-    const pay = shiftTotal(earned);
+    const pay = vanTotal(earned);
     const wallet = r2(this.state.wallet + pay);
     lsSet(WALLET_KEY, String(wallet));
     document.body.style.overflow = '';
@@ -1080,7 +1093,7 @@ export class BuilderStore {
     }
     const total = r2(lines.reduce((t, l) => t + l.good!.price * l.n, 0));
     const { wallet } = this.state;
-    if (total > wallet) { this.toast(`That’s ${fmt(total)} but you only have ${fmt(wallet)}. Work a shift to earn some more!`); return false; }
+    if (total > wallet) { this.toast(`That’s ${fmt(total)} but you only have ${fmt(wallet)}. Run one of your shops to earn some more!`); return false; }
     let candies = this.state.candies;
     const supplies = { ...this.state.supplies };
     const stock = { ...this.state.stock };

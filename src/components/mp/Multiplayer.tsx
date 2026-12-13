@@ -7,7 +7,6 @@ import { CHEESES, CRUSTS, ICONS, ING, ING_BY, SAUCES, SIZES, CATS, type SizeId }
 import { DRINKS, MAX_PER_DRINK } from '../../data/drinks';
 import { MAX_PER_SIDE, SIDES } from '../../data/sides';
 import { bakeResult, eventPerks, sliceResult, type SliceCount } from '../../game/kitchen';
-import { perks } from '../../game/market';
 import { HOUSE_BY } from '../../game/drive';
 import { ticketLines, type Look, type OrderKind } from '../../game/shop';
 import { portionsOf } from '../../lib/pricing';
@@ -37,6 +36,7 @@ import { account } from '../../state/account';
 import { canPlayNearby, inviteFromHash, nearbyHub } from '../../mp/nearby';
 import { InviteNearby, JoinNearby, useNearbyCount } from './Nearby';
 import './mp.css';
+import { myCar } from '../../state/garage';
 
 interface Joined { code: string; role: Role; name: string; at: number }
 
@@ -678,7 +678,7 @@ function ChefView({ room, state }: { room: Room; state: RoomState }) {
   };
 
   const st = station && t && station.tid === t.id && (!t.busyBy || t.busyBy === me.id) ? station : null;
-  const car = { color: s.owned.includes('car-yellow') ? '#F2C230' : '#C42F20', roofSign: s.owned.includes('car-roof'), fast: perks(s.owned).fastCar };
+  const car = myCar(s.owned);
   const sfx = store.sfx.bind(store);
 
   return (

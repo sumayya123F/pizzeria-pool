@@ -685,3 +685,5 @@ textarea.in{min-height:72px;resize:vertical}
 .od-res{font-weight:700}
 .od-res span{color:#C98A00;letter-spacing:2px;font-size:18px}
 @media (max-width:520px){.od-drive{flex-direction:column;text-align:center}.od-b{justify-content:center}}
+/* one of your own shops, opened from a drive: on top of the drive and the pavement outside */
+.biz-over{position:fixed;inset:0;z-index:93}

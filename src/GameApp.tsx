@@ -28,6 +28,7 @@ import { levelOf } from './game/kitchen';
 import { BuilderStore, SITE_NAME } from './state/store';
 import { StoreContext, usePizzaBuilder } from './state/usePizzaBuilder';
 import { BUSINESSES, BUSINESS_BY, lastBusiness, rememberBusiness } from './businesses';
+import { onTownNews } from './state/townlife';
 
 const MultiplayerHub = lazy(() => import('./components/mp/Multiplayer').then((m) => ({ default: m.MultiplayerHub })));
 
@@ -52,7 +53,7 @@ function TitleScreen({ onRun }: { onRun: (id: string) => void }) {
       <p className="eyebrow">A town full of shops</p>
       <h1 className="title-h">Slice <span>Street</span></h1>
       <p className="title-tag">Shops, Snacks &amp; Smiles</p>
-      <p className="title-sub">Pick a shop to run: take orders, make treats and keep your customers happy. Then drive around town to the market, or work and shop at the other stores.</p>
+      <p className="title-sub">Pick a shop to run: take orders, make treats and keep your customers happy. Then drive around town: the market, the bank, the hospital, the garage for a new car…</p>
       <div className="title-biz" role="radiogroup" aria-label="Which shop do you want to run?">
         {BUSINESSES.map((b) => (
           <button key={b.id} type="button" role="radio" aria-checked={biz === b.id} className={'title-biz-b' + (biz === b.id ? ' on' : '')}
@@ -108,6 +109,13 @@ function Game() {
   useEffect(() => {
     if (!s.van && vanFrom.current) { setRun(vanFrom.current); vanFrom.current = null; }
   }, [s.van]);
+  // news from town after a drive (a parcel, a cold, a meeting at the office tower)
+  useEffect(() => onTownNews((news) => store.toast(news)), [store]);
+  // you parked outside one of your own shops on a drive and opened it: it runs on top, and closing it puts you
+  // back on the pavement outside
+  useEffect(() => {
+    if (s.openBiz) { setRun(s.openBiz); rememberBusiness(s.openBiz); store.businessOpened(); }
+  }, [s.openBiz, store]);
   const van = (stock: Record<string, number>, flavours: { id: string; name: string; color: string }[]) => {
     addVanFlavours(flavours);
     vanFrom.current = run;
@@ -126,7 +134,7 @@ function Game() {
       {playing ? <main><PizzaBuilder /></main> : <TitleScreen onRun={setRun} />}
       {Biz && (
         <Suspense fallback={<p className="title-loading" role="status">Opening the shop…</p>}>
-          <Biz wallet={s.wallet} earn={store.earnWallet} spend={store.spendWallet} sfx={(x) => store.sfx(x)} soundOn={s.soundOn} reduced={store.reduced()} onExit={() => setRun(null)} van={van} />
+          <div className={s.trip ? 'biz-over' : undefined}><Biz wallet={s.wallet} earn={store.earnWallet} spend={store.spendWallet} sfx={(x) => store.sfx(x)} soundOn={s.soundOn} reduced={store.reduced()} onExit={() => setRun(null)} van={s.trip ? undefined : van} /></div>
         </Suspense>
       )}
       <Overlays />

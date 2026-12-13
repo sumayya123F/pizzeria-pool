@@ -49,6 +49,18 @@ const NPC_SHAPES: CarShape[] = [
   { ...HATCH, body: { y: 0.62, z: 0, hx: 0.94, hy: 0.36, hz: 1.8, plan: 2.4, side: 2.2 }, bubble: { y: 0.92, z: -0.15, hx: 0.84, hy: 0.78, hz: 1.2, plan: 2.1, side: 2.0 } },
 ];
 
+/** A tall, boxy wagon with a big window bubble on top. */
+const LOAF: CarShape = {
+  ...HATCH,
+  body: { y: 0.78, z: 0, hx: 0.96, hy: 0.5, hz: 2.0, plan: 3.4, side: 3.0 },
+  bubble: { y: 1.22, z: -0.25, hx: 0.88, hy: 0.62, hz: 1.4, plan: 3.0, side: 2.6 },
+  eye: [0.34, 1.6, -0.45], look: [-0.5, 1.4, 10],
+  dash: { w: 1.4, y: 1.24, z: 0.6 },
+  steering: { x: 0.34, y: 1.3, z: 0.3, r: 0.15, tilt: -0.5 },
+};
+/** The cars you can buy at the garage, by their id there. */
+export const PLAYER_SHAPES: Record<string, CarShape> = { hatch: HATCH, sport: SPORT, pod: NPC_SHAPES[0], bean: NPC_SHAPES[2], loaf: LOAF };
+
 /** Where a part's surface is: the z of its front (or, with sign -1, its back) at (x, y). */
 function surfZ(p: Part, x: number, y: number, sign = 1) {
   const ax = Math.min(0.999, Math.abs(x) / p.hx), ay = Math.min(0.999, Math.abs(y - p.y) / p.hy);

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { CAR_HL, HOUSE_BY, NPC_HL, TOP_SPEED, type Npc } from '../../../game/drive';
 import type { CreateRenderer, DriveEvent, DriveFrame, DriveRenderer, DriveSetup, MapView } from '../driveView';
 import { CameraRig } from './camera';
-import { HATCH, SPORT, buildCar, buildCockpit, buildNpcCar, type CarModel } from './car';
+import { HATCH, PLAYER_SHAPES, SPORT, buildCar, buildCockpit, buildNpcCar, type CarModel } from './car';
 import { createBeacon, createConfetti, createPuffs, createRain, createSkids } from './fx';
 import { S, softDot, textSprite, yawOf } from './kit';
 import { skyTexture } from './textures';
@@ -136,7 +136,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   // ----- the player's car (or the ice cream van) -----
   const isVan = setup.vehicle === 'van';
   const fast = setup.car.fast && !isVan;
-  const shape = isVan ? VAN : fast ? SPORT : HATCH;
+  const shape = isVan ? VAN : PLAYER_SHAPES[setup.car.model ?? ''] ?? (fast ? SPORT : HATCH);
   const vanModel: VanModel | null = isVan ? buildIceVan() : null;
   const player = vanModel ?? buildCar(shape, { paint: setup.car.color, roofSign: setup.car.roofSign, stripes: fast, wing: fast, scale: fast ? 0.98 : 1, outline: true });
   castShadows(player.root);

@@ -132,6 +132,9 @@ const POST = '#6E5E92';
 /** Lighter spheres for the many small round things. */
 const BALL_MID = new THREE.SphereGeometry(1, 12, 8), BALL_LO = new THREE.SphereGeometry(1, 8, 6), BALL_TINY = new THREE.SphereGeometry(1, 6, 4), BALL_PHONE = new THREE.SphereGeometry(1, 7, 5);
 
+/** How tall each kind of building is (most are 4.4). */
+const TALL: Record<string, number> = { Market: 4.8, Office: 11.5, Hospital: 8, TownHall: 6.6, Bank: 6, PostOffice: 4.8 };
+
 /** What each shop has on its roof, so you can tell them apart from far away. */
 function rooftop(m: Merge, F: Frame, kind: string, y: number, color: string) {
   const at = (g: THREE.BufferGeometry, lx: number, dy: number, lz: number, sx: number, sy: number, sz: number, c: string, ry = 0, rx = 0, rz = 0) =>
@@ -145,46 +148,34 @@ function rooftop(m: Merge, F: Frame, kind: string, y: number, color: string) {
     case 'Bakery': // a round loaf with cuts
       at(blob(2.4, 2.4, 20, 12), 0, 0.7, z, 1.7, 0.8, 1.1, '#E8A45C');
       for (const k of [-0.6, 0, 0.6]) at(SHAPES.cyl8, k, 1.42, z, 0.12, 0.12, 0.9, '#FFE0B0', 0, Math.PI / 2, 0.4); break;
-    case 'Café': // a cup of cocoa
-      at(SHAPES.cyl16, 0, 0, z, 2.0, 1.7, 2.0, '#FFFFFF'); at(SHAPES.cyl16, 0, 1.68, z, 1.7, 0.05, 1.7, '#8B5A3C');
-      at(SHAPES.torus, 1.0, 0.85, z, 0.5, 0.5, 0.5, '#FFFFFF', 0, Math.PI / 2); break;
-    case 'Books': case 'Library': // a stack of books
-      at(roundBox(2.6, 0.5, 1.8, 0.12), 0, 0, z, 1, 1, 1, '#5B9BE8'); at(roundBox(2.3, 0.5, 1.6, 0.12), 0.1, 0.5, z, 1, 1, 1, '#FF7A6B', 0.2);
-      at(roundBox(2.4, 0.5, 1.7, 0.12), -0.05, 1.0, z, 1, 1, 1, '#FFC94A', -0.15); break;
-    case 'Toys': // a beach ball
-      at(ball, 0, 1.2, z, 1.2, 1.2, 1.2, '#FF5A4E'); at(ball, 0, 1.2, z, 1.22, 0.4, 1.22, '#FFFFFF'); at(ball, 0, 2.38, z, 0.2, 0.08, 0.2, '#3C8CFF'); break;
-    case 'Flowers': // a big daisy
-      at(SHAPES.cyl8, 0, 0, z, 0.2, 2.0, 0.2, '#4FB65A');
-      for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; at(ball, Math.cos(a) * 0.7, 2.2 + Math.sin(a) * 0.7, z, 0.45, 0.45, 0.18, '#FFFFFF'); }
-      at(ball, 0, 2.2, z + 0.1, 0.4, 0.4, 0.2, '#FFC94A'); break;
-    case 'Deli': // a wedge of cheese
-      at(new THREE.CylinderGeometry(1.6, 1.6, 1.0, 12, 1, false, 0, Math.PI / 3), 0, 0.5, z, 1, 1, 1, '#FFD45C', 0.5);
-      at(ball, 0.5, 0.75, z + 0.4, 0.15, 0.15, 0.15, '#F2B53A'); break;
-    case 'Sweets': // a lollipop
-      at(SHAPES.cyl8, 0, 0, z, 0.15, 2.2, 0.15, '#FFFFFF'); at(SHAPES.cyl24, 0, 2.6, z - 0.15, 1.8, 0.3, 1.8, '#FF8FB1', 0, Math.PI / 2);
-      at(SHAPES.cyl24, 0, 2.6, z - 0.17, 1.1, 0.34, 1.1, '#FFFFFF', 0, Math.PI / 2); at(SHAPES.cyl24, 0, 2.6, z - 0.19, 0.5, 0.38, 0.5, '#B48CFF', 0, Math.PI / 2); break;
-    case 'Pharmacy': // a green plus
-      at(roundBox(0.7, 2.2, 0.5, 0.2), 0, 0.2, z, 1, 1, 1, '#3DBE6A'); at(roundBox(2.2, 0.7, 0.5, 0.2), 0, 0.95, z, 1, 1, 1, '#3DBE6A'); break;
-    case 'Barber': // a striped pole
-      for (let k = 0; k < 5; k++) at(SHAPES.cyl16, 0, k * 0.45, z, 0.6, 0.45, 0.6, k % 2 ? '#FFFFFF' : k % 4 ? '#3C8CFF' : '#FF5A4E');
-      at(ball, 0, 2.4, z, 0.38, 0.38, 0.38, '#FFC94A'); break;
-    case 'Pets': // a bone
-      at(SHAPES.cyl12, -0.8, 0.6, z, 0.5, 1.6, 0.5, '#FFFFFF', 0, 0, -Math.PI / 2);
-      for (const [x, yy] of [[-0.95, 0.3], [-0.95, 0.85], [0.95, 0.3], [0.95, 0.85]]) at(ball, x, yy, z, 0.36, 0.36, 0.36, '#FFFFFF'); break;
-    case 'Music': // a note
-      at(ball, -0.3, 0.5, z, 0.6, 0.45, 0.45, '#3B3550', 0, 0, 0.4); at(SHAPES.cyl8, 0.22, 0.5, z, 0.16, 2.0, 0.16, '#3B3550');
-      at(roundBox(0.7, 0.3, 0.16, 0.08), 0.5, 2.2, z, 1, 1, 1, '#3B3550', 0, 0, -0.5); break;
-    case 'Bikes': // a wheel
-      at(SHAPES.torus, 0, 1.3, z, 1.1, 1.1, 1.1, '#3B3550', 0, Math.PI / 2); at(ball, 0, 1.3, z, 0.22, 0.22, 0.22, '#FFC94A');
-      at(SHAPES.cyl8, 0, 0, z, 0.14, 0.3, 0.14, '#3B3550'); break;
-    case 'Tailor': // a big button
-      at(SHAPES.cyl24, 0, 1.4, z - 0.2, 2.2, 0.35, 2.2, '#B48CFF', 0, Math.PI / 2);
-      for (const [x, yy] of [[-0.3, 0.3], [0.3, 0.3], [-0.3, -0.3], [0.3, -0.3]]) at(SHAPES.cyl12, x, 1.4 + yy, z + 0.12, 0.25, 0.05, 0.25, '#5A3E90', 0, Math.PI / 2); break;
-    case 'Cinema': // a popcorn box
-      for (let k = 0; k < 6; k++) at(new THREE.CylinderGeometry(0.9, 0.7, 1.6, 6, 1, true, (k / 6) * Math.PI * 2, Math.PI / 3), 0, 0.8, z, 1, 1, 1, k % 2 ? '#FFFFFF' : '#FF5A4E');
-      for (const [x, yy, zz] of [[0, 1.8, 0], [0.45, 1.65, 0.2], [-0.4, 1.7, -0.2], [0.1, 1.65, -0.45], [-0.3, 1.6, 0.4]]) at(ball, x, yy, z + zz, 0.38, 0.32, 0.38, '#FFF3C4'); break;
-    case 'Shoes': // a trainer
-      at(blob(3, 2.4, 18, 10), 0, 0.35, z, 1.4, 0.35, 0.6, '#FFFFFF'); at(blob(2.4, 2.2, 18, 10), -0.3, 0.85, z, 0.9, 0.55, 0.55, '#3C8CFF'); break;
+    case 'IceCream': // a cone with two scoops
+      at(new THREE.ConeGeometry(0.75, 2.0, 14), 0, 1.0, z, 1, 1, 1, '#E8A45C', 0, Math.PI);
+      at(ball, 0, 2.2, z, 0.85, 0.75, 0.85, '#FF8FB1'); at(ball, 0, 2.95, z, 0.7, 0.62, 0.7, '#9FE3C8'); at(ball, 0, 3.6, z, 0.18, 0.18, 0.18, '#E2412F'); break;
+    case 'Salon': // a pink hair dryer
+      at(SHAPES.cyl12, 0.2, 0, z, 0.4, 1.3, 0.4, '#FF8FB1');
+      at(ball, 0, 1.75, z, 1.3, 0.75, 0.75, '#FF8FB1'); at(SHAPES.cyl16, 1.3, 1.75, z - 0.1, 0.9, 0.3, 0.9, '#3B3550', 0, Math.PI / 2);
+      at(ball, -1.0, 1.75, z, 0.5, 0.5, 0.5, '#FFFFFF'); break;
+    case 'Hospital': // a red cross on a white sign
+      at(roundBox(2.8, 2.8, 0.4, 0.3), 0, 0.1, z, 1, 1, 1, '#FFFFFF');
+      at(roundBox(0.8, 2.2, 0.5, 0.15), 0, 0.4, z, 1, 1, 1, '#E2412F'); at(roundBox(2.2, 0.8, 0.5, 0.15), 0, 1.1, z, 1, 1, 1, '#E2412F'); break;
+    case 'Bank': // a gold coin
+      at(SHAPES.cyl24, 0, 1.5, z - 0.2, 2.4, 0.35, 2.4, '#F2C230', 0, Math.PI / 2);
+      at(SHAPES.cyl24, 0, 1.5, z - 0.02, 1.7, 0.4, 1.7, '#D9A400', 0, Math.PI / 2); break;
+    case 'PostOffice': // an envelope with a stamp
+      at(roundBox(2.8, 1.8, 0.3, 0.12), 0, 0.3, z, 1, 1, 1, '#FFFFFF');
+      at(roundBox(2.0, 0.18, 0.34, 0.06), 0, 1.45, z, 1, 1, 1, '#D93A2B', 0, 0, 0.42); at(roundBox(2.0, 0.18, 0.34, 0.06), 0, 1.45, z, 1, 1, 1, '#D93A2B', 0, 0, -0.42);
+      at(roundBox(0.6, 0.7, 0.36, 0.06), 0.95, 1.55, z, 1, 1, 1, '#3B6FB6'); break;
+    case 'TownHall': // a dome, a clock and a flag
+      at(ball, 0, 0.1, z, 1.7, 1.5, 1.7, '#E4E9F4'); at(SHAPES.cyl24, 0, 0.8, z + 1.2, 1.0, 0.2, 1.0, '#FFFFFF', 0, Math.PI / 2);
+      at(SHAPES.cyl8, 0, 1.4, z, 0.1, 2.0, 0.1, '#7D838F'); at(roundBox(1.1, 0.65, 0.06, 0.02), 0.6, 3.0, z, 1, 1, 1, '#3B6FB6'); break;
+    case 'Office': // an aerial with a blinking light
+      at(SHAPES.cyl8, 0, 0, z, 0.14, 3.0, 0.14, '#9AA1AD'); at(ball, 0, 3.1, z, 0.25, 0.25, 0.25, '#E2412F');
+      at(roundBox(2.4, 0.8, 1.6, 0.2), 1.2, 0, z + 1.4, 1, 1, 1, '#C9CED6'); break;
+    case 'Garage': // a big tyre
+      at(SHAPES.torus, 0, 1.45, z, 1.15, 1.15, 1.9, '#2B2118', 0, Math.PI / 2); at(ball, 0, 1.45, z, 0.5, 0.5, 0.3, '#C9CED6'); break;
+    case 'Gas': // a green fuel drop
+      at(ball, 0, 1.3, z, 1.05, 1.1, 0.8, '#2F8F46'); at(new THREE.ConeGeometry(0.8, 1.3, 14), 0, 2.6, z, 1, 0.9, 0.62, '#2F8F46');
+      at(ball, -0.35, 1.5, z + 0.55, 0.22, 0.3, 0.1, '#FFFFFF'); break;
     default:
       at(ball, 0, 1.2, z, 1, 1, 1, color);
   }
@@ -462,7 +453,7 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
   for (const s of T.shops) {
     const F = frameOf(s), m = tileAt(F.cx, F.cz);
     const W = F.hw * 2 * 0.96, D = F.hd * 2 * 0.96;
-    const H = s.kind === 'Cinema' ? 6.2 : s.kind === 'Library' ? 5.4 : s.kind === 'Market' ? 4.8 : 4.4;
+    const H = TALL[s.kind] ?? 4.4;
     const wall = mix(s.color, '#FFFFFF', 0.8), roof = mix(s.color, '#FFFFFF', 0.15);
     F.add(m, roundBox(W, H, D, 0.5, 2), 0, 0, 0, 1, 1, 1, wall);
     F.add(m, roundBox(W * 1.04, 0.5, D * 1.04, 0.24, 2), 0, H - 0.05, 0, 1, 1, 1, roof);
@@ -484,6 +475,11 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
       F.add(m, BALL_TINY, lx, 2.75, D / 2 + 1.12, (W * 0.94) / N / 2, 0.24, 0.08, k % 2 ? '#FFFFFF' : s.color);
     }
     // the sign over the awning, and something big on the roof
+    // taller buildings get a row of windows on each floor above the shop front
+    for (let fy = 3.7; fy < H - 1.7; fy += 1.9) {
+      F.add(m, roundBox(W * 0.84, 1.15, 0.16, 0.2, 1), 0, fy, D / 2, 1, 1, 1, KERB);
+      F.add(glass, roundBox(W * 0.8, 0.95, 0.2, 0.15, 1), 0, fy + 0.1, D / 2, 1, 1, 1, glassC);
+    }
     F.board(signs, 0, H - 0.75, D / 2 + 0.12, Math.min(W * 0.9, 8.4), Math.min(W * 0.9, 8.4) / 4, shopSign(s));
     rooftop(m, F, s.kind, H + 0.45, s.color);
     blobShadow(F.cx, F.cz, W * 0.62, D * 0.62, -F.r);
