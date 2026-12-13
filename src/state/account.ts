@@ -93,9 +93,13 @@ export class AccountStore {
     await this.afterSignIn(s, true);
   });
 
-  signUp = (email: string, password: string, name: string) => this.run(async () => {
-    const s = await signUp(email, password, name);
-    if (!s) { this.set({ note: `Nearly there! We sent a link to ${email.trim()}. Open it to confirm your email, then sign in here.` }); return; }
+  /** A new account: a username and password you make up, a chef name, and an email only if you want one. */
+  signUp = (username: string, password: string, name: string, email = '') => this.run(async () => {
+    const s = await signUp(username, password, name, email);
+    if (!s) {
+      this.set({ note: email.trim() ? `Nearly there! We sent a link to ${email.trim()}. Open it to confirm your email, then sign in here.` : 'Your account was made, but the game’s server wants it confirmed first. Ask whoever runs the game to turn off email confirmation.' });
+      return;
+    }
     storeSession(s);
     this.set({ session: s });
     await this.afterSignIn(s, true);

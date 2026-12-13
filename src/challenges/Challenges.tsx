@@ -1,5 +1,5 @@
 // Chef Challenges: the hub and the six games. Rules and scoring live in ./logic.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Customer } from '../components/shop/Customer';
 import { seeded, type Rnd } from '../lib/svg';
 import {
@@ -8,23 +8,33 @@ import {
   rank, RIVALS, rivalBake, SLOTS, spent, tally, timingScore, tossScore, tossSpeed, TOSSES, type Basket, type Standing, type Thing,
   bestPantry, BLIND_OPTIONS, BLIND_ROUNDS, BLIND_SECONDS, blindPoints, blindStandings, canAddPantry, EXTRA_BY, hasGlue, mainTaste,
   makeBlindTest, makeMysteryBake, MYSTERY_SIZE, mysteryHarmony, PANTRY_BUDGET, PANTRY_PICKS, pantryCost, pantryFor, pairNotes,
-  pickMysteryBasket, rivalGuess, rivalMystery, TASTES, type Guess, type Taste,
+  pickMysteryBasket, rivalGuess, rivalMystery, TASTES, type Guess, type Taste, seeded01, type BakeWire,
 } from './logic';
 import {
   Chef, type ChallengeId, Intro, loadCabinet, loadName, PizzaArt, recordResult, saveName, Standings, ToppingIcon, useFrame, Verdict,
 } from './ui';
 import './challenges-extra.css';
 
-/** Every game ends by handing back the final standings and the player's own score. */
-interface GameProps { name: string; onDone: (list: Standing[], score: number) => void }
+// playing with friends loads only when asked for (it brings the room code)
+const ChallengeParty = lazy(() => import('./Party').then((m) => ({ default: m.ChallengeParty })));
+
+/** What a player finished with when playing with friends (the room works out the standings). */
+export interface PartyResult { score: number; extra?: string; bk?: BakeWire }
+/**
+ * Every game ends by handing back the final standings and the player's own score. With friends (`seed` and
+ * `onResult` given) it plays the round's shared quiz, road or basket without the AI chefs and reports the result.
+ */
+export interface GameProps { name: string; onDone: (list: Standing[], score: number) => void; seed?: number; onResult?: (r: PartyResult) => void }
 const newRnd = (): Rnd => seeded((Date.now() % 2147483647) + 1);
+/** The random numbers for what everyone plays: shared with friends, fresh when alone. */
+const contentRnd = (seed: number | undefined, rnd: Rnd): Rnd => (seed ? seeded01(seed) : rnd);
 const money = (n: number) => '$' + (Number.isInteger(n) ? n : n.toFixed(2));
 
 /* ---------- 1. Baking contest ---------- */
 
 type BakePhase = 'intro' | 'market' | 'knead' | 'oven' | 'judge';
 
-function BakeGame({ name, onDone }: GameProps) {
+function BakeGame({ name, onDone, onResult }: GameProps) {
   const rnd = useMemo(newRnd, []);
   const [phase, setPhase] = useState<BakePhase>('intro');
   const [basket, setBasket] = useState<Basket>(emptyBasket);
@@ -65,6 +75,7 @@ function BakeGame({ name, onDone }: GameProps) {
     setOvenDone(h);
     const kneadScore = Math.round(knead.reduce((a, b) => a + b, 0) / Math.max(1, knead.length));
     const mine = makeBake(PLAYER_ID, name, basket, kneadScore, ovenScore(h));
+    if (onResult) { onResult({ score: mine.q, bk: { g: basket.goods as Record<string, string>, x: basket.extras, k: kneadScore, o: ovenScore(h) } }); return; }
     const bakes = [mine, ...RIVALS.map((r) => rivalBake(r, rnd))];
     const votes = castVotes(bakes, pickDiners(rnd), rnd);
     const list = tally(votes, bakes);
@@ -168,7 +179,7 @@ function BakeGame({ name, onDone }: GameProps) {
 
 /* ---------- 2. Dough toss ---------- */
 
-function TossGame({ name, onDone }: GameProps) {
+function TossGame({ name, onDone, onResult }: GameProps) {
   const rnd = useMemo(newRnd, []);
   const [started, setStarted] = useState(false);
   const [round, setRound] = useState(0);
@@ -186,6 +197,7 @@ function TossGame({ name, onDone }: GameProps) {
   const next = () => {
     if (round + 1 >= TOSSES) {
       const all = scores;
+      if (onResult) return onResult({ score: Math.round(all.reduce((a, b) => a + b, 0) / all.length) });
       onDone(rank({ name, score: all.reduce((a, b) => a + b, 0) / all.length }, RIVALS, rnd), all.reduce((a, b) => a + b, 0) / all.length);
     } else { setRound(round + 1); setCaught(null); }
   };
@@ -212,9 +224,9 @@ function TossGame({ name, onDone }: GameProps) {
 
 /* ---------- 3. Taste detective ---------- */
 
-function TasteGame({ name, onDone }: GameProps) {
+function TasteGame({ name, onDone, seed, onResult }: GameProps) {
   const rnd = useMemo(newRnd, []);
-  const quiz = useMemo(() => pickQuiz(rnd), [rnd]);
+  const quiz = useMemo(() => pickQuiz(contentRnd(seed, rnd)), [rnd, seed]);
   const [started, setStarted] = useState(false);
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
@@ -229,6 +241,7 @@ function TasteGame({ name, onDone }: GameProps) {
   }, [picked, q]);
   useFrame((t) => { setElapsed(t); if (t >= QUESTION_SECONDS) answer(null, t); }, started && picked === null);
   const next = () => {
+    if (i + 1 >= quiz.length && onResult) return onResult({ score: Math.round(total) });
     if (i + 1 >= quiz.length) return onDone(rank({ name, score: total }, RIVALS, rnd, 30), total);
     setI(i + 1); setPicked(null); setElapsed(0);
   };
@@ -263,9 +276,9 @@ function TasteGame({ name, onDone }: GameProps) {
 
 const REACH = 2.2; // seconds of road you can see ahead
 
-function DashGame({ name, onDone }: GameProps) {
+function DashGame({ name, onDone, seed, onResult }: GameProps) {
   const rnd = useMemo(newRnd, []);
-  const road = useMemo<Thing[]>(() => dashRoad(rnd), [rnd]);
+  const road = useMemo<Thing[]>(() => dashRoad(contentRnd(seed, rnd)), [rnd, seed]);
   const [started, setStarted] = useState(false);
   const [lane, setLane] = useState(1);
   const [t, setT] = useState(0);
@@ -302,7 +315,7 @@ function DashGame({ name, onDone }: GameProps) {
     if (started && over) {
       const survived = Math.min(t, DASH_SECONDS);
       const mine = dashScore(boxes, survived);
-      const id = setTimeout(() => onDone(rank({ name, score: mine }, RIVALS, rnd, 30), mine), 700);
+      const id = setTimeout(() => (onResult ? onResult({ score: mine, extra: `📦 ${boxes}` }) : onDone(rank({ name, score: mine }, RIVALS, rnd, 30), mine)), 700);
       return () => clearTimeout(id);
     }
   }, [started, over]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -353,9 +366,9 @@ function PairList({ ids }: { ids: string[] }) {
   );
 }
 
-function MysteryGame({ name, onDone }: GameProps) {
+function MysteryGame({ name, onDone, seed, onResult }: GameProps) {
   const rnd = useMemo(newRnd, []);
-  const basket = useMemo(() => pickMysteryBasket(rnd), [rnd]);
+  const basket = useMemo(() => pickMysteryBasket(contentRnd(seed, rnd)), [rnd, seed]);
   const [phase, setPhase] = useState<MysteryPhase>('intro');
   const [picks, setPicks] = useState<string[]>([]);
   const [heat, setHeat] = useState(0);
@@ -376,6 +389,7 @@ function MysteryGame({ name, onDone }: GameProps) {
     const h = ovenDone ?? heat;
     setOvenDone(h);
     const mine = makeMysteryBake(PLAYER_ID, name, basket, picks, ovenScore(h));
+    if (onResult) { onResult({ score: mine.q, bk: { x: picks, o: ovenScore(h) } }); return; }
     const bakes = [mine, ...RIVALS.map((r) => rivalMystery(r, basket, rnd))];
     const votes = castVotes(bakes, pickDiners(rnd), rnd);
     const list = tally(votes, bakes);
@@ -483,9 +497,9 @@ function Cloche({ open, combo }: { open: boolean; combo: string[] }) {
   );
 }
 
-function BlindGame({ name, onDone }: GameProps) {
+function BlindGame({ name, onDone, seed, onResult }: GameProps) {
   const rnd = useMemo(newRnd, []);
-  const test = useMemo(() => makeBlindTest(rnd), [rnd]);
+  const test = useMemo(() => makeBlindTest(contentRnd(seed, rnd)), [rnd, seed]);
   const [started, setStarted] = useState(false);
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
@@ -503,7 +517,7 @@ function BlindGame({ name, onDone }: GameProps) {
     setPicked(opt);
     const ok = opt === q.answer;
     setMe((m) => ({ score: m.score + blindPoints(ok, used), right: m.right + (ok ? 1 : 0) }));
-    const gs = RIVALS.map((r) => rivalGuess(r, q, rnd));
+    const gs = onResult ? [] : RIVALS.map((r) => rivalGuess(r, q, rnd)); // friends taste on their own devices
     setGuesses(gs);
     setRivals((rs) => rs.map((x, k) => ({ ...x, score: x.score + gs[k].points, right: x.right + (gs[k].correct ? 1 : 0) })));
   }, [picked, q, rnd]);
@@ -518,6 +532,7 @@ function BlindGame({ name, onDone }: GameProps) {
     return () => window.removeEventListener('keydown', key);
   }, [started, picked, answer]);
   const next = () => {
+    if (i + 1 >= test.length && onResult) return onResult({ score: Math.round(me.score), extra: `${me.right}/${BLIND_ROUNDS} right` });
     if (i + 1 >= test.length) return onDone(blindStandings({ name, ...me }, rivals), me.score);
     setI(i + 1); setPicked(null); setElapsed(0); clock.current = 0; locked.current = false; setGuesses([]);
   };
@@ -575,7 +590,7 @@ function BlindGame({ name, onDone }: GameProps) {
 
 /* ---------- the hub ---------- */
 
-const GAMES: { id: ChallengeId; emoji: string; title: string; blurb: string; unit: string; Game: (p: GameProps) => JSX.Element }[] = [
+export const GAMES: { id: ChallengeId; emoji: string; title: string; blurb: string; unit: string; Game: (p: GameProps) => JSX.Element }[] = [
   { id: 'bake', emoji: '🍕', title: 'Baking Contest', blurb: 'Shop, knead, bake, win the votes.', unit: 'votes', Game: BakeGame },
   { id: 'toss', emoji: '🌀', title: 'Dough Toss', blurb: 'Time your catch.', unit: 'pts', Game: TossGame },
   { id: 'taste', emoji: '🔍', title: 'Taste Detective', blurb: 'Guess the ingredient.', unit: 'pts', Game: TasteGame },
@@ -590,15 +605,19 @@ export function ChallengesHub({ onClose }: { onClose: () => void }) {
   const [current, setCurrent] = useState<ChallengeId | null>(null);
   const [round, setRound] = useState(0);
   const [done, setDone] = useState<{ id: ChallengeId; list: Standing[] } | null>(null);
+  const [party, setParty] = useState(false);
   const dialog = useRef<HTMLDivElement>(null);
   const chefName = name.trim() || 'You';
 
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') (current || done ? backToMenu : onClose)(); };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || party) return; // with friends: leave the room with its own button
+      (current || done ? backToMenu : onClose)();
+    };
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   });
-  useEffect(() => { dialog.current?.scrollTo(0, 0); }, [current, done]);
+  useEffect(() => { dialog.current?.scrollTo(0, 0); }, [current, done, party]);
 
   const backToMenu = () => { setCurrent(null); setDone(null); };
   const play = (id: ChallengeId) => { setDone(null); setCurrent(id); setRound((r) => r + 1); saveName(name); };
@@ -618,6 +637,12 @@ export function ChallengesHub({ onClose }: { onClose: () => void }) {
           <h2>Chef Challenges</h2>
         </div>
 
+        {party && !active && !finished && (
+          <Suspense fallback={<p className="ch-hint">Loading…</p>}>
+            <ChallengeParty name={chefName} onBack={() => setParty(false)} onRecord={(id, won, score) => setCab(recordResult(id, won, score))} />
+          </Suspense>
+        )}
+
         {active && <active.Game key={round} name={chefName} onDone={finish(active.id)} />}
 
         {finished && (
@@ -631,7 +656,7 @@ export function ChallengesHub({ onClose }: { onClose: () => void }) {
           </div>
         )}
 
-        {!active && !finished && (
+        {!active && !finished && !party && (
           <div className="ch-stage">
             <div className="ch-me">
               <Chef look={PLAYER_LOOK} mood="happy" size={80} />
@@ -639,6 +664,7 @@ export function ChallengesHub({ onClose }: { onClose: () => void }) {
                 <input value={name} maxLength={14} placeholder="You" onChange={(e) => setName(e.target.value)} onBlur={() => saveName(name)} />
               </label>
             </div>
+            <button type="button" className="btn btn-primary btn-lg chp-open" onClick={() => { saveName(name); setParty(true); }}>👥 Play with friends</button>
             <p className="ch-trophies" aria-label="Trophies">🏆 {Object.values(cab.wins).reduce((a, b) => a + (b ?? 0), 0)} wins</p>
             <ul className="ch-cards">
               {GAMES.map((g) => (

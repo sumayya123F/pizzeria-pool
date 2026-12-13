@@ -16,7 +16,11 @@ const savedView = (): CameraView => { try { return localStorage.getItem(VIEW_KEY
 export { shade } from './driveView';
 
 export type DriveSfx = 'start' | 'bump' | 'horn' | 'arrive';
-export interface DriveResult { seconds: number; bumps: number; stars: number; tipMult: number; skipped: boolean }
+export interface DriveResult {
+  seconds: number; bumps: number; stars: number; tipMult: number; skipped: boolean;
+  /** You pulled up at one of the `stops` on the way instead (its id), not where you were heading. */
+  at?: string;
+}
 export interface DeliveryDriveProps {
   customerName: string;
   houseId: string;
@@ -33,6 +37,8 @@ export interface DeliveryDriveProps {
   from?: { x: number; y: number; a: number };
   /** What the drive is for: delivering a pizza (the default), going to the market, or going back to the pizzeria. */
   purpose?: 'delivery' | 'market' | 'home';
+  /** Other places you may pull up at on the way (shops in town). Stopping at one ends the drive there. */
+  stops?: House[];
 }
 
 const WORDS = {
@@ -114,12 +120,18 @@ interface Game {
   goHidden: boolean;
   view: CameraView;
   events: DriveEvent[];
+  /** the side stop you pulled up at, if any */
+  side: House | null;
 }
 
-export function DeliveryDrive({ customerName, houseId, car: carLook, weather = 'clear', reducedMotion = false, sfx, onCar, onDone, stop, from, purpose = 'delivery' }: DeliveryDriveProps) {
+export function DeliveryDrive({ customerName, houseId, car: carLook, weather = 'clear', reducedMotion = false, sfx, onCar, onDone, stop, from, purpose = 'delivery', stops }: DeliveryDriveProps) {
   const house = stop ?? HOUSE_BY[houseId] ?? HOUSES[0];
   const par = parFor(house, TOWN, from);
   const words = WORDS[purpose];
+  // the shop you set off from doesn't count until you drive somewhere else
+  const start = from ?? TOWN.start;
+  const sides = (stops ?? []).filter((x) => x.id !== house.id && Math.hypot(x.curb.x - start.x, x.curb.y - start.y) > ARRIVE_R);
+  const [sideName, setSideName] = useState('');
   const opts = carOpts(carLook.fast, weather);
 
   const [mode, setMode] = useState<Mode>(() => (webglAvailable() ? 'loading' : '2d'));
@@ -163,7 +175,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     g.current = {
       car, npcs: createTraffic(7, rnd), rnd, keys: { up: false, down: false, left: false, right: false }, touch: { up: false, down: false, left: false, right: false },
       time: 0, count: COUNT_STEP * 3, phase: 'count', arrivedAt: 0, shake: 0, horn: 0, bumpText: 0, boost: 0, emit: 0, hudTick: 0, clock: 0,
-      paused: false, goHidden: false, view: savedView(), events: [],
+      paused: false, goHidden: false, view: savedView(), events: [], side: null,
     };
   }
 
@@ -289,6 +301,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
 
     const update = (dt: number) => {
       G.clock += dt;
+      if (import.meta.env.DEV) (window as unknown as { __car?: CarState }).__car = G.car; // browser checks only
       const input = {
         up: G.keys.up || G.touch.up, down: G.keys.down || G.touch.down,
         left: G.keys.left || G.touch.left, right: G.keys.right || G.touch.right,
@@ -317,17 +330,24 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           G.events.push({ kind: 'bump', hit: G.car.hit });
           if (!reducedMotion) G.shake = 0.3;
         }
-        if (arrived(G.car, house)) {
+        const side = arrived(G.car, house) ? null : sides.find((x) => arrived(G.car, x));
+        if (side || arrived(G.car, house)) {
           G.phase = 'arrived'; G.arrivedAt = G.clock; G.car.vx = 0; G.car.vy = 0; G.boost = 0;
-          setPhase('arrived'); setLive(words.live(customerName)); setHintOnce('');
+          setPhase('arrived'); setHintOnce('');
+          if (side) { G.side = side; setSideName(placeName(side)); setLive(`You pulled up at ${placeName(side)}.`); } else setLive(words.live(customerName));
           G.events.push({ kind: 'arrive' });
           cb.current.sfx?.('arrive');
         } else {
           const d = Math.hypot(G.car.x - house.curb.x, G.car.y - house.curb.y);
-          setHintOnce(d < ARRIVE_R * 2.6 && speedOf(G.car) >= ARRIVE_SPEED ? 'Slow down and stop by the door!' : '');
+          const near = d < ARRIVE_R * 2.6 ? null : sides.find((x) => Math.hypot(G.car.x - x.curb.x, G.car.y - x.curb.y) < ARRIVE_R * 1.6);
+          setHintOnce(d < ARRIVE_R * 2.6 && speedOf(G.car) >= ARRIVE_SPEED ? 'Slow down and stop by the door!' : near ? `Stop here to visit ${placeName(near)}` : '');
         }
       } else if (G.phase === 'arrived') {
-        if (G.clock - G.arrivedAt > (modeRef.current === '3d' ? 2.2 : 1.4)) {
+        if (G.side && G.clock - G.arrivedAt > 1.2) {
+          // a stop on the way: no score, straight in
+          G.phase = 'result';
+          cb.current.onDone({ seconds: Math.round(G.time * 10) / 10, bumps: G.car.bumps, stars: 0, tipMult: 1, skipped: false, at: G.side.id });
+        } else if (!G.side && G.clock - G.arrivedAt > (modeRef.current === '3d' ? 2.2 : 1.4)) {
           const sc = driveScore({ seconds: G.time, bumps: G.car.bumps, par });
           setResult({ seconds: Math.round(G.time * 10) / 10, bumps: G.car.bumps, stars: sc.stars, tipMult: sc.tipMult, skipped: false });
           G.phase = 'result'; setPhase('result');
@@ -448,7 +468,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
 
         <p id="dv-help" className="vh">
           {words.help} {house.label}, marked with a big yellow arrow and a red pin. Arrow keys or W A S D to drive, Space to honk{is3d ? ', C to switch between the view behind the car and the driver’s seat' : ''}.
-          Stop in the yellow circle by the door {words.stop}. Blue pads on the road give you a burst of speed. Press Escape to skip the drive.
+          Stop in the yellow circle by the door {words.stop}.{sides.length > 0 && ' You can also stop outside any shop on the way to go in.'} Blue pads on the road give you a burst of speed. Press Escape to skip the drive.
         </p>
         <p className="vh" role="status" aria-live="polite">{live}</p>
 
@@ -460,7 +480,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         )}
         {loaded && countLabel && <div className={'dv-count' + (reducedMotion ? '' : ' anim')} key={countLabel} aria-hidden="true">{countLabel}</div>}
         {hint && phase === 'drive' && <div className="dv-hint" aria-live="polite">{hint}</div>}
-        {phase === 'arrived' && <div className={'dv-delivered' + (reducedMotion ? '' : ' anim')} aria-hidden="true">{words.there}</div>}
+        {phase === 'arrived' && <div className={'dv-delivered' + (reducedMotion ? '' : ' anim')} aria-hidden="true">{sideName || words.there}</div>}
         {!touch && phase !== 'result' && (
           <p className="dv-keys" aria-hidden="true">
             <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd> to drive · <kbd>Space</kbd> honk{is3d && <> · <kbd>C</kbd> camera</>} · <kbd>Esc</kbd> skip
@@ -517,6 +537,9 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     </div>
   );
 }
+
+/** "Rosa’s Bakery" from "Rosa’s Bakery, Olive Street". */
+const placeName = (h: House) => h.label.split(',')[0];
 
 function PinIcon() {
   return (

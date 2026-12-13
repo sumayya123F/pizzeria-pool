@@ -11,7 +11,8 @@ import { loadProfile, saveProfile, type Profile } from '../game/profile';
 import { MENU_MAX, sanitizeMenu, type MenuPizza } from '../game/menu';
 import { addReview, makeReview, WALKOUT_REVIEW } from '../game/reviews';
 import { SoundBoard, type Sfx } from '../lib/sound';
-import { HOUSE_BY, pickHouse } from '../game/drive';
+import { HOUSE_BY, SHOP_NAMES, pickHouse } from '../game/drive';
+import { TOWN_SHOPS, kindOfStop, oncePerTrip, shiftPay } from '../game/town';
 import { IS_APP } from '../lib/env';
 import { CHEESE_BY, CRUST_BY, ING, ING_BY, PRESETS, RT, SAUCE_BY, SIZE_BY } from '../data/ingredients';
 import { badgesOf, genName } from '../lib/combos';
@@ -20,19 +21,31 @@ import { clampUnit, makePortion, uid, type Pt } from '../lib/scatter';
 import {
   HINT_KEY, STORE_KEY, decodeShare, defaultForm, defaultPizza, encodeShare, loadSaved, lsDel, lsGet, lsSet, timeSlots, validate,
 } from '../lib/storage';
-import { fmt, r2, rnd3 } from '../lib/svg';
+import { fmt, r2, rnd3, seeded } from '../lib/svg';
 import type { CheckoutForm, OrderPayload, Pizza, PlacedPiece } from '../lib/types';
 
 export const SITE_NAME = 'Pizzeria Pool';
 export const MAX_PORTIONS = 3;
 export const MAX_TOPPINGS = 10;
 export const MAX_QTY = 10;
+/** A small steady number from some text (the same address always drives to the same house). */
+export function hashText(t: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
 const CONFETTI_COLORS = ['#E63B2E', '#FFC94A', '#2F8F46', '#D9A066', '#FFFFFF', '#8B5A2B'];
 
 export interface DragState { id: string; x: number; y: number; over: boolean; back: boolean }
 export interface PieceDrag { pid: string; x: number; y: number; out: boolean }
 export interface Confetto { key: string; left: number; bg: string; delay: number; w: number }
-export interface Order { id: string; at: Date; step: number; payload: OrderPayload }
+export interface Order {
+  id: string; at: Date; step: number; payload: OrderPayload;
+  /** delivery orders: the house in Slice City you drive the pizza to */
+  house?: string;
+  /** how your drive went (or that our driver took it) */
+  drive?: { seconds: number; bumps: number; stars: number; skipped: boolean };
+}
 
 export interface ServeResult { ticket: Ticket; stars: number; pay: number; tip: number; walkedOut: boolean }
 /** Where the pizza is: on the counter being built, in the oven, on the cutting board, ready, or out for delivery. */
@@ -154,8 +167,12 @@ export interface BuilderState {
   wallet: number;
   /** market items you've bought */
   owned: string[];
-  /** the trip to the market: driving there, shopping, driving back */
-  trip: null | 'there' | 'market' | 'back';
+  /** the trip to the market: driving there, shopping, driving back, or stopped at another shop in town */
+  trip: null | 'there' | 'market' | 'back' | 'visit';
+  /** where your car is parked on this trip: '' (the pizzeria), 'market' or 'shop:<kind>' */
+  tripAt: string;
+  /** shops you've worked a shift at and once-only things you bought on this trip (`work:<kind>`, `good:<id>`) */
+  tripDone: string[];
   /** at the market: walking the aisles, at the checkout, or paid */
   marketPhase: 'aisles' | 'cashier' | 'paid';
   /** your trolley: `ing:<id>` packs of toppings, `item:<id>` upgrades */
@@ -194,6 +211,8 @@ export interface BuilderState {
   submitError: string;
   slots: { value: string; label: string }[];
   order: Order | null;
+  /** driving a website delivery order yourself */
+  orderDrive: boolean;
 }
 
 /** Pages of the back room. */
@@ -243,9 +262,9 @@ export class BuilderStore {
       pizza, past: [], future: [], drag: null, pdrag: null, poofs: [], confetti: [], badge: '', toast: '', announce: '',
       spread: false, bump: false, bumped: false, shownTotal: this.lastTotal, hintSeen: lsGet(HINT_KEY) === '1',
       soundOn: profile.sound ?? IS_APP, menuOpen: false, sheetOpen: false, confirmClear: false, drinksOpen: false, sidesOpen: false, online: navigator.onLine, shop: null, shopBest: Number(lsGet(SHOP_BEST_KEY)) || 0, shopEarned: Number(lsGet(SHOP_EARNED_KEY)) || 0, registerOpen: false, firstOrder: !lsGet(FIRST_ORDER_KEY),
-      wallet: Number(lsGet(WALLET_KEY) ?? lsGet(SHOP_EARNED_KEY)) || 0, owned: loadOwned(), trip: null,
+      wallet: Number(lsGet(WALLET_KEY) ?? lsGet(SHOP_EARNED_KEY)) || 0, owned: loadOwned(), trip: null, tripAt: '', tripDone: [],
       marketPhase: 'aisles', cart: {}, shopperAt: '', scanned: 0, lastReceipt: null, stock: loadStock(), supplies: loadSupplies(), candies: Number(lsGet(CANDY_KEY)) || 0, checkout: null, form: defaultForm(),
-      touched: {}, submitted: false, submitting: false, submitError: '', slots: [], order: null,
+      touched: {}, submitted: false, submitting: false, submitError: '', slots: [], order: null, orderDrive: false,
       profile, prep: null, book: null, decorOpen: false, photoOpen: false, stickers: [], levelUp: null, room: null, tripFromRoom: false,
     };
   }
@@ -829,13 +848,13 @@ export class BuilderStore {
     this.tripDay = (this.state.shop?.day ?? 0) + 1;
     lsSet(SHOP_BEST_KEY, String(Math.max(this.state.shopBest, sh?.coins ?? 0)));
     document.body.style.overflow = 'hidden';
-    this.setState({ trip: 'there', registerOpen: false, shop: null, shopBest: Math.max(this.state.shopBest, sh?.coins ?? 0), cart: {}, marketPhase: 'aisles', shopperAt: '', scanned: 0, lastReceipt: null });
+    this.setState({ trip: 'there', tripAt: '', tripDone: [], registerOpen: false, shop: null, shopBest: Math.max(this.state.shopBest, sh?.coins ?? 0), cart: {}, marketPhase: 'aisles', shopperAt: '', scanned: 0, lastReceipt: null });
     this.say(`Restaurant closed. Drive to the market with ${fmt(this.state.wallet)}: follow the yellow arrow.`);
   };
   /** You drove to the market (or skipped the drive). */
   arriveAtMarket = () => {
-    if (this.state.trip !== 'there') return;
-    this.setState({ trip: 'market' });
+    if (this.state.trip !== 'there' && this.state.trip !== 'back' && this.state.trip !== 'visit') return;
+    this.setState({ trip: 'market', tripAt: 'market', marketPhase: 'aisles', shopperAt: '', scanned: 0 });
     this.say(`You’re at the market. You have ${fmt(this.state.wallet)} to spend.`);
   };
   /** You drove back from the market: the back room, or the restaurant opens for the next day. */
@@ -949,7 +968,71 @@ export class BuilderStore {
   /** Drive back and open the restaurant for the next day. */
   driveBack = () => {
     this.setState({ trip: 'back' });
-    this.say('Drive back to Pizzeria Pool: follow the yellow arrow.');
+    this.say('Drive back to Pizzeria Pool: follow the yellow arrow. You can stop at any shop on the way.');
+  };
+  /** From a shop in town: drive on to the market. */
+  driveToMarket = () => {
+    if (this.state.trip !== 'visit') return;
+    this.setState({ trip: 'there' });
+    this.say('Drive to the market: follow the yellow arrow.');
+  };
+  /** You pulled up at a shop on a drive: the market, or one of the other shops in town. */
+  pullUpAt = (id: string) => {
+    if (!this.state.trip || this.state.trip === 'market' || this.state.trip === 'visit') return;
+    if (id === 'market') { this.arriveAtMarket(); return; }
+    const kind = kindOfStop(id);
+    const shop = TOWN_SHOPS[kind];
+    if (!shop) return;
+    this.setState({ trip: 'visit', tripAt: id });
+    this.sfx('bell');
+    this.say(`You’re at ${SHOP_NAMES[kind] ?? kind}. ${shop.keeper.name} says: ${shop.hello}`);
+  };
+  /** Paid for a shift behind another shop's counter (once per shop each trip). */
+  earnShift = (kind: string, correct: number) => {
+    if (this.state.trip !== 'visit' || this.state.tripDone.includes('work:' + kind)) return 0;
+    const pay = shiftPay(correct);
+    const wallet = r2(this.state.wallet + pay);
+    lsSet(WALLET_KEY, String(wallet));
+    this.setState((s) => ({ wallet, tripDone: [...s.tripDone, 'work:' + kind] }));
+    if (pay > 0) this.sfx('chaching');
+    this.say(pay > 0 ? `Shift done! You earned ${fmt(pay)}. You have ${fmt(wallet)}.` : 'Shift over. No pay this time: try to be quicker next trip!');
+    return pay;
+  };
+  /** Buy something in a shop in town: it's paid from your wallet and helps the pizzeria straight away. */
+  buyInTown = (kind: string, goodId: string): boolean => {
+    const good = TOWN_SHOPS[kind]?.goods.find((g) => g.id === goodId);
+    if (!good || this.state.trip !== 'visit') return false;
+    const { wallet, owned } = this.state;
+    const e = good.effect;
+    if (e.kind === 'own' && owned.includes(e.id)) { this.toast(`You already have the ${good.name.toLowerCase()}.`); return false; }
+    if (oncePerTrip(good) && this.state.tripDone.includes('good:' + good.id)) { this.toast('Once is enough for this trip!'); return false; }
+    if (good.price > wallet) { this.toast(`That’s ${fmt(good.price)} but you only have ${fmt(wallet)}. Work a shift to earn some more!`); return false; }
+    const nextWallet = r2(wallet - good.price);
+    lsSet(WALLET_KEY, String(nextWallet));
+    const done = oncePerTrip(good) ? [...this.state.tripDone, 'good:' + good.id] : this.state.tripDone;
+    if (e.kind === 'candies') {
+      const candies = this.state.candies + e.n;
+      lsSet(CANDY_KEY, String(candies));
+      this.setState({ wallet: nextWallet, candies, tripDone: done });
+    } else if (e.kind === 'supply') {
+      const supplies = { ...this.state.supplies, [e.id]: this.state.supplies[e.id] + e.n };
+      lsSet(SUPPLY_KEY, JSON.stringify(supplies));
+      this.setState({ wallet: nextWallet, supplies, tripDone: done });
+    } else if (e.kind === 'stock') {
+      const stock = { ...this.state.stock, [e.id]: (this.state.stock[e.id] ?? 0) + e.n };
+      lsSet(STOCK_KEY, JSON.stringify(stock));
+      this.setState({ wallet: nextWallet, stock, tripDone: done });
+    } else if (e.kind === 'own') {
+      const nextOwned = [...owned, e.id];
+      lsSet(OWNED_KEY, JSON.stringify(nextOwned));
+      this.setState({ wallet: nextWallet, owned: nextOwned, tripDone: done });
+    } else {
+      this.setState({ wallet: nextWallet, tripDone: done });
+      this.updateProfile((p) => ({ ...p, rep: p.rep + e.n }));
+    }
+    this.sfx('ding');
+    this.say(`Bought: ${good.name}${good.price ? ` for ${fmt(good.price)}` : ''}. ${fmt(nextWallet)} left.`);
+    return true;
   };
   private finishCustomer(res: ServeResult, mood: 'happy' | 'ok' | 'upset', text: string, hearts: ShopState['hearts'] = null) {
     const sh = this.state.shop!;
@@ -1006,7 +1089,7 @@ export class BuilderStore {
   /** Pop out to the market from the back room: the day doesn't end, and you come back to the room. */
   openRoomMarket = () => {
     if (this.state.trip) return;
-    this.setState({ trip: 'there', tripFromRoom: true, cart: {}, marketPhase: 'aisles', shopperAt: '', scanned: 0, lastReceipt: null });
+    this.setState({ trip: 'there', tripAt: '', tripDone: [], tripFromRoom: true, cart: {}, marketPhase: 'aisles', shopperAt: '', scanned: 0, lastReceipt: null });
     this.say(`Popping out to the market with ${fmt(this.state.wallet)}. Drive there: follow the yellow arrow.`);
   };
   /** Adds or changes one of your own menu pizzas. False if it couldn't be saved. */
@@ -1042,7 +1125,7 @@ export class BuilderStore {
     else if (sh?.over) lsSet(DAY_KEY, String(sh.day + 1));
     document.body.style.overflow = '';
     this.setState((s) => ({
-      shop: null, trip: null, tripFromRoom: false, room: null, registerOpen: false, drinksOpen: false, sidesOpen: false, prep: null, book: null, decorOpen: false, photoOpen: false,
+      shop: null, trip: null, tripAt: '', tripFromRoom: false, room: null, registerOpen: false, drinksOpen: false, sidesOpen: false, prep: null, book: null, decorOpen: false, photoOpen: false,
       ...(sh ? { pizza: defaultPizza(), past: [], future: [] } : { pizza: s.pizza }),
     }));
     try { window.scrollTo({ top: 0 }); } catch { /* no window */ }
@@ -1303,7 +1386,7 @@ export class BuilderStore {
     lsDel(STORE_KEY);
     document.body.style.overflow = '';
     if (window.location.hash.startsWith('#pizza=')) history.replaceState(null, '', window.location.pathname + window.location.search);
-    this.setState({ pizza: defaultPizza(), past: [], future: [], checkout: null, order: null, form: defaultForm(), touched: {}, submitted: false, submitError: '' });
+    this.setState({ pizza: defaultPizza(), past: [], future: [], checkout: null, order: null, orderDrive: false, form: defaultForm(), touched: {}, submitted: false, submitError: '' });
     setTimeout(() => this.scrollToId('build'), 40);
     this.say('Fresh dough, ready for a new pizza.');
   };
@@ -1344,20 +1427,36 @@ export class BuilderStore {
         lsDel(STORE_KEY);
         lsSet(FIRST_ORDER_KEY, '1');
         if (this.state.firstOrder) this.setState({ firstOrder: false });
-        this.setState({ submitting: false, checkout: 'done', order: { id: res.orderId, at, step: 0, payload } });
+        const house = payload.fulfillment === 'delivery' ? pickHouse(seeded(hashText(payload.customer.address ?? res.orderId))) : undefined;
+        this.setState({ submitting: false, checkout: 'done', orderDrive: false, order: { id: res.orderId, at, step: 0, payload, house } });
         this.sfx('ding');
         this.celebrate('');
         this.say(`Order placed! Order number ${res.orderId}.`);
         clearInterval(this.trackTimer);
         this.trackTimer = setInterval(() => {
           this.setState((s) => {
-            if (!s.order || s.order.step >= 3) { clearInterval(this.trackTimer); return null; }
+            // a delivery waits at "out for delivery" for you to drive it there yourself
+            const stop = s.order?.house ? 2 : 3;
+            if (!s.order || s.order.step >= stop) { clearInterval(this.trackTimer); return null; }
+            if (s.order.step + 1 === 2 && s.order.house) this.later('drive-say', () => this.say('Your pizza is out of the oven. Drive it there yourself!'), 50);
             return { order: { ...s.order, step: s.order.step + 1 } };
           });
         }, 6000);
         setTimeout(() => document.getElementById('dlg-title')?.focus(), 60);
       })
       .catch(() => this.setState({ submitting: false, submitError: 'Our oven hiccupped, please try again.' }));
+  };
+  /** Drive the ordered pizza to the customer's house yourself. */
+  startOrderDrive = () => { if (this.state.order?.house && this.state.order.step >= 2 && !this.state.order.drive) this.setState({ orderDrive: true }); };
+  /** The drive is over (or you let our driver take it): the order is delivered. */
+  finishOrderDrive = (r: { seconds: number; bumps: number; stars: number; skipped: boolean }) => {
+    const o = this.state.order;
+    if (!o) return;
+    clearInterval(this.trackTimer);
+    this.setState({ orderDrive: false, order: { ...o, step: 3, drive: { seconds: r.seconds, bumps: r.bumps, stars: r.stars, skipped: r.skipped } } });
+    this.sfx('cheer');
+    this.say(r.skipped ? 'Delivered by our driver. Enjoy!' : `Delivered! ${r.stars} of 3 stars.`);
+    setTimeout(() => document.getElementById('dlg-title')?.focus(), 60);
   };
   sharePizza = () => {
     const o = this.state.order;

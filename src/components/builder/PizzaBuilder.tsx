@@ -6,6 +6,7 @@ import { BaseOptions } from './BaseOptions';
 import { IngredientTray } from './IngredientTray';
 import { OrderSummary } from './OrderSummary';
 import { PizzaCanvas, PizzaTools } from './PizzaCanvas';
+import { CounterProps, KitchenStrip } from './KitchenScene';
 
 export function PizzaBuilder() {
   const { s, store } = usePizzaBuilder();
@@ -26,7 +27,7 @@ export function PizzaBuilder() {
   };
 
   return (
-    <section id="build" className="bld-sec" aria-labelledby="build-h" onKeyDown={onKey}>
+    <section id="build" className={'bld-sec' + (s.shop ? '' : ' kitchen')} aria-labelledby="build-h" onKeyDown={onKey}>
       <div className="wrap">
         <div className="bld-head">
           <div>
@@ -50,11 +51,13 @@ export function PizzaBuilder() {
           </div>}
         </div>
         <ShopCounter />
+        {!s.shop && <KitchenStrip reduced={store.reduced()} />}
         <div className="bld">
           <div className="c-tray"><IngredientTray /></div>
           <div className="c-pizza">
             <BaseOptions />
             <div className={'pov-board' + (s.shop ? ' chef' : '')}>
+              {!s.shop && <CounterProps />}
               <PizzaCanvas />
               {s.shop && (
                 <div className="pov-arms" aria-hidden="true">

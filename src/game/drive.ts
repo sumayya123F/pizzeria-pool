@@ -34,7 +34,8 @@ export interface House extends Rect {
 
 export type BlockKind = 'houses' | 'shops' | 'park' | 'pizzeria' | 'school' | 'orchard' | 'field';
 export interface Block extends Rect { c: number; r: number; kind: BlockKind; solid: boolean }
-export interface Shop extends Rect { name: string; color: string; facing: Facing }
+/** A shop in town: `kind` is what it sells (Bakery, Market…), `name` what its sign says. */
+export interface Shop extends Rect { name: string; kind: string; color: string; facing: Facing }
 export interface RoadNode { id: number; i: number; j: number; x: number; y: number; adj: { to: number; edge: number }[] }
 export interface RoadEdge { id: number; a: number; b: number; horizontal: boolean; name: string; len: number }
 
@@ -92,6 +93,13 @@ const ROOFS: [string, string][] = [
   ['#E59A6A', '#BE774A'], ['#A3B86B', '#7F944B'],
 ];
 const SHOPS = ['Bakery', 'Books', 'Gelato', 'Flowers', 'Toys', 'Café', 'Market', 'Barber', 'Pets', 'Music', 'Bikes', 'Deli', 'Sweets', 'Tailor', 'Cinema', 'Pharmacy', 'Shoes', 'Library'];
+/** Every shop's own name, on its sign. */
+export const SHOP_NAMES: Record<string, string> = {
+  Bakery: 'Rosa’s Bakery', Books: 'Dog-Ear Books', Gelato: 'Gelato Lido', Flowers: 'Petal & Stem', Toys: 'Tiny Town Toys',
+  Café: 'Bean There Café', Market: 'Green Basket Market', Barber: 'Sharp Eddie’s', Pets: 'Paws Corner', Music: 'Vinyl Grove',
+  Bikes: 'Spoke & Pedal', Deli: 'Salt & Thyme Deli', Sweets: 'Sugar Cube', Tailor: 'Fine Stitch', Cinema: 'Starlight Cinema',
+  Pharmacy: 'Corner Pharmacy', Shoes: 'Sole Mates', Library: 'Town Library',
+};
 const AWNINGS = ['#E63B2E', '#2F8F46', '#1E5FD8', '#FFC94A', '#C98BB9', '#E59A6A'];
 
 export const roadX = (i: number) => i * (BW + ROAD) + ROAD / 2;
@@ -189,7 +197,8 @@ export function buildTown(seed = TOWN_SEED): Town {
     for (const facing of ['n', 's'] as Facing[]) {
       for (let k = 0; k < 3; k++) {
         const sw = 98, sh = 96 + Math.round(rnd() * 12);
-        shops.push({ name: SHOPS[si++ % SHOPS.length], color: AWNINGS[(si + k) % AWNINGS.length], facing, w: sw, h: sh,
+        const kind = SHOPS[si++ % SHOPS.length];
+        shops.push({ name: SHOP_NAMES[kind] ?? kind, kind, color: AWNINGS[(si + k) % AWNINGS.length], facing, w: sw, h: sh,
           x: b.x + 14 + k * (sw + 10), y: facing === 'n' ? b.y + 16 : b.y + BH - 16 - sh });
       }
     }
@@ -301,14 +310,18 @@ export function routeDistance(house: House, town: Town = TOWN, from: Pt = town.s
 
 /** The kerb in front of the town's Market shop, as a stop you drive to like a house. */
 export function marketStop(town: Town = TOWN): House {
-  const shop = town.shops.find((x) => x.name === 'Market') ?? town.shops[0];
+  return { ...shopStop(town.shops.find((x) => x.kind === 'Market') ?? town.shops[0], town), id: 'market' };
+}
+
+/** The kerb in front of any shop in town, as a stop you can pull up at. Its id is `shop:<kind>`. */
+export function shopStop(shop: Shop, town: Town = TOWN): House {
   const b = town.blocks.find((k) => inRect({ x: shop.x + 1, y: shop.y + 1 }, k))!;
   const north = shop.facing === 'n';
   const door = { x: Math.round(shop.x + shop.w / 2), y: north ? shop.y : shop.y + shop.h };
   const curb = { x: door.x, y: north ? b.y - town.lane : b.y + b.h + town.lane };
   const street = town.streets.h[north ? b.r : b.r + 1];
   return {
-    id: 'market', label: `The Market, ${street}`, num: 0, street, x: shop.x, y: shop.y, w: shop.w, h: shop.h, door, curb, facing: shop.facing,
+    id: 'shop:' + shop.kind, label: `${shop.name}, ${street}`, num: 0, street, x: shop.x, y: shop.y, w: shop.w, h: shop.h, door, curb, facing: shop.facing,
     color: shop.color, trim: shop.color, lot: { x: b.x, y: north ? b.y : b.y + b.h / 2, w: b.w, h: b.h / 2 }, edge: edgeAt(curb, town),
   };
 }
@@ -330,6 +343,12 @@ export function leaveFrom(stop: House): { x: number; y: number; a: number } {
 }
 
 export const MARKET_STOP: House = marketStop();
+/** Every shop you can pull up at while driving round town (the market's id is 'market'). */
+export const SHOP_STOPS: House[] = TOWN.shops.map((x) => (x.kind === 'Market' ? MARKET_STOP : shopStop(x)));
+/** A stop by its id: 'market', 'pizzeria' or 'shop:<kind>'. */
+export function stopById(id: string): House | undefined {
+  return id === 'pizzeria' ? PIZZERIA_STOP : SHOP_STOPS.find((x) => x.id === id);
+}
 export const PIZZERIA_STOP: House = pizzeriaStop();
 
 /** Speed (units/s) a good, careful driver averages, corners and all. */

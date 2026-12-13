@@ -166,12 +166,32 @@ export interface StateMsg { k: 'st'; v: number; hostId: string; pz?: PizzaUpdate
 
 /** Anything the UI may send through a session. */
 export type ClientMsg = RequestMsg | SyncMsg | CarMsg | EmoteMsg | SayMsg;
+/**
+ * Chef Challenges with friends (their own rooms, never mixed with kitchen rooms): the room's leader starts a
+ * challenge for everyone (`go`, the same seed so everyone gets the same quiz, road or basket), and each
+ * player reports their result when done (`done`). `bk` is what a baking chef made, so every device can judge
+ * the pizzas the same way.
+ */
+export interface CxMsg {
+  k: 'cx';
+  t: 'go' | 'done';
+  /** round id (when it started) */
+  r: number;
+  game?: string;
+  seed?: number;
+  /** players taking part */
+  who?: string[];
+  score?: number;
+  extra?: string;
+  bk?: { g?: Record<string, string>; x?: string[]; k?: number; o?: number };
+}
+
 /** Anything on the wire. */
-export type WireMsg = ClientMsg | StateMsg;
+export type WireMsg = ClientMsg | StateMsg | CxMsg;
 
 export type TransportStatus = 'connecting' | 'online' | 'offline' | 'full';
 
-const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'bots', 'sync', 'car', 'emote', 'say', 'st']);
+const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'bots', 'sync', 'car', 'emote', 'say', 'st', 'cx']);
 const NEEDS_TID = new Set<WireMsg['k']>(['cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'car']);
 
 /** Cheap shape check for anything received; deep validation happens in the reducer. */
@@ -182,6 +202,7 @@ export function parseWire(x: unknown): WireMsg | null {
   if (NEEDS_TID.has(m.k as WireMsg['k']) && (typeof m.tid !== 'string' || m.tid.length > 40)) return null;
   if (m.k === 'st' && (typeof m.v !== 'number' || typeof m.hostId !== 'string')) return null;
   if (m.k === 'say' && (typeof m.text !== 'string' || m.text.length > 400)) return null;
+  if (m.k === 'cx' && ((m.t !== 'go' && m.t !== 'done') || typeof m.r !== 'number')) return null;
   return m as unknown as WireMsg;
 }
 
