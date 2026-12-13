@@ -6,6 +6,8 @@ import {
 } from './data';
 import type { ChurnTexture } from './mechanics';
 import type { Menu, Order } from './orders';
+import { awardStickers, emptyStats, levelOf, type IceStats } from './progress';
+import { DECOR_BY, SEASON_BY, START_SUPPLIES, SUPPLIES, type Review, type Season, type Supplies } from './shopdays';
 
 export const SAVE_KEY = 'ss-sundae-shore-v1';
 export const INVENT_MAX = 6;
@@ -26,8 +28,12 @@ export const UPGRADE_BY = Object.fromEntries(UPGRADES.map((u) => [u.id, u])) as 
 
 export interface DayRecord { day: number; earned: number; tips: number; served: number; perfect: number; walked: number; stars: number }
 
+export interface ChallengeBest { best: number; stars: number }
+/** The save version: 1 was the first parlour; 2 added levels, stickers, supplies, decor and challenges. */
+export const SAVE_V = 2;
+
 export interface IceSave {
-  v: 1;
+  v: 2;
   /** the day you're on (the next one to play) */
   day: number;
   best: number;
@@ -43,9 +49,34 @@ export interface IceSave {
   /** how many times each invention has been sold */
   sold: Record<string, number>;
   last: DayRecord | null;
+  /* ---------- v2 ---------- */
+  xp: number;
+  stats: IceStats;
+  /** sticker id → when it was earned */
+  stickers: Record<string, number>;
+  /** collection keys: 'f:flavour', 'k:station', 'x:special' */
+  collection: string[];
+  /** regular id → hearts (0–5) */
+  hearts: Record<string, number>;
+  reviews: Review[];
+  /** decorations owned */
+  decor: string[];
+  /** decorations owned but put away */
+  hidden: string[];
+  theme: string;
+  /** the season theme: 'auto' follows the calendar */
+  season: 'auto' | Season;
+  supplies: Supplies;
+  challenges: Record<string, ChallengeBest>;
+  /** the daily challenge played on `date` */
+  daily: { date: string; best: number; stars: number } | null;
 }
 
-export const freshSave = (): IceSave => ({ v: 1, day: 1, best: 0, earned: 0, served: 0, perfect: 0, upgrades: [], early: [], inventions: [], visits: {}, tubs: {}, sold: {}, last: null });
+export const freshSave = (): IceSave => ({
+  v: 2, day: 1, best: 0, earned: 0, served: 0, perfect: 0, upgrades: [], early: [], inventions: [], visits: {}, tubs: {}, sold: {}, last: null,
+  xp: 0, stats: emptyStats(), stickers: {}, collection: [], hearts: {}, reviews: [], decor: ['theme-candy'], hidden: [], theme: 'theme-candy', season: 'auto',
+  supplies: { ...START_SUPPLIES }, challenges: {}, daily: null,
+});
 
 const num = (x: unknown, lo = 0, hi = 1e7) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : lo);
 const clean = (s: unknown, max: number) => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -114,7 +145,39 @@ export function loadSave(raw: string | null): IceSave {
     const n = Math.floor(num(tt.n, 0, 99));
     if (n > 0) s.tubs[k] = { n, tex };
   }
+  if (x.v === 2) readV2(s, x);
+  else migrateV1(s);
   return s;
+}
+
+const obj = (x: unknown) => (x && typeof x === 'object' && !Array.isArray(x) ? x as Record<string, unknown> : {});
+/** v1 saves: turn what you'd done into XP, stats, hearts and stickers, and stock the shelves. */
+function migrateV1(s: IceSave) {
+  s.xp = Math.round(s.served * 5 + s.perfect * 3 + (s.day - 1) * 10);
+  s.stats = { ...emptyStats(), served: s.served, perfect: s.perfect, days: s.day - 1, earned: s.earned };
+  for (const [k, n] of Object.entries(s.visits)) s.hearts[k] = Math.min(3, n);
+  if (s.inventions.length) s.collection = s.inventions.map((f) => 'f:' + f.id);
+  s.stickers = awardStickers(s, 0).save.stickers;
+}
+function readV2(s: IceSave, x: Record<string, unknown>) {
+  s.xp = Math.floor(num(x.xp));
+  const st = obj(x.stats);
+  s.stats = Object.fromEntries(Object.keys(emptyStats()).map((k) => [k, num(st[k])])) as unknown as IceStats;
+  for (const [k, t] of Object.entries(obj(x.stickers))) s.stickers[clean(k, 30)] = num(t, 0, 1e14);
+  s.collection = Array.isArray(x.collection) ? [...new Set(x.collection.filter((c): c is string => typeof c === 'string').map((c) => clean(c, 50)))].slice(0, 400) : [];
+  for (const [k, h] of Object.entries(obj(x.hearts))) s.hearts[clean(k, 20)] = Math.floor(num(h, 0, 5));
+  s.reviews = (Array.isArray(x.reviews) ? x.reviews : []).slice(0, 16).map(obj).filter((r) => typeof r.text === 'string')
+    .map((r) => ({ name: clean(r.name, 30) || 'Someone', stars: Math.floor(num(r.stars, 0, 3)), text: clean(r.text, 120), day: Math.floor(num(r.day, 1, 9999)), ...(r.critic ? { critic: true } : {}) }));
+  const decor = Array.isArray(x.decor) ? x.decor.filter((d): d is string => typeof d === 'string' && !!DECOR_BY[d]) : [];
+  s.decor = [...new Set(['theme-candy', ...decor])];
+  s.hidden = Array.isArray(x.hidden) ? x.hidden.filter((d): d is string => typeof d === 'string' && s.decor.includes(d)) : [];
+  s.theme = typeof x.theme === 'string' && s.decor.includes(x.theme) && DECOR_BY[x.theme].slot === 'theme' ? x.theme : 'theme-candy';
+  s.season = typeof x.season === 'string' && (x.season === 'auto' || SEASON_BY[x.season as Season]) ? x.season as IceSave['season'] : 'auto';
+  const sup = obj(x.supplies);
+  for (const u of SUPPLIES) s.supplies[u.id] = Math.floor(num(sup[u.id] ?? START_SUPPLIES[u.id], 0, 999));
+  for (const [k, c] of Object.entries(obj(x.challenges))) { const cc = obj(c); s.challenges[clean(k, 20)] = { best: num(cc.best), stars: Math.floor(num(cc.stars, 0, 3)) }; }
+  const d = obj(x.daily);
+  s.daily = typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? { date: d.date, best: num(d.best), stars: Math.floor(num(d.stars, 0, 3)) } : null;
 }
 
 /* ---------- what's open ---------- */
@@ -124,11 +187,12 @@ export const stationOpen = (s: IceSave, id: StationId) => STATION_BY[id].day <= 
 export const openStations = (s: IceSave): StationId[] => STATIONS.filter((x) => stationOpen(s, x.id)).map((x) => x.id);
 
 /** Today's menu: open stations, flavours on the board (built-ins plus inventions) and the extras unlocked so far. */
-export function menuFor(s: IceSave): Menu {
+export function menuFor(s: IceSave, season?: Season): Menu {
   const d = s.day;
+  const lv = levelOf(s.xp ?? 0).n;
   return {
     stations: SERVE_STATIONS.filter((id) => stationOpen(s, id)) as ServeStation[],
-    flavours: [...avail(FLAVOURS, d), ...s.inventions],
+    flavours: [...avail(FLAVOURS, d), ...FLAVOURS.filter((f) => (f.level && f.level <= lv) || (season && f.season === season)), ...s.inventions],
     sauces: avail(SAUCES, d), crunch: avail(CRUNCH, d), shells: avail(SHELLS, d), syrups: avail(SYRUPS, d), juices: avail(JUICES, d), soft: avail(SOFT_MIXES, d), shakeTops: avail(SHAKE_TOPS, d),
   };
 }
@@ -193,13 +257,26 @@ export interface DayState {
   served: Served[];
   clock: number;
   over: boolean;
+  /** customers [start, end) come in a rush */
+  rush?: [number, number];
+  /** how many can queue (3 by default; 2 more in the rush) */
+  cap?: number;
+  /** a fixed gap between customers (challenges) */
+  gap?: number;
 }
 export const MAX_WAITING = 3;
 /** Seconds between customers: busier later in the day. */
 export const arrivalGap = (i: number, rnd: () => number = Math.random) => Math.max(6, 16 - i * 0.6) + rnd() * 6;
 
-export function startDay(day: number, orders: Order[]): DayState {
-  return { day, guests: orders.map((order) => ({ order, state: 'coming', left: order.patience })), nextIn: 2, served: [], clock: 0, over: !orders.length };
+export function startDay(day: number, orders: Order[], o: { rush?: [number, number]; cap?: number; gap?: number } = {}): DayState {
+  return { day, guests: orders.map((order) => ({ order, state: 'coming', left: order.patience })), nextIn: 2, served: [], clock: 0, over: !orders.length, ...o };
+}
+/** Is the rush on (the next customer to come is in the rush window, or rush customers are queuing)? */
+export function inRush(d: DayState): boolean {
+  if (!d.rush || d.rush[0] >= d.rush[1]) return false;
+  const coming = d.guests.findIndex((g) => g.state === 'coming');
+  const queued = d.guests.some((g, i) => g.state === 'waiting' && i >= d.rush![0] && i < d.rush![1]);
+  return queued || (coming >= d.rush[0] && coming < d.rush[1] && coming > 0 && d.guests[d.rush[0] - 1]?.state !== 'coming');
 }
 export const waiting = (d: DayState) => d.guests.filter((g) => g.state === 'waiting');
 export const front = (d: DayState) => waiting(d)[0];
@@ -209,17 +286,20 @@ export interface TickEvent { type: 'arrive' | 'leave'; guest: Guest }
  * Time passes: the next customer may come in (if there's room) and everyone waiting loses patience
  * (the one at the front, who you're serving, a bit faster). Anyone out of patience walks out.
  */
-export function tickDay(d: DayState, dt: number, rnd: () => number = Math.random): { d: DayState; events: TickEvent[] } {
+export function tickDay(d: DayState, dt: number, rnd: () => number = Math.random, drain = 1): { d: DayState; events: TickEvent[] } {
   if (d.over || dt <= 0) return { d, events: [] };
   const events: TickEvent[] = [];
   let guests = d.guests;
   let nextIn = d.nextIn - dt;
   const inLine = guests.filter((g) => g.state === 'waiting').length;
   const comingAt = guests.findIndex((g) => g.state === 'coming');
-  if (nextIn <= 0 && comingAt >= 0 && inLine < MAX_WAITING) {
+  const rushing = !!d.rush && comingAt >= d.rush[0] && comingAt < d.rush[1];
+  const cap = (d.cap ?? MAX_WAITING) + (rushing ? 2 : 0);
+  if (nextIn <= 0 && comingAt >= 0 && inLine < cap) {
     guests = guests.map((g, i) => (i === comingAt ? { ...g, state: 'waiting' } : g));
     events.push({ type: 'arrive', guest: guests[comingAt] });
-    nextIn = arrivalGap(comingAt, rnd);
+    const nextRush = !!d.rush && comingAt + 1 >= d.rush[0] && comingAt + 1 < d.rush[1];
+    nextIn = d.gap ?? (nextRush ? 1.5 + rnd() * 2 : arrivalGap(comingAt, rnd));
   } else if (nextIn <= 0 && inLine === 0 && comingAt >= 0) nextIn = 0;
   let firstSeen = false;
   const served = d.served.slice();
@@ -227,7 +307,7 @@ export function tickDay(d: DayState, dt: number, rnd: () => number = Math.random
     if (g.state !== 'waiting') return g;
     const rate = firstSeen ? 0.7 : 1;
     firstSeen = true;
-    const left = g.left - dt * rate;
+    const left = g.left - dt * rate * drain;
     if (left > 0) return { ...g, left };
     const out: Guest = { ...g, state: 'left', left: 0 };
     events.push({ type: 'leave', guest: out });

@@ -43,6 +43,10 @@ export interface Order {
   usual?: boolean;
   /** an invention they ask for by name */
   fan?: string;
+  /** the food critic: picky, and writes a review */
+  critic?: boolean;
+  /** a big-event order */
+  big?: 'party' | 'tower';
 }
 
 export interface IceRegular { id: string; name: string; look: Look; hello: string; quirk: string; /** first day they come */ day: number; usual: ItemSpec[] }
@@ -60,16 +64,20 @@ export const ICE_REGULARS: IceRegular[] = [
     usual: [{ kind: 'lolly', stripes: ['cherry', 'orange', 'lemon'] }] },
   { id: 'dee', name: 'Coach Dee', look: { skin: '#A06A42', hair: '#5A3A22', hairStyle: 0, shirt: '#C42F20' }, hello: 'Big practice today!', quirk: 'Coaches the beach volleyball team. Needs a shake after.', day: 3,
     usual: [{ kind: 'shake', flavour: 'chocolate', syrup: 'banana', tops: ['cream', 'straw'] }] },
+  { id: 'sam', name: 'Lifeguard Sam', look: { skin: '#E8B48F', hair: '#A0652A', hairStyle: 3, shirt: '#E8475F' }, hello: 'Quick, before my break ends!', quirk: 'Watches the beach from the red tower. Always in a hurry.', day: 4,
+    usual: [{ kind: 'dip', mix: 'vanilla', shell: 'choc', coat: 'sprinkles' }] },
+  { id: 'nell', name: 'Captain Nell', look: { skin: '#5A3520', hair: '#D8D8D8', hairStyle: 0, shirt: '#3B6FB6' }, hello: 'Ahoy there, scooper!', quirk: 'Sails the little ferry to the island and back.', day: 5,
+    usual: [{ kind: 'sauce', flavour: 'caramel', sauce: 'chocolate', pattern: 'spiral', amount: 'lots' }] },
 ];
 export const ICE_REGULAR_BY = Object.fromEntries(ICE_REGULARS.map((r) => [r.id, r])) as Record<string, IceRegular>;
 
-const NAMES = ['Coral', 'Marina', 'Skip', 'Pearl', 'Reef', 'Sandy', 'Ollie', 'Ada', 'Bodhi', 'Ivy', 'Kenji', 'Lola', 'Nadia', 'Oscar', 'Priya', 'Ravi', 'Tess', 'Umar', 'Vera', 'Wren', 'Yara', 'Zed', 'Hana', 'Felix'];
-const KID_NAMES = ['Pip', 'Mo', 'Tilly', 'Bo', 'Juno', 'Kit', 'Nell', 'Remy', 'Suki', 'Tam', 'Lulu', 'Ozzy'];
+export const NAMES = ['Coral', 'Marina', 'Skip', 'Pearl', 'Reef', 'Sandy', 'Ollie', 'Ada', 'Bodhi', 'Ivy', 'Kenji', 'Lola', 'Nadia', 'Oscar', 'Priya', 'Ravi', 'Tess', 'Umar', 'Vera', 'Wren', 'Yara', 'Zed', 'Hana', 'Felix'];
+export const KID_NAMES = ['Pip', 'Mo', 'Tilly', 'Bo', 'Juno', 'Kit', 'Nell', 'Remy', 'Suki', 'Tam', 'Lulu', 'Ozzy'];
 const SKIN = ['#F5D0B0', '#E8B48F', '#C98E62', '#A06A42', '#7A4B2C', '#5A3520'];
 const HAIR = ['#2B2118', '#5A3A22', '#A0652A', '#D9A441', '#B23A2A', '#6B6B6B', '#F2C14E'];
 const SHIRT = ['#7FB7E8', '#F7A1B5', '#9FE0C0', '#FFD36E', '#C3A6F0', '#FF9E7A', '#5FB3B3', '#3B6FB6', '#E8475F'];
 
-const pick = <T,>(list: readonly T[], rnd: Rnd): T => list[Math.floor(rnd() * list.length)];
+export const pick = <T,>(list: readonly T[], rnd: Rnd): T => list[Math.floor(rnd() * list.length)];
 export const randomLook = (rnd: Rnd): Look => ({ skin: pick(SKIN, rnd), hair: pick(HAIR, rnd), hairStyle: Math.floor(rnd() * 4) as Look['hairStyle'], shirt: pick(SHIRT, rnd) });
 
 /* ---------- what's on offer today ---------- */
@@ -214,6 +222,12 @@ const KID_HELLO = ['Hiii!', 'Can I pleeease have', 'Mum said I can have', 'I wan
 
 /** Everything the customer says at the counter. */
 export function orderSpeech(o: Order, inv: readonly Flavour[] = []): string {
+  if (o.big === 'party') {
+    const n: Record<string, number> = {};
+    for (const it of o.items) if (it.kind === 'scoop') n[it.scoops[0]] = (n[it.scoops[0]] ?? 0) + 1;
+    const list = Object.entries(n).sort((a, b) => b[1] - a[1]).map(([f, k]) => `${k} ${fl(f, inv)}`);
+    return `It’s a birthday party! ${o.items.length} sugar cones, one scoop each: ${listJoin(list)}, please!`;
+  }
   if (o.usual && o.regular) return `${ICE_REGULAR_BY[o.regular]?.hello ?? 'Hello!'} The usual, please!`;
   const kid = o.who === 'kid';
   const parts = o.items.map((it) => itemSpeech(it, inv, kid));
@@ -253,6 +267,9 @@ export function patienceFor(items: readonly OrderItem[], day: number, kid = fals
 /** The stations a kid likes most. */
 const KID_LIKES: ServeStation[] = ['lolly', 'swirl', 'scoop', 'dip'];
 
+/** How hard an order is (0–1): it grows over the days and through each day (customer `i` of `count`). */
+export const hardness = (day: number, i: number, count: number) => Math.min(1, Math.max(0, day - 1) * 0.12 + (i / Math.max(1, count - 1)) * 0.5);
+
 /**
  * Everyone who comes to the parlour today, in order. Orders get harder through the day; kids, families,
  * regulars and fans of your inventions mix in. Every invention on the board is asked for at least once.
@@ -266,7 +283,7 @@ export function planDay(o: DayPlanOpts, rnd: Rnd): Order[] {
   inventions.slice(0, Math.max(1, Math.ceil(count / 4))).forEach((_, i) => fans.add(Math.min(count - 1, 1 + i * 2)));
   const out: Order[] = [];
   for (let i = 0; i < count; i++) {
-    const hard = Math.min(1, (day - 1) * 0.14 + (i / Math.max(1, count - 1)) * 0.5);
+    const hard = hardness(day, i, count);
     const r = rnd();
     const who: Who = r < 0.22 ? 'kid' : r < 0.36 && hard > 0.2 ? 'family' : 'adult';
     const fanInv = fans.has(i) ? inventions[[...fans].indexOf(i) % inventions.length] : undefined;
