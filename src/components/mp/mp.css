@@ -145,3 +145,24 @@
   .mp-look-pre{min-height:160px}
 }
 .mp-where{margin:14px 0 0;max-width:640px;font-weight:700}
+
+/* nearby (same wifi, no internet) */
+.nb-lobby{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:14px}
+.nb-lobby .muted{flex:1 1 220px;font-size:14px}
+.nb-invited{margin-top:10px}
+.nb-dlg{max-width:560px}
+.nb-body{display:grid;gap:14px;padding:18px 24px 26px}
+.nb-step{display:grid;gap:14px;justify-items:start}
+.nb-step p{margin:0;line-height:1.45}
+.nb-qr-box{display:grid;justify-items:center;gap:8px;justify-self:center}
+.nb-qr{width:min(260px,70vw);height:auto;border-radius:12px;border:2px solid var(--line);background:#fff}
+.nb-big{font-size:18px;font-weight:800}
+.nb-count{margin:0;font-weight:800;color:var(--basil)}
+.nb-acts{display:flex;flex-wrap:wrap;gap:10px}
+.nb-scan{display:grid;gap:10px;width:100%}
+.nb-cam{position:relative;width:100%;max-width:420px;aspect-ratio:4/3;justify-self:center;border-radius:18px;overflow:hidden;background:#1e1510}
+.nb-cam video{width:100%;height:100%;object-fit:cover}
+.nb-aim{position:absolute;inset:16%;border:3px solid rgba(255,255,255,.85);border-radius:16px;box-shadow:0 0 0 999px rgba(0,0,0,.25)}
+.nb-paste .mp-label{margin:4px 0 6px;text-transform:none;letter-spacing:0;font-size:14px}
+.nb-paste-row{display:flex;gap:8px}
+.nb-paste-row .input{flex:1;min-width:0;min-height:44px;padding:0 12px;border-radius:12px;border:2px solid var(--line);background:var(--surface);color:var(--text);font:600 15px Nunito,sans-serif}
