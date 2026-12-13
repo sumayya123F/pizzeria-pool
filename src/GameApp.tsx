@@ -7,7 +7,7 @@ import { Overlays } from './components/builder/DragGhost';
 import { PizzaBuilder } from './components/builder/PizzaBuilder';
 import { DrinksPicker } from './components/drinks/DrinksPicker';
 import { SidesPicker } from './components/drinks/SidesPicker';
-import { GiftBag } from './components/GiftBag';
+import { TitleTown, TownBadge } from './components/TownArt';
 import { CashRegister } from './components/shop/CashRegister';
 import { Customer } from './components/shop/Customer';
 import { MarketTrip } from './components/shop/MarketTrip';
@@ -41,20 +41,14 @@ function TitleScreen() {
   return (
     <main className="title">
       <div className="title-art" aria-hidden="true">
-        <svg viewBox="-100 -100 200 200" className="title-pizza">
-          <circle r="96" fill="#8B5A2B" /><circle r="84" fill="#C4883F" /><circle r="80" fill="#D9A066" />
-          <circle r="68" fill="#C8321F" /><circle r="62" fill="#FFE29A" opacity=".8" />
-          {[[-26, -28], [24, -32], [34, 12], [-36, 16], [0, 38], [2, -4]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="11" fill="#B3302A" />)}
-          <path d="M-16-12C-8-22 6-20 12-12C6-4-8-2-16-12Z" fill="#2F8F46" /><path d="M16 26C24 16 38 18 44 26C38 34 24 36 16 26Z" fill="#2F8F46" />
-        </svg>
+        <TitleTown className="title-town" />
         <div className="title-cust a"><Customer look={{ skin: '#E8B48F', hair: '#B23A2A', hairStyle: 3, shirt: '#3B6FB6' }} mood="happy" size={70} /></div>
         <div className="title-cust b"><Customer look={{ skin: '#7A4B2C', hair: '#2B2118', hairStyle: 2, shirt: '#E08A1E' }} mood="waiting" size={62} /></div>
-        <div className="title-gift"><GiftBag size={70} /></div>
       </div>
-      <p className="eyebrow">Home of Pizzeria Pool</p>
+      <p className="eyebrow">A town full of shops</p>
       <h1 className="title-h">Slice <span>Street</span></h1>
       <p className="title-tag">Shops, Snacks &amp; Smiles</p>
-      <p className="title-sub">Run Pizzeria Pool: take orders, build pizzas and keep your customers happy. Then drive around town to the market, or work and shop at the other stores.</p>
+      <p className="title-sub">Run your own shop on Slice Street: take orders and keep your customers happy. Then drive around town to shop, work at the other stores and explore.</p>
       <button type="button" className="btn btn-primary btn-lg title-play" onClick={() => store.startShift(day)}>
         <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>
         {returning ? `Continue · Day ${day}` : 'Play'}
@@ -99,7 +93,7 @@ function Game() {
     <div id="top" className="app-shell">
       <header className="hdr">
         <div className="wrap hdr-in">
-          <span className="logo"><Logo /><span>{SITE_NAME}</span></span>
+          <span className="logo">{playing ? <><Logo /><span>{SITE_NAME}</span></> : <><TownBadge /><span>Slice Street</span></>}</span>
           {playing && <HomeButton />}
         </div>
       </header>

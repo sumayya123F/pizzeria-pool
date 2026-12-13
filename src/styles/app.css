@@ -408,10 +408,11 @@ textarea.in{min-height:72px;resize:vertical}
 .is-app .hdr-in{height:60px;justify-content:center}
 .title{max-width:520px;margin:0 auto;padding:16px 20px 32px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
 .title-art{position:relative;width:min(300px,78vw);aspect-ratio:1/1}
-.title-pizza{width:100%;height:100%;animation:spin 40s linear infinite;filter:drop-shadow(0 14px 16px rgba(0,0,0,.3))}
+.title-town{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 12px 14px rgba(0,0,0,.22))}
+.title-town .tt-car{animation:tt-bob 1.6s ease-in-out infinite}
+@keyframes tt-bob{50%{transform:translateY(-10px)}}
 .title-cust{position:absolute;bottom:-6px}
 .title-cust.a{left:-14px}.title-cust.b{right:-8px}
-.title-gift{position:absolute;right:-6px;top:-4px;transform:rotate(10deg)}
 .title-h{font-size:clamp(44px,13vw,64px);line-height:1}
 .title-h span{color:var(--tomato-ink)}
 .title-tag{margin:6px 0 0;font-family:"Fredoka",system-ui,sans-serif;font-weight:700;font-size:clamp(17px,4.6vw,22px);color:var(--muted)}
@@ -422,7 +423,7 @@ textarea.in{min-height:72px;resize:vertical}
 .title-board{width:100%;max-width:340px;height:auto}
 .title-order{width:100%}
 .title-foot{font-size:14px;font-weight:700;color:var(--muted)}
-@media (prefers-reduced-motion: reduce){.title-pizza{animation:none}}
+@media (prefers-reduced-motion: reduce){.title-town .tt-car{animation:none}}
 
 /* the chalkboard shows above the shop on phones, where the scene is too small for it */
 .board-mobile{display:none}
