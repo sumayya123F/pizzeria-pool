@@ -7,6 +7,7 @@ import { IngredientTray } from './IngredientTray';
 import { OrderSummary } from './OrderSummary';
 import { PizzaCanvas, PizzaTools } from './PizzaCanvas';
 import { CounterProps, KitchenStrip } from './KitchenScene';
+import { MenuStrip } from './MenuStrip';
 
 export function PizzaBuilder() {
   const { s, store } = usePizzaBuilder();
@@ -66,6 +67,7 @@ export function PizzaBuilder() {
                 </div>
               )}
             </div>
+            <MenuStrip />
             <PizzaTools />
           </div>
           <div className="c-sum"><OrderSummary /></div>

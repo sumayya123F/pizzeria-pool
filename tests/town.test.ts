@@ -5,7 +5,7 @@ import { ING_BY } from '../src/data/ingredients';
 import { SHIFT_BONUS, SHIFT_LEN, SHIFT_PAY, TOWN_SHOPS, kindOfStop, oncePerTrip, shiftPay, shiftPlan } from '../src/game/town';
 import { seeded } from '../src/lib/svg';
 
-describe('the shops of Slice City', () => {
+describe('the shops of Slice Street', () => {
   it('every shop in town has a stop on the road outside, and every shop but the market can be visited', () => {
     expect(SHOP_STOPS).toHaveLength(TOWN.shops.length);
     expect(new Set(SHOP_STOPS.map((x) => x.id)).size).toBe(SHOP_STOPS.length);

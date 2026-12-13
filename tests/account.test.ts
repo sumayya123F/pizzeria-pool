@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SAVE_KEYS, isFresh, loginFor, readSave, setFetch, snapshot, type GameSave } from '../src/lib/account';
+import { SAVE_KEYS, isFresh, loginFor, readSave, secretFor, setFetch, snapshot, takeLinkSession, type GameSave } from '../src/lib/account';
 import { AccountStore } from '../src/state/account';
 
 /** A fake browser storage, and a fake sign-in server keeping one account's metadata. */
@@ -28,7 +28,7 @@ function fakeServer() {
       return json(200, session(body.email));
     }
     if (path === '/user' && (init?.method ?? 'GET') === 'GET') return json(200, session(who).user);
-    if (path === '/user' && init?.method === 'PUT') { Object.assign(srv.users[who].meta, body.data); return json(200, session(who).user); }
+    if (path === '/user' && init?.method === 'PUT') { if (body.password) srv.users[who].pw = body.password; Object.assign(srv.users[who].meta, body.data ?? {}); return json(200, session(who).user); }
     if (path === '/logout') return new Response(null, { status: 204 });
     return json(404, { msg: 'nope' });
   });
@@ -205,5 +205,39 @@ describe('accounts', () => {
     expect(a.state.session).toBeNull();
     expect(ls['pp-account']).toBeUndefined();
     expect(ls['pp-shop-day']).toBe('5');
+  });
+
+  it('uses a made-up secret code, never a real password: short codes work and phones see no password', async () => {
+    const { a } = newStore();
+    await a.signUp('tiny', '7777', 'Tiny');
+    expect(a.state.error).toBe('');
+    expect(srv.users[loginFor('tiny')].pw).toBe(secretFor('7777'));
+    expect(srv.users[loginFor('tiny')].pw).not.toBe('7777');
+    await a.signOut();
+    await a.signIn('tiny', '7777');
+    expect(a.state.session?.user.username).toBe('tiny');
+    await a.signOut();
+    await a.signUp('tinier', '12', 'Tinier');
+    expect(a.state.error).toMatch(/at least 4/);
+  });
+
+  it('accounts made before secret codes still sign in with what they typed', async () => {
+    srv.users[loginFor('oldie')] = { pw: 'oldpassword', meta: { username: 'oldie', name: 'Old' }, confirmed: true };
+    const { a } = newStore();
+    await a.signIn('oldie', 'oldpassword');
+    expect(a.state.session?.user.username).toBe('oldie');
+  });
+
+  it('a "forgot my code" email link signs you in and lets you make a new code', async () => {
+    srv.users['mo@example.com'] = { pw: secretFor('lost'), meta: { username: 'chefmo', name: 'Mo' }, confirmed: true };
+    const got = await takeLinkSession({ hash: '#access_token=tok-mo@example.com&refresh_token=r1&expires_in=3600&type=recovery', pathname: '/', search: '' });
+    expect(got?.recovery).toBe(true);
+    expect(got?.session.user.username).toBe('chefmo');
+    expect(await takeLinkSession({ hash: '#pizza=abc', pathname: '/', search: '' })).toBeNull();
+    const { a } = newStore();
+    a.state = { ...a.state, session: got!.session, newCode: true };
+    await a.pickNewCode('found');
+    expect(a.state.newCode).toBe(false);
+    expect(srv.users['mo@example.com'].pw).toBe(secretFor('found'));
   });
 });

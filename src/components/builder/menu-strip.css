@@ -1,0 +1,20 @@
+/* The menu under the pizza you're building */
+.ms{margin:14px auto 0;max-width:640px;background:#2F3B33;border:6px solid #8B5A2B;border-radius:18px;padding:10px 12px 12px;color:#F3EEDD;box-shadow:0 8px 18px rgba(0,0,0,.18)}
+.ms-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 2px 8px}
+.ms-head h3{margin:0;font:700 20px "Fredoka",sans-serif;color:#FFC94A}
+.ms-sub{font:600 15px "Caveat","Fredoka",cursive;color:#CFE3D2;font-size:18px}
+.ms-write{margin-left:auto}
+.ms-list{list-style:none;margin:0;padding:2px 2px 6px;display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin}
+.ms-item{flex:0 0 136px;scroll-snap-align:start}
+.ms-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;min-height:100%;padding:8px 8px 10px;border-radius:14px;
+  border:2px dashed rgba(243,238,221,.35);background:rgba(255,255,255,.06);color:inherit;font:inherit;text-align:center}
+button.ms-card{cursor:pointer}
+button.ms-card:hover,button.ms-card:focus-visible{border-color:#FFC94A;background:rgba(255,201,74,.12)}
+.ms-item.mine .ms-card{border-style:solid;border-color:rgba(255,201,74,.6)}
+.ms-pz{width:72px;height:72px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}
+.ms-name{font:700 16px "Fredoka",sans-serif;line-height:1.15;margin-top:4px}
+.ms-tops{font-size:12px;line-height:1.3;color:#CFE3D2;font-weight:600}
+.ms-price{margin-top:auto;padding-top:4px;font:700 16px "Fredoka",sans-serif;color:#FFC94A}
+.ms-tag{position:absolute;top:-6px;right:-4px;padding:2px 8px;border-radius:999px;background:#5C7A62;color:#fff;font:800 11px Nunito,sans-serif;letter-spacing:.04em;transform:rotate(6deg)}
+.ms-tag.new{background:#C00000}
+@media (max-width:767px){.ms{border-width:4px;padding:8px}.ms-item{flex-basis:118px}.ms-pz{width:60px;height:60px}}

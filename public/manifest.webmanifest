@@ -1,13 +1,13 @@
 {
-  "name": "Slice City — Home of Pizzeria Pool",
-  "short_name": "Slice City",
-  "description": "Run Pizzeria Pool in Slice City: build pizzas, drive them across town, work in other shops. Works offline.",
+  "name": "Slice Street – Shops, Snacks & Smiles",
+  "short_name": "Slice Street",
+  "description": "Pick a shop on Slice Street and run it: build pizzas at Pizzeria Pool, drive across town, work and shop at the other stores. Works offline.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#FFF4E0",
-  "theme_color": "#6E7F21",
+  "theme_color": "#FF8A3D",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

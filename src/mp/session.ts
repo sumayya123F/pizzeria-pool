@@ -8,6 +8,7 @@ import {
   CAR_MS, EDIT_FLUSH_MS, EMOTES, EMOTE_COOLDOWN_MS, SAY_COOLDOWN_MS, SAY_MAX, FULL_SYNC_MIN_MS, HANDOVER_MS, HOST_BURST, HOST_RATE, MSG_BUDGET,
   SYNC_RETRY_MS, TICK_MS,
 } from './config';
+import { starRude } from '../lib/rude';
 import { applyPizzaOps, cleanLine, compactOps, packPizza, sanitizeOps, unpackPizza, type PizzaOp } from './pizzaOps';
 import {
   parseWire, wireBytes, type ClientMsg, type MetaSnapshot, type Player, type PizzaUpdate, type RequestMsg, type RoomState,
@@ -60,12 +61,10 @@ export interface RoomSession {
 
 /* ---------- chat ---------- */
 
-const RUDE = /\b(f+u+c+k+\w*|sh+i+t+\w*|b+i+t+c+h+\w*|a+s+s+h+o+l+e+\w*|d+i+c+k+\w*|c+u+n+t+\w*|bastard\w*|wh+o+r+e+\w*|sl+u+t+\w*)\b/gi;
-
 /** A chat line made safe to show: one line, no control characters, at most SAY_MAX long, rude words starred out. */
 export function cleanSay(raw: unknown): string {
   if (typeof raw !== 'string') return '';
-  return cleanLine(raw, SAY_MAX).replace(RUDE, (w) => w[0] + '*'.repeat(Math.max(2, w.length - 1)));
+  return starRude(cleanLine(raw, SAY_MAX));
 }
 
 /* ---------- state ⇄ messages ---------- */

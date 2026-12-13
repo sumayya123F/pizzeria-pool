@@ -18,6 +18,7 @@ import { ShiftResults } from './components/shop/ShiftResults';
 import { MenuBoard } from './components/shop/ShopCounter';
 import { ChallengesHub } from './challenges/Challenges';
 import { AccountButton, ChooseSave } from './components/account/Account';
+import { FeedbackButton } from './components/feedback/Feedback';
 import { account } from './state/account';
 import { HomeButton, RoomButton, RoomHub } from './components/room';
 import { lsGet } from './lib/storage';
@@ -51,7 +52,8 @@ function TitleScreen() {
         <div className="title-gift"><GiftBag size={70} /></div>
       </div>
       <p className="eyebrow">Home of Pizzeria Pool</p>
-      <h1 className="title-h">Slice <span>City</span></h1>
+      <h1 className="title-h">Slice <span>Street</span></h1>
+      <p className="title-tag">Shops, Snacks &amp; Smiles</p>
       <p className="title-sub">Run Pizzeria Pool: take orders, build pizzas and keep your customers happy. Then drive around town to the market, or work and shop at the other stores.</p>
       <button type="button" className="btn btn-primary btn-lg title-play" onClick={() => store.startShift(day)}>
         <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>
@@ -67,6 +69,7 @@ function TitleScreen() {
         <button type="button" className="btn btn-soft btn-sm" onClick={store.openDecor}>🎨 Decorate</button>
         <button type="button" className="btn btn-soft btn-sm" onClick={store.toggleSound} aria-pressed={s.soundOn}>{s.soundOn ? '🔊 Sound on' : '🔇 Sound off'}</button>
         <AccountButton />
+        <FeedbackButton />
       </div>
       {challenges && <ChallengesHub onClose={() => setChallenges(false)} />}
       {party && <Suspense fallback={null}><MultiplayerHub onClose={() => setParty(false)} /></Suspense>}

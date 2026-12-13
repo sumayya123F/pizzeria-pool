@@ -1,0 +1,36 @@
+/* Players' reviews and the comment form */
+.fb-layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start;margin-top:24px}
+.fb-quotes{margin-top:0;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.fb-avg{display:flex;align-items:center;gap:8px;margin:8px 0 0;font-size:18px}
+.fb-stars{display:inline-flex;gap:2px;color:#C9BFAF}
+.fb-stars span{display:inline-flex;width:var(--s,20px);height:var(--s,20px)}
+.fb-stars span svg{width:100%;height:100%}
+.fb-stars span.on{color:#C98A00}
+@media (prefers-color-scheme: dark){.fb-stars span.on{color:var(--cheese)}.fb-stars{color:#5A4C3F}}
+.fb-review blockquote{white-space:pre-line;overflow-wrap:anywhere}
+.fb-tags{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.fb-tag{padding:3px 10px;border-radius:999px;background:var(--surface-2);font-weight:700;font-size:13px}
+.fb-empty{background:var(--surface);border-radius:20px;padding:22px;font-weight:700;box-shadow:var(--shadow);margin:0}
+.fb-box{padding:20px}
+.fb-box h3{margin:0 0 12px;font:700 22px Fredoka,sans-serif}
+.fb-form{display:grid;gap:12px}
+.fb-kinds,.fb-likes{display:flex;flex-wrap:wrap;gap:6px}
+.fb-rate{display:flex;gap:4px}
+.fb-star{width:48px;height:48px;padding:6px;border:0;border-radius:12px;background:transparent;color:#C9BFAF;cursor:pointer}
+.fb-star svg{width:100%;height:100%}
+.fb-star.on{color:#E0A000}
+.fb-star:hover,.fb-star:focus-visible{background:var(--surface-2)}
+.fb-like{min-height:40px;font-size:13px}
+.fb-field{display:grid;gap:4px;font-weight:800}
+.fb-field textarea{resize:vertical;min-height:84px;font:600 16px Nunito,sans-serif;padding:10px 12px}
+.fb-field small{font-weight:600;justify-self:end}
+.fb-safe{margin:0;font-size:13px;font-weight:600}
+.fb-err{margin:0;color:#B0281A;font-weight:800}
+.fb-done{margin:0;color:var(--basil-ink);font-weight:800}
+.fb-form .btn-primary{justify-self:start}
+.fb-dlg{max-width:560px;width:min(560px,96vw)}
+.fb-dlg-body{padding:6px 20px 20px;display:grid;gap:18px;max-height:76vh;overflow:auto}
+.fb-recent{display:grid;gap:12px}
+.fb-recent h3{margin:0;font:700 18px Fredoka,sans-serif}
+.fb-recent .quote{box-shadow:none;border:2px solid var(--line);padding:16px}
+@media (max-width:900px){.fb-layout{grid-template-columns:1fr}}

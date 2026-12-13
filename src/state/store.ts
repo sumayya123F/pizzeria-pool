@@ -41,7 +41,7 @@ export interface PieceDrag { pid: string; x: number; y: number; out: boolean }
 export interface Confetto { key: string; left: number; bg: string; delay: number; w: number }
 export interface Order {
   id: string; at: Date; step: number; payload: OrderPayload;
-  /** delivery orders: the house in Slice City you drive the pizza to */
+  /** delivery orders: the house on Slice Street you drive the pizza to */
   house?: string;
   /** how your drive went (or that our driver took it) */
   drive?: { seconds: number; bumps: number; stars: number; skipped: boolean };
@@ -1261,6 +1261,12 @@ export class BuilderStore {
     }
     tops = tops.slice(0, 5);
     this.loadTops(null, tops, '', `Surprise! Added ${tops.map((id) => ING_BY[id].name.toLowerCase()).join(', ')}.`);
+  };
+  /** Puts one of your own menu pizzas on the board. */
+  loadMenuPizza = (m: MenuPizza) => {
+    if (this.locked()) return;
+    const tops = Object.entries(m.toppings).flatMap(([id, n]) => (ING_BY[id] ? Array.from({ length: n }, () => id) : []));
+    this.loadTops({ size: m.size, crust: m.crust, sauce: m.sauce, cheese: m.cheese }, tops, m.name, `Loaded ${m.name} from your menu.`);
   };
   loadPreset(i: number) {
     const pr = PRESETS[i];
