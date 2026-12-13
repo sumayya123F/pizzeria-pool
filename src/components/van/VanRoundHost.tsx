@@ -1,6 +1,7 @@
 // Shows the ice cream van round while one is being played (store.state.van). The round itself (three.js scene,
 // serving panel) is fetched the first time it's needed. To start a round: store.startVanRound(stock).
 import { lazy, Suspense } from 'react';
+import { lsGet, lsSet } from '../../lib/storage';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 
 const VanRound = lazy(() => import('./VanRound'));
@@ -8,7 +9,6 @@ const VanRound = lazy(() => import('./VanRound'));
 /** Whatever the van didn't sell goes back into Sundae Shore's freezer. */
 async function backToFreezer(left: Record<string, number>) {
   const { SAVE_KEY, loadSave, fillTub } = await import('../../icecream/parlour');
-  const { lsGet, lsSet } = await import('../../lib/storage');
   let save = loadSave(lsGet(SAVE_KEY));
   for (const [f, n] of Object.entries(left)) if (n > 0) save = fillTub(save, f, n, 'creamy');
   lsSet(SAVE_KEY, JSON.stringify(save));

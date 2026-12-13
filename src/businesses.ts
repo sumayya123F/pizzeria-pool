@@ -38,6 +38,7 @@ const savedDay = (key: string) => {
 export const BUSINESSES: Business[] = [
   { id: 'pizzeria', name: 'Pizzeria Pool', tagline: 'Build pizzas to order', icon: '🍕', day: () => Math.max(1, Number(lsGet(DAY_KEY)) || 1) },
   { id: 'icecream', name: 'Sundae Shore', tagline: 'Churn, scoop & swirl by the sea', icon: '🍦', day: () => savedDay('ss-sundae-shore-v1'), component: lazy(() => import('./icecream/SundaeShore')) },
+  { id: 'salon', name: 'Curl Cove', tagline: 'Wash, cut, colour & style', icon: '💇', day: () => savedDay('pp-salon'), component: lazy(() => import('./salon/Salon')) },
 ];
 export const BUSINESS_BY = Object.fromEntries(BUSINESSES.map((b) => [b.id, b])) as Record<string, Business>;
 
