@@ -7,9 +7,9 @@ import { LAWN, PAVE } from './town';
 import { Merge, S, SHAPES, hashStr, rng, textSprite, vertexLambert } from './kit';
 
 const SKIN = ['#F1C9A5', '#E3B48F', '#C68B62', '#8D5A3B', '#F5D7BE'];
-const SHIRTS = ['#E63B2E', '#1E5FD8', '#2F8F46', '#FFC94A', '#7A5EA8', '#F28BB0', '#2FB59A', '#E59A6A'];
+const SHIRTS = ['#9A3B33', '#2F4A6E', '#3E5E44', '#C9A86A', '#5A4A6E', '#D8D4CC', '#2E6A66', '#A8684A', '#3A3C40', '#7E8C9A'];
 const HAIR = ['#2B2118', '#6B3F22', '#E8C06A', '#A33A1F', '#3A3A3A'];
-const PANTS = ['#2C3B4E', '#4A3B30', '#3E5D78', '#5C6672'];
+const PANTS = ['#2C3B4E', '#4A3B30', '#3E5D78', '#5C6672', '#2A2B2E', '#8A7A62'];
 
 interface PersonLook { skin: string; shirt: string; hair: string; pants: string }
 function lookFrom(seed: number): PersonLook {

@@ -27,9 +27,9 @@ function rr(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
 function tree(ctx: Ctx, x: number, y: number, r: number) {
   ctx.fillStyle = 'rgba(30,50,20,.22)';
   ctx.beginPath(); ctx.ellipse(x + r * 0.25, y + r * 0.35, r, r * 0.9, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#3E8A3A';
+  ctx.fillStyle = '#46632F';
   ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#56A84A';
+  ctx.fillStyle = '#5A7840';
   ctx.beginPath(); ctx.arc(x - r * 0.25, y - r * 0.28, r * 0.62, 0, TAU); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,.12)';
   ctx.beginPath(); ctx.arc(x - r * 0.38, y - r * 0.42, r * 0.28, 0, TAU); ctx.fill();
@@ -51,15 +51,22 @@ function roof(ctx: Ctx, r: Rect, light: string, dark: string, ridgeAlongX: boole
   ctx.stroke();
 }
 
+/** A real roof's colour: the house's own hue, greyed and darkened (asphalt shingle, slate, weathered tile). */
+function mute(hex: string, k = 0.62): string {
+  const n = parseInt(hex.slice(1), 16), g = [0x5A, 0x5C, 0x60];
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v, i) => Math.round(v + (g[i] - v) * k));
+  return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
 function drawHouse(ctx: Ctx, h: House) {
   const along = h.facing === 'n' || h.facing === 's';
   // the path from the pavement to the front door
-  ctx.fillStyle = '#E9DDC6';
+  ctx.fillStyle = '#D6D2C8';
   if (h.facing === 'n') ctx.fillRect(h.door.x - 6, h.door.y - 34, 12, 34);
   if (h.facing === 's') ctx.fillRect(h.door.x - 6, h.door.y, 12, 34);
   if (h.facing === 'w') ctx.fillRect(h.door.x - 34, h.door.y - 6, 34, 12);
   if (h.facing === 'e') ctx.fillRect(h.door.x, h.door.y - 6, 34, 12);
-  roof(ctx, h, h.color, h.trim, along);
+  roof(ctx, h, mute(h.color), mute(h.trim), along);
   // chimney
   ctx.fillStyle = '#9B5B43';
   const cx = along ? h.x + h.w * 0.78 : h.x + h.w * 0.22, cy = along ? h.y + h.h * 0.24 : h.y + h.h * 0.22;
@@ -147,6 +154,29 @@ function drawPin(ctx: Ctx, x: number, y: number, s: number, label: string) {
   ctx.restore();
 }
 
+/** A shop's name on its roof, as big as fits its width: on one line, or two (growing away from the street). */
+function shopName(ctx: Ctx, name: string, x: number, y: number, maxW: number, dir: number) {
+  const fits = (lines: string[], px: number) => { ctx.font = `700 ${px}px ${FONT}`; return lines.every((l) => ctx.measureText(l).width <= maxW); };
+  if (fits([name], 15)) { ctx.fillText(name, x, y); return; }
+  const words = name.split(' ');
+  let best: string[] = [name];
+  if (words.length > 1) {
+    let bestW = Infinity;
+    for (let i = 1; i < words.length; i++) {
+      const pair = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+      ctx.font = `700 14px ${FONT}`;
+      const w = Math.max(...pair.map((l) => ctx.measureText(l).width));
+      if (w < bestW) { bestW = w; best = pair; }
+    }
+  }
+  let px = 14;
+  while (px > 8 && !fits(best, px)) px--;
+  if (best.length === 1) { ctx.fillText(name, x, y); return; }
+  const gap = px * 1.1;
+  ctx.fillText(best[0], x, dir > 0 ? y : y - gap);
+  ctx.fillText(best[1], x, dir > 0 ? y + gap : y);
+}
+
 function inView(r: Rect, v: Rect, pad = 40) {
   return r.x + r.w > v.x - pad && r.x < v.x + v.w + pad && r.y + r.h > v.y - pad && r.y < v.y + v.h + pad;
 }
@@ -157,15 +187,15 @@ const LAMPS = TOWN.nodes.map((n) => ({ x: n.x + TOWN.road / 2 + 6, y: n.y - TOWN
 /** Everything that doesn't move: grass, roads, blocks, houses, the park. */
 function drawTown(ctx: Ctx, v: Rect, t: number, reduced: boolean) {
   const T = TOWN;
-  ctx.fillStyle = '#93C764';
+  ctx.fillStyle = '#7A9558';
   ctx.fillRect(v.x - 50, v.y - 50, v.w + 100, v.h + 100);
   // asphalt with a kerb round the outside
-  ctx.fillStyle = '#D8CCB6';
+  ctx.fillStyle = '#C9C5BC';
   ctx.fillRect(-8, -8, T.w + 16, T.h + 16);
-  ctx.fillStyle = '#5D6168';
+  ctx.fillStyle = '#4C4F53';
   ctx.fillRect(0, 0, T.w, T.h);
   // centre lines
-  ctx.strokeStyle = '#F2D16B';
+  ctx.strokeStyle = '#D8B54A';
   ctx.lineWidth = 3;
   ctx.setLineDash([18, 16]);
   ctx.beginPath();
@@ -187,11 +217,11 @@ function drawTown(ctx: Ctx, v: Rect, t: number, reduced: boolean) {
   for (const b of T.blocks) {
     if (b.kind === 'park' || !inView(b, v)) continue;
     // pavement, then what's inside
-    ctx.fillStyle = '#D8CCB6';
-    rr(ctx, b.x, b.y, b.w, b.h, 12); ctx.fill();
+    ctx.fillStyle = '#C9C5BC';
+    rr(ctx, b.x, b.y, b.w, b.h, 4); ctx.fill();
     const ix = b.x + 9, iy = b.y + 9, iw = b.w - 18, ih = b.h - 18;
-    ctx.fillStyle = b.kind === 'shops' ? '#E9DECA' : b.kind === 'field' ? '#7DBE55' : '#A6D47C';
-    rr(ctx, ix, iy, iw, ih, 8); ctx.fill();
+    ctx.fillStyle = b.kind === 'shops' || b.kind === 'pizzeria' ? '#C2BEB5' : b.kind === 'field' ? '#7E9E56' : '#86A262';
+    rr(ctx, ix, iy, iw, ih, 3); ctx.fill();
     if (b.kind === 'field') {
       ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 3;
       ctx.strokeRect(ix + 26, iy + 24, iw - 52, ih - 48);
@@ -205,34 +235,34 @@ function drawTown(ctx: Ctx, v: Rect, t: number, reduced: boolean) {
   // shops
   for (const s of T.shops) {
     if (!inView(s, v)) continue;
-    roof(ctx, s, '#D9CCB4', '#C2B296', true);
+    roof(ctx, s, '#8E8C88', '#85837F', true);
     const ay = s.facing === 'n' ? s.y - 8 : s.y + s.h;
     for (let k = 0; k < 7; k++) { ctx.fillStyle = k % 2 ? '#FFFFFF' : s.color; ctx.fillRect(s.x + 4 + k * (s.w - 8) / 7, ay, (s.w - 8) / 7, 8); }
     ctx.fillStyle = '#2B2118';
-    ctx.font = `700 15px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(s.name, s.x + s.w / 2, s.facing === 'n' ? s.y + 22 : s.y + s.h - 20);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    shopName(ctx, s.name, s.x + s.w / 2, s.facing === 'n' ? s.y + 22 : s.y + s.h - 20, s.w - 10, s.facing === 'n' ? 1 : -1);
   }
   for (const h of T.houses) if (inView(h, v, 60)) drawHouse(ctx, h);
 
   // the park: grass, a path, the pond
   const p = T.park;
   if (inView(p, v)) {
-    ctx.fillStyle = '#86C25A';
-    rr(ctx, p.x, p.y, p.w, p.h, 14); ctx.fill();
+    ctx.fillStyle = '#7F9D58';
+    rr(ctx, p.x, p.y, p.w, p.h, 4); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.06)';
     for (let k = 0; k < 8; k++) ctx.fillRect(p.x, p.y + k * (p.h / 8), p.w, p.h / 16);
-    ctx.strokeStyle = '#E7D8B5'; ctx.lineWidth = 12; ctx.lineCap = 'round';
+    ctx.strokeStyle = '#CFC3A8'; ctx.lineWidth = 12; ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(p.x + 30, p.y + 40);
     ctx.bezierCurveTo(p.x + p.w * 0.9, p.y + p.h * 0.2, p.x + p.w * 0.1, p.y + p.h * 0.38, p.x + p.w * 0.25, T.pond.y - T.pond.ry - 30);
     ctx.stroke();
     ctx.lineCap = 'butt';
     const o = T.pond;
-    ctx.fillStyle = '#6FAE4C';
+    ctx.fillStyle = '#A8A196';
     ctx.beginPath(); ctx.ellipse(o.x, o.y, o.rx + 8, o.ry + 8, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#4FA3D1';
+    ctx.fillStyle = '#45606A';
     ctx.beginPath(); ctx.ellipse(o.x, o.y, o.rx, o.ry, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#7CC0E3';
+    ctx.fillStyle = '#5B7782';
     ctx.beginPath(); ctx.ellipse(o.x - 14, o.y - 12, o.rx * 0.6, o.ry * 0.45, 0, 0, TAU); ctx.fill();
     // a duck
     const dx = o.x + Math.cos(reduced ? 1 : t * 0.4) * 40, dy = o.y + Math.sin(reduced ? 1 : t * 0.4) * 18;
@@ -253,19 +283,19 @@ function drawPizzeria(ctx: Ctx) {
   const P = TOWN.pizzeria;
   const b = TOWN.blocks.find((k) => k.kind === 'pizzeria')!;
   // car park
-  ctx.fillStyle = '#6B6F76';
-  rr(ctx, b.x + 16, b.y + 18, 130, b.h - 36, 6); ctx.fill();
+  ctx.fillStyle = '#55585C';
+  rr(ctx, b.x + 16, b.y + 18, 130, b.h - 36, 3); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2;
   for (let k = 0; k <= 5; k++) { ctx.beginPath(); ctx.moveTo(b.x + 16, b.y + 30 + k * 42); ctx.lineTo(b.x + 66, b.y + 30 + k * 42); ctx.stroke(); }
-  ctx.save(); ctx.translate(b.x + 42, b.y + 51); drawCarBody(ctx, '#3B6FB6', {}); ctx.restore();
-  ctx.save(); ctx.translate(b.x + 42, b.y + 177); drawCarBody(ctx, '#E8B4C8', {}); ctx.restore();
+  ctx.save(); ctx.translate(b.x + 42, b.y + 51); drawCarBody(ctx, '#2B3A55', {}); ctx.restore();
+  ctx.save(); ctx.translate(b.x + 42, b.y + 177); drawCarBody(ctx, '#B8AA8E', {}); ctx.restore();
   // terrace in front
-  ctx.fillStyle = '#EADBC0';
+  ctx.fillStyle = '#D6D2C8';
   ctx.fillRect(P.x + P.w, P.y - 10, 30, P.h + 20);
-  roof(ctx, P, '#D94A35', '#B23524', false);
+  roof(ctx, P, '#6A625B', '#5D5650', false);
   // awning: green, white, red
-  const cols = ['#2F8F46', '#FFFFFF', '#E63B2E'];
-  for (let k = 0; k < 9; k++) { ctx.fillStyle = cols[k % 3]; ctx.fillRect(P.x + P.w, P.y + 6 + k * (P.h - 12) / 9, 12, (P.h - 12) / 9); }
+  const cols = ['#2E5A3C', '#E9E4D6'];
+  for (let k = 0; k < 9; k++) { ctx.fillStyle = cols[k % 2]; ctx.fillRect(P.x + P.w, P.y + 6 + k * (P.h - 12) / 9, 12, (P.h - 12) / 9); }
   // pizza on the roof and the name
   const cx = P.x + P.w / 2 - 10, cy = P.y + P.h / 2;
   ctx.fillStyle = '#D9A066'; ctx.beginPath(); ctx.arc(cx, cy, 30, 0, TAU); ctx.fill();
@@ -284,18 +314,18 @@ function drawPizzeria(ctx: Ctx) {
 function drawSchool(ctx: Ctx) {
   const S = TOWN.school;
   const b = TOWN.blocks.find((k) => k.kind === 'school')!;
-  ctx.fillStyle = '#E8CF8F';
+  ctx.fillStyle = '#8E5E52';
   rr(ctx, b.x + 26, S.y + S.h + 22, b.w - 52, b.y + b.h - (S.y + S.h) - 50, 10); ctx.fill();
-  roof(ctx, S, '#C77B52', '#A9603C', true);
+  roof(ctx, S, '#7E7C78', '#77756F', true);
   ctx.fillStyle = '#FFFFFF';
   ctx.font = `700 18px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('SCHOOL', S.x + S.w / 2, S.y + S.h / 2 - 1);
   // slide and swings
-  ctx.fillStyle = '#E63B2E'; ctx.fillRect(b.x + 60, S.y + S.h + 50, 12, 40);
-  ctx.strokeStyle = '#3B6FB6'; ctx.lineWidth = 4; ctx.strokeRect(b.x + 120, S.y + S.h + 50, 60, 24);
+  ctx.fillStyle = '#C9A23A'; ctx.fillRect(b.x + 60, S.y + S.h + 50, 12, 40);
+  ctx.strokeStyle = '#4A5A66'; ctx.lineWidth = 4; ctx.strokeRect(b.x + 120, S.y + S.h + 50, 60, 24);
   // flag pole
   ctx.fillStyle = '#5D6168'; ctx.beginPath(); ctx.arc(S.x + S.w + 50, S.y + 20, 4, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#FFC94A'; ctx.fillRect(S.x + S.w + 50, S.y + 12, 26, 14);
+  ctx.fillStyle = '#2D4F8A'; ctx.fillRect(S.x + S.w + 50, S.y + 12, 26, 14);
 }
 
 /** Boost pads: chevrons pointing both ways along the road, gently pulsing. */
@@ -306,7 +336,7 @@ function drawPads(ctx: Ctx, t: number, reduced: boolean) {
     if (!p.horizontal) ctx.rotate(Math.PI / 2);
     const L = p.horizontal ? p.w : p.h, A = p.horizontal ? p.h : p.w;
     ctx.globalAlpha = reduced ? 0.9 : 0.75 + 0.25 * Math.sin(t * 6);
-    ctx.fillStyle = '#26C6DA';
+    ctx.fillStyle = '#2B8A98';
     rr(ctx, -L / 2, -A / 2, L, A, 8); ctx.fill();
     ctx.fillStyle = '#E0FBFF';
     for (const s of [-1, 1]) for (let k = 0; k < 2; k++) {

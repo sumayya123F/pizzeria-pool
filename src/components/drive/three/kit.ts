@@ -48,16 +48,40 @@ export const SHAPES = {
   disc: new THREE.CircleGeometry(0.5, 20).rotateX(-Math.PI / 2),
 };
 
-/** Collects coloured triangles; build() makes one BufferGeometry with a colour per vertex. */
+/**
+ * Collects coloured triangles; build() makes one BufferGeometry with a colour per vertex.
+ * UVs: `false` none, `true` given per quad (signs, windows), or a number: box-projected from world positions,
+ * that many metres per texture repeat (walls, roofs, paving: a tiling texture with no seams to line up).
+ */
 export class Merge {
   private pos: number[] = [];
   private nor: number[] = [];
   private col: number[] = [];
   private uv: number[] | null;
+  private world: number;
 
-  constructor(withUv = false) { this.uv = withUv ? [] : null; }
+  constructor(uv: boolean | number = false) {
+    this.uv = uv === false ? null : [];
+    this.world = typeof uv === 'number' ? 1 / uv : 0;
+  }
 
   get empty() { return this.pos.length === 0; }
+  get vertices() { return this.pos.length / 3; }
+
+  /** Box-projected UVs for the last triangle (its three vertices are already pushed). */
+  private worldUv() {
+    const p = this.pos, i = p.length - 9, k = this.world;
+    const ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2];
+    const bx = p[i + 6] - p[i], by = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2];
+    const nx = Math.abs(ay * bz - az * by), ny = Math.abs(az * bx - ax * bz), nz = Math.abs(ax * by - ay * bx);
+    for (let j = 0; j < 3; j++) {
+      const x = p[i + j * 3], y = p[i + j * 3 + 1], z = p[i + j * 3 + 2];
+      // walls: along the wall and up; tops and slopes: across and down the slope (so roof courses run along the ridge)
+      if (ny > nx && ny > nz) { if (nx > nz) this.uv!.push(z * k, x * k); else this.uv!.push(x * k, z * k); }
+      else if (nx > nz) this.uv!.push(z * k, y * k);
+      else this.uv!.push(x * k, y * k);
+    }
+  }
 
   /** Add a geometry with a transform and a colour. */
   geo(g: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.ColorRepresentation) {
@@ -70,7 +94,7 @@ export class Merge {
       this.pos.push(_v.x, _v.y, _v.z);
       this.nor.push(_n.x, _n.y, _n.z);
       this.col.push(_c.r, _c.g, _c.b);
-      if (this.uv) this.uv.push(0, 0);
+      if (this.world) { if (i % 9 === 6) this.worldUv(); } else if (this.uv) this.uv.push(0, 0);
     }
     return this;
   }
@@ -94,7 +118,10 @@ export class Merge {
     const ab = new THREE.Vector3(b.x - a.x, b.y - a.y, b.z - a.z), ac = new THREE.Vector3(c.x - a.x, c.y - a.y, c.z - a.z);
     const n = ab.cross(ac).normalize();
     for (const p of [a, b, c]) { this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.col.push(_c.r, _c.g, _c.b); }
-    if (this.uv) { const u = uvs ?? [[0, 0], [0, 0], [0, 0]]; for (const [s, t] of u) this.uv.push(s, t); }
+    if (this.uv) {
+      if (this.world && !uvs) this.worldUv();
+      else { const u = uvs ?? [[0, 0], [0, 0], [0, 0]]; for (const [s, t] of u) this.uv.push(s, t); }
+    }
     return this;
   }
 
@@ -182,9 +209,10 @@ export const FONT = 'Fredoka, Nunito, system-ui, sans-serif';
 export class LabelAtlas {
   readonly canvas: HTMLCanvasElement;
   readonly ctx: CanvasRenderingContext2D;
-  private x = 0;
-  private y = 0;
-  private row = 0;
+  /** Shelves: rows of cells of about the same height, filled left to right. */
+  private shelves: { y: number; h: number; x: number }[] = [];
+  private next = 0;
+  private cells: { x: number; y: number; w: number; h: number; draw: (c: CanvasRenderingContext2D, w: number, h: number) => void }[] = [];
   readonly texture: THREE.CanvasTexture;
 
   constructor(readonly size = 1024) {
@@ -196,20 +224,38 @@ export class LabelAtlas {
     this.texture.anisotropy = 4;
   }
 
-  /** Reserve w × h pixels and draw there; returns [u0, v0, u1, v1] (v up, as three.js wants). */
-  cell(w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void): [number, number, number, number] {
-    if (this.x + w > this.size) { this.x = 0; this.y += this.row + 2; this.row = 0; }
-    const x = this.x, y = this.y;
-    this.x += w + 2;
-    this.row = Math.max(this.row, h);
+  private paint(k: (typeof this.cells)[number]) {
     const c = this.ctx;
     c.save();
-    c.translate(x, y);
-    c.beginPath(); c.rect(0, 0, w, h); c.clip();
-    draw(c, w, h);
+    c.translate(k.x, k.y);
+    c.beginPath(); c.rect(0, 0, k.w, k.h); c.clip();
+    c.clearRect(0, 0, k.w, k.h);
+    k.draw(c, k.w, k.h);
     c.restore();
+  }
+
+  /** Reserve w × h pixels and draw there; returns [u0, v0, u1, v1] (v up, as three.js wants). */
+  cell(w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void): [number, number, number, number] {
+    let shelf = this.shelves.find((s) => s.h >= h && s.h <= h * 1.3 && s.x + w <= this.size);
+    if (!shelf) {
+      shelf = { y: this.next, h, x: 0 };
+      this.next += h + 2;
+      this.shelves.push(shelf);
+      if (this.next > this.size + 2) console.warn('LabelAtlas: out of room');
+    }
+    const x = shelf.x, y = shelf.y;
+    shelf.x += w + 2;
+    const k = { x, y, w, h, draw };
+    this.cells.push(k);
+    this.paint(k);
     const S2 = this.size;
     return [(x + 0.5) / S2, 1 - (y + h - 0.5) / S2, (x + w - 0.5) / S2, 1 - (y + 0.5) / S2];
+  }
+
+  /** Draw every cell again (once web fonts have arrived) and upload. */
+  redraw() {
+    for (const k of this.cells) this.paint(k);
+    this.texture.needsUpdate = true;
   }
 
   /** A sign: rounded board in `bg`, text in `fg`, auto-fitted. */
@@ -220,13 +266,17 @@ export class LabelAtlas {
       if (opts.border) { c.fillStyle = bg; roundRect(c, h * 0.08, h * 0.08, w - h * 0.16, h - h * 0.16, h * 0.16); c.fill(); }
       c.fillStyle = fg;
       c.textAlign = 'center'; c.textBaseline = 'middle';
-      let px = Math.floor(h * 0.62);
-      const font = (p: number) => `${opts.weight ?? 700} ${p}px ${opts.font ?? FONT}`;
-      c.font = font(px);
-      while (px > 8 && c.measureText(text).width > w * 0.86) { px -= 2; c.font = font(px); }
-      c.fillText(text, w / 2, h / 2 + px * 0.04);
+      fitText(c, text, w * 0.86, Math.floor(h * 0.62), (p) => `${opts.weight ?? 700} ${p}px ${opts.font ?? FONT}`);
+      c.fillText(text, w / 2, h / 2 + h * 0.02);
     });
   }
+}
+
+/** Set the largest font (from `px` down) at which `text` fits in `maxW`; returns the size used. */
+export function fitText(c: CanvasRenderingContext2D, text: string, maxW: number, px: number, font: (px: number) => string): number {
+  c.font = font(px);
+  while (px > 8 && c.measureText(text).width > maxW) { px -= 1; c.font = font(px); }
+  return px;
 }
 
 export function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {

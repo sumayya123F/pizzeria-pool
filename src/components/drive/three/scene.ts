@@ -8,7 +8,8 @@ import type { CreateRenderer, DriveEvent, DriveFrame, DriveRenderer, DriveSetup,
 import { CameraRig } from './camera';
 import { HATCH, SPORT, buildCar, buildCockpit, type CarModel } from './car';
 import { createBeacon, createConfetti, createPuffs, createRain, createSkids } from './fx';
-import { S, textSprite, yawOf } from './kit';
+import { S, mix, softDot, textSprite, yawOf } from './kit';
+import { skyTexture } from './textures';
 import { buildCustomer, buildWalkers } from './people';
 import { buildTown, disposeTree } from './town';
 
@@ -18,18 +19,19 @@ interface Look {
   hemiSky: string; hemiGround: string; hemiI: number; exposure: number;
 }
 
+// Natural light: a warm low sun and a soft blue sky by day; a flat grey overcast in the rain; moonlight at night.
 const LOOKS: Record<DriveSetup['weather'], Look> = {
   clear: {
-    sky: '#7CC4EC', horizon: '#D3F0FB', fog: '#DCEFF8', fogNear: 110, fogFar: 460,
-    sun: '#FFF1D6', sunI: 2.3, sunDir: [-0.55, 0.68, 0.48], hemiSky: '#CFEFFF', hemiGround: '#D9C9A3', hemiI: 1.15, exposure: 1,
+    sky: '#2F69AE', horizon: '#BFD2E2', fog: '#BCCCD9', fogNear: 70, fogFar: 420,
+    sun: '#FFE9CF', sunI: 2.9, sunDir: [-0.55, 0.62, 0.52], hemiSky: '#B9D0E6', hemiGround: '#7A715E', hemiI: 1.25, exposure: 1.0,
   },
   rain: {
-    sky: '#5A6777', horizon: '#7A8694', fog: '#7C8896', fogNear: 30, fogFar: 190,
-    sun: '#C5D0DC', sunI: 0.75, sunDir: [-0.3, 0.8, 0.5], hemiSky: '#9AA6B6', hemiGround: '#5E5A52', hemiI: 1.45, exposure: 1,
+    sky: '#5E6874', horizon: '#8D959E', fog: '#878F98', fogNear: 25, fogFar: 170,
+    sun: '#C9D2DC', sunI: 0.7, sunDir: [-0.3, 0.8, 0.5], hemiSky: '#A3ACB7', hemiGround: '#4E4C48', hemiI: 1.7, exposure: 1.0,
   },
   night: {
-    sky: '#0A1029', horizon: '#1E2A4E', fog: '#141C36', fogNear: 45, fogFar: 260,
-    sun: '#AFC3E8', sunI: 0.45, sunDir: [0.35, 0.8, -0.45], hemiSky: '#4A5C8E', hemiGround: '#1A1A22', hemiI: 0.6, exposure: 1,
+    sky: '#060A18', horizon: '#1A2238', fog: '#121A2C', fogNear: 35, fogFar: 230,
+    sun: '#9FB4DA', sunI: 0.35, sunDir: [0.35, 0.8, -0.45], hemiSky: '#3A4A70', hemiGround: '#14141A', hemiI: 0.55, exposure: 1.05,
   },
 };
 
@@ -42,7 +44,13 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   const maxRatio = lowPower ? 1.5 : 2;
   let ratio = Math.min(window.devicePixelRatio || 1, maxRatio);
   renderer.setPixelRatio(ratio);
-  renderer.toneMapping = THREE.NoToneMapping;
+  // a gentle film-like curve: bright sunlit walls roll off instead of clipping, colours stay true
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = L.exposure;
+  if (!lowPower) {
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+  }
   const lost = (e: Event) => { e.preventDefault(); onLost(); };
   canvas.addEventListener('webglcontextlost', lost);
 
@@ -51,72 +59,75 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   scene.fog = new THREE.Fog(L.fog, L.fogNear, L.fogFar);
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
 
-  // ----- sky: a dome with vertex colours, the sun or the moon, stars at night, clouds -----
+  // ----- sky: a dome painted with the gradient, haze and clouds; the sun's glare or the moon; stars at night -----
   const sky = new THREE.Group();
-  const domeGeo = new THREE.SphereGeometry(800, 24, 12);
-  {
-    const p = domeGeo.getAttribute('position');
-    const col = new Float32Array(p.count * 3);
-    const top = new THREE.Color(L.sky), hor = new THREE.Color(L.horizon), c = new THREE.Color();
-    for (let i = 0; i < p.count; i++) {
-      const t = Math.pow(THREE.MathUtils.clamp(p.getY(i) / 800, 0, 1), 0.45);
-      c.copy(hor).lerp(top, t);
-      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
-    }
-    domeGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  }
-  sky.add(new THREE.Mesh(domeGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })));
+  const skyTex = skyTexture(weather, L.sky, L.horizon, lowPower);
+  const domeGeo = new THREE.SphereGeometry(800, 32, 16);
+  const dome = new THREE.Mesh(domeGeo, new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
+  sky.add(dome);
   const sunDir = new THREE.Vector3(...L.sunDir).normalize();
   if (!rain) {
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(night ? 18 : 30, 24), new THREE.MeshBasicMaterial({ color: night ? '#E8EEF8' : '#FFE27A', fog: false, depthWrite: false }));
-    disc.position.copy(sunDir).multiplyScalar(740);
+    const glare = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(128, 0.05), color: night ? '#C8D4EA' : '#FFF4DC', transparent: true, opacity: night ? 0.35 : 0.9, fog: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+    glare.position.copy(sunDir).multiplyScalar(740);
+    glare.scale.setScalar(night ? 90 : 260);
+    sky.add(glare);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(night ? 11 : 16, 24), new THREE.MeshBasicMaterial({ color: night ? '#E8EEF8' : '#FFFBF0', fog: false, depthWrite: false, toneMapped: false }));
+    disc.position.copy(sunDir).multiplyScalar(745);
     disc.lookAt(0, 0, 0);
     sky.add(disc);
   }
   if (night) {
-    const n = 500, pos = new Float32Array(n * 3);
+    const n = 700, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, e = 0.12 + Math.random() * 1.3;
+      const a = Math.random() * Math.PI * 2, e = 0.18 + Math.random() * 1.3;
       pos[i * 3] = Math.cos(a) * Math.cos(e) * 760; pos[i * 3 + 1] = Math.sin(e) * 760; pos[i * 3 + 2] = Math.sin(a) * Math.cos(e) * 760;
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    sky.add(new THREE.Points(g, new THREE.PointsMaterial({ color: '#FFFFFF', size: 2, sizeAttenuation: false, fog: false, depthWrite: false })));
+    sky.add(new THREE.Points(g, new THREE.PointsMaterial({ color: '#DDE4F0', size: 1.5, sizeAttenuation: false, fog: false, depthWrite: false, transparent: true, opacity: 0.8 })));
   }
   scene.add(sky);
-  const clouds = new THREE.Group();
-  if (!night) {
-    const cm = new THREE.MeshLambertMaterial({ color: rain ? '#6A7584' : '#FFFFFF', flatShading: true, fog: false, emissive: rain ? '#2A323C' : '#9AA8B5' });
-    const cg = new THREE.IcosahedronGeometry(1, 0);
-    for (let k = 0; k < (rain ? 16 : 9); k++) {
-      const c = new THREE.Group();
-      for (let j = 0; j < 4; j++) {
-        const m = new THREE.Mesh(cg, cm);
-        m.scale.set(9 + Math.random() * 8, 5 + Math.random() * 3, 7 + Math.random() * 5);
-        m.position.set(j * 10 - 15, Math.random() * 3, Math.random() * 6);
-        c.add(m);
-      }
-      const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 260;
-      c.position.set(110 + Math.cos(a) * d, (rain ? 55 : 80) + Math.random() * 25, 77 + Math.sin(a) * d);
-      clouds.add(c);
-    }
-    scene.add(clouds);
-  }
 
   // ----- light -----
   const hemi = new THREE.HemisphereLight(L.hemiSky, L.hemiGround, L.hemiI);
   const sun = new THREE.DirectionalLight(L.sun, L.sunI);
   sun.position.copy(sunDir).multiplyScalar(100);
   scene.add(hemi, sun, sun.target);
+  // real shadows (not on phones) in a box that follows the view, snapped to whole shadow texels so edges don't crawl
+  const SHADOW_R = 42, SHADOW_MAP = 2048;
+  if (!lowPower) {
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
+    const sc = sun.shadow.camera;
+    sc.left = -SHADOW_R; sc.right = SHADOW_R; sc.top = SHADOW_R; sc.bottom = -SHADOW_R; sc.near = 1; sc.far = 260;
+    sc.updateProjectionMatrix();
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.03;
+    sun.shadow.radius = 2.5;
+  }
+  const sunBasis = new THREE.Matrix4().lookAt(sunDir, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
+  const sunInv = sunBasis.clone().invert();
+  const sunAt = new THREE.Vector3();
+  const placeSun = (x: number, z: number) => {
+    const texel = (SHADOW_R * 2) / SHADOW_MAP;
+    const p = sunAt.set(x, 0, z).applyMatrix4(sunInv);
+    p.x = Math.round(p.x / texel) * texel; p.y = Math.round(p.y / texel) * texel;
+    p.applyMatrix4(sunBasis);
+    sun.target.position.copy(p);
+    sun.position.copy(p).addScaledVector(sunDir, 120);
+    sun.target.updateMatrixWorld();
+  };
 
   // ----- the town -----
   const town = buildTown(weather, lowPower);
   scene.add(town.group);
+  const castShadows = (o: THREE.Object3D) => { if (!lowPower) o.traverse((c) => { if ((c as THREE.Mesh).isMesh) c.castShadow = true; }); };
 
   // ----- the player's car -----
   const fast = setup.car.fast;
   const shape = fast ? SPORT : HATCH;
   const player = buildCar(shape, { paint: setup.car.color, roofSign: setup.car.roofSign, stripes: fast, wing: fast, scale: fast ? 0.98 : 1 });
+  castShadows(player.root);
   scene.add(player.root);
   const cockpit = buildCockpit(shape, house.id !== 'market' && house.id !== 'pizzeria');
   player.root.add(cockpit.group);
@@ -134,11 +145,12 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   const npcModel = (n: Npc) => {
     let o = npcModels.get(n.id);
     if (!o) {
-      const model = buildCar(n.id % 3 === 2 ? SPORT : HATCH, { paint: n.color, scale: (NPC_HL / CAR_HL) * (n.id % 3 === 2 ? 0.97 : 1) });
+      const model = buildCar(n.id % 3 === 2 ? SPORT : HATCH, { paint: mix(n.color, '#6C6F73', 0.3), scale: (NPC_HL / CAR_HL) * (n.id % 3 === 2 ? 0.97 : 1) });
       const bang = textSprite('!', { fg: '#E63B2E', height: 0.9 });
       bang.position.y = 2.6;
       bang.visible = false;
       model.root.add(bang);
+      castShadows(model.root);
       scene.add(model.root);
       o = { model, react: 0, bang, last: n.v, yaw: yawOf(n.a) };
       npcModels.set(n.id, o);
@@ -148,8 +160,10 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
 
   // ----- people -----
   const customer = buildCustomer(house, setup.customerName);
+  castShadows(customer.group);
   scene.add(customer.group);
   const walkers = buildWalkers(lowPower ? 8 : 14);
+  castShadows(walkers.group);
   scene.add(walkers.group);
 
   // ----- effects -----
@@ -296,7 +310,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     town.update(t, reduced);
     puffs.update(dt, camera.quaternion);
     confetti.update(dt);
-    if (!reduced) clouds.rotation.y += dt * 0.004;
+    if (!reduced) dome.rotation.y += dt * 0.002;
 
     // ----- floating words -----
     beep.visible = f.horn > 0 && !rig.inside;
@@ -326,6 +340,8 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     if (rainFx) rainFx.update(dt, camera.position, reduced);
     if (night) fill.position.copy(camera.position).add(v3.set(0, 1.5, 0));
     sky.position.copy(camera.position);
+    // shadows where the camera is looking: a little ahead of it
+    if (!lowPower) { camera.getWorldDirection(v3); const k = 16 / Math.max(0.3, Math.hypot(v3.x, v3.z)); placeSun(camera.position.x + v3.x * k, camera.position.z + v3.z * k); }
 
     renderer.render(scene, camera);
 
@@ -351,7 +367,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       cockpit.dispose(); player.dispose();
       for (const o of npcModels.values()) o.model.dispose();
       for (const s of [beep, bump]) { (s.material as THREE.SpriteMaterial).map?.dispose(); s.material.dispose(); }
-      disposeTree(town.group); disposeTree(sky); disposeTree(clouds);
+      disposeTree(town.group); disposeTree(sky);
       renderer.dispose();
       // a real unmount (not React's strict-mode rehearsal): give the GPU context back now
       if (!canvas.isConnected) renderer.forceContextLoss();
