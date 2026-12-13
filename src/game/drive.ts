@@ -177,8 +177,9 @@ const WALLS = ['#F2ECDF', '#E9E2D3', '#E4E6E8', '#F5F2EA', '#E8DCC6', '#DCD6CC',
  */
 const SHOP_ORDER = ['Market', 'Bakery', 'IceCream', 'Salon', 'Cafe', 'Gas', 'Garage', 'Hospital', 'Bank', 'PostOffice', 'TownHall', 'Office', 'Library'] as const;
 type FirstKind = (typeof SHOP_ORDER)[number];
-/** Every kind of building on the high street: the first ones, then the home store (put in after the houses). */
-export type ShopKind = FirstKind | 'Homes';
+/** Every kind of building you can park at and go into: the first ones, then the home store and the school (both put
+ * in after the houses). The school is its own building (`town.school`); as a "shop" it's just its parking bay. */
+export type ShopKind = FirstKind | 'Homes' | 'School';
 /** The home store's own street, and where else it can go if that's full (it's placed after the houses, so it never moves one). */
 const HOMES_STREETS = ['Bramble Close', 'Orchard Close', 'Church Lane', 'Duckpond Drive', 'Meadow Way', 'Hilltop Rise', 'Kings Road', 'Station Road', 'Maple Avenue'];
 /** Every building's own name, on its sign. */
@@ -186,13 +187,13 @@ export const SHOP_NAMES: Record<string, string> = {
   Market: 'Green Basket Market', Bakery: 'Bakery Bay', IceCream: 'Sundae Shore', Salon: 'Snip Lagoon', Cafe: 'Latte Lagoon',
   Hospital: 'Seaside Hospital', Bank: 'Golden Coin Bank', PostOffice: 'Post Office', TownHall: 'Town Hall',
   Office: 'Lighthouse Tower', Garage: 'Gear Up Garage', Gas: 'Pump Stop', Library: 'Willow Lane Library',
-  Homes: 'Snug Harbour Homes',
+  Homes: 'Snug Harbour Homes', School: 'Slice Street School',
 };
 /** The awning (and roof trim) colour of each building. */
 const AWNING: Record<ShopKind, string> = {
   Market: '#FF5A4E', Bakery: '#3DBE6A', IceCream: '#FF8FB1', Salon: '#2FB5B0', Cafe: '#7A4A2E', Gas: '#2F8F46', Garage: '#F08A24',
   Hospital: '#E2412F', Bank: '#B8860B', PostOffice: '#D93A2B', TownHall: '#3C8CFF', Office: '#2A8C88',
-  Library: '#6C4BB4', Homes: '#C2577A',
+  Library: '#6C4BB4', Homes: '#C2577A', School: '#E0812B',
 };
 /** The big buildings get a bigger plot. */
 const BIG = new Set<string>(['Market', 'Hospital', 'TownHall', 'Office']);
@@ -965,6 +966,17 @@ export function buildTown(seed = TOWN_SEED): Town {
   const anyStreet = [...HOMES_STREETS, ...new Set(edges.filter((e) => e.kind === 'street').map((e) => e.name))];
   const tryHomes = (hw: number, gap: number, levels?: number[][]) => anyStreet.some((st) => placeShop('Homes', st, hw, hw, 0.5, undefined, gap, levels));
   if (!tryHomes(46, 14) && !tryHomes(40, 10) && !tryHomes(38, 8, [[5, 40], [8, 80]])) noRoom('the home store');
+
+  // ----- a parking bay outside the school, so you can go in (put in after the houses, so nobody's house moves) -----
+  {
+    const bo = sc.e.hw + BAY_OUT, n = { x: -Math.cos(sc.foot.facing), y: -Math.sin(sc.foot.facing) };
+    // the school door sits a touch further back than a shop's, on a bend: nudge the bay a little towards it
+    const back = 2;
+    const bay: Bay = { x: r1(sc.at.x + n.x * (bo + back)), y: r1(sc.at.y + n.y * (bo + back)), a: Math.round(wrapA(sc.foot.facing + Math.PI / 2) * 1e4) / 1e4, hl: BAY_HL, hw: BAY_HW };
+    shops.push({ name: SHOP_NAMES.School, kind: 'School', color: AWNING.School, ...school, door: sc.door, curb: sc.curb, edge: sc.e.id, street: sc.e.name, bay });
+    town.shops = shops;
+    GEO.delete(town);
+  }
 
   // ----- trees: back gardens, the orchard, empty corners, the countryside; bushes by the doors -----
   const treeOk = (p: Pt, r: number, gap = 10) =>

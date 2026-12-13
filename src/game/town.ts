@@ -46,8 +46,8 @@ export const TOWN_SHOPS: Record<string, TownShop> = {
 export const oncePerTrip = (g: TownGood) => g.effect.kind === 'rep' || g.effect.kind === 'own';
 
 /** The town's buildings you go into as a customer (src/components/places). */
-export type PlaceKind = 'Hospital' | 'Bank' | 'PostOffice' | 'TownHall' | 'Office' | 'Garage' | 'Gas' | 'Library' | 'Homes';
-export const PLACE_KINDS: PlaceKind[] = ['Hospital', 'Bank', 'PostOffice', 'TownHall', 'Office', 'Garage', 'Gas', 'Library', 'Homes'];
+export type PlaceKind = 'Hospital' | 'Bank' | 'PostOffice' | 'TownHall' | 'Office' | 'Garage' | 'Gas' | 'Library' | 'Homes' | 'School';
+export const PLACE_KINDS: PlaceKind[] = ['Hospital', 'Bank', 'PostOffice', 'TownHall', 'Office', 'Garage', 'Gas', 'Library', 'Homes', 'School'];
 export const isPlace = (kind: string): kind is PlaceKind => (PLACE_KINDS as string[]).includes(kind);
 
 /** Shops on the high street that are businesses you run yourself: their kind → the business id (src/businesses.ts). */

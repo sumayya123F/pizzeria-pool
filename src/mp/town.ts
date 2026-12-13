@@ -1,7 +1,8 @@
 // The public town: whoever is out in town (driving round, or in a shop) is in one shared channel, with no room
 // code and no menu, and sees everyone else's car with their name over it. Only what's needed goes out: your name,
 // your car's look (model, paint, roof sign, logo), where it is and which place you went into. Nothing else from
-// the save. Online over Supabase Realtime, plus this browser's other tabs; offline it just stays empty.
+// the save. Online over Supabase Realtime, plus this browser's other tabs and friends' devices linked nearby (same
+// wifi, no internet needed: mp/nearby.ts), so with no internet you still see the friends you've linked up with.
 // "Show me in town" (on by default) can be switched off: then this device doesn't join at all.
 import { lsGet, lsSet } from '../lib/storage';
 import { uid } from '../lib/scatter';
@@ -12,7 +13,7 @@ import { createDriverBook, packDrive, unpackDrive, type DriveState, type RemoteD
 import type { Player, TransportStatus, WalkMsg, WireMsg } from './protocol';
 import type { Look } from '../game/shop';
 import { sanitizeName, uniqueNames } from './room';
-import { createLocalTransport, createMultiTransport, createSupabaseTransport, type Transport } from './transport';
+import { createMeshTransport, createMultiTransport, createSupabaseTransport, type Transport } from './transport';
 
 /** The town's channel (pp-room-TOWN-1). Room codes never contain an O, so no room can be this. */
 export const TOWN_CODE = 'TOWN-1';
@@ -161,7 +162,7 @@ export function createTown(o: TownOptions = {}): TownLink {
     meId = me.id;
     const t = o.transport?.() ?? createMultiTransport([
       createSupabaseTransport(TOWN_CODE, { maxPlayers: TOWN_MAX }),
-      createLocalTransport(TOWN_CODE, { maxPlayers: TOWN_MAX }),
+      createMeshTransport(TOWN_CODE, { maxPlayers: TOWN_MAX }),
     ]);
     tr = t;
     status = 'connecting';

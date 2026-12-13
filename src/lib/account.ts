@@ -28,7 +28,7 @@ const isStandIn = (email: string) => email.toLowerCase().endsWith('@' + LOGIN_DO
 export const SAVE_KEYS = [
   'pp-profile', 'pp-shop-day', 'pp-shop-best', 'pp-shop-earned', 'pp-shop-wallet', 'pp-shop-owned', 'pp-shop-stock',
   'pp-shop-candies', 'pp-shop-supplies', 'pp-order-no', 'pp-ordered-before', 'pp-hint-seen', 'pp-challenges-v1',
-  'pp-chef-name', 'pp-mp-name', 'pp-mp-look', 'pp-drive-view', 'pp-world-style', 'pp-my-house', 'ss-sundae-shore-v1', 'bb-save-v1', 'pp-salon', 'pp-cafe', 'pp-garage', 'pp-town-life', 'pp-my-books', 'pp-pantry', 'pp-home-cooked', 'pp-arrests', 'pp-home',
+  'pp-chef-name', 'pp-mp-name', 'pp-mp-look', 'pp-drive-view', 'pp-world-style', 'pp-my-house', 'ss-sundae-shore-v1', 'bb-save-v1', 'pp-salon', 'pp-cafe', 'pp-garage', 'pp-town-life', 'pp-my-books', 'pp-pantry', 'pp-home-cooked', 'pp-arrests', 'pp-home', 'pp-school',
 ] as const;
 /** Keep the save well inside what an auth token comfortably carries. */
 const SAVE_MAX = 14_000;

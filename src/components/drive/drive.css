@@ -277,3 +277,8 @@
 .dv-jail-do .btn[aria-disabled="true"]{opacity:.5}
 .dv-jail p.dv-jail-note{font-size:14px;margin-top:10px}
 @media (prefers-reduced-motion: reduce){.dv-cell .dv-bars,.dv-cell .dv-me,.dv-jail-bar i{transition:none}}
+
+/* linking up with friends nearby, from the town chip (no internet needed) */
+.dt-nearby{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;width:calc(100% - 20px);margin:0 10px 10px;padding:8px 12px;border:2px solid rgba(0,0,0,.12);border-radius:12px;background:#fff;color:#2B2118;font:800 13.5px Nunito,sans-serif;text-align:left;cursor:pointer}
+.dt-nearby small{flex-basis:100%;font-weight:700;font-size:12px;color:#6B6472}
+.dt-nearby:hover{border-color:var(--basil,#2F8F46)}

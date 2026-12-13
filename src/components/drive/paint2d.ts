@@ -381,7 +381,7 @@ export function paintTown(ctx: Ctx, v: Rect | null, o: { detail: boolean; t?: nu
       for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * 22, -c.hd + 8); ctx.lineTo(k * 22, -c.hd + 40); ctx.stroke(); }
     }
   });
-  for (const s of T.shops) if (inView(s, v)) drawShop(ctx, s, o.detail);
+  for (const s of T.shops) if (s.kind !== 'School' && inView(s, v)) drawShop(ctx, s, o.detail);
   for (const h of T.houses) if (inView(h, v)) drawHouse(ctx, h, o.detail);
   drawPizzeria(ctx, o.detail);
   drawSchool(ctx, o.detail);

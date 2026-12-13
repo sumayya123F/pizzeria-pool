@@ -151,3 +151,52 @@ describe('mesh transport', () => {
     [a, b].forEach((x) => x.t.leave());
   });
 });
+
+/* ---------- the town with no internet: friends linked nearby still see each other ---------- */
+
+describe('the town over nearby links', () => {
+  // the online server can't be reached
+  const offline = (): Transport => {
+    let st: ((s: 'offline') => void) | null = null;
+    return {
+      join: async () => { st?.('offline'); },
+      send() {}, onMessage() { return () => {}; }, onRoster() { return () => {}; },
+      onStatus(cb: (s: string) => void) { st = cb as typeof st; return () => {}; },
+      leave() {},
+    } as unknown as Transport;
+  };
+
+  it('shows the cars of friends linked nearby when there is no internet', async () => {
+    const { createMultiTransport } = await import('../src/mp/transport');
+    const { createTown, TOWN_CODE, TOWN_MAX } = await import('../src/mp/town');
+    const [ha, hb] = [createLinkHub(), createLinkHub()];
+    connect(ha, hb);
+    const mk = (hub: LinkHub, id: string, at: number) => createTown({
+      transport: () => createMultiTransport([offline(), createMeshTransport(TOWN_CODE, { ...OPTS, hub, maxPlayers: TOWN_MAX })]),
+      me: () => ({ ...player(id, at, 'customer'), name: id === 'ana' ? 'Ana' : 'Leo' }),
+      linger: 0,
+    });
+    const ana = mk(ha, 'ana', 1), leo = mk(hb, 'leo', 2);
+    const offA = ana.hold(), offL = leo.hold();
+    await wait(80);
+    expect(ana.status()).toBe('online');
+    ana.report({ x: 120, y: 340, a: 0, v: 0, look: { model: 'bean', color: '#E0302B', roof: false } });
+    await wait(60);
+    expect(leo.cars()).toEqual([expect.objectContaining({ id: 'ana', name: 'Ana', model: 'bean' })]);
+    expect(leo.say('Hi Ana!')).toBe(true);
+    await wait(30);
+    expect(ana.chat().map((l) => l.text)).toContain('Hi Ana!');
+    offA(); offL();
+    await wait(20);
+  });
+
+  it('lets more than a kitchen room’s players into the town', async () => {
+    const hubs = Array.from({ length: 8 }, () => createLinkHub());
+    for (let i = 1; i < hubs.length; i++) connect(hubs[0], hubs[i]);
+    const nodes = hubs.map((h, i) => { const t = createMeshTransport('MESH', { ...OPTS, hub: h, maxPlayers: 200 }); let st = ''; t.onStatus((s) => { st = s; }); return { t, st: () => st, join: () => t.join(player('p' + i, i, 'customer')) }; });
+    for (const n of nodes) { await n.join(); await wait(5); }
+    await wait(60);
+    expect(nodes.every((n) => n.st() === 'online')).toBe(true);
+    nodes.forEach((n) => n.t.leave());
+  });
+});

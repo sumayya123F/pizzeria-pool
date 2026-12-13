@@ -92,7 +92,7 @@ export const TownGround = memo(function TownGround() {
         <circle key={i} cx={r1(c.x)} cy={r1(c.y)} r={c.r} fill={c.k === 'pine' ? PAL.pine : c.k === 'bush' ? PAL.bush : PAL.tree} />
       ))}
       {T.trees.map((c, i) => <circle key={i} cx={c.x} cy={c.y} r={c.r} fill={PAL.tree} />)}
-      {T.shops.map((s) => (
+      {T.shops.filter((s) => s.kind !== 'School').map((s) => (
         <g key={s.kind} transform={frame(s)}>
           <rect x={-s.hw} y={-s.hd} width={s.hw * 2} height={s.hd * 2} rx={14} fill="#FFF3E0" />
           <rect x={-s.hw + 4} y={s.hd - 14} width={s.hw * 2 - 8} height={12} rx={6} fill={s.color} />

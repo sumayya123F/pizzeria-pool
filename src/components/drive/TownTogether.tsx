@@ -1,16 +1,20 @@
 // The public town on your drives (see src/mp/town.ts): everyone else out in town shows up as a car with their
 // name over it, or parked outside the shop they went into ("Sam is in Rosa’s Bakery"). A "👥 N in town" chip
 // on the drive lists who is where, lets you follow someone, and has the "Show me in town" switch.
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { CAR_HL, HOUSE_BY, leaveFrom, stopById, type CarState, type House } from '../../game/drive';
 import { HONK_MOD } from '../../mp/drivers';
 import { homeOf, homesOf } from '../../mp/homes';
-import { town, type TownCar, type TownLook } from '../../mp/town';
+import { TOWN_CODE, town, type TownCar, type TownLook } from '../../mp/town';
+import { canPlayNearby, nearbyHub } from '../../mp/nearby';
 import type { DriveSfx } from './DeliveryDrive';
 import { DrivePanel } from './DrivePanel';
 import { TownChat } from '../walk/walkUi';
 import type { OtherCar } from './driveView';
 import type { DriveTogether } from './together';
+
+/** Linking up with friends nearby (no internet), fetched when it's opened. */
+const TownNearby = lazy(() => import('../mp/Nearby').then((m) => ({ default: m.TownNearby })));
 
 type CarLook = { color: string; roofSign: boolean; model?: string; work?: string };
 const lookOf = (c: CarLook): TownLook => ({ model: c.model ?? 'hatch', color: c.color, roof: c.roofSign, ...(c.work ? { work: c.work } : {}) });
@@ -102,6 +106,8 @@ export function useTownDrive(car: CarLook, o: { sfx?: (n: DriveSfx) => void } = 
     },
   }), [look]);
 
+  const [nearby, setNearby] = useState(false);
+  const linked = nearbyHub(TOWN_CODE).count();
   const t = town();
   const shown = t.shown();
   const m = mine.current;
@@ -116,11 +122,19 @@ export function useTownDrive(car: CarLook, o: { sfx?: (n: DriveSfx) => void } = 
     <DrivePanel chip startOpen={false} head={head} drivers={list} me={m} follow={follow} onFollow={setFollow}
       empty={!shown ? 'You’re hidden: nobody sees your car, and you don’t see theirs.' : t.status() === 'online' ? 'Nobody else is out in town right now.' : 'Can’t reach the town right now.'}
       extra={(
-        <label className="dt-toggle">
-          <input type="checkbox" checked={shown} onChange={(e) => t.setShown(e.target.checked)} />
-          Show me in town
-        </label>
+        <>
+          <label className="dt-toggle">
+            <input type="checkbox" checked={shown} onChange={(e) => t.setShown(e.target.checked)} />
+            Show me in town
+          </label>
+          {shown && canPlayNearby() && (
+            <button type="button" className="dt-nearby" onClick={() => setNearby(true)}>
+              <span aria-hidden="true">📶</span> Friends nearby{linked ? ` (${linked} linked)` : ''}<small>Same wifi, no internet needed</small>
+            </button>
+          )}
+        </>
       )} />
+    {nearby && <Suspense fallback={null}><TownNearby onClose={() => setNearby(false)} /></Suspense>}
     {shown && <TownChat className="dt-chat" />}
     </>
   );

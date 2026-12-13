@@ -53,7 +53,7 @@ describe('Slice Maps: finding places', () => {
       ['doctor', 'shop:Hospital'], ['money', 'shop:Bank'], ['mail', 'shop:PostOffice'], ['haircut', 'shop:Salon'],
       ['ice cream', 'shop:IceCream'], ['cake', 'shop:Bakery'], ['bread', 'shop:Bakery'], ['cars', 'shop:Garage'],
       ['licence', 'shop:TownHall'], ['office', 'shop:Office'], ['work', 'shop:Office'], ['take me to the bank', 'shop:Bank'],
-      ['how do I get to the hospital', 'shop:Hospital'], ['the pizzeria', 'pizzeria'], ['school', 'school'], ['park', 'park'],
+      ['how do I get to the hospital', 'shop:Hospital'], ['the pizzeria', 'pizzeria'], ['school', 'shop:School'], ['park', 'park'],
       ['duck pond', 'pond'], ['highway', 'highway'], ['coast road', 'highway'], ['coast road a1', 'highway'], ['a1', 'highway'], ['motorway', 'highway'], ['groceries', 'shop:Market'],
     ];
     for (const [q, id] of cases) expect(top(q)?.id, q).toBe(id);
