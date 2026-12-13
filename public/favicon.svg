@@ -1,1 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100"><circle r="46" fill="#D9A066"/><circle r="38" fill="#E63B2E"/><circle r="31" fill="#FFC94A"/><circle cx="-12" cy="-10" r="7" fill="#B3302A"/><circle cx="12" cy="4" r="7" fill="#B3302A"/><circle cx="-6" cy="16" r="6" fill="#B3302A"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#FFC861"/><stop offset=".6" stop-color="#FF8A3D"/><stop offset="1" stop-color="#E8512F"/></radialGradient>
+    <radialGradient id="cheese" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#FFE89A"/><stop offset="1" stop-color="#FFC94A"/></radialGradient>
+    <linearGradient id="tower" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#7FD3F0"/><stop offset="1" stop-color="#4FA8D8"/></linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <circle cx="160" cy="170" r="70" fill="#fff" opacity=".18"/><circle cx="880" cy="140" r="46" fill="#fff" opacity=".16"/>
+  <!-- the pizza: its crust is a ring road -->
+  <circle cx="512" cy="512" r="392" fill="#C9772F"/>
+  <circle cx="512" cy="512" r="376" fill="#E9A85A"/>
+  <circle cx="512" cy="512" r="330" fill="none" stroke="#525873" stroke-width="64"/>
+  <circle cx="512" cy="512" r="330" fill="none" stroke="#FFE15C" stroke-width="9" stroke-dasharray="34 30" stroke-linecap="round"/>
+  <circle cx="512" cy="512" r="292" fill="#D9452F"/>
+  <path d="M512 236c60 0 96 18 130 36 40 20 82 34 100 80 18 44 6 80 14 124 8 46 26 82 6 126-22 48-64 60-100 86-40 30-80 56-150 56s-108-24-150-54c-36-26-80-40-102-88-20-44-2-80 6-126 8-44-4-80 14-124 18-46 60-60 100-80 34-18 70-36 132-36z" fill="url(#cheese)"/>
+  <!-- pepperoni -->
+  <g fill="#C8322A"><circle cx="330" cy="420" r="38"/><circle cx="700" cy="400" r="34"/><circle cx="368" cy="690" r="36"/><circle cx="676" cy="676" r="38"/></g>
+  <g fill="#E05A45"><circle cx="320" cy="410" r="10"/><circle cx="692" cy="392" r="9"/><circle cx="360" cy="680" r="10"/><circle cx="668" cy="666" r="10"/></g>
+  <!-- a little rounded town on top -->
+  <ellipse cx="512" cy="636" rx="210" ry="34" fill="#5FB85A"/>
+  <g>
+    <rect x="356" y="500" width="118" height="140" rx="26" fill="#FF8FB1"/>
+    <path d="M346 512a69 62 0 0 1 138 0z" fill="#E0507A"/>
+    <rect x="396" y="568" width="38" height="72" rx="19" fill="#8A3A54"/>
+    <circle cx="415" cy="534" r="15" fill="#FFF6D6"/>
+  </g>
+  <g>
+    <rect x="452" y="340" width="124" height="300" rx="40" fill="url(#tower)"/>
+    <path d="M452 384a62 62 0 0 1 124 0z" fill="#2E7FB8"/>
+    <circle cx="514" cy="328" r="14" fill="#FFE15C"/><rect x="510" y="292" width="8" height="40" rx="4" fill="#2E7FB8"/>
+    <g fill="#FFF6D6"><rect x="474" y="410" width="30" height="40" rx="15"/><rect x="524" y="410" width="30" height="40" rx="15"/><rect x="474" y="474" width="30" height="40" rx="15"/><rect x="524" y="474" width="30" height="40" rx="15"/><rect x="474" y="538" width="30" height="40" rx="15"/><rect x="524" y="538" width="30" height="40" rx="15"/></g>
+  </g>
+  <g>
+    <rect x="556" y="478" width="124" height="162" rx="26" fill="#8ED46E"/>
+    <path d="M546 492a72 66 0 0 1 144 0z" fill="#4E9E3E"/>
+    <rect x="598" y="570" width="40" height="70" rx="20" fill="#2F6B2A"/>
+    <circle cx="618" cy="526" r="15" fill="#FFF6D6"/>
+  </g>
+  <!-- the delivery car on the ring road -->
+  <g transform="translate(512 836)">
+    <ellipse cx="0" cy="66" rx="124" ry="14" fill="#000" opacity=".2"/>
+    <path id="car" d="M-124 24c0-24 16-38 40-42l22-4c10-38 36-62 74-62h16c38 0 62 22 74 62l22 4c24 4 40 18 40 42v14c0 12-10 22-22 22h-244c-12 0-22-10-22-22z" fill="#E8423B" stroke="#fff" stroke-width="12" stroke-linejoin="round" paint-order="stroke"/>
+    <path d="M-48-24c8-28 28-46 56-46h10c28 0 46 18 54 46z" fill="#BFEAFF"/>
+    <path d="M14-70v46" stroke="#E8423B" stroke-width="8"/>
+    <rect x="-30" y="-118" width="88" height="30" rx="15" fill="#FFE15C" stroke="#fff" stroke-width="8" paint-order="stroke"/>
+    <rect x="8" y="-90" width="12" height="18" fill="#B8352E"/>
+    <circle cx="14" cy="-103" r="9" fill="#C8322A"/>
+    <circle cx="-66" cy="60" r="32" fill="#2B2E3D" stroke="#fff" stroke-width="8" paint-order="stroke"/><circle cx="-66" cy="60" r="12" fill="#D9DDE6"/>
+    <circle cx="74" cy="60" r="32" fill="#2B2E3D" stroke="#fff" stroke-width="8" paint-order="stroke"/><circle cx="74" cy="60" r="12" fill="#D9DDE6"/>
+    <circle cx="124" cy="24" r="11" fill="#FFF2A8"/>
+    <rect x="-112" y="14" width="18" height="10" rx="5" fill="#FFB3A8"/>
+  </g>
+</svg>

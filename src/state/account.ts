@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import {
   AccountError, applySave, changedSinceSync, fetchAccount, isFresh, loadSession, markSynced, pushSave, refreshSession,
-  sendReset, signIn, signOutRemote, signUp, snapshot, storeSession, type GameSave, type Session,
+  sendReset, setNewCode, signIn, signOutRemote, signUp, snapshot, storeSession, takeLinkSession, type GameSave, type Session,
 } from '../lib/account';
 
 export interface AccountState {
@@ -18,13 +18,15 @@ export interface AccountState {
   savedAt: number;
   /** this device and the account both have a game: which one to keep? */
   choose: { cloud: GameSave; local: GameSave } | null;
+  /** you came back from a "forgot my code" email: pick a new secret code */
+  newCode: boolean;
 }
 
 const AUTOSAVE_MS = 45_000;
 const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
 export class AccountStore {
-  state: AccountState = { session: null, busy: false, error: '', note: '', sync: 'idle', savedAt: 0, choose: null };
+  state: AccountState = { session: null, busy: false, error: '', note: '', sync: 'idle', savedAt: 0, choose: null, newCode: false };
   private subs = new Set<() => void>();
   private timer: ReturnType<typeof setInterval> | undefined;
   private started = false;
@@ -46,6 +48,7 @@ export class AccountStore {
     this.started = true;
     const s = loadSession();
     if (s) { this.set({ session: s }); void this.afterSignIn(s, false); }
+    if (typeof window !== 'undefined' && window.location?.hash.includes('access_token=')) void this.takeLink();
     this.timer = setInterval(() => { void this.save(); }, AUTOSAVE_MS);
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void this.save(false, true); });
@@ -93,7 +96,7 @@ export class AccountStore {
     await this.afterSignIn(s, true);
   });
 
-  /** A new account: a username and password you make up, a chef name, and an email only if you want one. */
+  /** A new account: a username and a secret code you make up, a chef name, and an email only if you want one. */
   signUp = (username: string, password: string, name: string, email = '') => this.run(async () => {
     const s = await signUp(username, password, name, email);
     if (!s) {
@@ -107,8 +110,28 @@ export class AccountStore {
 
   resetPassword = (email: string) => this.run(async () => {
     await sendReset(email);
-    this.set({ note: `If there's an account for ${email.trim()}, we sent it a link to pick a new password.` });
+    this.set({ note: `If there's an account for ${email.trim()}, we sent it a link to make a new secret code.` });
   });
+
+  /** Signs in from an email link; a "forgot my code" link then asks for a new secret code. */
+  private async takeLink() {
+    try {
+      const got = await takeLinkSession();
+      if (!got) return;
+      storeSession(got.session);
+      this.set({ session: got.session, newCode: got.recovery });
+      await this.afterSignIn(got.session, true);
+    } catch { /* an old or broken link: carry on signed out */ }
+  }
+
+  /** Saves the new secret code you picked after a "forgot my code" email. */
+  pickNewCode = (code: string) => this.run(async () => {
+    const s = await this.fresh();
+    if (!s) throw new AccountError('Your link ran out. Ask for a new one.', 'expired');
+    await setNewCode(s, code);
+    this.set({ newCode: false, note: 'Your new secret code is saved. Use it next time you sign in.' });
+  });
+  skipNewCode = () => this.set({ newCode: false });
 
   /** Joins this device's game with the account's. */
   private async afterSignIn(s: Session, fresh: boolean): Promise<void> {

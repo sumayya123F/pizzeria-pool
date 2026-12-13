@@ -24,3 +24,6 @@
 @media (max-width:600px){.acc-saves{grid-template-columns:minmax(0,1fr)}.acc-body{padding:16px}}
 .hdr-acc{max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acc-field small{font-weight:600;font-size:13px}.acc-bad{color:#B0281A}
+.acc-code{display:flex;gap:8px;align-items:center}
+.acc-code .input{flex:1;min-width:0}
+.acc-dots{-webkit-text-security:disc;text-security:disc}

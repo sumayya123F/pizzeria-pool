@@ -1,7 +1,7 @@
 // The optional account: a button on the title screen, the sign-in dialog, and the "which game do you want to
 // keep?" question when this device and the account both have one. Nothing here ever stops you playing.
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { cleanUsername, describeSave, USERNAME_RE, type GameSave } from '../../lib/account';
+import { CODE_MIN, cleanUsername, describeSave, USERNAME_RE, type GameSave } from '../../lib/account';
 import { fmt } from '../../lib/svg';
 import { levelOf } from '../../game/kitchen';
 import { account, useAccount } from '../../state/account';
@@ -72,7 +72,7 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
             : a.sync === 'offline' ? '📴 You’re offline. Keep playing: your game is safe on this device and saves to your account when you’re back online.'
             : a.sync === 'error' ? '⚠️ Couldn’t save just now. We’ll try again soon. Your game is safe on this device.' : '☁️ Your game saves to your account by itself as you play.'}
         </p>
-        <p className="muted">Sign in with the same username and password on another phone or computer to carry on from where you are.</p>
+        <p className="muted">Sign in with the same username and secret code on another phone or computer to carry on from where you are.</p>
         {a.error && <p className="acc-err" role="alert">{a.error}</p>}
         <div className="acc-actions">
           <button type="button" className="btn btn-primary" onClick={() => void account.save(true)} disabled={a.sync === 'saving'}>☁️ Save now</button>
@@ -96,9 +96,9 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
     } else void account.resetPassword(email);
   };
   return (
-    <Dialog title={mode === 'up' ? 'Make an account' : mode === 'reset' ? 'New password' : 'Sign in'} label="Optional" onClose={onClose}>
+    <Dialog title={mode === 'up' ? 'Make an account' : mode === 'reset' ? 'Forgot your secret code?' : 'Sign in'} label="Optional" onClose={onClose}>
       <p className="acc-why">
-        You don’t need an account to play. An account keeps your shop, money and progress safe, so you can carry on on another device. Just make up a username and a password: no real name or email needed.
+        You don’t need an account to play. An account keeps your shop, money and progress safe, so you can carry on on another device. Just make up a username and a secret code: no real name, email or password needed.
       </p>
       {mode !== 'reset' && (
         <div className="acc-tabs" role="tablist" aria-label="Sign in or make an account">
@@ -106,24 +106,25 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
           <button type="button" role="tab" aria-selected={mode === 'up'} className={'chip' + (mode === 'up' ? ' on' : '')} onClick={() => pick('up')}>I’m new here</button>
         </div>
       )}
-      <form className="acc-form" onSubmit={submit}>
+      {/* autoComplete off everywhere: phones mustn't offer (or ask your passcode for) your real logins here */}
+      <form className="acc-form" onSubmit={submit} autoComplete="off">
         {mode === 'up' && (
           <label className="acc-field">
             <span>Pick a username</span>
-            <input className="input" required value={username} onChange={(e) => { setUsername(e.target.value); setUErr(''); }} maxLength={21} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="e.g. pizzawizard7" aria-describedby="acc-u-hint" />
+            <input className="input" required value={username} onChange={(e) => { setUsername(e.target.value); setUErr(''); }} maxLength={21} name="pp-chef-handle" autoComplete="off" autoCorrect="off" data-1p-ignore data-lpignore="true" autoCapitalize="none" spellCheck={false} placeholder="e.g. pizzawizard7" aria-describedby="acc-u-hint" />
             <small id="acc-u-hint" className={uErr ? 'acc-bad' : 'muted'}>{uErr || 'Anything you like, it doesn’t have to be your real name.'}</small>
           </label>
         )}
         {mode === 'in' && (
           <label className="acc-field">
             <span>Username</span>
-            <input className="input" required value={who} onChange={(e) => setWho(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Your username (or the email you added)" />
+            <input className="input" required value={who} onChange={(e) => setWho(e.target.value)} name="pp-chef-handle" autoComplete="off" autoCorrect="off" data-1p-ignore data-lpignore="true" autoCapitalize="none" spellCheck={false} placeholder="Your username (or the email you added)" />
           </label>
         )}
         {mode !== 'reset' && (
           <label className="acc-field">
-            <span>{mode === 'up' ? 'Make up a password' : 'Password'}</span>
-            <input className="input" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'up' ? 'new-password' : 'current-password'} placeholder="At least 6 characters" />
+            <span>{mode === 'up' ? 'Make up a secret code' : 'Your secret code'}</span>
+            <SecretCode value={password} onChange={setPassword} hint={mode === 'up' ? 'Any 4 or more letters or numbers, like 7777 or pizza. Not a real password!' : ''} />
           </label>
         )}
         {mode === 'up' && (
@@ -134,16 +135,16 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
             </label>
             <label className="acc-field">
               <span>Email <small className="muted">(optional)</small></span>
-              <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" placeholder="Only to reset a forgotten password" />
+              <input className="input" type="text" value={email} onChange={(e) => setEmail(e.target.value)} name="pp-reset-mail" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} data-1p-ignore data-lpignore="true" inputMode="email" placeholder="Only if you forget your code" />
             </label>
           </>
         )}
         {mode === 'reset' && (
           <>
-            <p className="muted">If you added an email to your account, we’ll send it a link to pick a new password. Accounts without an email can’t be reset.</p>
+            <p className="muted">If you added an email to your account, we’ll send it a link to make a new secret code. Accounts without an email can’t be reset, so make a new account if you’ve forgotten it.</p>
             <label className="acc-field">
               <span>The email you added</span>
-              <input className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" placeholder="you@example.com" />
+              <input className="input" type="text" required value={email} onChange={(e) => setEmail(e.target.value)} name="pp-reset-mail" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} data-1p-ignore data-lpignore="true" inputMode="email" placeholder="you@example.com" />
             </label>
           </>
         )}
@@ -155,7 +156,7 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
           </button>
           <button type="button" className="btn btn-ghost" onClick={onClose}>Not now, just play</button>
         </div>
-        {mode === 'in' && <button type="button" className="acc-link" onClick={() => pick('reset')}>Forgot your password?</button>}
+        {mode === 'in' && <button type="button" className="acc-link" onClick={() => pick('reset')}>Forgot your secret code?</button>}
         {mode === 'reset' && <button type="button" className="acc-link" onClick={() => pick('in')}>Back to sign in</button>}
       </form>
     </Dialog>
@@ -179,8 +180,48 @@ function SaveCard({ save, title, onPick, cta }: { save: GameSave; title: string;
 }
 
 /** When this device and the account both have a game: pick one. */
+/**
+ * The made-up secret code. It's a plain text box hidden with dots (not a password box), so phones don't offer
+ * your saved passwords or ask for your passcode. "Show" lets you check what you typed.
+ */
+function SecretCode({ value, onChange, hint, id }: { value: string; onChange: (v: string) => void; hint?: string; id?: string }) {
+  const [show, setShow] = useState(false);
+  return (
+    <>
+      <span className="acc-code">
+        <input id={id} className={'input' + (show ? '' : ' acc-dots')} type="text" required minLength={CODE_MIN} maxLength={40} value={value} onChange={(e) => onChange(e.target.value)}
+          name="pp-chef-code" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} data-1p-ignore data-lpignore="true" data-form-type="other"
+          placeholder="Your made-up code" aria-describedby={hint ? 'acc-code-hint' : undefined} />
+        <button type="button" className="btn btn-soft btn-sm" aria-pressed={show} onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button>
+      </span>
+      {hint && <small id="acc-code-hint" className="muted">{hint}</small>}
+    </>
+  );
+}
+
+/** Back from a "forgot my code" email: make up a new secret code. */
+function NewCode() {
+  const a = useAccount();
+  const [code, setCode] = useState('');
+  return (
+    <Dialog title="Make a new secret code" label="Your account" onClose={account.skipNewCode}>
+      <form className="acc-form" autoComplete="off" onSubmit={(e) => { e.preventDefault(); void account.pickNewCode(code); }}>
+        <label className="acc-field">
+          <span>New secret code</span>
+          <SecretCode value={code} onChange={setCode} hint="Any 4 or more letters or numbers." />
+        </label>
+        {a.error && <p className="acc-err" role="alert">{a.error}</p>}
+        <div className="acc-actions">
+          <button type="submit" className="btn btn-primary" disabled={a.busy}>{a.busy ? 'One moment…' : 'Save my new code'}</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 export function ChooseSave() {
   const a = useAccount();
+  if (a.newCode && !a.choose) return <NewCode />;
   if (!a.choose) return null;
   return (
     <Dialog title="Which game do you want to keep?" label="Your account">

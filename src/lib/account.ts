@@ -2,7 +2,7 @@
 // you can carry on on another device. Talks to Supabase Auth over plain fetch (no extra library). The save
 // lives in the account's user metadata, so it needs no database table.
 //
-// Accounts are made in the game with a username and a password you make up: no real name, and an email
+// Accounts are made in the game with a username and a secret code you make up: no real name, no real password, and an email
 // only if you want one (it's the only way to reset a forgotten password). Supabase Auth logs in by email,
 // so an account without one gets a stand-in login address built from the username, on LOGIN_DOMAIN,
 // a domain that receives no mail. (Supabase's "Confirm email" setting must be off for those.)
@@ -117,12 +117,12 @@ export class AccountError extends Error {
 }
 
 const FRIENDLY: Record<string, string> = {
-  invalid_credentials: 'That username and password don’t match. Check them and try again.',
-  invalid_grant: 'That username and password don’t match. Check them and try again.',
+  invalid_credentials: 'That username and secret code don’t match. Check them and try again.',
+  invalid_grant: 'That username and secret code don’t match. Check them and try again.',
   email_not_confirmed: 'Confirm your email first: open the link we sent you, then sign in.',
   user_already_exists: 'There’s already an account with that email. Sign in instead.',
   email_exists: 'There’s already an account with that email. Sign in instead.',
-  weak_password: 'Pick a longer password: at least 6 characters.',
+  weak_password: 'Pick a longer secret code: at least 4 letters or numbers.',
   validation_failed: 'Check the email address: it doesn’t look right.',
   email_address_invalid: 'Check the email address: it doesn’t look right.',
   over_email_send_rate_limit: 'Too many emails just now. Wait a minute and try again.',
@@ -180,12 +180,14 @@ const toSession = (s: RawSession, now = Date.now()): Session => ({
 });
 
 /**
- * Make an account with a username and password you choose, and a chef name (anything you like). The email is
+ * Make an account with a username and a secret code you make up, and a chef name (anything you like). The email is
  * optional. Returns a session, or null when an email has to be confirmed first.
  */
-export async function signUp(username: string, password: string, name: string, email = ''): Promise<Session | null> {
+export async function signUp(username: string, code: string, name: string, email = ''): Promise<Session | null> {
   const u = cleanUsername(username);
   if (!USERNAME_RE.test(u)) throw new AccountError('Pick a username of 3 to 20 letters or numbers (dots and _ are OK too).', 'username');
+  if (code.length < CODE_MIN) throw new AccountError(`Make up a secret code of at least ${CODE_MIN} letters or numbers.`, 'weak_password');
+  const password = secretFor(code);
   const real = email.trim();
   let r: RawSession & Partial<RawUser>;
   try {
@@ -200,18 +202,59 @@ export async function signUp(username: string, password: string, name: string, e
   return r.access_token ? toSession(r) : null;
 }
 
-/** Sign in with your username (or the email you added) and password. */
-export async function signIn(who: string, password: string): Promise<Session> {
+/** The shortest secret code you can make up. */
+export const CODE_MIN = 4;
+/**
+ * The secret code you make up is not a real password: it's turned into the login's password here, so a short
+ * code like "7777" is fine (the sign-in service wants at least 6 characters) and phones don't offer to fill or
+ * save your real passwords.
+ */
+export const secretFor = (code: string) => 'pp-code:' + code;
+
+/** Sign in with your username (or the email you added) and your secret code. */
+export async function signIn(who: string, code: string): Promise<Session> {
   const id = who.trim();
-  const tryWith = async (email: string) => toSession(await call<RawSession>('/token?grant_type=password', { body: { email, password } }));
-  if (id.includes('@')) return tryWith(id);
+  const login = async (email: string) => {
+    const tryCode = (password: string) => call<RawSession>('/token?grant_type=password', { body: { email, password } });
+    try {
+      return toSession(await tryCode(secretFor(code)));
+    } catch (e) {
+      // accounts made before secret codes used the password as typed
+      if (code.length >= 6 && e instanceof AccountError && (e.code === 'invalid_credentials' || e.code === 'invalid_grant')) return toSession(await tryCode(code));
+      throw e;
+    }
+  };
+  if (id.includes('@')) return login(id);
   try {
-    return await tryWith(loginFor(id));
+    return await login(loginFor(id));
   } catch (e) {
     const known = knownLogin(id); // an account with an email, made on this device
-    if (known && e instanceof AccountError && e.code !== 'network') return tryWith(known);
+    if (known && e instanceof AccountError && e.code !== 'network') return login(known);
     throw e;
   }
+}
+
+/**
+ * Opening the link from a "forgot my code" email brings you back with a sign-in in the address (after #).
+ * Takes it (and tidies the address). `recovery` means you came to pick a new secret code.
+ */
+export async function takeLinkSession(loc: { hash: string; pathname: string; search: string } = window.location): Promise<{ session: Session; recovery: boolean } | null> {
+  const h = new URLSearchParams(loc.hash.replace(/^#/, ''));
+  const access = h.get('access_token'), refresh = h.get('refresh_token');
+  if (!access || !refresh) return null;
+  try { window.history.replaceState(null, '', loc.pathname + loc.search); } catch { /* not in a browser */ }
+  const user = await call<RawUser>('/user', { method: 'GET', token: access });
+  const expiresAt = Number(h.get('expires_at')) || undefined;
+  return {
+    session: toSession({ access_token: access, refresh_token: refresh, expires_at: expiresAt, expires_in: Number(h.get('expires_in')) || 3600, user }),
+    recovery: h.get('type') === 'recovery',
+  };
+}
+
+/** Pick a new secret code for the signed-in account. */
+export async function setNewCode(s: Session, code: string): Promise<void> {
+  if (code.length < CODE_MIN) throw new AccountError(`Make up a secret code of at least ${CODE_MIN} letters or numbers.`, 'weak_password');
+  await call('/user', { method: 'PUT', token: s.access, body: { password: secretFor(code) } });
 }
 
 export async function refreshSession(s: Session): Promise<Session> {
