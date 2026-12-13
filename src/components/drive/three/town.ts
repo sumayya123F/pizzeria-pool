@@ -125,10 +125,10 @@ function flipped(g: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 // ----- colours -----
-const KERB = '#FFF7EA', DOORS = ['#FF7A6B', '#5B9BE8', '#3FC7A8', '#A07BE0', '#FFB13D', '#FF8FB1'];
-const LEAF = ['#4FB65A', '#5CC46A', '#45AD5E', '#62C25B'], LEAF_LIGHT = '#7ED66C';
-const GLASS_DAY = '#A9E2FF', GLASS_NIGHT = '#FFD98A';
-const POST = '#6E5E92';
+const KERB = '#E2DED4', DOORS = ['#8E3B2E', '#3F5F7F', '#2F6B5A', '#6B4A3A', '#B9852E', '#4E5560'];
+const LEAF = ['#4C9748', '#539B4C', '#448C45', '#5AA251'], LEAF_LIGHT = '#69AD58';
+const GLASS_DAY = '#9EC6D8', GLASS_NIGHT = '#FFD98A';
+const POST = '#3F4448';
 /** Lighter spheres for the many small round things. */
 const BALL_MID = new THREE.SphereGeometry(1, 12, 8), BALL_LO = new THREE.SphereGeometry(1, 8, 6), BALL_TINY = new THREE.SphereGeometry(1, 6, 4), BALL_PHONE = new THREE.SphereGeometry(1, 7, 5);
 
@@ -215,13 +215,13 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
   // the park, the school's field (track and pitch), the car park, the orchard's meadow
   for (const c of T.park) ground.flat(circlePts(c.x, c.y, c.r, 40), 0, PAL.meadow);
   const O = T.orchard;
-  ground.flat([{ x: O.x * S, z: O.y * S }, { x: (O.x + O.w) * S, z: O.y * S }, { x: (O.x + O.w) * S, z: (O.y + O.h) * S }, { x: O.x * S, z: (O.y + O.h) * S }], 0, '#A6E37E');
+  ground.flat([{ x: O.x * S, z: O.y * S }, { x: (O.x + O.w) * S, z: O.y * S }, { x: (O.x + O.w) * S, z: (O.y + O.h) * S }, { x: O.x * S, z: (O.y + O.h) * S }], 0, PAL.meadow);
   const Fd = T.field;
-  ground.flat(ellipsePts(Fd.x, Fd.y, Fd.rx, Fd.ry, 40), 0, '#FF9F7A');
-  ground.flat(ellipsePts(Fd.x, Fd.y, Fd.rx - 16, Fd.ry - 16, 40), 0, '#7DD35E');
+  ground.flat(ellipsePts(Fd.x, Fd.y, Fd.rx, Fd.ry, 40), 0, '#B5654E');
+  ground.flat(ellipsePts(Fd.x, Fd.y, Fd.rx - 16, Fd.ry - 16, 40), 0, '#6EAF4E');
   const cp = frameOf(T.carPark);
   const cpPts = [cp.at(-cp.hw, -cp.hd), cp.at(cp.hw, -cp.hd), cp.at(cp.hw, cp.hd), cp.at(-cp.hw, cp.hd)];
-  ground.flat(cpPts, 0, '#B7B9E0');
+  ground.flat(cpPts, 0, '#7F8489');
   // the roads: streets, the highway, the roundabout rings, round junctions and kerb corners
   for (const e of T.edges) ground.ribbon(e.pts.map(W2), -e.hw * S, e.hw * S, 0, e.kind === 'highway' ? PAL.highway : PAL.road);
   for (const n of T.nodes) {
@@ -265,7 +265,7 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
   {
     const N = 40, size = 1700, g = new THREE.PlaneGeometry(size, size, N, N).rotateX(-Math.PI / 2).translate(T.w * S / 2, 0, T.h * S / 2);
     const pos = g.getAttribute('position');
-    const col = new Float32Array(pos.count * 3), c = new THREE.Color(), a = new THREE.Color(PAL.grass), b = new THREE.Color('#A3E07C'), d = new THREE.Color('#7CCB5C');
+    const col = new Float32Array(pos.count * 3), c = new THREE.Color(), a = new THREE.Color(PAL.grass), b = new THREE.Color('#8CBF65'), d = new THREE.Color('#68A34B');
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
       const n = Math.sin(x * 0.031 + Math.sin(z * 0.017) * 2) * Math.cos(z * 0.027 - x * 0.011);
@@ -353,7 +353,7 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
   T.roundabouts.forEach((Rb, idx) => {
     const x = Rb.x * S, z = Rb.y * S, r = Rb.island * S, m = tileAt(x, z);
     m.add(SHAPES.cyl24, x, 0, z, r * 2, 0.32, r * 2, KERB);
-    m.add(SHAPES.cyl24, x, 0, z, r * 2 - 0.5, 0.36, r * 2 - 0.5, '#9BE071');
+    m.add(SHAPES.cyl24, x, 0, z, r * 2 - 0.5, 0.36, r * 2 - 0.5, PAL.island);
     for (let k = 0; k < 14; k++) {
       const a = (k / 14) * Math.PI * 2;
       m.add(BALL_TINY, x + Math.cos(a) * r * 0.72, 0.42, z + Math.sin(a) * r * 0.72, 0.3, 0.22, 0.3, k % 2 ? '#FF8FB1' : '#FFD45C');

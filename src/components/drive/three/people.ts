@@ -9,9 +9,9 @@ import { Merge, S, SHAPES, blob, hashStr, rng, textSprite, toon } from './kit';
 
 const HEAD = new THREE.SphereGeometry(1, 10, 8), BIT = new THREE.SphereGeometry(1, 6, 4);
 const SKIN = ['#F1C9A5', '#E3B48F', '#C68B62', '#8D5A3B', '#F5D7BE'];
-const SHIRTS = ['#FF7A6B', '#5B9BE8', '#3FC7A8', '#FFC23A', '#A07BE0', '#FF8FB1', '#7ED66C', '#FF9F5A', '#6FD3F0', '#FFFFFF'];
+const SHIRTS = ['#C8553F', '#3F6FA8', '#3A8F7A', '#D9A33A', '#6E5E8E', '#C77A8E', '#6E9E4E', '#D9803F', '#4F8FB0', '#F2F0EA'];
 const HAIR = ['#3B2A20', '#7A4B2A', '#F2C45A', '#C2552E', '#4A3A5A'];
-const PANTS = ['#4A5A9A', '#6E5E92', '#3E7DB8', '#5C6E8A', '#8A6AB0', '#4F8F7A'];
+const PANTS = ['#2F3A55', '#4A4A55', '#36577A', '#4F5A6B', '#5A4A3A', '#3E5F55'];
 
 interface PersonLook { skin: string; shirt: string; hair: string; pants: string }
 function lookFrom(seed: number): PersonLook {

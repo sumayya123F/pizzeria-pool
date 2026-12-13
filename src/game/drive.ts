@@ -129,11 +129,11 @@ export const CAR_HL = 20;
 export const CAR_HW = 10;
 
 const ROOFS: [string, string][] = [
-  ['#FF8A6B', '#E0654A'], ['#6FB7F2', '#4C93D0'], ['#FFC84A', '#E6A52A'], ['#8FD16E', '#69AD4D'],
-  ['#E59BDA', '#C277B6'], ['#5FD0C2', '#3FAE9F'], ['#FF7A8C', '#DD5568'], ['#A994F2', '#8670D2'],
-  ['#FFA75E', '#E5863B'], ['#B8D65A', '#95B43A'],
+  ['#B85C3E', '#8F4430'], ['#5E6B78', '#47525E'], ['#8A5A3C', '#6B442D'], ['#9E3B32', '#7A2C25'],
+  ['#4F6B58', '#3C5244'], ['#3E4248', '#2C2F34'], ['#C27A4A', '#9C5E36'], ['#6D7F8C', '#55636E'],
+  ['#A8654A', '#844E38'], ['#7A6A58', '#5E5143'],
 ];
-const WALLS = ['#FFF4DE', '#FFE7EF', '#E8F6FF', '#F1FFE6', '#FFF1C9', '#F3EBFF', '#E6FFF8', '#FFEBDD'];
+const WALLS = ['#F2ECDF', '#E9E2D3', '#E4E6E8', '#F5F2EA', '#E8DCC6', '#DCD6CC', '#EFE6D6', '#E2DDD5'];
 /**
  * Everything on the high street, in the order the plots are handed out: the market, the businesses you run (the
  * bakery, the ice cream parlour and the salon), then the town's buildings you visit as a customer.
@@ -1178,7 +1178,7 @@ export interface Npc {
 
 export const NPC_HL = 19;
 export const NPC_HW = 9.5;
-const NPC_COLORS = ['#5B9BE8', '#3FC7A8', '#FFF6E8', '#A07BE0', '#FFB1CB', '#6C8CB8', '#9AD87A', '#FFD36B', '#FF9F80', '#8FD8F0'];
+const NPC_COLORS = ['#3F6FA8', '#2F6B5A', '#E9E6DE', '#7A2E2A', '#B8BCC2', '#4F5A6B', '#5E7A4A', '#C9A24A', '#2E3238', '#6F8FA8'];
 /** Sideways grip traffic keeps in bends (units/s²): sets how slowly they take a corner. */
 const NPC_LAT = 70;
 const NPC_DEC = 160;
