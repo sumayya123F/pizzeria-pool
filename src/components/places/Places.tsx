@@ -7,7 +7,7 @@ import { Garage, GasStation } from './Motors';
 import { Library } from './Library';
 import { BUSINESS_BY } from '../../businesses';
 import { OWN_SHOPS, isPlace } from '../../game/town';
-import { Card, OWN_INFO, PlaceShell, Says } from './kit';
+import { Card, OWN_INFO, PlaceShell, Says, soonInfo } from './kit';
 import './places.css';
 
 export default function PlaceVisit({ kind, onLeave }: { kind: string; onLeave: () => void }) {
@@ -37,8 +37,15 @@ export default function PlaceVisit({ kind, onLeave }: { kind: string; onLeave: (
 
 /** Outside one of your own shops: the door is yours, so go in and open up. */
 function OwnShop({ kind, run }: { kind: string; run: () => void }) {
-  const info = OWN_INFO[kind];
+  const info = OWN_INFO[kind] ?? soonInfo(kind);
   const biz = BUSINESS_BY[OWN_SHOPS[kind]];
+  // a new shop that's on the map before its inside is finished
+  if (!biz) return (
+    <Card title={`${info.name} is opening soon!`} className="pl-own">
+      <p className="pl-own-emoji" aria-hidden="true">🚧</p>
+      <Says who="Sign on the door">Sorry, we’re still getting ready. Come back soon!</Says>
+    </Card>
+  );
   const day = biz?.day() ?? 1;
   return (
     <Card title={`This is ${info.name}: your shop!`} className="pl-own">

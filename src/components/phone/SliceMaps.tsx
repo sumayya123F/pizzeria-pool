@@ -1,5 +1,5 @@
-// Slice Maps: the maps app on your phone. Ask it things the way you'd ask a person ("where is basil lane?",
-// "bakery bay", "take me to the bank", "nearest gas station", "12 basil lane", "my house"), see the place on
+// Slice Maps: the maps app on your phone. Ask it things the way you'd ask a person ("where is curly lane?",
+// "bakery bay", "take me to the bank", "nearest gas station", "12 curly lane", "my house"), see the place on
 // the town map with how far it is, and get directions. In a drive, Directions sets a waypoint the drive's guide
 // arrow and minimap follow (DeliveryDrive's `onNavigate`); anywhere else it shows the route on the map.
 // The search itself is game/places.ts; the roads are game/directions.ts.

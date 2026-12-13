@@ -603,7 +603,9 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
       if (G.others.length) { mctx.setTransform(dpr * ms, 0, 0, dpr * ms, 0, 0); drawOthersMini(mctx, G.others, ms, fol?.id); }
       // the HUD guide arrow (3D, or following directions): which way the house is from where the camera looks
       const gEl = guideRef.current, aEl = guideArrowRef.current;
-      if (gEl && aEl && (mv.kind === 'eye' || N)) {
+      // following a friend on the flat map, the map draws its own arrow to them: don't show a second one up top
+      if (gEl && mv.kind !== 'eye' && fol) gEl.style.visibility = 'hidden';
+      else if (gEl && aEl && (mv.kind === 'eye' || N)) {
         // on a van round it points to a phone order, when there is one; following directions, along the route
         // following a friend, it points to them
         const goal = fol ?? (N ? aheadOnRoute(N.pts, G.car, 170) : roam ? null : vv ? vv.calls[0]?.curb : house.curb);
@@ -809,7 +811,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   );
 }
 
-/** "Rosa’s Bakery" from "Rosa’s Bakery, Olive Street". */
+/** "Rosa’s Bakery" from "Rosa’s Bakery, Sugar Loaf Row". */
 const placeName = (h: House) => h.label.split(',')[0];
 
 function PinIcon() {

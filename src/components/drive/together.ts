@@ -52,6 +52,7 @@ export function asSolid(cars: readonly OtherCar[]): Npc[] {
  * count as a bump or dent it. Returns how hard we met (0: no contact).
  */
 export function bumpOthers(car: CarState, cars: readonly OtherCar[]): number {
-  const close = cars.filter((c) => Math.abs(c.x - car.x) < 60 && Math.abs(c.y - car.y) < 60);
+  // someone parked outside a shop they went into isn't in the way: you can still pull into that bay and go in too
+  const close = cars.filter((c) => !c.place && Math.abs(c.x - car.x) < 60 && Math.abs(c.y - car.y) < 60);
   return close.length ? collide(car, TOWN, asSolid(close)) : 0;
 }

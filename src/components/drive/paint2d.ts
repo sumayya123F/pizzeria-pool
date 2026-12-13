@@ -12,7 +12,7 @@ export const FONT = 'Fredoka, Nunito, system-ui, sans-serif';
 export const PAL = {
   grass: '#7DB85A', grassDark: '#6CA64C', meadow: '#8EC167', walk: '#D9D5CC', kerb: '#BAB5AB',
   road: '#6E7379', highway: '#63686E', ramp: '#6E7379', line: '#F1EEE2', edgeLine: '#F4F3EE', barrier: '#C4553F',
-  water: '#4D9CC3', waterLight: '#7EBCD8', island: '#86B865', flower: '#E0889C',
+  water: '#4D9CC3', waterLight: '#7EBCD8', sea: '#3F8FBF', sand: '#EAD9A6', foam: '#E8F4F8', sign: '#1F5FAF', island: '#86B865', flower: '#E0889C',
   tree: '#4C9748', treeLight: '#69AD58', pine: '#3A7C50', fruit: '#D4534A', bush: '#539B4C', trunk: '#86603F',
   shadow: 'rgba(20,30,40,.2)',
 };
@@ -112,8 +112,15 @@ export function paintRoads(ctx: Ctx, v: Rect | null, o: { detail: boolean; scale
     ctx.lineWidth = 2 * (e.hw + T.walk);
     ctx.beginPath(); line(ctx, e.pts); ctx.stroke();
   }
+  // the Coast Road carrying on past the edge of the map
+  const hwHw = T.edges.find((e) => e.kind === 'highway')?.hw ?? 70;
+  ctx.strokeStyle = PAL.grassDark; ctx.lineWidth = 2 * (hwHw + T.walk);
+  for (const t of T.tails) { ctx.beginPath(); line(ctx, t); ctx.stroke(); }
   ctx.fillStyle = PAL.walk;
   ctx.beginPath(); for (const f of T.walkFillets) fillet(ctx, f); ctx.fill();
+  // the turning heads at the ends of the closes
+  const bulbs = T.bulbs.filter((c) => inView({ x: c.x - c.r, y: c.y - c.r, w: 2 * c.r, h: 2 * c.r }, v, 40));
+  ctx.beginPath(); for (const c of bulbs) { ctx.moveTo(c.x + c.r + T.walk, c.y); ctx.arc(c.x, c.y, c.r + T.walk, 0, TAU); } ctx.fill();
   // paving in front of each shop, from its parking bay up to the door
   const shops = T.shops.filter((s) => inView({ x: s.bay.x - s.bay.hl, y: s.bay.y - s.bay.hl, w: s.bay.hl * 2, h: s.bay.hl * 2 }, v, 40));
   for (const s of shops) {
@@ -134,7 +141,13 @@ export function paintRoads(ctx: Ctx, v: Rect | null, o: { detail: boolean; scale
       ctx.beginPath(); line(ctx, e.pts); ctx.stroke();
     }
     for (const s of shops) { ctx.strokeStyle = PAL.kerb; ctx.lineWidth = 2 * s.bay.hw + 5; ctx.beginPath(); line(ctx, bayEnds(s.bay)); ctx.stroke(); }
+    ctx.fillStyle = PAL.kerb;
+    ctx.beginPath(); for (const c of bulbs) { ctx.moveTo(c.x + c.r + 2.5, c.y); ctx.arc(c.x, c.y, c.r + 2.5, 0, TAU); } ctx.fill();
   }
+  ctx.strokeStyle = PAL.highway; ctx.lineWidth = 2 * hwHw;
+  for (const t of T.tails) { ctx.beginPath(); line(ctx, t); ctx.stroke(); }
+  ctx.fillStyle = PAL.road;
+  ctx.beginPath(); for (const c of bulbs) { ctx.moveTo(c.x + c.r, c.y); ctx.arc(c.x, c.y, c.r, 0, TAU); } ctx.fill();
   for (const e of vis) {
     ctx.strokeStyle = e.kind === 'highway' ? PAL.highway : PAL.road;
     ctx.lineWidth = 2 * e.hw;
@@ -172,9 +185,9 @@ export function paintRoads(ctx: Ctx, v: Rect | null, o: { detail: boolean; scale
   ctx.setLineDash([]);
   for (const s of shops) bayMarks(ctx, s);
   ctx.lineCap = 'round';
-  for (const b of T.barriers) {
-    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 9; ctx.beginPath(); line(ctx, b.pts); ctx.stroke();
-    ctx.strokeStyle = PAL.barrier; ctx.lineWidth = 5; ctx.beginPath(); line(ctx, b.pts); ctx.stroke();
+  for (const pts of [...T.barriers.map((b) => b.pts), ...T.tails]) {
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 9; ctx.beginPath(); line(ctx, pts); ctx.stroke();
+    ctx.strokeStyle = PAL.barrier; ctx.lineWidth = 5; ctx.beginPath(); line(ctx, pts); ctx.stroke();
   }
   // guard rails along the outside of the highway and slip roads, where nothing joins
   ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3;
@@ -329,7 +342,8 @@ export function paintTown(ctx: Ctx, v: Rect | null, o: { detail: boolean; t?: nu
   const T = TOWN;
   ctx.fillStyle = PAL.grass;
   if (v) ctx.fillRect(v.x - 60, v.y - 60, v.w + 120, v.h + 120); else ctx.fillRect(-400, -400, T.w + 800, T.h + 800);
-  // a few soft meadow patches round the edge of town
+  // the sea along the south-west, with a sandy beach
+  paintSea(ctx, o.detail);
   paintRoads(ctx, v, { detail: o.detail });
   // the school field: a running track round a pitch
   const F = T.field;
@@ -375,6 +389,36 @@ export function paintTown(ctx: Ctx, v: Rect | null, o: { detail: boolean; t?: nu
     ctx.fillText('Welcome to Slice Street', 0, 0.5);
     ctx.restore();
   }
+  if (o.detail) for (const x of T.exits) paintExit(ctx, x);
+}
+
+/** The beach and the sea beyond the coast line. */
+export function paintSea(ctx: Ctx, detail = true) {
+  const T = TOWN;
+  if (!T.sea.length) return;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = PAL.sand; ctx.lineWidth = 110;
+  ctx.beginPath(); line(ctx, T.coast); ctx.stroke();
+  ctx.fillStyle = PAL.sea;
+  ctx.beginPath(); ctx.moveTo(T.sea[0].x, T.sea[0].y); for (const p of T.sea.slice(1)) ctx.lineTo(p.x, p.y); ctx.closePath(); ctx.fill();
+  if (detail) {
+    ctx.strokeStyle = PAL.foam; ctx.lineWidth = 5; ctx.setLineDash([30, 22]);
+    ctx.beginPath(); line(ctx, T.coast); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+/** A blue junction sign on the highway verge: the junction number and where the slip road goes. */
+export function paintExit(ctx: Ctx, x: { x: number; y: number; a: number; no: number; to: string[] }) {
+  ctx.save(); ctx.translate(x.x, x.y); ctx.rotate(x.a + Math.PI / 2);
+  const w = 96, h = 18 + 12 * x.to.length;
+  ctx.fillStyle = '#FFFFFF'; rr(ctx, -w / 2 - 3, -h / 2 - 3, w + 6, h + 6, 6); ctx.fill();
+  ctx.fillStyle = PAL.sign; rr(ctx, -w / 2, -h / 2, w, h, 5); ctx.fill();
+  ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `800 10px ${FONT}`; ctx.fillText(`Junction ${x.no}`, 0, -h / 2 + 9);
+  ctx.font = `700 9px ${FONT}`;
+  x.to.forEach((t, k) => ctx.fillText(t, 0, -h / 2 + 22 + k * 12));
+  ctx.restore();
 }
 
 function drawPizzeria(ctx: Ctx, detail: boolean) {

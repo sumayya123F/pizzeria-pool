@@ -1,15 +1,16 @@
 // The delivery town (game/drive.ts TOWN) in 3D, as a bright toy town: soft lavender roads with cream
 // pavements and round white kerbs, mint grass, puffy pastel houses with loaf, pillow or cone roofs and round
 // windows, shops with striped awnings and a giant thing on the roof that says what they sell, round trees,
-// roundabouts with a fountain, a big tree or a pizza-slice statue in the middle, the Crust Loop highway with
-// its coral median and white rails, round hills all round. Smooth toon shading, no photo textures.
+// roundabouts with a fountain, a big tree or a pizza-slice statue in the middle, the Coast Road highway with
+// its coral median, white rails and blue junction signs, a sandy beach and the sea to the south-west, round
+// hills inland. Smooth toon shading, no photo textures.
 //
 // The layout comes from TOWN and is never changed here. Everything that doesn't move is merged into a few
 // meshes: the flat ground (drawn first, in layers, without depth), the solid things in a handful of tiles
 // (so what's behind the camera can be skipped), windows, lamps, signs and the boost pads.
 
 import * as THREE from 'three';
-import { BOOST_PADS, TOWN, projectOn, roadSD, type Bay, type Footprint, type House, type Pt, type Shop, type Tree } from '../../../game/drive';
+import { BOOST_PADS, HIGHWAY, TOWN, inSea, projectOn, roadSD, type Bay, type Footprint, type House, type Pt, type Shop, type Tree } from '../../../game/drive';
 import type { DriveWeather } from '../driveView';
 import { LAMPS, PAL, bayBox, bayOutline, bayPt, guardRails, offset, trimmed } from '../paint2d';
 import { parkedCarGeometry } from './car';
@@ -222,6 +223,11 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
   // ===== the ground: one mesh, drawn first and in order (later layers paint over earlier ones) =====
   const ground = new Merge();
   const hwyish = (k: string) => k === 'highway' || k === 'ramp';
+  const hwHw = T.edges.find((e) => e.kind === 'highway')?.hw ?? 70;
+  // the beach along the coast (the sea is laid over its seaward half below)
+  if (T.coast.length) ground.ribbon(T.coast.map(W2), -55 * S, 55 * S, 0, '#F2E2B0');
+  // the Coast Road carrying on past the edge of the map: its verges
+  for (const t of T.tails) ground.ribbon(t.map(W2), -(hwHw + T.walk) * S, (hwHw + T.walk) * S, 0, PAL.grassDark);
   // verges of the highway, pavements of the streets (with round corners where they meet)
   for (const e of T.edges) if (hwyish(e.kind)) ground.ribbon(e.pts.map(W2), -(e.hw + T.walk) * S, (e.hw + T.walk) * S, 0, PAL.grassDark);
   for (const e of T.edges) if (!hwyish(e.kind)) ground.ribbon(e.pts.map(W2), -(e.hw + T.walk) * S, (e.hw + T.walk) * S, 0, PAL.walk);
@@ -231,6 +237,8 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     if (street.length) ground.flat(circlePts(n.x, n.y, Math.max(...street.map((e) => e.hw)) + T.walk, 20), 0, PAL.walk);
   }
   for (const f of T.walkFillets) ground.flat(filletPts(f), 0, PAL.walk);
+  // the turning heads at the ends of the closes
+  for (const c of T.bulbs) ground.flat(circlePts(c.x, c.y, c.r + T.walk, 32), 0, PAL.walk);
   // garden paths from each door to the pavement
   const pathTo = (door: Pt, facing: number, edge: number, w: number) => {
     const e = T.edges[edge];
@@ -264,6 +272,11 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     ground.flat(circlePts(n.x, n.y, hw, 20), 0, es.some((e) => e.kind === 'highway') ? PAL.highway : PAL.road);
   }
   for (const f of T.fillets) ground.flat(filletPts(f), 0, PAL.road);
+  for (const c of T.bulbs) ground.flat(circlePts(c.x, c.y, c.r, 32), 0, PAL.road);
+  for (const t of T.tails) {
+    ground.ribbon(t.map(W2), -hwHw * S, hwHw * S, 0, PAL.highway);
+    for (const sd of [-1, 1]) for (const d of dashes(offset(t, sd * 33), 22, 26)) ground.ribbon(d.map(W2), -0.14, 0.14, 0, '#FFFFFF');
+  }
   // the parking bays: lay-bys cut into the pavement in front of the shops
   for (const s of T.shops) ground.flat(bayOutline(s.bay, 3).map(W2), 0, PAL.road);
   // markings: dashed lines down two-way streets, lane lines on the highway, bays in the car park, lines on the pitch
@@ -307,6 +320,22 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
   groundMesh.renderOrder = -5;
   groundMesh.receiveShadow = realShadows;
   group.add(groundMesh);
+
+  // the sea: one flat sheet beyond the coast line, over the seaward half of the beach
+  if (T.sea.length) {
+    const shape = new THREE.Shape(T.sea.map((p) => new THREE.Vector2(p.x * S, p.y * S)));
+    const g = new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2);
+    const sea = new THREE.Mesh(g, toon({ vertexColors: false, color: night ? '#2A4E7A' : '#5BB8E0', depthWrite: false, side: THREE.DoubleSide }));
+    sea.renderOrder = -4.9;
+    sea.receiveShadow = realShadows;
+    group.add(sea);
+    // a line of surf along the sand
+    const foam = new Merge();
+    foam.ribbon(T.coast.map(W2), -0.6, 0.6, 0, '#FFFFFF');
+    const fm = new THREE.Mesh(foam.build(), toon({ depthWrite: false, transparent: true, opacity: 0.7 }));
+    fm.renderOrder = -4.8;
+    group.add(fm);
+  }
 
   // the grass all round: a big field with soft patches of lighter and darker green
   {
@@ -359,6 +388,12 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     for (const e of T.edges) for (const s of [-1, 1]) collect(offset(resample(e.pts, 4), s * e.hw));
     for (const f of T.fillets) collect(filletArc(f));
     for (const s of T.shops) collect(bayOutline(s.bay, 4));
+    for (const c of T.bulbs) {
+      const m = Math.ceil((c.r * Math.PI * 2) / 4);
+      const pts = Array.from({ length: m + 1 }, (_, k) => ({ x: c.x + Math.cos((k / m) * Math.PI * 2) * c.r, y: c.y + Math.sin((k / m) * Math.PI * 2) * c.r }));
+      const k0 = pts.findIndex((p) => !keep(p));
+      collect(k0 < 0 ? pts : [...pts.slice(k0), ...pts.slice(1, k0 + 1)]);
+    }
     for (const n of T.nodes) {
       const es = n.adj.map((a) => T.edges[a.edge]);
       if (es.length < 2) continue;
@@ -382,7 +417,7 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
   }
 
   // --- the highway: a coral median barrier with round ends, white rails along the outside ---
-  for (const b of T.barriers) {
+  for (const b of [...T.barriers, ...T.tails.map((pts) => ({ pts, r: T.barriers[0]?.r ?? 6 }))]) {
     const path = simplify(b.pts, 0.4).map(W2), w = b.r * S + 0.05;
     const m = tileAt(path[0].x, path[0].z);
     sweep(m, path, [[-w, 0], [-w * 0.9, 0.45], [-w * 0.6, 0.78], [0, 0.9], [w * 0.6, 0.78], [w * 0.9, 0.45], [w, 0]], PAL.barrier);
@@ -700,7 +735,7 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     lamps.push(new THREE.Vector3(x, 4.05, z));
   }
 
-  // --- signs: "Welcome to Slice Street" by the slip roads, "Crust Loop" along the highway ---
+  // --- signs: "Welcome to Slice Street" by the slip roads, the Coast Road's name and junction boards along it ---
   const welcome = atlas.cell(512, 192, (c, w, hh) => {
     c.fillStyle = '#FFFFFF'; roundRectPath(c, 0, 0, w, hh, 40); c.fill();
     c.fillStyle = '#FF5A4E'; roundRectPath(c, 10, 10, w - 20, hh - 20, 32); c.fill();
@@ -718,7 +753,26 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     F.board(signs, 0, 3.45, 0.17, 6.0, 2.25, welcome);
     F.board(signs, 0, 3.45, -0.17, 6.0, 2.25, welcome, true);
   }
-  const loop = atlas.sign('Crust Loop', 256, 80, '#3DBE6A', '#FFFFFF', { border: '#FFFFFF' });
+  const loop = atlas.sign(HIGHWAY, 320, 80, '#1F7A4A', '#FFFFFF', { border: '#FFFFFF' });
+  // a blue board before each junction: its number and where the slip road goes
+  const boards = new Map<string, [number, number, number, number]>();
+  for (const x of T.exits) {
+    const key = `${x.no}|${x.to.join('|')}`;
+    if (!boards.has(key)) boards.set(key, atlas.cell(384, 192, (c, w, hh) => {
+      c.fillStyle = '#FFFFFF'; roundRectPath(c, 0, 0, w, hh, 22); c.fill();
+      c.fillStyle = '#1F5FAF'; roundRectPath(c, 8, 8, w - 16, hh - 16, 16); c.fill();
+      c.fillStyle = '#FFFFFF'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = '#FFE08A'; fitText(c, `Junction ${x.no}`, w - 60, 40, (p) => `800 ${p}px ${FONT}`); c.fillText(`Junction ${x.no}`, w / 2, 44);
+      c.fillStyle = '#FFFFFF';
+      x.to.forEach((t, k) => { fitText(c, t, w - 50, 38, (p) => `700 ${p}px ${FONT}`); c.fillText(t, w / 2, 96 + k * 46); });
+    }));
+    const f: Footprint = { cx: x.x, cy: x.y, facing: x.a, hw: 40, hd: 2 };
+    const F = frameOf(f), m = tileAt(F.cx, F.cz);
+    for (const k of [-1, 1]) F.add(m, SHAPES.cyl8, k * 2.6, 0, 0, 0.24, 3.6, 0.24, POST);
+    F.add(m, roundBox(7.2, 3.8, 0.24, 0.35), 0, 3.9, -0.05, 1, 1, 1, '#FFFFFF');
+    F.board(signs, 0, 3.9, 0.08, 7.0, 3.5, boards.get(key)!);
+    F.board(signs, 0, 3.9, -0.18, 7.0, 3.5, boards.get(key)!, true);
+  }
   for (const e of T.edges) {
     if (e.kind !== 'highway' || e.len < 600) continue;
     const mid = e.pts[Math.floor(e.pts.length / 2)], nxt = e.pts[Math.floor(e.pts.length / 2) + 1] ?? mid;
@@ -736,7 +790,7 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     }
   }
 
-  // --- round hills all round the town ---
+  // --- round hills inland (not in the sea, not on the Coast Road running off to the next towns) ---
   {
     const hm = new Merge();
     const cx = T.w * S / 2, cz = T.h * S / 2;
@@ -744,6 +798,8 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
       const a = (k / 22) * Math.PI * 2 + R() * 0.2, d = 1.0 + R() * 0.5;
       const x = cx + Math.cos(a) * (T.w * S * 0.5 + 60 + R() * 120) * d, z = cz + Math.sin(a) * (T.h * S * 0.5 + 60 + R() * 120) * d;
       const w = 50 + R() * 90;
+      const p = { x: x / S, y: z / S }, reach = (w * 0.75) / S;
+      if (inSea(p) || projectOn(T.coast, p).d < reach + 60 || T.tails.some((t) => projectOn(t, p).d < reach + 100) || roadSD(T, p.x, p.y).d < reach) continue;
       hm.add(blob(2, 2, 18, 10), x, -4, z, w, 18 + R() * 28, w * (0.7 + R() * 0.5), mix(PAL.grass, R() < 0.5 ? '#6FC25A' : '#B4E68A', 0.5), R() * 3);
     }
     const hills = new THREE.Mesh(hm.build(), toon());

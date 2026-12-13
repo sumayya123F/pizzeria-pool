@@ -15,8 +15,8 @@ describe('Slice Maps: understanding the question', () => {
     expect(stripFiller("where's the post office")).toBe('post office');
     expect(stripFiller('nearest gas station please')).toBe('gas station');
     expect(stripFiller('can you show me Bakery Bay')).toBe('bakery bay');
-    // only whole words: "to" in "Tomato" stays
-    expect(stripFiller('to Tomato Way')).toBe('tomato way');
+    // only whole words: "to" in "Tower" stays
+    expect(stripFiller('to Tower Road')).toBe('tower road');
   });
 
   it('normalises case, quotes and punctuation', () => {
@@ -54,22 +54,24 @@ describe('Slice Maps: finding places', () => {
       ['ice cream', 'shop:IceCream'], ['cake', 'shop:Bakery'], ['bread', 'shop:Bakery'], ['cars', 'shop:Garage'],
       ['licence', 'shop:TownHall'], ['office', 'shop:Office'], ['work', 'shop:Office'], ['take me to the bank', 'shop:Bank'],
       ['how do I get to the hospital', 'shop:Hospital'], ['the pizzeria', 'pizzeria'], ['school', 'school'], ['park', 'park'],
-      ['duck pond', 'pond'], ['highway', 'highway'], ['groceries', 'shop:Market'],
+      ['duck pond', 'pond'], ['highway', 'highway'], ['coast road', 'highway'], ['coast road a1', 'highway'], ['a1', 'highway'], ['motorway', 'highway'], ['groceries', 'shop:Market'],
     ];
     for (const [q, id] of cases) expect(top(q)?.id, q).toBe(id);
   });
 
   it('finds every street by its name, short or long', () => {
     for (const s of TOWN.streets) expect(top(s)?.id, s).toBe('street:' + s);
-    expect(top('where is basil lane?')?.id).toBe('street:Basil Lane');
-    expect(top('pepper st')?.id).toBe('street:Pepper Street');
+    expect(top('where is curly lane?')?.id).toBe('street:Curly Lane');
+    expect(top('piston rd')?.id).toBe('street:Piston Road');
+    expect(top('sugar loaf row')?.id).toBe('street:Sugar Loaf Row');
     // the right name with the wrong road type still finds it
-    expect(top('basil street')?.id).toBe('street:Basil Lane');
+    expect(top('curly street')?.id).toBe('street:Curly Lane');
+    expect(top('hope road')?.id).toBe('street:Hope Street');
   });
 
   it('a street knows all its pieces of road', () => {
-    const p = PLACES.find((x) => x.id === 'street:Basil Lane')!;
-    expect(p.edges!.length).toBe(TOWN.edges.filter((e) => e.name === 'Basil Lane' && e.kind === 'street').length);
+    const p = PLACES.find((x) => x.id === 'street:High Street')!;
+    expect(p.edges!.length).toBe(TOWN.edges.filter((e) => e.name === 'High Street' && e.kind === 'street').length);
     expect(p.edges!.length).toBeGreaterThan(1);
   });
 
@@ -123,9 +125,9 @@ describe('Slice Maps: finding places', () => {
   it('suggests as you type, and sorts "nearest" by distance', () => {
     const r = searchPlaces('bak', {}, PLACES, true);
     expect(r.hits[0].place.id).toBe('shop:Bakery');
-    const from = TOWN.roundabouts[2];
+    const from = TOWN.roundabouts[TOWN.roundabouts.length - 1];
     const near = searchPlaces('nearest roundabout', { from });
-    expect(near.hits.length).toBe(3);
+    expect(near.hits.length).toBe(TOWN.roundabouts.length);
     expect(near.hits[0].place.name).toBe(from.name);
   });
 
@@ -184,11 +186,11 @@ describe('Directions along the roads', () => {
   });
 
   it('a street goal is its nearest end, or right here when you are on it', () => {
-    const basil = PLACES.find((p) => p.id === 'street:Basil Lane')!;
-    const onIt = TOWN.edges[basil.edges![1]].pts[3];
-    expect(goalFor(basil, onIt).edge).toBe(basil.edges![1]);
-    const far = goalFor(basil, TOWN.start, TOWN, distancesFrom(TOWN.start));
-    expect(basil.edges).toContain(far.edge);
+    const high = PLACES.find((p) => p.id === 'street:High Street')!;
+    const onIt = TOWN.edges[high.edges![1]].pts[3];
+    expect(goalFor(high, onIt).edge).toBe(high.edges![1]);
+    const far = goalFor(high, TOWN.start, TOWN, distancesFrom(TOWN.start));
+    expect(high.edges).toContain(far.edge);
   });
 
   it('the guide arrow looks ahead along the route', () => {

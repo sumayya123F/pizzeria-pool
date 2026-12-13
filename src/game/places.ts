@@ -1,13 +1,13 @@
 // Every place in Slice Street you can look up on the phone's maps app (Slice Maps), and the little search engine
-// that understands how people ask: "where is basil lane?", "bakery bay", "take me to the bank",
-// "nearest gas station", "how do I get to the hospital", "12 basil lane", "my house". Pure logic, no DOM.
+// that understands how people ask: "where is curly lane?", "bakery bay", "take me to the bank",
+// "nearest gas station", "how do I get to the hospital", "12 curly lane", "my house". Pure logic, no DOM.
 //
 // It strips the asking words, works out whether you want directions or the nearest of something, then matches
 // what's left against every street, building, house address and landmark (names and everyday words for them),
 // forgiving typos. It never makes a place up: when nothing is close enough it says so and offers the nearest
 // real names ("Did you mean …?").
 
-import { SHOP_NAMES, TOWN, pointAt, type House, type Pt, type Town } from './drive';
+import { HIGHWAY, SHOP_NAMES, TOWN, pointAt, type House, type Pt, type Town } from './drive';
 import { snapToRoad, type Goal } from './directions';
 
 export type PlaceKind = 'street' | 'shop' | 'house' | 'home' | 'pizzeria' | 'landmark' | 'roundabout' | 'highway';
@@ -19,7 +19,7 @@ export interface Place {
   icon: string;
   /** What it is, in a few words: "Bakery", "Street", "House". */
   what: string;
-  /** Where it is: "Olive Road", "12 Basil Lane", "Between Garlic Lane and Mushroom Way". */
+  /** Where it is: "Piston Road", "12 Curly Lane", "Off Duckpond Drive". */
   address: string;
   /** Where the pin goes. */
   at: Pt;
@@ -102,8 +102,8 @@ export function stripFiller(q: string): string {
   return s.trim().replace(/\s+/g, ' ');
 }
 
-/** Road-type words: they count for less than the name itself ("Pepper" matters more than "Street"). */
-const ROAD_WORDS = new Set(['street', 'st', 'lane', 'ln', 'road', 'rd', 'way', 'drive', 'dr', 'avenue', 'ave', 'boulevard', 'blvd', 'crescent', 'rise', 'bend', 'circle', 'loop']);
+/** Road-type words: they count for less than the name itself ("Piston" matters more than "Road"). */
+const ROAD_WORDS = new Set(['street', 'st', 'lane', 'ln', 'road', 'rd', 'way', 'drive', 'dr', 'avenue', 'ave', 'boulevard', 'blvd', 'crescent', 'rise', 'bend', 'circle', 'loop', 'row', 'close', 'walk', 'grove']);
 const ABBREV: Record<string, string> = { st: 'street', ln: 'lane', rd: 'road', dr: 'drive', ave: 'avenue', av: 'avenue', blvd: 'boulevard', cres: 'crescent', no: '', number: '', num: '' };
 const expand = (q: string) => q.split(' ').map((w) => (w in ABBREV ? ABBREV[w] : w)).filter(Boolean).join(' ');
 
@@ -157,7 +157,7 @@ function nameSim(q: string, name: string, typing: boolean): number {
   let sim = weight ? got / weight : 0;
   const missing = nt.filter((x, j) => !used.has(j) && !ROAD_WORDS.has(x)).length;
   sim *= 1 - 0.08 * missing;
-  // run together: "bakerybay", "pepperstreet"
+  // run together: "bakerybay", "pistonroad"
   const joined = 1 - editDistance(q.replace(/ /g, ''), name.replace(/ /g, '')) / Math.max(q.replace(/ /g, '').length, name.replace(/ /g, '').length);
   return Math.max(sim, joined * 0.97);
 }
@@ -194,9 +194,9 @@ const SHOP_INFO: Record<string, { icon: string; what: string; words: string[]; i
     info: ['Books to buy and read at home', 'Your library card comes with a free book'] },
 };
 
-/** Words for each kind of road (so "highway" finds the Crust Loop, "roundabout" every circle). */
+/** Words for each kind of road (so "highway" finds the Coast Road, "roundabout" every circle). */
 const ROUNDABOUT_WORDS = ['roundabout', 'circle', 'traffic circle', 'rotary'];
-const HIGHWAY_WORDS = ['highway', 'motorway', 'freeway', 'ring road', 'expressway', 'bypass', 'loop', 'crust loop'];
+const HIGHWAY_WORDS = ['highway', 'motorway', 'freeway', 'expressway', 'bypass', 'dual carriageway', 'main road', 'a road'];
 
 const centreOf = (town: Town, edges: number[]): Pt => {
   // the middle of the longest piece
@@ -247,7 +247,7 @@ export function buildPlaces(town: Town = TOWN): Place[] {
     const p = town.pizzeria;
     const goal = { pt: { x: town.start.x, y: town.start.y }, edge: snapToRoad(town.start, town).edge };
     out.push({
-      id: 'pizzeria', kind: 'pizzeria', name: 'Pizzeria Pool', icon: '🍕', what: 'Pizzeria (yours!)', address: town.edges[goal.edge]?.name ?? 'Crust Boulevard',
+      id: 'pizzeria', kind: 'pizzeria', name: 'Pizzeria Pool', icon: '🍕', what: 'Pizzeria (yours!)', address: town.edges[goal.edge]?.name ?? 'Slice Street',
       at: { x: p.cx, y: p.cy }, goal, names: ['pizzeria pool', 'pizzeria', 'pizza', 'pizza place', 'pizza shop', 'pizza restaurant', 'restaurant', 'my pizzeria', 'my restaurant', 'pool'],
       info: ['Your own pizzeria: build pizzas to order', 'Every delivery starts here', 'The car park is next door'],
     });
@@ -260,7 +260,7 @@ export function buildPlaces(town: Town = TOWN): Place[] {
       names: ['slice street school', 'school', 'primary school', 'classroom', 'class', 'teacher', 'playground', 'lessons'], info: ['Lessons, a playground and a big sports field'] },
     { id: 'field', name: 'School Sports Field', icon: '⚽', what: 'Sports field', address: 'Behind Slice Street School', at: { x: town.field.x, y: town.field.y },
       names: ['sports field', 'school sports field', 'field', 'football', 'football pitch', 'soccer', 'pitch', 'running track', 'track', 'sports'] },
-    { id: 'park', name: 'Slice Street Park', icon: '🌳', what: 'Park', address: 'Between Garlic Lane and Mushroom Way', at: { x: 1400, y: 1530 },
+    { id: 'park', name: 'Slice Street Park', icon: '🌳', what: 'Park', address: 'Off ' + near(town.park[0]), at: { x: town.park[0].x, y: town.park[0].y },
       names: ['slice street park', 'park', 'the park', 'playground', 'grass', 'trees', 'picnic', 'green', 'gardens'], info: ['Open grass you can drive on (slowly!)', 'Trees and a duck pond'] },
     { id: 'pond', name: 'Duck Pond', icon: '🦆', what: 'Pond', address: 'In Slice Street Park', at: { x: town.pond.x, y: town.pond.y },
       names: ['duck pond', 'pond', 'ducks', 'duck', 'lake', 'water'] },
@@ -285,8 +285,12 @@ export function buildPlaces(town: Town = TOWN): Place[] {
     if (edges.length) {
       const at = centreOf(town, edges);
       const r = snapToRoad(at, town, ['highway']);
-      out.push({ id: 'highway', kind: 'highway', name: 'Crust Loop', icon: '🛣️', what: 'Highway round town', address: 'Slip roads off Mozzarella Avenue, Pesto Drive, Basil Lane and Calzone Circle',
-        at, goal: { pt: r.pt, edge: r.edge }, edges, names: ['crust loop', ...HIGHWAY_WORDS], info: ['The fast way round town', 'Join it from the slip roads'] });
+      // the streets its slip roads come off
+      const off = [...new Set(town.edges.filter((e) => e.kind === 'ramp').flatMap((e) => [e.a, e.b])
+        .flatMap((n) => town.nodes[n].adj.map((x) => town.edges[x.edge])).filter((e) => e.kind === 'street').map((e) => e.name))];
+      out.push({ id: 'highway', kind: 'highway', name: HIGHWAY, icon: '🛣️', what: 'Highway to the next towns', address: `Slip roads off ${listOf(off)}`,
+        at, goal: { pt: r.pt, edge: r.edge }, edges, names: [normalise(HIGHWAY), 'coast road', 'the coast road', 'a1', ...HIGHWAY_WORDS],
+        info: ['The fast way along the coast and on to the next towns', `Junctions ${town.exits.length ? [...new Set(town.exits.map((x) => x.no))].join(', ') : ''} with slip roads on and off`] });
     }
   }
   // every house
@@ -360,9 +364,10 @@ export function searchPlaces(raw: string, opts: SearchOpts = {}, places: readonl
   const pool = opts.home ? [homePlace(opts.home), ...places] : places;
   const dist = (p: Place) => (opts.distance ? opts.distance(p) : opts.from ? Math.hypot(p.at.x - opts.from.x, p.at.y - opts.from.y) : 0);
 
-  // an address: "12 basil lane", "no 12 basil", "basil lane 12"
+  // an address: "12 curly lane", "no 12 curly", "curly lane 12" (but not a place whose name has a number: "a1")
   let num = -1, streetQ = '';
-  const lead = /^(\d+)\s*(.*)$/.exec(query), trail = /^(.*\D)\s*(\d+)$/.exec(query);
+  const named = pool.some((p) => p.kind !== 'house' && p.names.includes(query));
+  const lead = named ? null : /^(\d+)\s*(.*)$/.exec(query), trail = named ? null : /^(.*\D)\s*(\d+)$/.exec(query);
   if (lead) { num = Number(lead[1]); streetQ = lead[2].trim(); } else if (trail) { num = Number(trail[2]); streetQ = trail[1].trim(); }
   if (num >= 0) {
     const houses = pool.filter((p) => p.kind === 'house');

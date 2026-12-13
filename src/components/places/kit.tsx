@@ -29,9 +29,12 @@ export const OWN_INFO: Record<string, { name: string; emoji: string; colour: str
 
 export const L = (skin: string, hair: string, hairStyle: 0 | 1 | 2 | 3, shirt: string): Look => ({ skin, hair, hairStyle, shirt });
 
+/** A building in town whose inside isn't ready yet: its name from the map, a shop sign. */
+export const soonInfo = (kind: string) => ({ name: (SHOP_NAMES as Record<string, string>)[kind] ?? 'This shop', emoji: '🏪', colour: '#7A4A2E', tagline: 'Opening soon' });
+
 /** The frame round a place: its sign, your wallet and the way back to your car. */
 export function PlaceShell({ kind, wallet, onLeave, children }: { kind: string; wallet: number; onLeave: () => void; children: ReactNode }) {
-  const p = PLACE_INFO[kind as PlaceKind] ?? OWN_INFO[kind];
+  const p = PLACE_INFO[kind as PlaceKind] ?? OWN_INFO[kind] ?? soonInfo(kind);
   return (
     <div className="pl-root" role="dialog" aria-modal="true" aria-labelledby="pl-h" style={{ ['--pl-c' as string]: p.colour }}>
       <header className="pl-bar">
