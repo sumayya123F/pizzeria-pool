@@ -36,7 +36,7 @@ export const SITES: Record<string, SiteBrand> = {
     colors: { brand: '#9C4A1A', accent: '#F6C98B', tint: '#FFF4E6', deep: '#24160D' },
     hero: { title: 'Warm bread, flaky croissants and birthday cakes, right by the sea', sub: 'Smell that? Rosa has been baking since five.' },
     role: 'Head baker', workPitch: 'Bakery Bay is a whole bakery you run yourself: knead, bake, decorate and serve the morning rush. Open it from here, or pick it on the title screen.', shopPitch: 'Treats for your customers and brownies for your gift bags.',
-    about: { story: 'Rosa opened Bakery Bay with one oven and her grandma’s recipe book, in the old boathouse on the seafront. Now the smell of cinnamon reaches all the way to the pier, and she’s teaching a new baker: you.', hours: 'Every day, 7am to 2pm', address: '4 Crumb Lane', fact: 'Rosa once baked a cake shaped like the lighthouse. The seagulls ate the top.' },
+    about: { story: 'Rosa opened Bakery Bay with one oven and her grandma’s recipe book, in the old boathouse on the seafront. Now the smell of cinnamon reaches all the way to the pier, and she’s teaching a new baker: you.', hours: 'Every day, 7am to 2pm', address: 'Sugar Loaf Row, on the seafront', fact: 'Rosa once baked a cake shaped like the lighthouse. The seagulls ate the top.' },
     thanks: 'Enjoy them while they’re warm!',
   }),
 };

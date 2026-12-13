@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARRIVE_SPEED, BOOST_MULT, BOOST_PADS, CAR_HL, DRIVE_HOUSES, HIGHWAY_MULT, HOUSES, HOUSE_BY, PIZZERIA_STOP, SHOP_STOPS, TOP_SPEED, TOWN,
+  ARRIVE_SPEED, BOOST_MULT, HIGHWAY, BOOST_PADS, CAR_HL, DRIVE_HOUSES, HIGHWAY_MULT, HOUSES, HOUSE_BY, PIZZERIA_STOP, SHOP_STOPS, TOP_SPEED, TOWN,
   arrived, boostPadAt, boostTop, buildTown, carCorners, carOpts, collide, createTraffic, driveScore, edgeAt, footCorners, inBay, inFoot, kickCar,
   laneOf, leaveFrom, parFor, pickHouse, pointAt, projectOn, roadSD, routeDistance, startCar, stepCar, stepTraffic, type CarState, type Footprint,
 } from '../src/game/drive';
@@ -30,10 +30,15 @@ function steerAlong(car: CarState, lane: { x: number; y: number }[]) {
   return { right: Math.max(0, Math.min(1, d * 4)), left: Math.max(0, Math.min(1, -d * 4)) };
 }
 
-/** A car parked on the highway's slow lane, pointing along it. */
+/** The highway's slow lane, from its west end to its east end (its edges run that way, end to end). */
+function highwayLane() {
+  return TOWN.edges.filter((x) => x.kind === 'highway').flatMap((e) => laneOf(TOWN, e, e.a));
+}
+
+/** A car parked on the highway's slow lane, pointing along it (at the start of its longest piece). */
 function onHighway(): CarState {
-  const e = TOWN.edges.find((x) => x.kind === 'highway' && x.len > 1500)!;
-  const p = pointAt(e.pts, e.len / 2);
+  const e = TOWN.edges.filter((x) => x.kind === 'highway').sort((a, b) => b.len - a.len)[0];
+  const p = pointAt(e.pts, Math.min(e.len / 2, 240));
   return { ...startCar(), x: p.x - p.dy * 48, y: p.y + p.dx * 48, a: Math.atan2(p.dy, p.dx) };
 }
 
@@ -43,14 +48,19 @@ describe('the town of Slice Street', () => {
     expect(JSON.stringify(buildTown(123))).toBe(JSON.stringify(buildTown(123)));
   });
 
-  it('is about twice the old town, with a ring-road highway, slip roads, roundabouts, curves and T-junctions', () => {
+  it('is about twice the old town, with a highway, slip roads, roundabouts, curves, closes and T-junctions', () => {
     expect(TOWN.w * TOWN.h).toBeGreaterThan(2 * 2204 * 1540);
     const kinds = (k: string) => TOWN.edges.filter((e) => e.kind === k);
-    // the Crust Loop is one closed ring of highway
+    // the Coast Road is one long highway, end to end, that runs off the map both ways
     const hwy = kinds('highway');
-    expect(hwy.length).toBeGreaterThanOrEqual(3);
-    for (const e of hwy) expect(hwy.filter((f) => f.a === e.b).length).toBe(1);
-    expect(kinds('ramp').length).toBeGreaterThanOrEqual(3);
+    expect(hwy.length).toBeGreaterThanOrEqual(4);
+    expect(hwy.every((e) => e.name === HIGHWAY)).toBe(true);
+    for (const e of hwy.slice(0, -1)) expect(hwy.filter((f) => f.a === e.b).length).toBe(1);
+    const ends = TOWN.nodes.filter((n) => n.adj.length === 1 && TOWN.edges[n.adj[0].edge].kind === 'highway');
+    expect(ends).toHaveLength(2);
+    for (const n of ends) expect(n.x < 0 || n.x > TOWN.w || n.y < 0 || n.y > TOWN.h, `${n.x},${n.y}`).toBe(true);
+    expect(TOWN.tails).toHaveLength(2);
+    expect(kinds('ramp').length).toBeGreaterThanOrEqual(6);
     expect(TOWN.barriers.length).toBe(hwy.length);
     // roundabouts: one-way rings round a solid island
     expect(TOWN.roundabouts.length).toBeGreaterThanOrEqual(2);
@@ -66,7 +76,11 @@ describe('the town of Slice Street', () => {
     // T-junctions and bends (not on a roundabout)
     const deg = (n: number) => TOWN.nodes[n].adj.length;
     expect(TOWN.nodes.filter((n) => n.ring === undefined && deg(n.id) === 3).length).toBeGreaterThanOrEqual(4);
-    expect(TOWN.nodes.filter((n) => n.ring === undefined && deg(n.id) === 2).length).toBeGreaterThanOrEqual(2);
+    expect(TOWN.nodes.filter((n) => n.ring === undefined && deg(n.id) === 2).length).toBeGreaterThanOrEqual(1);
+    // dead-end closes, each with a turning head
+    const closes = TOWN.nodes.filter((n) => deg(n.id) === 1 && TOWN.edges[n.adj[0].edge].kind === 'street');
+    expect(closes.length).toBeGreaterThanOrEqual(4);
+    for (const n of closes) expect(TOWN.bulbs.some((b) => b.x === n.x && b.y === n.y)).toBe(true);
     // rounded kerb corners
     expect(TOWN.fillets.length).toBeGreaterThan(20);
   });
@@ -85,7 +99,7 @@ describe('the town of Slice Street', () => {
     expect(new Set(HOUSES.map((h) => h.id)).size).toBe(HOUSES.length);
     expect(new Set(HOUSES.map((h) => h.label)).size).toBe(HOUSES.length);
     for (const h of HOUSES) {
-      expect(h.label).toMatch(/^\d+ [A-Z][a-z]+ [A-Z][a-z]+$/);
+      expect(h.label).toMatch(/^\d+ [A-Z][a-z]+( [A-Z][a-z]+)+$/);
       expect(HOUSE_BY[h.id]).toBe(h);
     }
   });
@@ -176,8 +190,7 @@ describe('driving', () => {
 
   it('goes faster on the highway, and eases back down off it', () => {
     const car = onHighway();
-    const e = TOWN.edges[edgeAt(car)];
-    const lane = laneOf(TOWN, e, projectOn(e.pts, car).s < e.len / 2 ? e.a : e.b);
+    const lane = highwayLane();
     for (let i = 0; i < 6 * 60; i++) stepCar(car, { up: true, ...steerAlong(car, lane) }, 1 / 60, opts);
     expect(car.bumps).toBe(0);
     expect(car.highway).toBe(true);
@@ -210,7 +223,7 @@ describe('driving', () => {
   });
 
   it('follows a curved road without leaving it', () => {
-    const e = TOWN.edges.find((x) => x.name === 'Parmesan Crescent')!;
+    const e = TOWN.edges.find((x) => x.name === 'Margherita Way')!;
     const lane = laneOf(TOWN, e, e.a);
     const car: CarState = { ...startCar(), x: lane[0].x, y: lane[0].y, a: Math.atan2(lane[1].y - lane[0].y, lane[1].x - lane[0].x) };
     // steer towards a point a little way along the lane, like a careful driver

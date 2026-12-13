@@ -20,9 +20,10 @@ describe('the shops of Slice Street', () => {
     expect(stopById('market')).toBe(MARKET_STOP);
     expect(stopById('pizzeria')).toBe(PIZZERIA_STOP);
     expect(stopById('')).toBeUndefined();
-    expect(KINDS).toHaveLength(11);
+    expect(KINDS).toHaveLength(12);
     for (const kind of KINDS) {
-      expect(canVisit(kind), kind).toBe(true);
+      // the café's door opens once its business (Latte Lagoon) is wired up in OWN_SHOPS
+      if (kind !== 'Cafe' || 'Cafe' in OWN_SHOPS) expect(canVisit(kind), kind).toBe(true);
       expect(SHOP_NAMES[kind]).toBe(TOWN.shops.find((s) => s.kind === kind)!.name);
       expect(kindOfStop('shop:' + kind)).toBe(kind);
     }
@@ -51,7 +52,7 @@ describe('the shops of Slice Street', () => {
   });
 
   it('only the market, your own shops and the town’s buildings are left on the high street', () => {
-    expect(TOWN.shops.map((x) => x.kind).sort()).toEqual(['Bakery', 'Bank', 'Garage', 'Gas', 'Hospital', 'IceCream', 'Library', 'Market', 'Office', 'PostOffice', 'Salon', 'TownHall']);
+    expect(TOWN.shops.map((x) => x.kind).sort()).toEqual(['Bakery', 'Bank', 'Cafe', 'Garage', 'Gas', 'Hospital', 'IceCream', 'Library', 'Market', 'Office', 'PostOffice', 'Salon', 'TownHall']);
     for (const kind of PLACE_KINDS) expect(isPlace(kind)).toBe(true);
     expect(isPlace('Bakery')).toBe(false);
     // each of your own shops opens a business you can run

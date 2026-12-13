@@ -6,7 +6,7 @@
 // camera reaches them, and each frame only copies the tiles it can see. Everything that moves is drawn on top.
 
 import { TOWN, footCorners, type Footprint, type House, type Pt, type Rect, type Shop, type Tree } from '../../game/drive';
-import { roadSD } from '../../game/drive';
+import { inSea, projectOn, roadSD } from '../../game/drive';
 import { seeded } from '../../lib/svg';
 import { FONT, LAMPS, bayBox, bayPt, guardRails, inFootFrame, mixHex, offset, rr, trimmed } from './paint2d';
 
@@ -23,6 +23,7 @@ const SAT = {
   grass: '#6E8C45', grassDark: '#55703A', grassLight: '#8AA65A', meadow: '#7E9C4C',
   walk: '#B6B2A7', kerb: '#8C8981', road: '#56595C', highway: '#4D5053', shoulder: '#8E8A79',
   mark: 'rgba(238,234,220,.58)', water: '#2C5E66', waterDeep: '#1C4450', shore: '#8E8564',
+  sea: '#285E78', sand: '#CDBB8E', sign: '#25508F',
   tree: '#3F6A2D', pine: '#2E5134', bush: '#577B37', fruit: '#4B7533',
   shadow: 'rgba(16,22,10,.36)',
 };
@@ -121,7 +122,8 @@ function fields(): Field[] {
     T.solids.some((f) => Math.hypot(f.cx - p.x, f.cy - p.y) < Math.max(f.hw, f.hd) + 70) ||
     T.park.some((c) => Math.hypot(c.x - p.x, c.y - p.y) < c.r + 40) ||
     Math.hypot((p.x - T.field.x) / (T.field.rx + 50), (p.y - T.field.y) / (T.field.ry + 50)) < 1 ||
-    ptIn(p, T.orchard, 40) || Math.hypot(p.x - T.carPark.cx, p.y - T.carPark.cy) < 120;
+    ptIn(p, T.orchard, 40) || Math.hypot(p.x - T.carPark.cx, p.y - T.carPark.cy) < 120 ||
+    inSea(p, T) || projectOn(T.coast, p).d < 90 || T.tails.some((t) => projectOn(t, p).d < 120);
   for (let y = -350; y < T.h + 350; y += S) for (let x = -350; x < T.w + 350; x += S) {
     const r = rndAt(x, y, 5);
     if (r() < 0.25) continue;
@@ -169,6 +171,18 @@ function paintGround(ctx: Ctx, r: Rect) {
   }
   ctx.fillStyle = grain(ctx, 'grass', 0.7);
   ctx.fillRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
+  // the beach, then the sea: shallow and lighter near the sand, with a line of surf
+  if (T.sea.length) {
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = SAT.sand; ctx.lineWidth = 110; ctx.beginPath(); line(ctx, T.coast); ctx.stroke();
+    ctx.save();
+    poly(ctx, T.sea); ctx.fillStyle = SAT.sea; ctx.fill(); ctx.clip();
+    ctx.strokeStyle = 'rgba(110,170,180,.45)'; ctx.lineWidth = 90; ctx.beginPath(); line(ctx, T.coast); ctx.stroke();
+    ctx.strokeStyle = 'rgba(80,150,170,.35)'; ctx.lineWidth = 36; ctx.beginPath(); line(ctx, T.coast); ctx.stroke();
+    ctx.strokeStyle = 'rgba(240,244,240,.55)'; ctx.lineWidth = 3; ctx.setLineDash([26, 18]);
+    ctx.beginPath(); line(ctx, T.coast.map((p) => ({ x: p.x - 6, y: p.y + 8 }))); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+  }
   // the orchard: rows of bare earth under the fruit trees
   const O = T.orchard;
   if (hits(O, r, 20)) {
@@ -240,6 +254,14 @@ function paintRoads(ctx: Ctx, r: Rect) {
     ctx.lineWidth = big(e) ? 2 * (e.hw + 7) : 2 * (e.hw + T.walk);
     ctx.beginPath(); line(ctx, e.pts); ctx.stroke();
   }
+  // the Coast Road carrying on past the edge of the map
+  const hwHw = T.edges.find((e) => e.kind === 'highway')?.hw ?? 70;
+  const tails = T.tails.filter((t) => t.some((p) => ptIn(p, r, 1600)));
+  ctx.strokeStyle = SAT.shoulder; ctx.lineWidth = 2 * (hwHw + 7);
+  for (const t of tails) { ctx.beginPath(); line(ctx, t); ctx.stroke(); }
+  // the turning heads at the end of each close
+  const bulbs = T.bulbs.filter((c) => ptIn(c, r, c.r + 40));
+  ctx.fillStyle = SAT.walk; ctx.beginPath(); for (const c of bulbs) { ctx.moveTo(c.x + c.r + T.walk, c.y); ctx.arc(c.x, c.y, c.r + T.walk, 0, TAU); } ctx.fill();
   ctx.fillStyle = SAT.walk; ctx.beginPath(); for (const f of wfil) fillet(ctx, f); ctx.fill();
   // paving in front of each shop, from its parking bay up to the door
   const shops = T.shops.filter((x) => ptIn(x.bay, r, x.bay.hl + 50));
@@ -260,13 +282,16 @@ function paintRoads(ctx: Ctx, r: Rect) {
     ctx.beginPath(); for (const c of T.park) { ctx.moveTo(c.x + c.r, c.y); ctx.arc(c.x, c.y, c.r, 0, TAU); }
     ctx.fillStyle = SAT.meadow; ctx.fill();
     ctx.clip();
-    ctx.translate(1400, 1560); ctx.rotate(-0.5);
+    ctx.translate(T.park[0].x, T.park[0].y); ctx.rotate(-0.5);
     ctx.fillStyle = 'rgba(190,214,130,.13)';
     for (let x = -460, k = 0; x < 460; x += 22, k++) if (k % 2) ctx.fillRect(x, -460, 22, 920);
     ctx.restore();
     // a worn gravel footpath across it
     ctx.strokeStyle = 'rgba(196,184,150,.75)'; ctx.lineWidth = 7;
-    ctx.beginPath(); ctx.moveTo(1130, 1520); ctx.bezierCurveTo(1250, 1440, 1350, 1700, 1460, 1680); ctx.bezierCurveTo(1560, 1660, 1600, 1500, 1680, 1560); ctx.stroke();
+    const [a, b, c] = T.park;
+    ctx.beginPath();
+    if (c) { ctx.moveTo(c.x - c.r * 0.6, c.y + c.r * 0.3); ctx.quadraticCurveTo(a.x - a.r * 0.2, a.y + a.r * 0.75, b.x + b.r * 0.5, b.y + b.r * 0.4); }
+    ctx.stroke();
   }
   // kerbs, then the asphalt, with grain over the lot (on a layer of their own, so the grain is laid once
   // even where roads overlap at the junctions)
@@ -280,6 +305,10 @@ function paintRoads(ctx: Ctx, r: Rect) {
       g.strokeStyle = e.kind === 'highway' ? SAT.highway : SAT.road; g.lineWidth = 2 * e.hw;
       g.beginPath(); line(g, e.pts); g.stroke();
     }
+    g.strokeStyle = SAT.highway; g.lineWidth = 2 * hwHw;
+    for (const t of tails) { g.beginPath(); line(g, t); g.stroke(); }
+    g.fillStyle = SAT.kerb; g.beginPath(); for (const c of bulbs) { g.moveTo(c.x + c.r + 2, c.y); g.arc(c.x, c.y, c.r + 2, 0, TAU); } g.fill();
+    g.fillStyle = SAT.road; g.beginPath(); for (const c of bulbs) { g.moveTo(c.x + c.r, c.y); g.arc(c.x, c.y, c.r, 0, TAU); } g.fill();
     g.fillStyle = SAT.road; g.beginPath(); for (const f of fil) fillet(g, f); g.fill();
     // the parking bays: lay-bys off the side of the street
     for (const [c, w] of [[SAT.kerb, 5], [SAT.road, 0]] as const) {
@@ -366,11 +395,11 @@ function paintRoads(ctx: Ctx, r: Rect) {
   }
   // the highway's concrete median barrier and its guard rails
   ctx.lineCap = 'round';
-  for (const b of T.barriers) {
+  for (const pts of [...T.barriers.map((b) => b.pts), ...tails]) {
     ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 8;
-    ctx.beginPath(); line(ctx, b.pts.map((p) => ({ x: p.x + 2.5, y: p.y + 3.5 }))); ctx.stroke();
-    ctx.strokeStyle = '#BEB9AD'; ctx.lineWidth = 7; ctx.beginPath(); line(ctx, b.pts); ctx.stroke();
-    ctx.strokeStyle = '#97938A'; ctx.lineWidth = 1.5; ctx.beginPath(); line(ctx, b.pts); ctx.stroke();
+    ctx.beginPath(); line(ctx, pts.map((p) => ({ x: p.x + 2.5, y: p.y + 3.5 }))); ctx.stroke();
+    ctx.strokeStyle = '#BEB9AD'; ctx.lineWidth = 7; ctx.beginPath(); line(ctx, pts); ctx.stroke();
+    ctx.strokeStyle = '#97938A'; ctx.lineWidth = 1.5; ctx.beginPath(); line(ctx, pts); ctx.stroke();
   }
   const rails = guardRails();
   ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = 2;
@@ -694,6 +723,18 @@ function paintSigns(ctx: Ctx, r: Rect) {
     ctx.beginPath(); ctx.moveTo(-42, 0); ctx.lineTo(42, 0); ctx.lineTo(42 + sun.x * 22, sun.y * 22); ctx.lineTo(-42 + sun.x * 22, sun.y * 22); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#E9E5DA'; ctx.fillRect(-42, -2.5, 84, 5);
     ctx.fillStyle = '#B4453A'; ctx.fillRect(-42, -0.5, 84, 1.5);
+    ctx.restore();
+  }
+  // the blue junction boards on the highway verge, on two legs
+  for (const s of TOWN.exits) {
+    if (!ptIn(s, r, 90)) continue;
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a + Math.PI / 2);
+    const sun = sunIn(s.a + Math.PI / 2, 1), w = 52;
+    ctx.fillStyle = SAT.shadow;
+    ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(w, 0); ctx.lineTo(w + sun.x * 34, sun.y * 34); ctx.lineTo(-w + sun.x * 34, sun.y * 34); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#D8D6CE'; ctx.fillRect(-w, -3, w * 2, 6);
+    ctx.fillStyle = SAT.sign; ctx.fillRect(-w, -1, w * 2, 2.5);
+    ctx.fillStyle = '#6F6F6A'; ctx.fillRect(-w * 0.7 - 2, -4, 4, 8); ctx.fillRect(w * 0.7 - 2, -4, 4, 8);
     ctx.restore();
   }
 }

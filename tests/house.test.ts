@@ -53,5 +53,8 @@ describe('your house', () => {
     signIn(true);
     ls[MY_HOUSE_KEY] = 'h-gone';
     expect(getMyHouse()).toBe('');
+    // a house saved from before the town was rebuilt: you're asked to choose again
+    ls[MY_HOUSE_KEY] = '14-basil-lane';
+    expect(getMyHouse()).toBe('');
   });
 });

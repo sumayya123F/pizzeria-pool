@@ -809,7 +809,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   );
 }
 
-/** "Rosa’s Bakery" from "Rosa’s Bakery, Olive Street". */
+/** "Rosa’s Bakery" from "Rosa’s Bakery, Sugar Loaf Row". */
 const placeName = (h: House) => h.label.split(',')[0];
 
 function PinIcon() {

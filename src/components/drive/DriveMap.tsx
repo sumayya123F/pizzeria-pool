@@ -39,7 +39,11 @@ const STATIC = (() => {
     fillets: T.fillets.map(fillet).join(''),
     centre: T.edges.filter((e) => e.kind !== 'highway' && !e.oneway).map((e) => line(trimmed(e.pts, 56))).join(''),
     lanes: T.edges.filter((e) => e.kind === 'highway').map((e) => line(offset(e.pts, 33)) + line(offset(e.pts, -33))).join(''),
-    barriers: T.barriers.map((b) => line(b.pts)).join(''),
+    barriers: [...T.barriers.map((b) => b.pts), ...T.tails].map(line).join(''),
+    tails: T.tails.map(line).join(''),
+    hwW: 2 * (T.edges.find((e) => e.kind === 'highway')?.hw ?? 70),
+    sea: T.sea.length ? line(T.sea) + 'Z' : '',
+    coast: line(T.coast),
   };
 })();
 
@@ -52,11 +56,17 @@ export const TownGround = memo(function TownGround() {
   const P = T.pizzeria, S = T.school;
   return (
     <g aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <path d={STATIC.coast} stroke={PAL.sand} strokeWidth={110} />
+      <path d={STATIC.sea} fill={PAL.sea} />
+      <path d={STATIC.tails} stroke={PAL.grassDark} strokeWidth={STATIC.hwW + 2 * T.walk} />
+      <path d={STATIC.tails} stroke={PAL.highway} strokeWidth={STATIC.hwW} />
+      {T.bulbs.map((c, i) => <circle key={'bw' + i} cx={c.x} cy={c.y} r={c.r + T.walk} fill={PAL.walk} />)}
       {STATIC.walks.map((r) => <path key={r.id} d={r.d} stroke={r.c} strokeWidth={r.w} />)}
       <path d={STATIC.walkFillets} fill={PAL.walk} />
       {T.park.map((c, i) => <circle key={i} cx={c.x} cy={c.y} r={c.r} fill={PAL.meadow} />)}
       {STATIC.roads.map((r) => <path key={r.id} d={r.d} stroke={r.c} strokeWidth={r.w} />)}
       <path d={STATIC.fillets} fill={PAL.road} />
+      {T.bulbs.map((c, i) => <circle key={'br' + i} cx={c.x} cy={c.y} r={c.r} fill={PAL.road} />)}
       {T.roundabouts.map((R, i) => (
         <g key={i}>
           <circle cx={R.x} cy={R.y} r={R.island} fill={PAL.walk} />
