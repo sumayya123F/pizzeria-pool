@@ -99,15 +99,15 @@ function furnInto(m: Merge, f: Furn, y0: number, r: () => number, trim: string, 
       a(B, 0, 0, 0.35, 0.9, 0.02, 0.6, '#8C3A2A'); // the doormat
       break;
     case 'stairs': {
-      const n = 10;
+      const n = 10, sx = f.flip ? -1 : 1;   // the open side (a mirrored house has it the other way)
       if (stairs?.floor0) {
         for (let i = 0; i < n; i++) a(B, 0, 0, d / 2 - (i + 0.5) * (d / n), w, (i + 1) * (FLOOR_H / n), d / n + 0.01, i % 2 ? '#B07A45' : '#C28A52');
-        a(B, w / 2 + 0.03, 0, 0, 0.05, FLOOR_H + 0.9, d, '#FFF6E6');
+        a(B, sx * (w / 2 + 0.03), 0, 0, 0.05, FLOOR_H + 0.9, d, '#FFF6E6');
       } else {
         // the top: a railing round the stairwell
         for (const lx of [-w / 2, w / 2]) a(B, lx, 0, 0, 0.05, 0.9, d, '#8B5A2B');
         a(B, 0, 0, -d / 2, w, 0.9, 0.05, '#8B5A2B');
-        for (let i = 0; i < 7; i++) a(B, w / 2, 0, -d / 2 + (i + 0.5) * (d / 7), 0.04, 0.9, 0.04, '#FFF6E6');
+        for (let i = 0; i < 7; i++) a(B, sx * w / 2, 0, -d / 2 + (i + 0.5) * (d / 7), 0.04, 0.9, 0.04, '#FFF6E6');
       }
       break;
     }
