@@ -8,6 +8,7 @@
 // a domain that receives no mail. (Supabase's "Confirm email" setting must be off for those.)
 import { SUPABASE_KEY, SUPABASE_URL } from '../mp/config';
 import { lsDel, lsGet, lsSet } from './storage';
+import { SITE_URL } from './site';
 
 const AUTH = SUPABASE_URL + '/auth/v1';
 const SESSION_KEY = 'pp-account';
@@ -218,7 +219,7 @@ export const secretFor = (code: string) => 'pp-code:' + code;
  */
 const comeBack = () => {
   const loc = typeof window !== 'undefined' ? window.location : undefined;
-  const here = loc && /^https?:$/.test(loc.protocol) ? loc.origin + loc.pathname : 'https://pizzeria-pool.vercel.app/';
+  const here = loc && /^https?:$/.test(loc.protocol) ? loc.origin + loc.pathname : SITE_URL + '/';
   return '?redirect_to=' + encodeURIComponent(here);
 };
 

@@ -3,7 +3,51 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="Build your own wood-fired pizza: drag on toppings, see the price live, and get it delivered hot." />
+    <meta name="description" content="Slice Street is a free cosy town game you play in your browser: run Pizzeria Pool and other shops, drive through town, decorate your house and play with friends. No download needed." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="%SITE_URL%/" />
+    <!-- how links look when shared, and in search results -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Slice Street" />
+    <meta property="og:title" content="Slice Street – Shops, Snacks &amp; Smiles" />
+    <meta property="og:description" content="A free cosy town game in your browser: bake pizzas, scoop ice cream, make lattes, drive through town and play with friends." />
+    <meta property="og:url" content="%SITE_URL%/" />
+    <meta property="og:image" content="%SITE_URL%/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A cartoon seaside town at sunset, with a little red car at a traffic light" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Slice Street – Shops, Snacks &amp; Smiles" />
+    <meta name="twitter:description" content="A free cosy town game in your browser: run shops, drive through town and play with friends." />
+    <meta name="twitter:image" content="%SITE_URL%/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "Slice Street",
+            "alternateName": "Pizzeria Pool",
+            "url": "%SITE_URL%/"
+          },
+          {
+            "@type": "VideoGame",
+            "name": "Slice Street",
+            "url": "%SITE_URL%/play",
+            "image": "%SITE_URL%/og-image.png",
+            "description": "A cosy town game: run Pizzeria Pool, Bakery Bay, Sundae Shore, Snip Lagoon and Latte Lagoon, drive through a seaside town with traffic lights and night drives, decorate your house, borrow library books and play with friends.",
+            "genre": ["Simulation", "Casual", "Driving"],
+            "gamePlatform": ["Web browser", "iOS"],
+            "applicationCategory": "Game",
+            "operatingSystem": "Any",
+            "playMode": ["SinglePlayer", "MultiPlayer"],
+            "inLanguage": "en",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
     <meta name="theme-color" content="#FFF4E0" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -15,6 +59,17 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:640px;margin:40px auto;padding:0 20px;font-family:system-ui,sans-serif;line-height:1.5">
+        <h1>Slice Street – Shops, Snacks &amp; Smiles</h1>
+        <p>Slice Street is a free cosy town game you play in your web browser. Run Pizzeria Pool and build pizzas,
+          bake at Bakery Bay, scoop ice cream at Sundae Shore, cut hair at Snip Lagoon and make lattes at Latte Lagoon.
+          Then get in your car and drive through the seaside town: stop at traffic lights, drive at sunset and at night,
+          visit the market, the library and the garage, decorate your house and play with friends.</p>
+        <p>The game needs JavaScript turned on. <a href="/play">Play Slice Street</a> ·
+          <a href="/privacy.html">Privacy</a> · <a href="/support.html">Help</a></p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

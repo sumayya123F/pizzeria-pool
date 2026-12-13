@@ -10,8 +10,9 @@ import { levelOf } from '../../game/kitchen';
 import { account, useAccount } from '../../state/account';
 import { trapFocus } from '../checkout/ReviewDialog';
 import './account.css';
+import { SITE_URL } from '../../lib/site';
 
-const WEBSITE_URL = 'https://pizzeria-pool.vercel.app';
+const WEBSITE_URL = SITE_URL;
 
 const ago = (t: number) => {
   const s = Math.max(0, Math.round((Date.now() - t) / 1000));
