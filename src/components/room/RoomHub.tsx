@@ -18,7 +18,15 @@ import { useMyHouse } from '../../state/house';
 import { RoomScene, type Spot } from './RoomScene';
 import { getGallery } from './gallery';
 import { SliceMapsLayer } from '../phone/PhoneButton';
+import { webglAvailable } from '../drive/worldStyle';
+import { lsGet, lsSet } from '../../lib/storage';
+import { leftHouse } from '../house/HouseWalk';
+import type { SpotId } from '../../game/home';
 import './room.css';
+
+const HouseWalk = lazy(() => import('../house/HouseWalk'));
+/** 'list' to see your house as the old list of tiles instead of walking round it. */
+export const HOUSE_VIEW_KEY = 'pp-house-view';
 
 const MultiplayerHub = lazy(() => import('../mp/Multiplayer').then((m) => ({ default: m.MultiplayerHub })));
 
@@ -77,6 +85,10 @@ export function RoomHub() {
   const lastTile = useRef<string>('');
   const photos = usePhotoCount(open);
   const shelf = useShelf();
+  const [walk, setWalk] = useState(() => lsGet(HOUSE_VIEW_KEY) !== 'list' && webglAvailable());
+  const pickView = (w: boolean) => { setWalk(w); lsSet(HOUSE_VIEW_KEY, w ? 'walk' : 'list'); };
+  // left the house (closed the room): next time you arrive outside the front door
+  useEffect(() => { if (!open) leftHouse(); }, [open]);
 
   // remember what opened the room, lock the page scroll, and give focus back on close
   useEffect(() => {
@@ -115,7 +127,8 @@ export function RoomHub() {
   const fromTile = (id: string, fn: () => void) => () => { lastTile.current = id; fn(); };
   const back = () => (tab === 'hub' ? store.closeRoom() : store.setRoomTab('hub'));
   const nested = challenges || party || moving || maps;
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => { if (!nested) trapFocus(e, back); };
+  const walking = tab === 'hub' && !!house && walk && !away;
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => { if (!nested && !(walking && e.key === 'Escape')) trapFocus(e, back); };
   const sum = reviewSummary(s.profile.reviews);
   const spots: Record<Spot, () => void> = {
     reviews: () => goto('reviews'),
@@ -125,19 +138,37 @@ export function RoomHub() {
     trophy: fromTile('challenges', () => setChallenges(true)),
   };
 
+  const houseSpot = (k: SpotId) => {
+    switch (k) {
+      case 'out': leftHouse(); lastTile.current = 'market'; store.openRoomMarket(); return;
+      case 'reviews': case 'photos': case 'menu': case 'books': goto(k); return;
+      case 'friends': setParty(true); return;
+      case 'challenges': setChallenges(true); return;
+      case 'maps': setMaps(true); return;
+      case 'chefbook': store.openBook('levels'); return;
+      case 'decor': store.openDecor(); return;
+      case 'sound': store.toggleSound(); store.toast(s.soundOn ? '🔇 Sound off' : '🔊 Sound on'); return;
+    }
+  };
+
   return (
     <>
       <div className="rm-bd" ref={box} role="dialog" aria-modal="true" aria-labelledby="rm-h" onKeyDown={onKey} aria-hidden={nested || undefined}>
         <div className="rm-wrap">
-          <div className="rm-top">
+          {!walking && <div className="rm-top">
             <button type="button" className="btn btn-soft btn-sm rm-back" onClick={back}>
               ← {tab !== 'hub' ? (house ? 'House' : 'Room') : inShop ? 'Back to the shop' : 'Back'}
             </button>
             <span className="rm-wallet" aria-label={`You have ${fmt(s.wallet)}`}>🪙 {fmt(s.wallet)}</span>
             <HomeButton className="btn btn-ghost btn-sm" />
-          </div>
+          </div>}
 
-          {tab === 'hub' ? (
+          {walking && (
+            <Suspense fallback={<p className="muted" role="status">Opening the front gate…</p>}>
+              <HouseWalk houseId={house!.id} onSpot={houseSpot} onList={() => pickView(false)} />
+            </Suspense>
+          )}
+          {walking ? null : tab === 'hub' ? (
             <>
               <div className="rm-title">
                 {house ? (
@@ -145,6 +176,7 @@ export function RoomHub() {
                     <p className="eyebrow">🏠 {house.label}</p>
                     <h2 id="rm-h" ref={heading} tabIndex={-1}>Your house</h2>
                     <button type="button" className="btn btn-soft btn-sm rm-move" onClick={() => setMoving(true)}>Move house</button>
+                    {webglAvailable() && <button type="button" className="btn btn-primary btn-sm rm-move" onClick={() => pickView(true)}>🚶 Walk round your house</button>}
                   </>
                 ) : (
                   <>

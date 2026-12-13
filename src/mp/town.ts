@@ -9,7 +9,8 @@ import { starRude } from '../lib/rude';
 import { account } from '../state/account';
 import { NAME_MAX } from './config';
 import { createDriverBook, packDrive, unpackDrive, type DriveState, type RemoteDriver } from './drivers';
-import type { Player, TransportStatus, WireMsg } from './protocol';
+import type { Player, TransportStatus, WalkMsg, WireMsg } from './protocol';
+import type { Look } from '../game/shop';
 import { sanitizeName, uniqueNames } from './room';
 import { createLocalTransport, createMultiTransport, createSupabaseTransport, type Transport } from './transport';
 
@@ -52,6 +53,45 @@ export interface TownLook { model: string; color: string; roof: boolean; work?: 
 /** Someone else in town, now. `place`: the stop id of where they went in. */
 export interface TownCar extends RemoteDriver { name: string }
 
+/** Walking inside a place: a walk update at most this often while moving, and while standing still. */
+export const WALK_MS = 150;
+export const WALK_STILL_MS = 1500;
+/** Someone who hasn't said where they are for this long has gone. */
+const WALK_GONE_MS = 6000;
+/** At most one chat line this often, this long, and the last this many kept. */
+export const CHAT_GAP_MS = 1200;
+export const CHAT_MAX = 160;
+const CHAT_KEEP = 60;
+
+/** Someone else walking in the same place as you. */
+export interface TownWalker { id: string; name: string; x: number; z: number; yaw: number; moving: boolean; look: Look; at: number }
+/** A line in the town chat. */
+export interface ChatLine { id: string; from: string; name: string; text: string; at: number; me: boolean }
+
+const HEX = /^[0-9a-f]{6}$/i;
+const DEFAULT_LOOK: Look = { skin: '#E8B48F', hair: '#2B2118', hairStyle: 0, shirt: '#FFFFFF' };
+/** "e8b48f.2b2118.0.ffffff" for a look. */
+export function packLook(l: Look): string {
+  return [l.skin, l.hair, String(l.hairStyle), l.shirt].map((v) => v.replace('#', '').toLowerCase()).join('.');
+}
+export function unpackLook(v: unknown): Look {
+  if (typeof v !== 'string') return DEFAULT_LOOK;
+  const [skin, hair, st, shirt] = v.split('.');
+  if (!HEX.test(skin ?? '') || !HEX.test(hair ?? '') || !HEX.test(shirt ?? '')) return DEFAULT_LOOK;
+  const n = Number(st);
+  return { skin: '#' + skin, hair: '#' + hair, hairStyle: (n === 1 || n === 2 || n === 3 ? n : 0), shirt: '#' + shirt };
+}
+export function packWalk(scene: string, w: { x: number; z: number; yaw: number; moving: boolean; look: Look }): WalkMsg {
+  const turn = Math.round(((((w.yaw / (Math.PI * 2)) % 1) + 1) % 1) * 1024) % 1024;
+  return { k: 'wlk', s: scene, p: [Math.round(w.x * 100), Math.round(w.z * 100), turn, w.moving ? 1 : 0], l: packLook(w.look) };
+}
+export function unpackWalk(m: WalkMsg): { scene: string; x: number; z: number; yaw: number; moving: boolean; look: Look } | null {
+  if (!m.s || !m.p || m.p.length !== 4) return null;
+  const [x, z, t, mv] = m.p;
+  if (Math.abs(x) > 100000 || Math.abs(z) > 100000) return null;
+  return { scene: m.s, x: x / 100, z: z / 100, yaw: ((t % 1024) / 1024) * Math.PI * 2, moving: mv === 1, look: unpackLook(m.l) };
+}
+
 export interface TownLink {
   /** Be in town while the returned function hasn't been called (drives and visits hold it). */
   hold(): () => void;
@@ -69,6 +109,18 @@ export interface TownLink {
   subscribe(cb: () => void): () => void;
   /** A car honked (its id). */
   onHonk(cb: (id: string) => void): () => void;
+  /** Where I'm walking inside a place ('market', 'house:<id>'); call every frame, it sends only now and then. */
+  walk(scene: string, w: { x: number; z: number; yaw: number; moving: boolean; look: Look }): void;
+  /** I left the place I was walking in. */
+  walkOff(): void;
+  /** Everyone else walking in this place. */
+  walkers(scene: string, now?: number): TownWalker[];
+  /** Say something in the town chat. False if it couldn't go (not in town, too fast, empty). */
+  say(text: string): boolean;
+  /** The town chat so far (since you came out into town), oldest first. */
+  chat(): readonly ChatLine[];
+  /** A new chat line arrived (or you said one). */
+  onChat(cb: (line: ChatLine) => void): () => void;
 }
 
 export interface TownOptions {
@@ -84,6 +136,16 @@ export function createTown(o: TownOptions = {}): TownLink {
   const book = createDriverBook();
   const subs = new Set<() => void>();
   const honkCbs = new Set<(id: string) => void>();
+  const chatCbs = new Set<(l: ChatLine) => void>();
+  let lines: ChatLine[] = [];
+  let lastSaid = -Infinity;
+  let walkers = new Map<string, TownWalker>();
+  let lastWalk = { at: -Infinity, scene: '', moving: false };
+  const addLine = (l: ChatLine) => {
+    lines = [...lines, l].slice(-CHAT_KEEP);
+    chatCbs.forEach((f) => f(l));
+    changed();
+  };
   let holds = 0;
   let tr: Transport | null = null;
   let status: TransportStatus = 'offline';
@@ -107,13 +169,30 @@ export function createTown(o: TownOptions = {}): TownLink {
     t.onRoster((list) => {
       if (tr !== t) return;
       // someone new: tell them where I am at the next report, not up to TOWN_PARKED_MS later
-      if (list.some((p) => p.id !== meId && !names.has(p.id))) last.at = -Infinity;
+      if (list.some((p) => p.id !== meId && !names.has(p.id))) { last.at = -Infinity; lastWalk.at = -Infinity; }
+      const ids = new Set(list.map((p) => p.id));
+      for (const id of walkers.keys()) if (!ids.has(id)) walkers.delete(id);
       names = uniqueNames(list);
       for (const [id, n] of names) names.set(id, starRude(sanitizeName(n)));
       changed();
     });
     t.onMessage((msg: WireMsg, from) => {
-      if (tr !== t || msg.k !== 'drv' || from === meId) return;
+      if (tr !== t || from === meId) return;
+      if (msg.k === 'tsay') {
+        const text = starRude(msg.text.replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX));
+        if (text) addLine({ id: uid('c'), from, name: names.get(from) ?? 'Someone', text, at: now(), me: false });
+        return;
+      }
+      if (msg.k === 'wlk') {
+        if (msg.off) { if (walkers.delete(from)) changed(); return; }
+        const w = unpackWalk(msg);
+        if (!w) return;
+        const fresh = !walkers.has(from);
+        walkers.set(from, { id: from, name: names.get(from) ?? 'Someone', x: w.x, z: w.z, yaw: w.yaw, moving: w.moving, look: w.look, at: now(), scene: w.scene } as TownWalker & { scene: string });
+        if (fresh) changed();
+        return;
+      }
+      if (msg.k !== 'drv') return;
       if (msg.off) { book.remove(from); changed(); return; }
       const s = unpackDrive(msg);
       if (!s || s === 'off') return;
@@ -122,6 +201,7 @@ export function createTown(o: TownOptions = {}): TownLink {
       if (fresh) changed();
     });
     last = { at: -Infinity, place: '', honk: -1 };
+    lastWalk = { at: -Infinity, scene: '', moving: false };
     void t.join(me);
     changed();
   };
@@ -133,6 +213,7 @@ export function createTown(o: TownOptions = {}): TownLink {
     status = 'offline';
     book.clear();
     names = new Map();
+    walkers = new Map();
     changed();
   };
 
@@ -184,6 +265,39 @@ export function createTown(o: TownOptions = {}): TownLink {
     shown: townShown,
     subscribe(cb) { subs.add(cb); return () => { subs.delete(cb); }; },
     onHonk(cb) { honkCbs.add(cb); return () => { honkCbs.delete(cb); }; },
+    walk(scene, w) {
+      if (!tr || status !== 'online') return;
+      const t = now();
+      const gap = w.moving ? WALK_MS : WALK_STILL_MS;
+      if (t - lastWalk.at < gap && lastWalk.scene === scene && lastWalk.moving === w.moving) return;
+      tr.send(packWalk(scene, w));
+      lastWalk = { at: t, scene, moving: w.moving };
+    },
+    walkOff() {
+      if (!lastWalk.scene) return;
+      lastWalk = { at: -Infinity, scene: '', moving: false };
+      try { tr?.send({ k: 'wlk', off: 1 }); } catch { /* gone anyway */ }
+    },
+    walkers(scene, t = now()) {
+      const out: TownWalker[] = [];
+      for (const w of walkers.values()) {
+        if ((w as TownWalker & { scene: string }).scene !== scene || t - w.at > WALK_GONE_MS) continue;
+        out.push({ ...w, name: names.get(w.id) ?? w.name });
+      }
+      return out;
+    },
+    say(text) {
+      const clean = text.replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX);
+      if (!clean || !tr || status !== 'online') return false;
+      const t = now();
+      if (t - lastSaid < CHAT_GAP_MS) return false;
+      lastSaid = t;
+      tr.send({ k: 'tsay', text: clean });
+      addLine({ id: uid('c'), from: meId, name: 'You', text: starRude(clean), at: t, me: true });
+      return true;
+    },
+    chat: () => lines,
+    onChat(cb) { chatCbs.add(cb); return () => { chatCbs.delete(cb); }; },
   };
   return link;
 }

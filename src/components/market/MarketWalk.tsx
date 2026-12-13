@@ -14,6 +14,8 @@ import { HomeButton } from '../room/RoomButton';
 import { LineIcon, lineName, productOf } from '../shop/MarketTrip';
 import { playerLook } from '../drive/walkIn';
 import { createMarket, type MarketScene, type Near } from './market3d';
+import { TownChat, recentSaid, useWalkPresence } from '../walk/walkUi';
+import { town } from '../../mp/town';
 import './market.css';
 
 const TOPPING_IDS = ING.map((i) => i.id);
@@ -35,6 +37,7 @@ export default function MarketWalk({ onList }: { onList: () => void }) {
   const [stick, setStick] = useState<{ x: number; y: number } | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   const actRef = useRef<() => void>(() => {});
+  const presence = useWalkPresence();
 
   const count = Object.values(s.cart).reduce((a, b) => a + b, 0);
   const total = cartTotal(s.cart, store.priceOf);
@@ -50,6 +53,7 @@ export default function MarketWalk({ onList }: { onList: () => void }) {
         look: playerLook(), reduced: store.reduced(), lowPower, from: lastPos,
         onNear: setNear,
         onArrive: (face) => { if (face) setPanel(face.dept); },
+        link: { report: (p) => presence.report('market', p), people: () => presence.people('market'), said: () => recentSaid() },
       });
     } catch {
       onList();
@@ -207,6 +211,7 @@ export default function MarketWalk({ onList }: { onList: () => void }) {
         <div className="mw-act">
           {act && !panel && <button type="button" className="btn btn-primary btn-lg" onClick={act.run}>{act.label}</button>}
         </div>
+        <TownChat here={town().walkers('market').length + 1} className="mw-chat" />
         <details className="mw-cart">
           <summary>🛒 {count} {count === 1 ? 'thing' : 'things'} · <strong>{fmt(total)}</strong>{total > s.wallet && <span className="mk-over"> · {fmt(total - s.wallet)} too much</span>}</summary>
           <ul>

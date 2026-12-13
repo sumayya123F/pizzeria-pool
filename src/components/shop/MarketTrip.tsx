@@ -14,18 +14,35 @@ import { trapFocus } from '../checkout/ReviewDialog';
 import { CoinIcon } from './ShopCounter';
 import { HomeButton } from '../room/RoomButton';
 import { DeliveryDrive, type DriveResult } from '../drive/DeliveryDrive';
-import { MARKET_STOP, PIZZERIA_STOP, SHOP_STOPS, leaveFrom, stopById } from '../../game/drive';
+import { MARKET_STOP, PIZZERIA_STOP, SHOP_STOPS, leaveFrom } from '../../game/drive';
 import { useMyHouse } from '../../state/house';
-import { HOUSE_BY } from '../../game/drive';
+import { HOUSE_BY, type House } from '../../game/drive';
+import { town } from '../../mp/town';
 import { myCar } from '../../state/garage';
 import { TOWN_SHOPS, kindOfStop } from '../../game/town';
-import { InTown, useTownStay } from '../drive/TownTogether';
+import { InTown, placeStop, useTownStay } from '../drive/TownTogether';
 
 // Bakery Bay's website, and the town's buildings: only loaded when you go in.
 const ShopVisit = lazy(() => import('./ShopVisit'));
 const PlaceVisit = lazy(() => import('../places/Places'));
 // walking round the market in 3D (three.js): only loaded when you go in
 const MarketWalk = lazy(() => import('../market/MarketWalk'));
+const HouseWalk = lazy(() => import('../house/HouseWalk'));
+
+/** Friends who are at home right now: their houses are stops on the way, to pull up at and visit. */
+function friendStops(mine: string): House[] {
+  if (!webglAvailable()) return [];
+  const seen = new Set<string>();
+  const out: House[] = [];
+  for (const c of town().cars()) {
+    const hid = c.place?.startsWith('house:') ? c.place.slice(6) : '';
+    const h = HOUSE_BY[hid];
+    if (!h || hid === mine || seen.has(hid)) continue;
+    seen.add(hid);
+    out.push({ ...h, id: 'house:' + hid, label: `${c.name}’s house, ${h.label}` });
+  }
+  return out;
+}
 /** 'walk' (3D, you walk the shop floor) or 'list' (the shelves as a list). */
 export const MARKET_VIEW_KEY = 'pp-market-view';
 
@@ -107,6 +124,16 @@ export function MarketTrip() {
   if (!s.trip) return null;
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => trapFocus(e, () => s.trip === 'market' && store.driveBack());
 
+  if (s.trip === 'visit' && s.tripAt.startsWith('house:')) {
+    // visiting a friend at home: walk round their house with them
+    const hid = s.tripAt.slice(6);
+    const who = town().cars().find((c) => c.place === s.tripAt)?.name ?? 'your friend';
+    return (
+      <Suspense fallback={<ShopLoading />}>
+        <HouseWalk key={hid} houseId={hid} visitor={who} onSpot={(k) => { if (k === 'out') store.leaveVisit(); }} />
+      </Suspense>
+    );
+  }
   if (s.trip === 'visit') {
     const kind = kindOfStop(s.tripAt);
     return <Suspense fallback={<ShopLoading />}>{TOWN_SHOPS[kind] ? <ShopVisit /> : <PlaceVisit key={kind} kind={kind} onLeave={store.leaveVisit} />}</Suspense>;
@@ -115,13 +142,13 @@ export function MarketTrip() {
     // you drive there and back yourself, the same as a delivery, and can pull up at any shop on the way
     const back = s.trip === 'back';
     const car = myCar(s.owned);
-    const parked = stopById(s.tripAt || (back ? 'market' : '')) ?? (!back ? home : undefined);
+    const parked = placeStop(s.tripAt || (back ? 'market' : '')) ?? (!back ? home : undefined);
     const done = (r: DriveResult) => (r.at ? store.pullUpAt(r.at) : back ? store.arriveBack() : store.arriveAtMarket());
     return (
       <InTown key={s.trip + s.tripAt} car={car} sfx={store.sfx.bind(store)}>
         {(together) => (
           <DeliveryDrive purpose={back ? (home ? 'house' : 'home') : 'market'} customerName={back ? (home ? 'Home' : 'Your team') : 'The shopkeeper'} houseId=""
-            stop={back ? home ?? PIZZERIA_STOP : MARKET_STOP} from={parked ? leaveFrom(parked) : undefined} car={car} stops={SHOP_STOPS}
+            stop={back ? home ?? PIZZERIA_STOP : MARKET_STOP} from={parked ? leaveFrom(parked) : undefined} car={car} stops={[...SHOP_STOPS, ...friendStops(houseId)]}
             reducedMotion={store.reduced()} sfx={store.sfx.bind(store)} onDone={done} together={together} />
         )}
       </InTown>
