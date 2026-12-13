@@ -18,6 +18,7 @@ import { ShiftResults } from './components/shop/ShiftResults';
 import { MenuBoard } from './components/shop/ShopCounter';
 import { ChallengesHub } from './challenges/Challenges';
 import { AccountButton, ChooseSave } from './components/account/Account';
+import { FeedbackButton } from './components/feedback/Feedback';
 import { account } from './state/account';
 import { HomeButton, RoomButton, RoomHub } from './components/room';
 import { lsGet } from './lib/storage';
@@ -67,6 +68,7 @@ function TitleScreen() {
         <button type="button" className="btn btn-soft btn-sm" onClick={store.openDecor}>🎨 Decorate</button>
         <button type="button" className="btn btn-soft btn-sm" onClick={store.toggleSound} aria-pressed={s.soundOn}>{s.soundOn ? '🔊 Sound on' : '🔇 Sound off'}</button>
         <AccountButton />
+        <FeedbackButton />
       </div>
       {challenges && <ChallengesHub onClose={() => setChallenges(false)} />}
       {party && <Suspense fallback={null}><MultiplayerHub onClose={() => setParty(false)} /></Suspense>}

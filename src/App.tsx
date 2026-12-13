@@ -18,7 +18,7 @@ import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { HowItWorks } from './components/HowItWorks';
 import { PopularCombos } from './components/PopularCombos';
-import { Testimonials } from './components/Testimonials';
+import { PlayerReviews } from './components/feedback/Feedback';
 import { BuilderStore } from './state/store';
 import { StoreContext, usePizzaBuilder } from './state/usePizzaBuilder';
 
@@ -55,7 +55,7 @@ export default function App() {
           <HowItWorks />
           <PizzaBuilder />
           <PopularCombos />
-          <Testimonials />
+          <PlayerReviews />
         </main>
         <Footer />
         <Overlays />
