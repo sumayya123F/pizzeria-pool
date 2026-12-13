@@ -27,6 +27,7 @@ import {
 import { loadSave, writeSave, type BakerySave } from './save';
 import { BURNT, COLLAPSE, GOLDEN, PROVED, bakeState, proofWord, qualityStars } from './skills';
 import { DecorateStation, FillStation, GlazeStation, MixStation, ShapeStation, type StationResult } from './Stations';
+import { carFor } from '../state/garage';
 import './bakery.css';
 import './depth.css';
 
@@ -35,7 +36,6 @@ interface Toast { id: number; text: string; tone?: 'good' | 'bad' | 'info' }
 interface Reaction { name: string; look: Shopper['look']; text: string; mood: 'happy' | 'ok' | 'upset'; stars: number; money: number; key: number }
 
 const BAKERY_STOP = () => stopById('shop:Bakery');
-const VAN = { color: '#F4A6B8', roofSign: false, fast: false };
 const Stars = ({ n, of = 3 }: { n: number; of?: number }) => (
   <span className="bb-stars" aria-label={`${n} of ${of} stars`}>{Array.from({ length: of }, (_, i) => <span key={i} className={i < n ? 'on' : ''}>★</span>)}</span>
 );
@@ -466,7 +466,7 @@ export default function BakeryBay({ onExit, wallet, earn, spend, sfx: bridgeSfx,
       {chore && <ChoreModal kind={chore} sfx={sfx} reduced={reduced} onDone={choreDone} onClose={() => setChore(null)} />}
 
       {drivingSp && (
-        <DeliveryDrive key={drivingSp.id} customerName={drivingSp.name} houseId={drivingSp.houseId ?? ''} car={VAN} reducedMotion={reduced} sfx={sfx}
+        <DeliveryDrive key={drivingSp.id} customerName={drivingSp.name} houseId={drivingSp.houseId ?? ''} car={carFor('bakery')} reducedMotion={reduced} sfx={sfx}
           from={from ? leaveFrom(from) : undefined} onDone={(r) => doDeliver(drivingSp.id, r)} />
       )}
 
