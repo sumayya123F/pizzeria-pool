@@ -5,6 +5,10 @@ import { fmt } from '../../lib/svg';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { CloseIcon } from '../art';
 import { GiftBag } from '../GiftBag';
+import { createPortal } from 'react-dom';
+import { DeliveryDrive, fmtTime as fmtClock } from '../drive/DeliveryDrive';
+import { HOUSE_BY } from '../../game/drive';
+import { perks } from '../../game/market';
 
 export function Confirmation() {
   const { s, store } = usePizzaBuilder();
@@ -77,6 +81,39 @@ export function Confirmation() {
             ))}
           </ol>
         </div>
+        {o.house && o.step >= 2 && (
+          <div className={'od-drive' + (o.drive ? ' done' : '')}>
+            {!o.drive ? (
+              <>
+                <svg className="od-car" viewBox="0 0 120 64" aria-hidden="true">
+                  <path d="M10 44c0-7 4-11 11-12l14-3 12-13c3-3 6-4 10-4h26c4 0 7 1 10 4l12 14 10 3c5 1 7 5 7 10v9H10z" fill="#C42F20" />
+                  <path d="M52 20h18v13H42zM74 20h14c2 0 3 1 5 2l9 11H74z" fill="#BFE3F2" />
+                  <rect x="46" y="4" width="22" height="10" rx="2" fill="#FFC94A" /><text x="57" y="11.5" textAnchor="middle" fontSize="6" fontWeight="800" fill="#7A1A10">PIZZA</text>
+                  <circle cx="32" cy="54" r="9" fill="#2B2118" /><circle cx="32" cy="54" r="3.5" fill="#C9CED3" /><circle cx="94" cy="54" r="9" fill="#2B2118" /><circle cx="94" cy="54" r="3.5" fill="#C9CED3" />
+                </svg>
+                <div>
+                  <h3>Your pizza is in the car!</h3>
+                  <p>Drive it to {o.payload.customer.name.split(' ')[0] || 'the'}’s house yourself: <strong>{HOUSE_BY[o.house]?.label}</strong>, Slice City.</p>
+                  <div className="od-b">
+                    <button type="button" className="btn btn-primary btn-lg" onClick={store.startOrderDrive}>🚗 Drive the pizza</button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => store.finishOrderDrive({ seconds: 0, bumps: 0, stars: 0, skipped: true })}>Let our driver take it</button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <p className="od-res" role="status">
+                {o.drive.skipped ? <>🛵 Our driver took it. Delivered!</> : <>🏁 You delivered it in <strong>{fmtClock(o.drive.seconds)}</strong>{o.drive.bumps ? `, ${o.drive.bumps} ${o.drive.bumps === 1 ? 'bump' : 'bumps'}` : ', no bumps'} · <span aria-label={`${o.drive.stars} of 3 stars`}>{'★'.repeat(o.drive.stars)}{'☆'.repeat(3 - o.drive.stars)}</span></>}
+              </p>
+            )}
+          </div>
+        )}
+        {s.orderDrive && o.house && createPortal(
+          // keys inside the drive stay in the drive (portals pass React events up to the order dialog)
+          <div onKeyDown={(e) => e.stopPropagation()}><DeliveryDrive key={o.id} customerName={o.payload.customer.name.split(' ')[0] || 'your customer'} houseId={o.house}
+            car={{ color: s.owned.includes('car-yellow') ? '#F2C230' : '#C42F20', roofSign: true, fast: perks(s.owned).fastCar }}
+            reducedMotion={store.reduced()} sfx={store.sfx.bind(store)} onDone={store.finishOrderDrive} /></div>,
+          document.body,
+        )}
         {o.payload.welcomeGift && (
           <div className="first-gift">
             <GiftBag size={70} />

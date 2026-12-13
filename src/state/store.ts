@@ -21,19 +21,31 @@ import { clampUnit, makePortion, uid, type Pt } from '../lib/scatter';
 import {
   HINT_KEY, STORE_KEY, decodeShare, defaultForm, defaultPizza, encodeShare, loadSaved, lsDel, lsGet, lsSet, timeSlots, validate,
 } from '../lib/storage';
-import { fmt, r2, rnd3 } from '../lib/svg';
+import { fmt, r2, rnd3, seeded } from '../lib/svg';
 import type { CheckoutForm, OrderPayload, Pizza, PlacedPiece } from '../lib/types';
 
 export const SITE_NAME = 'Pizzeria Pool';
 export const MAX_PORTIONS = 3;
 export const MAX_TOPPINGS = 10;
 export const MAX_QTY = 10;
+/** A small steady number from some text (the same address always drives to the same house). */
+export function hashText(t: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
 const CONFETTI_COLORS = ['#E63B2E', '#FFC94A', '#2F8F46', '#D9A066', '#FFFFFF', '#8B5A2B'];
 
 export interface DragState { id: string; x: number; y: number; over: boolean; back: boolean }
 export interface PieceDrag { pid: string; x: number; y: number; out: boolean }
 export interface Confetto { key: string; left: number; bg: string; delay: number; w: number }
-export interface Order { id: string; at: Date; step: number; payload: OrderPayload }
+export interface Order {
+  id: string; at: Date; step: number; payload: OrderPayload;
+  /** delivery orders: the house in Slice City you drive the pizza to */
+  house?: string;
+  /** how your drive went (or that our driver took it) */
+  drive?: { seconds: number; bumps: number; stars: number; skipped: boolean };
+}
 
 export interface ServeResult { ticket: Ticket; stars: number; pay: number; tip: number; walkedOut: boolean }
 /** Where the pizza is: on the counter being built, in the oven, on the cutting board, ready, or out for delivery. */
@@ -199,6 +211,8 @@ export interface BuilderState {
   submitError: string;
   slots: { value: string; label: string }[];
   order: Order | null;
+  /** driving a website delivery order yourself */
+  orderDrive: boolean;
 }
 
 /** Pages of the back room. */
@@ -250,7 +264,7 @@ export class BuilderStore {
       soundOn: profile.sound ?? IS_APP, menuOpen: false, sheetOpen: false, confirmClear: false, drinksOpen: false, sidesOpen: false, online: navigator.onLine, shop: null, shopBest: Number(lsGet(SHOP_BEST_KEY)) || 0, shopEarned: Number(lsGet(SHOP_EARNED_KEY)) || 0, registerOpen: false, firstOrder: !lsGet(FIRST_ORDER_KEY),
       wallet: Number(lsGet(WALLET_KEY) ?? lsGet(SHOP_EARNED_KEY)) || 0, owned: loadOwned(), trip: null, tripAt: '', tripDone: [],
       marketPhase: 'aisles', cart: {}, shopperAt: '', scanned: 0, lastReceipt: null, stock: loadStock(), supplies: loadSupplies(), candies: Number(lsGet(CANDY_KEY)) || 0, checkout: null, form: defaultForm(),
-      touched: {}, submitted: false, submitting: false, submitError: '', slots: [], order: null,
+      touched: {}, submitted: false, submitting: false, submitError: '', slots: [], order: null, orderDrive: false,
       profile, prep: null, book: null, decorOpen: false, photoOpen: false, stickers: [], levelUp: null, room: null, tripFromRoom: false,
     };
   }
@@ -1372,7 +1386,7 @@ export class BuilderStore {
     lsDel(STORE_KEY);
     document.body.style.overflow = '';
     if (window.location.hash.startsWith('#pizza=')) history.replaceState(null, '', window.location.pathname + window.location.search);
-    this.setState({ pizza: defaultPizza(), past: [], future: [], checkout: null, order: null, form: defaultForm(), touched: {}, submitted: false, submitError: '' });
+    this.setState({ pizza: defaultPizza(), past: [], future: [], checkout: null, order: null, orderDrive: false, form: defaultForm(), touched: {}, submitted: false, submitError: '' });
     setTimeout(() => this.scrollToId('build'), 40);
     this.say('Fresh dough, ready for a new pizza.');
   };
@@ -1413,20 +1427,36 @@ export class BuilderStore {
         lsDel(STORE_KEY);
         lsSet(FIRST_ORDER_KEY, '1');
         if (this.state.firstOrder) this.setState({ firstOrder: false });
-        this.setState({ submitting: false, checkout: 'done', order: { id: res.orderId, at, step: 0, payload } });
+        const house = payload.fulfillment === 'delivery' ? pickHouse(seeded(hashText(payload.customer.address ?? res.orderId))) : undefined;
+        this.setState({ submitting: false, checkout: 'done', orderDrive: false, order: { id: res.orderId, at, step: 0, payload, house } });
         this.sfx('ding');
         this.celebrate('');
         this.say(`Order placed! Order number ${res.orderId}.`);
         clearInterval(this.trackTimer);
         this.trackTimer = setInterval(() => {
           this.setState((s) => {
-            if (!s.order || s.order.step >= 3) { clearInterval(this.trackTimer); return null; }
+            // a delivery waits at "out for delivery" for you to drive it there yourself
+            const stop = s.order?.house ? 2 : 3;
+            if (!s.order || s.order.step >= stop) { clearInterval(this.trackTimer); return null; }
+            if (s.order.step + 1 === 2 && s.order.house) this.later('drive-say', () => this.say('Your pizza is out of the oven. Drive it there yourself!'), 50);
             return { order: { ...s.order, step: s.order.step + 1 } };
           });
         }, 6000);
         setTimeout(() => document.getElementById('dlg-title')?.focus(), 60);
       })
       .catch(() => this.setState({ submitting: false, submitError: 'Our oven hiccupped, please try again.' }));
+  };
+  /** Drive the ordered pizza to the customer's house yourself. */
+  startOrderDrive = () => { if (this.state.order?.house && this.state.order.step >= 2 && !this.state.order.drive) this.setState({ orderDrive: true }); };
+  /** The drive is over (or you let our driver take it): the order is delivered. */
+  finishOrderDrive = (r: { seconds: number; bumps: number; stars: number; skipped: boolean }) => {
+    const o = this.state.order;
+    if (!o) return;
+    clearInterval(this.trackTimer);
+    this.setState({ orderDrive: false, order: { ...o, step: 3, drive: { seconds: r.seconds, bumps: r.bumps, stars: r.stars, skipped: r.skipped } } });
+    this.sfx('cheer');
+    this.say(r.skipped ? 'Delivered by our driver. Enjoy!' : `Delivered! ${r.stars} of 3 stars.`);
+    setTimeout(() => document.getElementById('dlg-title')?.focus(), 60);
   };
   sharePizza = () => {
     const o = this.state.order;

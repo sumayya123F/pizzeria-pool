@@ -664,3 +664,13 @@ textarea.in{min-height:72px;resize:vertical}
 .pov-arms{position:absolute;left:0;right:0;bottom:0;height:0;pointer-events:none;z-index:3}
 .pov-arm{position:absolute;bottom:-6px;width:clamp(70px,16%,130px);height:auto;filter:drop-shadow(0 4px 6px rgba(0,0,0,.18))}
 .pov-arm.l{left:-4px}.pov-arm.r{right:-4px}
+/* website delivery orders: drive the pizza there yourself */
+.od-drive{display:flex;gap:14px;align-items:center;padding:14px 16px;border-radius:18px;background:linear-gradient(135deg,#FFF1D6,#FFE1DA);border:2px solid var(--cheese);color:#2B2118}
+.od-drive h3{margin:0 0 4px;font-size:19px}
+.od-drive p{margin:0;line-height:1.4}
+.od-car{width:110px;flex:none}
+.od-b{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.od-drive.done{background:#E5F5E8;border-color:var(--basil)}
+.od-res{font-weight:700}
+.od-res span{color:#C98A00;letter-spacing:2px;font-size:18px}
+@media (max-width:520px){.od-drive{flex-direction:column;text-align:center}.od-b{justify-content:center}}
