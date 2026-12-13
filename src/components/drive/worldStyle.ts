@@ -33,7 +33,7 @@ export const WORLD_STYLE_LABEL: Record<WorldStyle, { icon: string; name: string 
 };
 
 /** Why the cartoon town can't be picked on this device. */
-export const NO_WEBGL_REASON = 'Cartoon needs 3D graphics (WebGL), which this device can’t show.';
+export const NO_WEBGL_REASON = 'Cartoon needs 3D graphics (WebGL), which this device doesn’t have.';
 
 let glOk: boolean | null = null;
 /** Can this browser draw WebGL at all? (Asked once; the test context is let go at once.) */

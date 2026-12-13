@@ -535,9 +535,53 @@ function awning(ctx: Ctx, hw: number, hd: number, a: string, b: string, n: numbe
   ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(-hw + 4, hd + 6, hw * 2 - 8, 2);
 }
 
+/** How much taller than a plain shop each big building is (longer shadows), and its roof colour. */
+const SHOP_TALL: Record<string, number> = { Market: 1.1, Office: 2.6, Hospital: 1.8, TownHall: 1.5, Bank: 1.35, PostOffice: 1.1 };
+const SHOP_ROOF: Record<string, string> = { Office: '#5D6B78', Hospital: '#D3D2CC', TownHall: '#C2B8A3', Bank: '#BDB6A6', Gas: '#DCDAD4', Garage: '#8D9296' };
+
 function drawSatShop(ctx: Ctx, s: Shop) {
   inFootFrame(ctx, s, () => {
-    flatRoof(ctx, s, mixHex('#B4B1A8', s.color, 0.12), 2, hash(s.cx, s.cy, 4));
+    const roof = SHOP_ROOF[s.kind] ?? mixHex('#B4B1A8', s.color, 0.12);
+    const plain = !['Office', 'Hospital', 'TownHall', 'Garage'].includes(s.kind);
+    flatRoof(ctx, s, roof, plain ? 2 : 1, hash(s.cx, s.cy, 4));
+    const z = -s.hd * 0.15;
+    switch (s.kind) {
+      case 'Hospital': // a helipad: a ring and a big H
+        ctx.fillStyle = '#5A5E62'; ctx.beginPath(); ctx.arc(0, z, 22, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#E8D35A'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, z, 18, 0, TAU); ctx.stroke();
+        ctx.fillStyle = '#F2F1EC'; ctx.fillRect(-8, z - 10, 4, 20); ctx.fillRect(4, z - 10, 4, 20); ctx.fillRect(-4, z - 2, 8, 4);
+        break;
+      case 'Office': { // a tall tower: glass panels in a grid and an aerial
+        ctx.strokeStyle = 'rgba(200,220,235,.25)'; ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = -s.hw + 10; x < s.hw - 4; x += 10) { ctx.moveTo(x, -s.hd + 6); ctx.lineTo(x, s.hd - 6); }
+        ctx.stroke();
+        const sun = sunIn(s.facing - Math.PI / 2, 1);
+        ctx.strokeStyle = 'rgba(16,22,10,.35)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(10, z); ctx.lineTo(10 + sun.x * 24, z + sun.y * 24); ctx.stroke();
+        ctx.fillStyle = '#C9302A'; ctx.beginPath(); ctx.arc(10, z, 2.2, 0, TAU); ctx.fill();
+        break;
+      }
+      case 'TownHall': { // a dome in the middle
+        const g = ctx.createRadialGradient(-6, z - 6, 2, 0, z, 20);
+        g.addColorStop(0, '#E9EDF2'); g.addColorStop(1, '#8C96A3');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, z, 20, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#D8C37A'; ctx.beginPath(); ctx.arc(0, z, 3, 0, TAU); ctx.fill();
+        break;
+      }
+      case 'Garage': // a corrugated metal roof
+        ctx.strokeStyle = 'rgba(0,0,0,.16)'; ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (let x = -s.hw + 6; x < s.hw - 4; x += 4) { ctx.moveTo(x, -s.hd + 4); ctx.lineTo(x, s.hd - 4); }
+        ctx.stroke();
+        break;
+      case 'Market': case 'Bank': // skylights
+        for (let k = -1; k <= 1; k++) {
+          ctx.fillStyle = '#8FA6B0'; ctx.fillRect(k * s.hw * 0.5 - 7, z - 5, 14, 10);
+          ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(k * s.hw * 0.5 - 7, z - 5, 14, 3);
+        }
+        break;
+    }
     awning(ctx, s.hw, s.hd, mixHex(s.color, '#5A5A5A', 0.2), '#E8E4DA', Math.max(5, Math.round(s.hw / 9)));
   });
 }
@@ -664,12 +708,12 @@ export function paintSatellite(ctx: Ctx, r: Rect) {
   paintPond(ctx, r);
   paintCarPark(ctx, r);
   const houses = T.houses.filter((h) => hits(footBox(h, 40), r));
-  const shops = T.shops.filter((s) => hits(footBox(s, 40), r));
+  const shops = T.shops.filter((s) => hits(footBox(s, 60), r));
   const pz = hits(footBox(T.pizzeria, 50), r), sc = hits(footBox(T.school, 60), r);
   ctx.lineJoin = 'miter';
   for (const h of houses) houseGround(ctx, h);
   for (const h of houses) shadowOf(ctx, h, H_HOUSE);
-  for (const s of shops) shadowOf(ctx, s, H_SHOP);
+  for (const s of shops) shadowOf(ctx, s, H_SHOP * (SHOP_TALL[s.kind] ?? 1));
   if (pz) shadowOf(ctx, T.pizzeria, H_SHOP);
   if (sc) shadowOf(ctx, T.school, H_BIG);
   for (const s of shops) drawSatShop(ctx, s);
