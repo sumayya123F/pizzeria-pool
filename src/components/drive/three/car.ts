@@ -49,6 +49,18 @@ const NPC_SHAPES: CarShape[] = [
   { ...HATCH, body: { y: 0.62, z: 0, hx: 0.94, hy: 0.36, hz: 1.8, plan: 2.4, side: 2.2 }, bubble: { y: 0.92, z: -0.15, hx: 0.84, hy: 0.78, hz: 1.2, plan: 2.1, side: 2.0 } },
 ];
 
+/** A tall, boxy wagon with a big window bubble on top. */
+const LOAF: CarShape = {
+  ...HATCH,
+  body: { y: 0.78, z: 0, hx: 0.96, hy: 0.5, hz: 2.0, plan: 3.4, side: 3.0 },
+  bubble: { y: 1.22, z: -0.25, hx: 0.88, hy: 0.62, hz: 1.4, plan: 3.0, side: 2.6 },
+  eye: [0.34, 1.6, -0.45], look: [-0.5, 1.4, 10],
+  dash: { w: 1.4, y: 1.24, z: 0.6 },
+  steering: { x: 0.34, y: 1.3, z: 0.3, r: 0.15, tilt: -0.5 },
+};
+/** The cars you can buy at the garage, by their id there. */
+export const PLAYER_SHAPES: Record<string, CarShape> = { hatch: HATCH, sport: SPORT, pod: NPC_SHAPES[0], bean: NPC_SHAPES[2], loaf: LOAF };
+
 /** Where a part's surface is: the z of its front (or, with sign -1, its back) at (x, y). */
 function surfZ(p: Part, x: number, y: number, sign = 1) {
   const ax = Math.min(0.999, Math.abs(x) / p.hx), ay = Math.min(0.999, Math.abs(y - p.y) / p.hy);
@@ -171,7 +183,7 @@ export function buildCar(shape: CarShape, look: CarLook): CarModel {
   const W = shape.wheel;
   const wheelGeo = (() => {
     const wm = new Merge();
-    wm.geo(new THREE.TorusGeometry(W.r * 0.66, W.r * 0.34, look.detail === 'tiny' ? 5 : 8, low ? 10 : 18).rotateY(Math.PI / 2), new THREE.Matrix4(), '#3B3550');
+    wm.geo(new THREE.TorusGeometry(W.r * 0.66, W.r * 0.34, look.detail === 'tiny' ? 5 : 8, low ? 10 : 18).rotateY(Math.PI / 2), new THREE.Matrix4(), '#232529');
     wm.geo(new THREE.CylinderGeometry(W.r * 0.48, W.r * 0.48, W.w * 0.7, low ? 10 : 16).rotateZ(Math.PI / 2), new THREE.Matrix4(), CREAM);
     wm.geo(new THREE.CylinderGeometry(W.r * 0.2, W.r * 0.2, W.w * 0.76, 10).rotateZ(Math.PI / 2), new THREE.Matrix4(), look.paint);
     return wm.build();
@@ -334,25 +346,25 @@ export function buildCockpit(shape: CarShape, paint: string, pizza: boolean | 'c
   g.visible = false;
   const m = new Merge();
   const B = shape.bubble!, b = shape.body;
-  const lining = '#FFF1DC', trim = mix(paint, '#FFFFFF', 0.25);
+  const lining = '#D9D5CE', trim = mix(paint, '#1E2024', 0.35);
   // the bubble's roof and pillars, seen from inside (the glass is left out, so you see through it)
   m.add(blob(B.plan, B.side, 36, 36), 0, B.y, B.z, B.hx - 0.02, B.hy - 0.02, B.hz - 0.02, bubbleColor(lining, null, false));
   const shell = m.build();
-  const lineMat = toon({ side: THREE.BackSide, emissive: '#2A2340', emissiveIntensity: 0.6 });
+  const lineMat = toon({ side: THREE.BackSide, emissive: '#1E2024', emissiveIntensity: 0.5 });
   g.add(new THREE.Mesh(shell, lineMat));
 
   const d = shape.dash, inner = new Merge();
   // the dashboard: a soft pillow across the front, cream on top, paint below
-  inner.add(blob(3.2, 2.4, 28, 16), 0, d.y, d.z, d.w / 2, 0.13, 0.22, (_x, y) => (y > 0.35 ? '#FFE9C8' : trim));
+  inner.add(blob(3.2, 2.4, 28, 16), 0, d.y, d.z, d.w / 2, 0.13, 0.22, (_x, y) => (y > 0.35 ? '#3A3D42' : trim));
   // a round pod for the speedometer, in the middle where the wheel can't hide it
-  inner.add(SHAPES.cyl24, 0.02, d.y + 0.08, d.z - 0.12, 0.27, 0.08, 0.27, '#3B3550', 0, -Math.PI / 2 + 0.35);
+  inner.add(SHAPES.cyl24, 0.02, d.y + 0.08, d.z - 0.12, 0.27, 0.08, 0.27, '#26282C', 0, -Math.PI / 2 + 0.35);
   // seats: soft cushions on the body's floor
   const floor = top(b) - 0.02;
   for (const x of [shape.eye[0], -shape.eye[0]]) {
-    inner.add(blob(3, 2.4, 18, 12), x, floor + 0.06, shape.eye[2] + 0.12, 0.26, 0.08, 0.26, '#FF8A73');
-    inner.add(blob(3, 2.4, 18, 12), x, floor + 0.32, shape.eye[2] - 0.2, 0.25, 0.26, 0.07, '#FF8A73');
+    inner.add(blob(3, 2.4, 18, 12), x, floor + 0.06, shape.eye[2] + 0.12, 0.26, 0.08, 0.26, '#4A4E55');
+    inner.add(blob(3, 2.4, 18, 12), x, floor + 0.32, shape.eye[2] - 0.2, 0.25, 0.26, 0.07, '#4A4E55');
   }
-  g.add(new THREE.Mesh(inner.build(), toon({ emissive: '#2A2340', emissiveIntensity: 0.35 })));
+  g.add(new THREE.Mesh(inner.build(), toon({ emissive: '#1E2024', emissiveIntensity: 0.35 })));
 
   // speedometer: a round dial, redrawn when the number changes
   const cv = document.createElement('canvas');
@@ -392,10 +404,10 @@ export function buildCockpit(shape: CarShape, paint: string, pizza: boolean | 'c
   const wheel = new THREE.Group();
   column.add(wheel);
   const wm = new Merge();
-  wm.geo(new THREE.TorusGeometry(st.r, 0.03, 10, 28), new THREE.Matrix4(), '#3B3550');
-  for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI]) wm.add(SHAPES.cyl8, 0, 0, 0, 0.04, st.r, 0.03, '#5A4E78', 0, 0, -a);
-  wm.add(SHAPES.cyl12, 0, 0, -0.3, 0.07, 0.3, 0.07, '#3B3550', 0, Math.PI / 2);
-  const wheelMat = toon({ emissive: '#2A2340', emissiveIntensity: 0.4 });
+  wm.geo(new THREE.TorusGeometry(st.r, 0.03, 10, 28), new THREE.Matrix4(), '#232529');
+  for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI]) wm.add(SHAPES.cyl8, 0, 0, 0, 0.04, st.r, 0.03, '#44484E', 0, 0, -a);
+  wm.add(SHAPES.cyl12, 0, 0, -0.3, 0.07, 0.3, 0.07, '#232529', 0, Math.PI / 2);
+  const wheelMat = toon({ emissive: '#1E2024', emissiveIntensity: 0.4 });
   wheel.add(new THREE.Mesh(wm.build(), wheelMat));
   const hornMat = toon({ color: '#FF5A4E', vertexColors: false, emissive: '#FF6A3D', emissiveIntensity: 0 });
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.045, 18).rotateX(Math.PI / 2), hornMat);

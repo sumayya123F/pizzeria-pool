@@ -129,20 +129,30 @@ export const CAR_HL = 20;
 export const CAR_HW = 10;
 
 const ROOFS: [string, string][] = [
-  ['#FF8A6B', '#E0654A'], ['#6FB7F2', '#4C93D0'], ['#FFC84A', '#E6A52A'], ['#8FD16E', '#69AD4D'],
-  ['#E59BDA', '#C277B6'], ['#5FD0C2', '#3FAE9F'], ['#FF7A8C', '#DD5568'], ['#A994F2', '#8670D2'],
-  ['#FFA75E', '#E5863B'], ['#B8D65A', '#95B43A'],
+  ['#B85C3E', '#8F4430'], ['#5E6B78', '#47525E'], ['#8A5A3C', '#6B442D'], ['#9E3B32', '#7A2C25'],
+  ['#4F6B58', '#3C5244'], ['#3E4248', '#2C2F34'], ['#C27A4A', '#9C5E36'], ['#6D7F8C', '#55636E'],
+  ['#A8654A', '#844E38'], ['#7A6A58', '#5E5143'],
 ];
-const WALLS = ['#FFF4DE', '#FFE7EF', '#E8F6FF', '#F1FFE6', '#FFF1C9', '#F3EBFF', '#E6FFF8', '#FFEBDD'];
-const SHOPS = ['Bakery', 'Books', 'Flowers', 'Toys', 'Café', 'Market', 'Barber', 'Pets', 'Music', 'Bikes', 'Deli', 'Sweets', 'Tailor', 'Cinema', 'Pharmacy', 'Shoes', 'Library'];
-/** Every shop's own name, on its sign. */
+const WALLS = ['#F2ECDF', '#E9E2D3', '#E4E6E8', '#F5F2EA', '#E8DCC6', '#DCD6CC', '#EFE6D6', '#E2DDD5'];
+/**
+ * Everything on the high street, in the order the plots are handed out: the market, the businesses you run (the
+ * bakery, the ice cream parlour and the salon), then the town's buildings you visit as a customer.
+ */
+const SHOP_ORDER = ['Market', 'Bakery', 'IceCream', 'Salon', 'Gas', 'Garage', 'Hospital', 'Bank', 'PostOffice', 'TownHall', 'Office'] as const;
+export type ShopKind = (typeof SHOP_ORDER)[number];
+/** Every building's own name, on its sign. */
 export const SHOP_NAMES: Record<string, string> = {
-  Bakery: 'Bakery Bay', Books: 'Dog-Ear Books', Flowers: 'Petal & Stem', Toys: 'Tiny Town Toys',
-  Café: 'Bean There Café', Market: 'Green Basket Market', Barber: 'Sharp Eddie’s', Pets: 'Paws Corner', Music: 'Vinyl Grove',
-  Bikes: 'Spoke & Pedal', Deli: 'Salt & Thyme Deli', Sweets: 'Sugar Cube', Tailor: 'Fine Stitch', Cinema: 'Starlight Cinema',
-  Pharmacy: 'Corner Pharmacy', Shoes: 'Sole Mates', Library: 'Town Library',
+  Market: 'Green Basket Market', Bakery: 'Bakery Bay', IceCream: 'Sundae Shore', Salon: 'Snip Lagoon',
+  Hospital: 'Seaside Hospital', Bank: 'Golden Coin Bank', PostOffice: 'Post Office', TownHall: 'Town Hall',
+  Office: 'Lighthouse Tower', Garage: 'Gear Up Garage', Gas: 'Pump Stop',
 };
-const AWNINGS = ['#FF5A4E', '#3DBE6A', '#3C8CFF', '#FFC23A', '#D77BE0', '#FF9A4A'];
+/** The awning (and roof trim) colour of each building. */
+const AWNING: Record<ShopKind, string> = {
+  Market: '#FF5A4E', Bakery: '#3DBE6A', IceCream: '#FF8FB1', Salon: '#2FB5B0', Gas: '#2F8F46', Garage: '#F08A24',
+  Hospital: '#E2412F', Bank: '#B8860B', PostOffice: '#D93A2B', TownHall: '#3C8CFF', Office: '#2A8C88',
+};
+/** The big buildings get a bigger plot. */
+const BIG = new Set<string>(['Market', 'Hospital', 'TownHall', 'Office']);
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -672,30 +682,29 @@ export function buildTown(seed = TOWN_SEED): Town {
   const school = { ...aabb(sc.foot), ...sc.foot };
   solids.push(sc.foot);
 
-  // ----- shops: along Olive Road, the high street, and round Margherita Circle -----
+  // ----- shops and town buildings: along Olive Road, the high street, and round Margherita Circle -----
   const shops: Shop[] = [];
   const shopEdges = edges.filter((e) => e.name === 'Olive Road' || (e.name === 'Garlic Lane' && e.a === r1S) || (e.name === 'Mozzarella Avenue' && e.a === w1))
     .sort((p, q) => +(p.name !== 'Olive Road') - +(q.name !== 'Olive Road'));
-  const SHOP_ORDER = ['Market', 'Bakery', 'Café', 'Books', 'Toys', 'Flowers', 'Deli', 'Sweets', 'Pharmacy', 'Barber', 'Pets', 'Music', 'Bikes', 'Tailor', 'Cinema', 'Shoes', 'Library'];
   let si = 0;
   for (const e of shopEdges) for (const side of [1, -1] as const) {
     if (e.name === 'Garlic Lane' && side === -1) continue;   // the park side
     const need = endClear(e) - 12;
     for (let s = need; s < e.len - need && si < SHOP_ORDER.length; s += 10) {
       const kind = SHOP_ORDER[si];
-      const big = kind === 'Market' || kind === 'Cinema';
+      const big = BIG.has(kind);
       const hw = big ? 58 : 46, hd = big ? 54 : 46;
       const at = s + hw;
       if (!clearOfEnds(e, at, need)) break;
       const sp = front(e, at, side, hw, hd, 18);
       if (!fits(sp.foot, 12)) continue;
       solids.push(sp.foot);
-      shops.push({ name: SHOP_NAMES[kind] ?? kind, kind, color: AWNINGS[si % AWNINGS.length], ...aabb(sp.foot), ...sp.foot, door: sp.door, curb: sp.curb, edge: e.id, street: e.name });
+      shops.push({ name: SHOP_NAMES[kind] ?? kind, kind, color: AWNING[kind], ...aabb(sp.foot), ...sp.foot, door: sp.door, curb: sp.curb, edge: e.id, street: e.name });
       si++;
       s = at + hw + 3;
     }
   }
-  if (shops.length !== SHOPS.length) throw new Error(`Only ${shops.length} shops fit`);
+  if (shops.length !== SHOP_ORDER.length) throw new Error(`Only ${shops.length} shops fit`);
 
   // ----- houses along every other street -----
   const houses: House[] = [];
@@ -1169,7 +1178,7 @@ export interface Npc {
 
 export const NPC_HL = 19;
 export const NPC_HW = 9.5;
-const NPC_COLORS = ['#5B9BE8', '#3FC7A8', '#FFF6E8', '#A07BE0', '#FFB1CB', '#6C8CB8', '#9AD87A', '#FFD36B', '#FF9F80', '#8FD8F0'];
+const NPC_COLORS = ['#3F6FA8', '#2F6B5A', '#E9E6DE', '#7A2E2A', '#B8BCC2', '#4F5A6B', '#5E7A4A', '#C9A24A', '#2E3238', '#6F8FA8'];
 /** Sideways grip traffic keeps in bends (units/s²): sets how slowly they take a corner. */
 const NPC_LAT = 70;
 const NPC_DEC = 160;

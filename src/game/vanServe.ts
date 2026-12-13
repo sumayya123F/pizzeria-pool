@@ -1,6 +1,6 @@
 // Serving at the ice cream van's hatch. Pure logic for the built-in default serve: the customer asks for 1–3
-// scoops of flavours the van has, and you tap the flavours in order. Graded like the shop build games
-// (all right = 3 stars, then 2 / 1 / 0 by how much was right), paid like them too.
+// scoops of flavours the van has, and you tap the flavours in order. All right = 3 stars, then 2 / 1 / 0 by
+// how much was right; paid by the stars, with a tip for quick perfect serves.
 //
 // THE SERVING CONTRACT (for Sundae Shore's stations, or any other serve to plug in):
 //
@@ -20,7 +20,11 @@
 // The van round itself (game/van.ts) never looks inside an order: it only takes need / pay / stars.
 
 import { r2, seeded } from '../lib/svg';
-import { TIP_SHARE } from './shopgame';
+
+/** Tips: up to this share of the price, for a perfect order served quickly. */
+export const TIP_SHARE = 0.4;
+/** Most one van round can pay, tips included. */
+export const VAN_CAP = 25;
 
 export interface VanOrder { label: string; [k: string]: unknown }
 export interface ServeResult { need: Record<string, number>; pay: number; stars: number }
@@ -110,5 +114,5 @@ export function gradeScoops(order: ScoopOrder, taps: string[], patienceLeft = 1)
   return { need: needOf(taps), pay, stars, correct, accuracy, mistake };
 }
 
-/** A van round's takings go into the wallet like a shift's, capped the same way. */
-export { shiftTotal as vanTotal } from './shopgame';
+/** A van round's takings, as they go into the wallet: rounded to the cent and capped at VAN_CAP. */
+export const vanTotal = (earned: number) => r2(Math.max(0, Math.min(VAN_CAP, Number.isFinite(earned) ? earned : 0)));

@@ -10,11 +10,11 @@ export const FONT = 'Fredoka, Nunito, system-ui, sans-serif';
 
 /** The town's colours (shared with the 3D town and the SVG map, so every view looks like the same toy town). */
 export const PAL = {
-  grass: '#8FD86B', grassDark: '#7FCB5E', meadow: '#A6E37E', walk: '#FFE6BD', kerb: '#F2C98E',
-  road: '#9196BE', highway: '#8A8FBA', ramp: '#9196BE', line: '#FFF6D8', edgeLine: '#FFFFFF', barrier: '#FF8A73',
-  water: '#5FC9F3', waterLight: '#9BE3FF', island: '#9BE071', flower: '#FF8FB1',
-  tree: '#4FB65A', treeLight: '#7ED66C', pine: '#3E9E62', fruit: '#FF6B6B', bush: '#5CC46A', trunk: '#B07A4E',
-  shadow: 'rgba(40,60,90,.16)',
+  grass: '#7DB85A', grassDark: '#6CA64C', meadow: '#8EC167', walk: '#D9D5CC', kerb: '#BAB5AB',
+  road: '#6E7379', highway: '#63686E', ramp: '#6E7379', line: '#F1EEE2', edgeLine: '#F4F3EE', barrier: '#C4553F',
+  water: '#4D9CC3', waterLight: '#7EBCD8', island: '#86B865', flower: '#E0889C',
+  tree: '#4C9748', treeLight: '#69AD58', pine: '#3A7C50', fruit: '#D4534A', bush: '#539B4C', trunk: '#86603F',
+  shadow: 'rgba(20,30,40,.2)',
 };
 
 export function rr(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
