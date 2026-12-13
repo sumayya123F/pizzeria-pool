@@ -5,12 +5,12 @@ import * as THREE from 'three';
 import { rng } from './kit';
 
 /** The sky dome's texture (equirectangular, top half is the sky). */
-export function skyTexture(weather: 'clear' | 'rain' | 'night', top: string, horizon: string, lowPower: boolean): THREE.CanvasTexture {
+export function skyTexture(weather: 'clear' | 'rain' | 'night' | 'dusk', top: string, horizon: string, lowPower: boolean): THREE.CanvasTexture {
   const w = lowPower ? 512 : 1024, h = w / 2;
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
   const c = cv.getContext('2d')!;
-  const R = rng(weather === 'rain' ? 41 : weather === 'night' ? 7 : 1234);
+  const R = rng(weather === 'rain' ? 41 : weather === 'night' ? 7 : weather === 'dusk' ? 77 : 1234);
   const g = c.createLinearGradient(0, 0, 0, h / 2);
   const mid = '#' + new THREE.Color(top).lerp(new THREE.Color(horizon), 0.5).getHexString();
   g.addColorStop(0, top); g.addColorStop(0.6, mid); g.addColorStop(1, horizon);
@@ -47,6 +47,16 @@ export function skyTexture(weather: 'clear' | 'rain' | 'night', top: string, hor
       const y = h * (0.2 + R() * 0.24);
       const s = w * (0.018 + R() * 0.02) * (1 - (y / h - 0.2));
       cloud(R() * w, y, s, '#FFFFFF', '#FFFFFF', '#DCE8FF');
+    }
+  } else if (weather === 'dusk') {
+    // a few long clouds lit pink and gold from below, and the first stars high up
+    for (let k = 0; k < 10; k++) {
+      const y = h * (0.26 + R() * 0.2);
+      cloud(R() * w, y, w * (0.02 + R() * 0.018), '#F39BA0', '#FFD0A0', '#B7709E');
+    }
+    for (let k = 0; k < 40; k++) {
+      c.fillStyle = `rgba(255,248,220,${0.3 + R() * 0.4})`;
+      c.beginPath(); c.arc(R() * w, R() * h * 0.14, (0.5 + R()) * (w / 1024), 0, Math.PI * 2); c.fill();
     }
   } else if (weather === 'rain') {
     for (let k = 0; k < 40; k++) {

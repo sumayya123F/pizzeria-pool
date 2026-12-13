@@ -7,6 +7,8 @@ import type { CreateRenderer, DriveEvent, DriveFrame, DriveRenderer, DriveSetup,
 import { FONT, LAMPS, drawCarTop, footPath, inView, rr } from './paint2d';
 import { carShadow, createSatellite, drawPondLife, makeVignette } from './satellite';
 import { drawOtherCars, drawOtherTags } from './others2d';
+import { drawSignalHeads, drawStopLines } from './lights2d';
+import { lightClock } from '../../game/lights';
 import { drawJingle, drawVanCalls, drawVanPeople, drawVanSpots, drawVanTop } from './van2d';
 import { WalkIn, playerLook, type WalkPose } from './walkIn';
 import { drawCarDoor2D, drawShopDoor2D, drawWalker2D } from './walk2d';
@@ -130,6 +132,7 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     world(ctx);
     drawPondLife(ctx, t, reducedMotion);
     drawPads(ctx, t, reducedMotion);
+    drawStopLines(ctx, view);
     if (!isVan) {
       // the target: a glowing outline round the house and the place to stop
       ctx.strokeStyle = '#FFC94A'; ctx.lineWidth = 6; ctx.lineJoin = 'round';
@@ -162,11 +165,13 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     if (wp && walk) drawCarDoor2D(ctx, walk, wp, isVan ? '#8FE3CF' : carLook.color);
     if (isVan && f.van) drawVanPeople(ctx, f.van, t, reducedMotion);
 
-    if (weather === 'night') {
+    // night (and, softer and warmer, sunset): a dark shade with holes for the lamps, the windows and the headlights
+    const shade = weather === 'night' ? 'rgba(16,18,60,.68)' : weather === 'dusk' ? 'rgba(74,38,96,.36)' : '';
+    if (shade) {
       kctx.setTransform(1, 0, 0, 1, 0, 0);
       kctx.globalCompositeOperation = 'source-over';
       kctx.clearRect(0, 0, mask.width, mask.height);
-      kctx.fillStyle = 'rgba(16,18,60,.68)';
+      kctx.fillStyle = shade;
       kctx.fillRect(0, 0, mask.width, mask.height);
       kctx.globalCompositeOperation = 'destination-out';
       world(kctx);
@@ -193,6 +198,8 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       if (wp && walk) { glow(wp.x, wp.y, 40, 0.8); glow(walk.door.x, walk.door.y, 80, 0.9 * wp.shopDoor); }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(mask, 0, 0);
+      // the low sun's orange glow over everything
+      if (weather === 'dusk') { ctx.fillStyle = 'rgba(255,140,70,.16)'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
       // lit windows and lamp heads glow through the dark
       world(ctx);
       ctx.fillStyle = '#FFD66B';
@@ -207,6 +214,10 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       }
       for (const l of LAMPS) { ctx.fillStyle = '#FFF1B8'; ctx.beginPath(); ctx.arc(l.x, l.y, 4, 0, TAU); ctx.fill(); }
     }
+
+    // traffic lights, bright whatever the time of day
+    world(ctx);
+    drawSignalHeads(ctx, view, lightClock(), !!shade);
 
     // a soft dark edge, like a photo taken from high up
     ctx.setTransform(1, 0, 0, 1, 0, 0);

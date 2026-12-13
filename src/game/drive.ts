@@ -1167,7 +1167,7 @@ export const ARRIVE_R = 58;
 export const ARRIVE_SPEED = 40;
 
 /** Grip and top speed for a car and the weather. */
-export function carOpts(fast: boolean, weather: 'clear' | 'rain' | 'night' = 'clear'): { grip: number; topSpeed: number } {
+export function carOpts(fast: boolean, weather: 'clear' | 'rain' | 'night' | 'dusk' = 'clear'): { grip: number; topSpeed: number } {
   return { grip: weather === 'rain' ? 0.45 : 1, topSpeed: fast ? FAST_TOP_SPEED : TOP_SPEED };
 }
 
@@ -1411,6 +1411,8 @@ export interface Npc {
   /** Seconds spent waiting behind another NPC; after a while it squeezes past. */
   stuck: number;
   ghost: number;
+  /** Waiting at a red light, or in the queue behind a car that is (it won't squeeze past then). */
+  held?: boolean;
 }
 
 export const NPC_HL = 19;
@@ -1541,7 +1543,9 @@ export function createTraffic(count: number, rnd: Rnd, town: Town = TOWN): Npc[]
 }
 
 /** Move every NPC along its lane by dt seconds. They slow for bends and stop for the player and for each other. */
-export function stepTraffic(npcs: Npc[], dt: number, player: { x: number; y: number } | null, rnd: Rnd, town: Town = TOWN): void {
+export function stepTraffic(npcs: Npc[], dt: number, player: { x: number; y: number } | null, rnd: Rnd, town: Town = TOWN,
+  /** Traffic lights: how far this car's front is from a stop line it must stop at (Infinity: none). */
+  stopAt?: (c: Npc) => number): void {
   for (const c of npcs) {
     const fx = Math.cos(c.a), fy = Math.sin(c.a);
     // as fast as the road and the bends ahead allow (braking in time)
@@ -1554,6 +1558,13 @@ export function stepTraffic(npcs: Npc[], dt: number, player: { x: number; y: num
     }
     // the waypoints' limits are for a 100-cruiser; calmer drivers go a bit slower everywhere
     want = (want === Infinity ? 100 : want) * (c.cruise / 100);
+    // a red light ahead: brake to stop at the line
+    const line = stopAt ? stopAt(c) : Infinity;
+    let held = false;
+    if (line < Infinity) {
+      want = Math.min(want, line < 2 ? 0 : Math.sqrt(2 * NPC_DEC * 0.7 * (line - 2)));
+      held = line < 160;
+    }
     // stop for whatever is in front (the player always; other cars unless squeezing past)
     let blockedByCar = false;
     const reach = 60 + c.v * 0.35;
@@ -1563,12 +1574,16 @@ export function stepTraffic(npcs: Npc[], dt: number, player: { x: number; y: num
       if (f > 0 && f < reach && Math.abs(l) < 22) {
         want = Math.min(want, f < 50 ? 0 : want * Math.max(0.2, (f - 50) / (reach - 50)));
         if (isCar) blockedByCar = true;
+        return true;
       }
+      return false;
     };
     if (player) look(player.x, player.y, false);
-    if (c.ghost <= 0) for (const o of npcs) if (o !== c) look(o.x, o.y, true);
+    if (c.ghost <= 0) for (const o of npcs) if (o !== c && look(o.x, o.y, true) && o.held) held = true;
+    c.held = held;
     c.ghost = Math.max(0, c.ghost - dt);
-    c.stuck = blockedByCar && c.v < 5 ? c.stuck + dt : 0;
+    // waiting in a queue at the lights is fine; stuck behind anything else for a while, squeeze past
+    c.stuck = blockedByCar && !held && c.v < 5 ? c.stuck + dt : 0;
     if (c.stuck > 2) { c.ghost = 1.5; c.stuck = 0; }
 
     c.v += Math.max(-300 * dt, Math.min(90 * dt, want - c.v));

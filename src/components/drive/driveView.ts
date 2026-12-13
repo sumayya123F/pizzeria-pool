@@ -3,9 +3,10 @@
 // top-down 2D canvas (render2d.ts), used when WebGL or three.js isn't available.
 
 import type { CarState, House, Npc } from '../../game/drive';
+import type { SkyWeather } from '../../game/clock';
 
 export type DrivePhase = 'count' | 'drive' | 'arrived' | 'result';
-export type DriveWeather = 'clear' | 'rain' | 'night';
+export type DriveWeather = SkyWeather;
 export type CameraView = 'chase' | 'driver';
 
 export interface DriveSetup {
