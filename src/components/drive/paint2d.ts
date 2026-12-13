@@ -277,11 +277,22 @@ export function drawShop(ctx: Ctx, s: Shop, label = true) {
       const x = -s.hw + 4 + (k * (s.hw * 2 - 8)) / n, w = (s.hw * 2 - 8) / n;
       ctx.beginPath(); ctx.rect(x, s.hd - 10, w, 10); ctx.arc(x + w / 2, s.hd, w / 2, 0, Math.PI); ctx.fill();
     }
+    if (s.kind === 'Library') openBook(ctx, 0, -s.hd + 17, s.color);
     if (label) {
       ctx.fillStyle = '#3A2A1C'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       fitName(ctx, s.name, 0, -4, s.hw * 2 - 12);
     }
   });
+}
+
+/** The library's sign from above: an open book in its colour, white pages with lines on them. */
+function openBook(ctx: Ctx, x: number, y: number, color: string) {
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.moveTo(x, y + 9); ctx.lineTo(x - 19, y + 6); ctx.lineTo(x - 19, y - 9); ctx.lineTo(x, y - 6); ctx.lineTo(x + 19, y - 9); ctx.lineTo(x + 19, y + 6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + sd, y + 6); ctx.lineTo(x + sd * 16, y + 3); ctx.lineTo(x + sd * 16, y - 9); ctx.lineTo(x + sd, y - 6); ctx.closePath(); ctx.fill(); }
+  ctx.strokeStyle = '#B8AFC8'; ctx.lineWidth = 1.2;
+  for (const sd of [-1, 1]) for (const k of [-3, 0, 3]) { ctx.beginPath(); ctx.moveTo(x + sd * 4, y + k - 1); ctx.lineTo(x + sd * 13, y + k - 2.5); ctx.stroke(); }
 }
 
 function fitName(ctx: Ctx, name: string, x: number, y: number, maxW: number) {

@@ -133,7 +133,7 @@ const POST = '#3F4448';
 const BALL_MID = new THREE.SphereGeometry(1, 12, 8), BALL_LO = new THREE.SphereGeometry(1, 8, 6), BALL_TINY = new THREE.SphereGeometry(1, 6, 4), BALL_PHONE = new THREE.SphereGeometry(1, 7, 5);
 
 /** How tall each kind of building is (most are 4.4). */
-const TALL: Record<string, number> = { Market: 4.8, Office: 11.5, Hospital: 8, TownHall: 6.6, Bank: 6, PostOffice: 4.8 };
+const TALL: Record<string, number> = { Market: 4.8, Office: 11.5, Hospital: 8, TownHall: 6.6, Bank: 6, PostOffice: 4.8, Library: 6.2 };
 
 /** What each shop has on its roof, so you can tell them apart from far away. */
 function rooftop(m: Merge, F: Frame, kind: string, y: number, color: string) {
@@ -173,12 +173,37 @@ function rooftop(m: Merge, F: Frame, kind: string, y: number, color: string) {
       at(roundBox(2.4, 0.8, 1.6, 0.2), 1.2, 0, z + 1.4, 1, 1, 1, '#C9CED6'); break;
     case 'Garage': // a big tyre
       at(SHAPES.torus, 0, 1.45, z, 1.15, 1.15, 1.9, '#2B2118', 0, Math.PI / 2); at(ball, 0, 1.45, z, 0.5, 0.5, 0.3, '#C9CED6'); break;
+    case 'Library': { // a big open book, its pages in a V, with a red ribbon
+      const page = roundBox(1.5, 2.0, 0.16, 0.06), cover = roundBox(1.62, 2.2, 0.14, 0.06);
+      for (const sd of [-1, 1]) {
+        at(cover, sd * 0.76, 0.2, z + 0.12, 1, 1, 1, color, -sd * 0.38);
+        at(page, sd * 0.72, 0.32, z + 0.26, 1, 1, 1, '#FFFDF2', -sd * 0.38);
+        for (const ly of [0.8, 1.2, 1.6]) at(roundBox(1.0, 0.09, 0.04, 0.02), sd * 0.74, ly, z + 0.38, 1, 1, 1, '#9A8A7A', -sd * 0.38);
+      }
+      at(roundBox(0.2, 1.1, 0.05, 0.02), 0, -0.55, z + 0.62, 1, 1, 1, '#E2412F'); break;
+    }
     case 'Gas': // a green fuel drop
       at(ball, 0, 1.3, z, 1.05, 1.1, 0.8, '#2F8F46'); at(new THREE.ConeGeometry(0.8, 1.3, 14), 0, 2.6, z, 1, 0.9, 0.62, '#2F8F46');
       at(ball, -0.35, 1.5, z + 0.55, 0.22, 0.3, 0.1, '#FFFFFF'); break;
     default:
       at(ball, 0, 1.2, z, 1, 1, 1, color);
   }
+}
+
+/** The library's front: white columns holding up its awning like a porch, steps to the door, a triangle on top. */
+function libraryFront(m: Merge, F: Frame, W: number, D: number, H: number, door: number, color: string) {
+  for (const k of [-0.44, -0.2, 0.2, 0.44]) {
+    const x = k * W;
+    if (Math.abs(x - door) < 1.1) continue;
+    F.add(m, SHAPES.cyl12, x, 0.2, D / 2 + 0.9, 0.42, 2.55, 0.42, '#FBF7EE');
+    F.add(m, roundBox(0.62, 0.22, 0.62, 0.06), x, 0, D / 2 + 0.9, 1, 1, 1, '#E4DCCB');
+  }
+  F.add(m, roundBox(W * 0.94, 0.2, 1.4, 0.06), 0, 0, D / 2 + 0.7, 1, 1, 1, '#E4DCCB');
+  F.add(m, roundBox(W * 0.9, 0.2, 1.0, 0.06), 0, 0.18, D / 2 + 0.5, 1, 1, 1, '#EFE8DA');
+  // the pediment: a white triangle along the top of the front, with the library's colour inside
+  const tri = new THREE.CylinderGeometry(1, 1, 1, 3).rotateX(-Math.PI / 2);
+  F.add(m, tri, 0, H + 0.45, D / 2 - 0.25, W * 0.56, 1.3, 0.5, '#FBF7EE');
+  F.add(m, tri, 0, H + 0.5, D / 2 - 0.02, W * 0.42, 0.95, 0.1, color);
 }
 
 export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
@@ -509,6 +534,7 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     }
     F.board(signs, 0, H - 0.75, D / 2 + 0.12, Math.min(W * 0.9, 8.4), Math.min(W * 0.9, 8.4) / 4, shopSign(s));
     rooftop(m, F, s.kind, H + 0.45, s.color);
+    if (s.kind === 'Library') libraryFront(m, F, W, D, H, door, s.color);
     blobShadow(F.cx, F.cz, W * 0.62, D * 0.62, -F.r);
     walls.push({ cx: F.cx, cz: F.cz, ux: F.Ux, uz: F.Uz, hw: W / 2 + 0.3, hd: D / 2 + 0.3, h: H + 3 });
     // a parking sign at the back of its bay: a blue P and the shop's name in its colour, facing the road

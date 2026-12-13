@@ -18,6 +18,7 @@ export const PLACE_INFO: Record<PlaceKind, { name: string; emoji: string; colour
   Office: { name: SHOP_NAMES.Office, emoji: '🏢', colour: '#2A8C88', tagline: 'Eight floors of busy offices' },
   Garage: { name: SHOP_NAMES.Garage, emoji: '🔧', colour: '#F08A24', tagline: 'New cars, repairs and paint' },
   Gas: { name: SHOP_NAMES.Gas, emoji: '⛽', colour: '#2F8F46', tagline: 'Fuel up, and grab a snack' },
+  Library: { name: SHOP_NAMES.Library, emoji: '📚', colour: '#6C4BB4', tagline: 'Books to buy, and to read at home' },
 };
 /** Your own shops on the high street, as you see them from the pavement. */
 export const OWN_INFO: Record<string, { name: string; emoji: string; colour: string; tagline: string }> = {
