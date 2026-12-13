@@ -40,6 +40,11 @@ export class CameraRig {
   /** After the delivery: a shot of the car and the customer at their door. */
   showcase: { pos: THREE.Vector3; look: THREE.Vector3 } | null = null;
   private show = 0;
+  /** Getting out and walking into a shop: a shot of you and the door (moves as you walk). */
+  walk: { pos: THREE.Vector3; look: THREE.Vector3 } | null = null;
+  private walkK = 0;
+  private walkPos = new THREE.Vector3();
+  private walkLook = new THREE.Vector3();
 
   constructor(camera: THREE.PerspectiveCamera, private root: THREE.Object3D, private eye: THREE.Vector3, private lookAt: THREE.Vector3) {
     this.camera = camera;
@@ -116,6 +121,15 @@ export class CameraRig {
       const s = this.show * this.show * (3 - 2 * this.show);
       cam.position.lerp(this.showcase.pos, s);
       lookAt.lerp(this.showcase.look, s);
+    }
+    // the walk-in shot eases in over the rest (and back out when the walk is over)
+    if (this.walk) { this.walkPos.copy(this.walk.pos); this.walkLook.copy(this.walk.look); }
+    const wantWalk = this.walk ? 1 : 0;
+    this.walkK = o.reduced ? wantWalk : this.walkK + Math.max(-dt / 0.6, Math.min(dt / 0.6, wantWalk - this.walkK));
+    if (this.walkK > 0) {
+      const s = this.walkK * this.walkK * (3 - 2 * this.walkK);
+      cam.position.lerp(this.walkPos, s);
+      lookAt.lerp(this.walkLook, s);
     }
     cam.lookAt(lookAt);
     if (this.shakeAmt > 0.003 && !o.reduced) {

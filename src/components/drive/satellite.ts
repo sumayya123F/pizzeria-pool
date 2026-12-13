@@ -701,9 +701,10 @@ const MAX_RES = 2;
 export interface SatelliteLayer {
   /**
    * Draw the town under the camera. `s` is device pixels per map unit and (ox, oy) where map (0, 0) lands, in
-   * device pixels; `view` is what the camera sees (map units).
+   * device pixels; `view` is what the camera sees (map units). `detail` is how sharp to paint the tiles (pixels per
+   * map unit, `s` if not given).
    */
-  draw(ctx: Ctx, view: Rect, s: number, ox: number, oy: number): void;
+  draw(ctx: Ctx, view: Rect, s: number, ox: number, oy: number, detail?: number): void;
   dispose(): void;
 }
 
@@ -726,9 +727,9 @@ export function createSatellite(): SatelliteLayer {
   };
 
   return {
-    draw(ctx, view, s, ox, oy) {
+    draw(ctx, view, s, ox, oy, detail = s) {
       frame++;
-      const want = Math.min(MAX_RES, Math.round(s * 4) / 4);
+      const want = Math.min(MAX_RES, Math.round(detail * 4) / 4);
       if (want !== res) {
         // a new size (the window changed): start again
         for (const t of tiles.values()) spare.push(t.c);
