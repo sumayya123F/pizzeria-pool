@@ -1,6 +1,7 @@
-// Your cars: the ones you own, which one you drive, its paint, how much fuel is in the tank and how dented it
-// is. Cars are bought at the garage (with a driving licence from the Town Hall), filled up at the gas station
-// and mended at the garage. Saved on this device and with your account.
+// Your cars: the ones you own, which one you drive, its paint, which shop you work for (its logo goes on the
+// doors and roof), how much fuel is in the tank and how dented it is. Three starter cars are yours from the
+// start; the bigger ones are bought at the garage (with a driving licence from the Town Hall). Cars are filled
+// up at the gas station and mended at the garage. Saved on this device and with your account.
 import { useSyncExternalStore } from 'react';
 import { lsGet, lsSet } from '../lib/storage';
 import { account } from './account';
@@ -24,30 +25,58 @@ export interface CarSpec {
 }
 
 export const CARS: CarSpec[] = [
-  { id: 'hatch', name: 'Pizza Pod', price: 0, top: 112, tank: 60, use: 1, paint: '#C42F20', blurb: 'Your first car. Round, red and reliable.' },
-  { id: 'bean', name: 'Bean Buggy', price: 70, top: 104, tank: 70, use: 0.55, paint: '#2F8F46', blurb: 'Tiny and cute. Hardly uses any fuel.' },
+  { id: 'hatch', name: 'City Pod', price: 0, top: 112, tank: 60, use: 1, paint: '#C42F20', blurb: 'Round and reliable. Good at everything.' },
+  { id: 'bean', name: 'Bean Buggy', price: 0, top: 104, tank: 70, use: 0.55, paint: '#2F8F46', blurb: 'Tiny and cute. Hardly uses any fuel.' },
+  { id: 'pod', name: 'Zip Pod', price: 0, top: 120, tank: 55, use: 0.9, paint: '#3B6FB6', blurb: 'Zippy and light, with a smaller tank.' },
   { id: 'loaf', name: 'Loaf Wagon', price: 110, top: 100, tank: 120, use: 1.1, paint: '#F08A24', blurb: 'A big boxy wagon with a huge tank.' },
-  { id: 'pod', name: 'Zip Pod', price: 150, top: 126, tank: 60, use: 0.85, paint: '#3B6FB6', blurb: 'Quick and thrifty: a great all-rounder.' },
   { id: 'sport', name: 'Flash Sports', price: 240, top: 140, tank: 50, use: 1.5, paint: '#1E1E24', blurb: 'The fastest car in town. Very thirsty!' },
 ];
 export const CAR_BY = Object.fromEntries(CARS.map((c) => [c.id, c])) as Record<CarId, CarSpec>;
+/** The cars everyone has from the start: pick any of them, free. */
+export const STARTERS: CarId[] = ['hatch', 'bean', 'pod'];
 export const PAINTS = ['#C42F20', '#F2C230', '#F08A24', '#2F8F46', '#2A8C88', '#3B6FB6', '#8E4FA3', '#F28DB2', '#1E1E24', '#F4F1EA'];
 
-/** Litres of fuel per world unit driven, for a car with use 1 (a full Pizza Pod goes about a dozen drives). */
+/** Litres of fuel per world unit driven, for a car with use 1 (a full City Pod goes about a dozen drives). */
 export const FUEL_PER_UNIT = 1 / 400;
 /** With an empty tank the car only crawls along. */
 export const CRAWL_SPEED = 28;
 /** Each bump dents the car a little; a fully dented car is 30% slower. */
 export const DENT_PER_BUMP = 0.03;
 export const PRICE_PER_LITRE = 0.08;
-export const REPAINT_PRICE = 5;
+/** Paint is free: pick any colour, as often as you like. */
+export const REPAINT_PRICE = 0;
 /** What mending all the dents costs. */
 export const repairPrice = (damage: number) => Math.round(Math.max(0, Math.min(1, damage)) * 14 * 100) / 100;
+
+/**
+ * Which shop's logo your car carries (doors, roof sign, what rides on the seat). 'auto' follows the shop you
+ * last ran; 'none' is a plain car.
+ */
+export type Work = 'auto' | 'none' | 'pizza' | 'icecream' | 'bakery' | 'salon';
+export const WORKS: { id: Work; name: string; icon: string }[] = [
+  { id: 'auto', name: 'The shop I run', icon: '🔁' },
+  { id: 'pizza', name: 'Pizzeria Pool', icon: '🍕' },
+  { id: 'icecream', name: 'Sundae Shore', icon: '🍨' },
+  { id: 'bakery', name: 'Bakery Bay', icon: '🥐' },
+  { id: 'salon', name: 'Snip Lagoon', icon: '💇' },
+  { id: 'none', name: 'No logo', icon: '🚗' },
+];
+const isWork = (x: unknown): x is Work => WORKS.some((w) => w.id === x);
+/** A business id (src/businesses.ts) → the logo for it. */
+const WORK_OF: Record<string, Exclude<Work, 'auto'>> = { pizzeria: 'pizza', icecream: 'icecream', bakery: 'bakery', salon: 'salon' };
+/** The shop you last picked on the title screen (the same key as src/businesses.ts). */
+const PICK_KEY = 'slice-street-business';
+/** What 'auto' means right now. */
+export const workOf = (w: Work, lastBusiness = lsGet(PICK_KEY) ?? 'pizzeria'): Exclude<Work, 'auto'> => (w === 'auto' ? WORK_OF[lastBusiness] ?? 'pizza' : w);
 
 export interface GarageSave {
   v: 1;
   owned: CarId[];
   active: CarId;
+  /** whose logo the car carries */
+  work: Work;
+  /** the sign on the roof */
+  sign: boolean;
   paint: Partial<Record<CarId, string>>;
   fuel: Partial<Record<CarId, number>>;
   damage: Partial<Record<CarId, number>>;
@@ -57,9 +86,9 @@ const isCar = (x: unknown): x is CarId => typeof x === 'string' && x in CAR_BY;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-/** A new garage: just the Pizza Pod, full of fuel. Old saves bring over the sports engine and the yellow paint. */
+/** A new garage: the three starter cars, full of fuel. Old saves bring over the sports engine, the yellow paint and the roof sign. */
 export function freshGarage(owned: string[] = []): GarageSave {
-  const g: GarageSave = { v: 1, owned: ['hatch'], active: 'hatch', paint: {}, fuel: { hatch: CAR_BY.hatch.tank }, damage: {} };
+  const g: GarageSave = { v: 1, owned: [...STARTERS], active: 'hatch', work: 'auto', sign: owned.includes('car-roof'), paint: {}, fuel: {}, damage: {} };
   if (owned.includes('car-yellow')) g.paint.hatch = '#F2C230';
   if (owned.includes('sports-car')) { g.owned.push('sport'); g.active = 'sport'; g.fuel.sport = CAR_BY.sport.tank; }
   return g;
@@ -70,10 +99,10 @@ export function loadGarage(raw: string | null, legacyOwned: string[] = []): Gara
   let x: Partial<GarageSave> | null = null;
   try { x = raw ? JSON.parse(raw) : null; } catch { x = null; }
   if (!x || typeof x !== 'object') return freshGarage(legacyOwned);
-  const owned = Array.isArray(x.owned) ? [...new Set(x.owned.filter(isCar))] : [];
-  if (!owned.includes('hatch')) owned.unshift('hatch');
+  const owned = [...new Set([...STARTERS, ...(Array.isArray(x.owned) ? x.owned.filter(isCar) : [])])];
   const active = isCar(x.active) && owned.includes(x.active) ? x.active : 'hatch';
-  const g: GarageSave = { v: 1, owned, active, paint: {}, fuel: {}, damage: {} };
+  const sign = typeof x.sign === 'boolean' ? x.sign : legacyOwned.includes('car-roof');
+  const g: GarageSave = { v: 1, owned, active, work: isWork(x.work) ? x.work : 'auto', sign, paint: {}, fuel: {}, damage: {} };
   for (const id of owned) {
     const p = x.paint?.[id];
     if (typeof p === 'string' && /^#[0-9a-f]{6}$/i.test(p)) g.paint[id] = p;
@@ -112,6 +141,8 @@ export function bought(g: GarageSave, id: CarId, paint?: string): GarageSave {
   return { ...g, owned: [...g.owned, id], active: id, fuel: { ...g.fuel, [id]: CAR_BY[id].tank }, paint: paint ? { ...g.paint, [id]: paint } : g.paint };
 }
 export const switched = (g: GarageSave, id: CarId): GarageSave => (g.owned.includes(id) ? { ...g, active: id } : g);
+export const working = (g: GarageSave, work: Work): GarageSave => ({ ...g, work });
+export const signed = (g: GarageSave, sign: boolean): GarageSave => ({ ...g, sign });
 
 /** How the car you drive goes: its top speed after dents, and a crawl when the tank is empty. */
 export function carPerformance(g: GarageSave): { top: number; empty: boolean; low: boolean; fuel: number; tank: number; damage: number } {
@@ -154,10 +185,11 @@ export const useGarage = (): GarageSave => useSyncExternalStore(subscribe, getGa
 /** Shape names the 3D car builder knows. */
 export type CarShapeId = CarId;
 /** Everything the drive needs to draw and move your car. */
-export interface MyCar { color: string; roofSign: boolean; fast: boolean; model: CarShapeId; top: number; empty: boolean }
+export interface MyCar { color: string; roofSign: boolean; fast: boolean; model: CarShapeId; top: number; empty: boolean; work: Exclude<Work, 'auto'> }
 export function myCar(owned: string[]): MyCar {
   if (!lsGet(GARAGE_KEY)) setLegacyOwned(owned);
   const g = getGarage();
   const p = carPerformance(g);
-  return { color: paintOf(g), roofSign: owned.includes('car-roof'), fast: g.active === 'sport', model: g.active, top: p.top, empty: p.empty };
+  const work = workOf(g.work);
+  return { color: paintOf(g), roofSign: g.sign && work !== 'none', fast: g.active === 'sport', model: g.active, top: p.top, empty: p.empty, work };
 }

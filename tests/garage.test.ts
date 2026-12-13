@@ -1,18 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { seeded } from '../src/lib/svg';
 import {
-  CAR_BY, CRAWL_SPEED, FUEL_PER_UNIT, bought, carPerformance, drove, fillUp, freshGarage, fuelOf, loadGarage, repairPrice, repaired, switched,
+  CAR_BY, CRAWL_SPEED, FUEL_PER_UNIT, STARTERS, bought, workOf, working, signed, carPerformance, drove, fillUp, freshGarage, fuelOf, loadGarage, repairPrice, repaired, switched,
 } from '../src/state/garage';
 import { DRIVING_TEST, addInterest, afterDrive, errands, freshLife, loadLife, sentPostcard, testQuestions } from '../src/state/townlife';
 
 describe('the garage', () => {
-  it('starts with a full Pizza Pod, and brings over old car upgrades', () => {
+  it('starts with the three starter cars, full, and brings over old car upgrades', () => {
     const g = freshGarage();
-    expect(g.owned).toEqual(['hatch']);
+    expect(g.owned).toEqual(STARTERS);
+    expect(g.active).toBe('hatch');
+    expect(g.work).toBe('auto');
+    for (const id of STARTERS) expect(CAR_BY[id].price).toBe(0);
     expect(fuelOf(g)).toBe(CAR_BY.hatch.tank);
     const old = freshGarage(['sports-car', 'car-yellow']);
     expect(old.active).toBe('sport');
     expect(old.paint.hatch).toBe('#F2C230');
+    expect(freshGarage(['car-roof']).sign).toBe(true);
   });
   it('burns fuel as you drive, and crawls on an empty tank', () => {
     let g = freshGarage();
@@ -37,21 +41,42 @@ describe('the garage', () => {
     expect(carPerformance(g).top).toBe(CAR_BY.hatch.top);
   });
   it('buys a new car with a full tank and lets you swap back', () => {
-    let g = bought(freshGarage(), 'bean', '#3B6FB6');
-    expect(g.active).toBe('bean');
-    expect(fuelOf(g)).toBe(CAR_BY.bean.tank);
-    expect(g.paint.bean).toBe('#3B6FB6');
+    let g = bought(freshGarage(), 'loaf', '#3B6FB6');
+    expect(g.active).toBe('loaf');
+    expect(fuelOf(g)).toBe(CAR_BY.loaf.tank);
+    expect(g.paint.loaf).toBe('#3B6FB6');
     g = switched(g, 'hatch');
     expect(g.active).toBe('hatch');
     expect(switched(g, 'sport').active).toBe('hatch'); // not yours
   });
   it('reads a broken save safely', () => {
-    expect(loadGarage('nope').owned).toEqual(['hatch']);
-    const g = loadGarage(JSON.stringify({ owned: ['bean', 'rocket'], active: 'rocket', fuel: { bean: 999 }, damage: { bean: 7 } }));
-    expect(g.owned).toEqual(['hatch', 'bean']);
+    expect(loadGarage('nope').owned).toEqual(STARTERS);
+    const g = loadGarage(JSON.stringify({ owned: ['bean', 'loaf', 'rocket'], active: 'rocket', work: 'spaceship', fuel: { bean: 999 }, damage: { bean: 7 } }));
+    expect(g.owned).toEqual([...STARTERS, 'loaf']);
+    expect(g.work).toBe('auto');
     expect(g.active).toBe('hatch');
     expect(g.fuel.bean).toBe(CAR_BY.bean.tank);
     expect(g.damage.bean).toBe(1);
+  });
+});
+
+describe('choosing your car', () => {
+  it('lets you work for any shop, or none, and follows the shop you run on auto', () => {
+    expect(workOf('auto', 'icecream')).toBe('icecream');
+    expect(workOf('auto', 'salon')).toBe('salon');
+    expect(workOf('auto', 'pizzeria')).toBe('pizza');
+    expect(workOf('auto', 'nonsense')).toBe('pizza');
+    expect(workOf('none', 'bakery')).toBe('none');
+    let g = working(freshGarage(), 'bakery');
+    expect(g.work).toBe('bakery');
+    g = signed(g, true);
+    const back = loadGarage(JSON.stringify(g));
+    expect(back.work).toBe('bakery');
+    expect(back.sign).toBe(true);
+  });
+  it('can drive any starter car straight away', () => {
+    for (const id of STARTERS) expect(switched(freshGarage(), id).active).toBe(id);
+    expect(switched(freshGarage(), 'sport').active).toBe('hatch');
   });
 });
 

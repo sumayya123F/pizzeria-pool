@@ -30,7 +30,7 @@ export function Garage({ api }: { api: PlaceApi }) {
   };
   const repaint = (paint: string) => {
     if (paint === paintOf(g)) return;
-    if (!api.spend(REPAINT_PRICE, 'a new paint job')) { api.say(`A paint job costs ${fmt(REPAINT_PRICE)}.`); return; }
+    if (REPAINT_PRICE > 0 && !api.spend(REPAINT_PRICE, 'a new paint job')) { api.say(`A paint job costs ${fmt(REPAINT_PRICE)}.`); return; }
     updateGarage((x) => repainted(x, paint));
     api.sfx('pour');
   };
@@ -69,7 +69,7 @@ export function Garage({ api }: { api: PlaceApi }) {
           <button type="button" className="pl-btn go" disabled={perf.damage <= 0} onClick={repair}>🔧 {perf.damage > 0 ? `Mend the dents (${fmt(repairPrice(perf.damage))})` : 'No dents to mend'}</button>
         </div>
         {perf.damage > 0.2 && <Says who="Mo">All those bumps have slowed your car down. I can knock the dents out for you.</Says>}
-        <h3>New paint ({fmt(REPAINT_PRICE)})</h3>
+        <h3>New paint {REPAINT_PRICE > 0 ? `(${fmt(REPAINT_PRICE)})` : '(free)'}</h3>
         <div className="pl-paints" role="radiogroup" aria-label="Paint colour">
           {PAINTS.map((p) => <button key={p} type="button" role="radio" aria-checked={paintOf(g) === p} aria-label={`Paint ${p}`} className={'pl-swatch' + (paintOf(g) === p ? ' on' : '')} style={{ background: p }} onClick={() => repaint(p)} />)}
         </div>

@@ -110,7 +110,7 @@ export function Confirmation() {
         {s.orderDrive && o.house && createPortal(
           // keys inside the drive stay in the drive (portals pass React events up to the order dialog)
           <div onKeyDown={(e) => e.stopPropagation()}><DeliveryDrive key={o.id} customerName={o.payload.customer.name.split(' ')[0] || 'your customer'} houseId={o.house}
-            car={{ ...myCar(s.owned), roofSign: true }}
+            car={(() => { const c = myCar(s.owned); return { ...c, roofSign: c.work !== 'none' }; })()}
             reducedMotion={store.reduced()} sfx={store.sfx.bind(store)} onDone={store.finishOrderDrive} /></div>,
           document.body,
         )}

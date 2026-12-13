@@ -451,7 +451,7 @@ function offsetAlong(pts: Pt[], from: number, step: number) {
 }
 
 /** The pizza pod (or any car) from above, pointing along +x, centred on (0, 0). */
-export function drawCarTop(ctx: Ctx, paint: string, o: { roofSign?: boolean; stripes?: boolean; hl: number; hw: number; brake?: boolean; npc?: number }) {
+export function drawCarTop(ctx: Ctx, paint: string, o: { roofSign?: boolean; /** whose roof sign (default the pizza) */ work?: string; stripes?: boolean; hl: number; hw: number; brake?: boolean; npc?: number }) {
   const { hl, hw } = o;
   const dark = mixHex(paint, '#000000', 0.25), light = mixHex(paint, '#FFFFFF', 0.4);
   ctx.fillStyle = 'rgba(30,40,80,.22)'; rr(ctx, -hl + 3, -hw + 4, hl * 2, hw * 2, hw); ctx.fill();
@@ -473,7 +473,15 @@ export function drawCarTop(ctx: Ctx, paint: string, o: { roofSign?: boolean; str
   for (const y of [-hw * 0.55, hw * 0.55]) { ctx.beginPath(); ctx.arc(hl - 4, y, 2.6, 0, TAU); ctx.fill(); }
   ctx.fillStyle = o.brake ? '#FF3B2A' : '#FF8A7A';
   for (const y of [-hw * 0.55, hw * 0.55]) { ctx.beginPath(); ctx.arc(-hl + 3, y, 2.2, 0, TAU); ctx.fill(); }
-  if (o.roofSign) {
+  const ROOF_BADGE: Record<string, [string, string]> = { icecream: ['#FFF6EC', '#FF9DB8'], bakery: ['#FFF6EC', '#C98236'], salon: ['#E4F5F2', '#1F9A94'] };
+  if (o.roofSign && o.work && ROOF_BADGE[o.work]) {
+    // another shop's round sign, seen from above: its colours in rings
+    const x = -hl * 0.2, [bg, fg] = ROOF_BADGE[o.work];
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.arc(x + 1.5, 2, 9, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#3B3550'; ctx.beginPath(); ctx.arc(x, 0, 9, 0, TAU); ctx.fill();
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(x, 0, 7.4, 0, TAU); ctx.fill();
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(x, 0, 4.4, 0, TAU); ctx.fill();
+  } else if (o.roofSign) {
     const x = -hl * 0.2;
     ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.arc(x + 1.5, 2, 9.5, 0, TAU); ctx.fill();
     ctx.fillStyle = '#E8A45C'; ctx.beginPath(); ctx.arc(x, 0, 9.5, 0, TAU); ctx.fill();
