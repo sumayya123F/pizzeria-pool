@@ -28,10 +28,28 @@ import { levelOf } from './game/kitchen';
 import { BuilderStore, SITE_NAME } from './state/store';
 import { StoreContext, usePizzaBuilder } from './state/usePizzaBuilder';
 import { BUSINESSES, BUSINESS_BY, lastBusiness, rememberBusiness } from './businesses';
+import { NO_WEBGL_REASON, WORLD_STYLE_LABEL, effectiveWorldStyle, loadWorldStyle, otherWorldStyle, saveWorldStyle, webglAvailable } from './components/drive/worldStyle';
 
 const MultiplayerHub = lazy(() => import('./components/mp/Multiplayer').then((m) => ({ default: m.MultiplayerHub })));
 
 export const WEBSITE_URL = 'https://pizzeria-pool.vercel.app';
+
+/** How the town looks when you drive: satellite (from above) or the cartoon town. Cartoon needs WebGL. */
+function WorldStyleButton({ onPick }: { onPick: () => void }) {
+  const [gl] = useState(webglAvailable);
+  const [style, setStyle] = useState(() => effectiveWorldStyle(loadWorldStyle(), gl));
+  const L = WORLD_STYLE_LABEL[style];
+  return (
+    <>
+      <button type="button" className="btn btn-soft btn-sm" disabled={!gl} aria-describedby={gl ? undefined : 'title-world-why'}
+        aria-label={`Town style when driving: ${L.name}. ${gl ? `Switch to ${WORLD_STYLE_LABEL[otherWorldStyle(style)].name}.` : ''}`}
+        onClick={() => { const next = otherWorldStyle(style); setStyle(next); saveWorldStyle(next); onPick(); }}>
+        {L.icon} {L.name} town
+      </button>
+      {!gl && <span id="title-world-why" className="title-why">{NO_WEBGL_REASON}</span>}
+    </>
+  );
+}
 
 /** The title screen: play (or continue), and a link to order real pizza on the website. */
 function TitleScreen({ onRun }: { onRun: (id: string) => void }) {
@@ -76,6 +94,7 @@ function TitleScreen({ onRun }: { onRun: (id: string) => void }) {
         <button type="button" className="btn btn-soft btn-sm" onClick={() => store.openBook('levels')}>📖 Chef’s book · Lv {levelOf(s.profile.rep).n}</button>
         <button type="button" className="btn btn-soft btn-sm" onClick={store.openDecor}>🎨 Decorate</button>
         <button type="button" className="btn btn-soft btn-sm" onClick={store.toggleSound} aria-pressed={s.soundOn}>{s.soundOn ? '🔊 Sound on' : '🔇 Sound off'}</button>
+        <WorldStyleButton onPick={() => store.sfx('pop')} />
         <AccountButton />
         <FeedbackButton />
       </div>

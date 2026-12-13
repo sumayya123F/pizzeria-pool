@@ -7,6 +7,7 @@ import { seeded } from '../../lib/svg';
 import { trapFocus } from '../checkout/ReviewDialog';
 import { drawMinimap, paintMiniTown } from './minimap';
 import type { CameraView, CreateRenderer, DriveEvent, DriveRenderer, VanView } from './driveView';
+import { NO_WEBGL_REASON, WORLD_STYLE_LABEL, loadWorldStyle, otherWorldStyle, saveWorldStyle, webglAvailable, type WorldStyle } from './worldStyle';
 import './drive.css';
 
 /** You drive from the driver's seat unless you switched to the view from behind (remembered). */
@@ -14,6 +15,7 @@ const VIEW_KEY = 'pp-drive-view';
 const savedView = (): CameraView => { try { return localStorage.getItem(VIEW_KEY) === 'chase' ? 'chase' : 'driver'; } catch { return 'driver'; } };
 
 export { shade } from './driveView';
+export { webglAvailable } from './worldStyle';
 
 export type DriveSfx = 'start' | 'bump' | 'horn' | 'arrive';
 export interface DriveResult {
@@ -74,7 +76,7 @@ const WORDS = {
 
 type Phase = 'count' | 'drive' | 'arrived' | 'result';
 type Key = 'up' | 'down' | 'left' | 'right';
-/** 'loading': fetching three.js; '3d': the driver's view; '2d': the top-down canvas (no WebGL, or three.js failed). */
+/** 'loading': fetching three.js; '3d': the cartoon town; '2d': the satellite view from above (picked, no WebGL, or three.js failed). */
 type Mode = 'loading' | '3d' | '2d';
 const KEYS: Record<string, Key> = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
@@ -101,7 +103,7 @@ export function preloadDrive3D(): Promise<CreateRenderer> {
   return load3d;
 }
 
-// The top-down 2D drive is only needed without WebGL, so it is fetched on demand too (a small chunk).
+// The satellite view (top-down 2D) is fetched on demand too (a small chunk).
 let load2d: Promise<CreateRenderer> | null = null;
 function loadDrive2D(): Promise<CreateRenderer> {
   if (!load2d) {
@@ -109,19 +111,6 @@ function loadDrive2D(): Promise<CreateRenderer> {
     load2d.catch(() => { load2d = null; });
   }
   return load2d;
-}
-
-let glOk: boolean | null = null;
-/** Can this browser draw WebGL at all? (Asked once; the test context is let go at once.) */
-export function webglAvailable(): boolean {
-  if (glOk !== null) return glOk;
-  try {
-    const c = document.createElement('canvas');
-    const gl = (c.getContext('webgl2') || c.getContext('webgl')) as WebGLRenderingContext | null;
-    glOk = !!gl;
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
-  } catch { glOk = false; }
-  return glOk;
 }
 
 interface Game {
@@ -162,7 +151,9 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   const [sideName, setSideName] = useState('');
   const opts = carOpts(carLook.fast, weather);
 
-  const [mode, setMode] = useState<Mode>(() => (webglAvailable() ? 'loading' : '2d'));
+  // the world style: cartoon (3D) unless you picked satellite, or this device can't do 3D
+  const [noCartoon, setNoCartoon] = useState(() => (webglAvailable() ? '' : NO_WEBGL_REASON));
+  const [mode, setMode] = useState<Mode>(() => (webglAvailable() && loadWorldStyle() === 'cartoon' ? 'loading' : '2d'));
   const [view, setView] = useState<CameraView>(() => (purpose === 'van' ? 'chase' : savedView()));
   const [phase, setPhase] = useState<Phase>('count');
   const [countLabel, setCountLabel] = useState('3');
@@ -211,10 +202,11 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   useEffect(() => {
     if (mode !== 'loading') return;
     let live = true;
-    const timer = window.setTimeout(() => { if (live) setMode('2d'); }, LOAD_TIMEOUT);
+    const fail = () => { if (live) { setMode('2d'); setNoCartoon('The cartoon town couldn’t load. Try again on your next drive.'); } };
+    const timer = window.setTimeout(fail, LOAD_TIMEOUT);
     preloadDrive3D().then(
       (create) => { if (live && modeRef.current === 'loading') { create3d.current = create; setMode('3d'); } },
-      () => { if (live) setMode('2d'); },
+      fail,
     ).finally(() => window.clearTimeout(timer));
     return () => { live = false; window.clearTimeout(timer); };
   }, [mode]);
@@ -247,6 +239,19 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     try { localStorage.setItem(VIEW_KEY, G.view); } catch { /* private mode */ }
   }, []);
 
+  /** Switch between the satellite view and the cartoon town, mid-drive too (the car, time and score carry on). */
+  const noCartoonRef = useRef(noCartoon);
+  noCartoonRef.current = noCartoon;
+  const toggleStyle = useCallback(() => {
+    if (g.current!.phase === 'result') return;
+    const now: WorldStyle = modeRef.current === '2d' ? 'satellite' : 'cartoon';
+    const next = otherWorldStyle(now);
+    if (next === 'cartoon' && noCartoonRef.current) return;
+    saveWorldStyle(next);
+    setLive(next === 'satellite' ? 'Satellite view: the town from above.' : 'Cartoon town.');
+    setMode(next === 'satellite' ? '2d' : create3d.current ? '3d' : 'loading');
+  }, []);
+
   const finish = useCallback((r: DriveResult) => { cb.current.onDone(r); }, []);
   const skip = useCallback(() => {
     const G = g.current!;
@@ -267,6 +272,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
       if (k) { e.preventDefault(); G.keys[k] = true; return; }
       if ((e.code === 'Space' || e.code === 'KeyH') && !onControl) { e.preventDefault(); if (!e.repeat) honk(); }
       if (e.code === 'KeyC' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && modeRef.current === '3d') { e.preventDefault(); toggleView(); }
+      if (e.code === 'KeyV' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !(t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName))) { e.preventDefault(); toggleStyle(); }
     };
     const up = (e: globalThis.KeyboardEvent) => { const k = KEYS[e.code]; if (k) { G.keys[k] = false; } };
     const clear = () => { (Object.keys(G.keys) as Key[]).forEach((k) => { G.keys[k] = false; G.touch[k] = false; }); setPressed({}); };
@@ -281,7 +287,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
       window.removeEventListener('blur', clear);
       document.removeEventListener('visibilitychange', vis);
     };
-  }, [honk, toggleView]);
+  }, [honk, toggleView, toggleStyle]);
 
   // focus the driving area on open; the result's button when it shows; "keep driving" when asked to skip
   useEffect(() => { stageRef.current?.focus(); }, []);
@@ -303,7 +309,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         ? create3d.current(canvas, setup, () => setMode('2d'))
         : create2d.current!(canvas, setup, () => {});
     } catch (err) {
-      if (mode === '3d') { console.warn('3D drive unavailable, using the map view', err); setMode('2d'); }
+      if (mode === '3d') { console.warn('3D drive unavailable, using the satellite view', err); setMode('2d'); setNoCartoon('The cartoon town couldn’t start on this device.'); }
       return;
     }
     const miniTown = document.createElement('canvas');
@@ -467,6 +473,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
 
   const sc = result ? driveScore({ seconds: result.seconds, bumps: result.bumps, par }) : null;
   const is3d = mode === '3d';
+  const style: WorldStyle = mode === '2d' ? 'satellite' : 'cartoon';
 
   return (
     <div className="dv-bd" onPointerDown={(e) => { if (e.pointerType === 'touch' && !touch) setTouch(true); }}>
@@ -499,15 +506,33 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
             <span ref={guideDistRef} className="dv-guide-dist">–</span>
           </div>
         )}
-        {is3d && phase !== 'result' && (
-          <button type="button" className="dv-cam" onClick={toggleView} aria-pressed={view === 'driver'}
-            aria-label={view === 'driver' ? 'Switch to the view behind the car (C)' : "Switch to the driver's seat view (C)"}>
-            <CamIcon /><span>{view === 'driver' ? 'Behind' : 'Driver'}</span>
-          </button>
+        {phase !== 'result' && (
+          <div className="dv-views">
+            {/* the world style: satellite (from above) or the cartoon town; V switches */}
+            <div className="dv-world" role="group" aria-label="World style (V to switch)">
+              {(['satellite', 'cartoon'] as const).map((st) => {
+                const on = style === st, off = st === 'cartoon' && !!noCartoon;
+                return (
+                  <button key={st} type="button" className={'dv-world-b' + (on ? ' on' : '')} aria-pressed={on} aria-disabled={off || undefined}
+                    aria-label={WORLD_STYLE_LABEL[st].name} aria-describedby={off ? 'dv-world-why' : undefined} title={off ? noCartoon : `${WORLD_STYLE_LABEL[st].name} (V)`}
+                    onClick={() => { if (!on && !off) toggleStyle(); }}>
+                    <span aria-hidden="true">{WORLD_STYLE_LABEL[st].icon}</span><span className="dv-world-t" aria-hidden="true">{WORLD_STYLE_LABEL[st].name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {noCartoon && <p id="dv-world-why" className="dv-world-why">{noCartoon}</p>}
+            {is3d && (
+              <button type="button" className="dv-cam" onClick={toggleView} aria-pressed={view === 'driver'}
+                aria-label={view === 'driver' ? 'Switch to the view behind the car (C)' : "Switch to the driver's seat view (C)"}>
+                <CamIcon /><span>{view === 'driver' ? 'Behind' : 'Driver'}</span>
+              </button>
+            )}
+          </div>
         )}
 
         <p id="dv-help" className="vh">
-          {isVan ? <>Drive the ice cream van round town. Stop and press Space or the horn button to beep: people come out of nearby houses and queue at the hatch. Busy spots are on the map in pink; phone orders in yellow. Arrow keys or W A S D to drive.</> : <>{words.help} {house.label}</>}, marked with a big yellow arrow and a red pin. Arrow keys or W A S D to drive, Space to honk{is3d ? ', C to switch between the view behind the car and the driver’s seat' : ''}.
+          {isVan ? <>Drive the ice cream van round town. Stop and press Space or the horn button to beep: people come out of nearby houses and queue at the hatch. Busy spots are on the map in pink; phone orders in yellow. Arrow keys or W A S D to drive.</> : <>{words.help} {house.label}</>}, marked with a big yellow arrow and a red pin. Arrow keys or W A S D to drive, Space to honk, V to switch between the satellite view and the cartoon town{is3d ? ', C to switch between the view behind the car and the driver’s seat' : ''}.
           Stop in the yellow circle by the door {words.stop}.{sides.length > 0 && ' You can also stop outside any shop on the way to go in.'} Blue pads on the road give you a burst of speed. Press Escape to skip the drive.
         </p>
         <p className="vh" role="status" aria-live="polite">{live}</p>
@@ -523,7 +548,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         {phase === 'arrived' && <div className={'dv-delivered' + (reducedMotion ? '' : ' anim')} aria-hidden="true">{sideName || words.there}</div>}
         {!touch && phase !== 'result' && (
           <p className="dv-keys" aria-hidden="true">
-            <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd> to drive · <kbd>Space</kbd> {isVan ? 'beep' : 'honk'}{is3d && <> · <kbd>C</kbd> camera</>} · <kbd>Esc</kbd> {isVan ? 'end' : 'skip'}
+            <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd> to drive · <kbd>Space</kbd> {isVan ? 'beep' : 'honk'} · <kbd>V</kbd> {style === 'satellite' ? 'cartoon' : 'satellite'}{is3d && <> · <kbd>C</kbd> camera</>} · <kbd>Esc</kbd> {isVan ? 'end' : 'skip'}
           </p>
         )}
 

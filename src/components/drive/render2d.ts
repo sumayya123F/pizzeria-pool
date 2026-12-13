@@ -1,9 +1,11 @@
 // The top-down 2D drive: the town drawn on a canvas, the camera following the car from above.
-// Used when WebGL or three.js isn't available (the 3D driver's view is in three/scene.ts).
+// This is the "satellite" world style (the town painted like an aerial photo, in satellite.ts); it is also what you
+// get when WebGL or three.js isn't available (the cartoon town is in three/scene.ts).
 
 import { ARRIVE_R, BOOST_PADS, CAR_HL, CAR_HW, NPC_HL, NPC_HW, TOWN, type Rect } from '../../game/drive';
 import type { CreateRenderer, DriveEvent, DriveFrame, DriveRenderer, DriveSetup, MapView } from './driveView';
-import { FONT, LAMPS, drawCarTop, footPath, inView, paintTown, rr } from './paint2d';
+import { FONT, LAMPS, drawCarTop, footPath, inView, rr } from './paint2d';
+import { carShadow, createSatellite, drawPondLife, makeVignette } from './satellite';
 import { drawJingle, drawVanCalls, drawVanPeople, drawVanSpots, drawVanTop } from './van2d';
 
 const TAU = Math.PI * 2;
@@ -73,6 +75,9 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   let drops: Drop[] = [];
   let cam: { x: number; y: number } | null = null;
   let view: Rect = { x: 0, y: 0, w: 1, h: 1 };
+  // the town is painted once into tiles; only what moves is drawn each frame
+  const sat = createSatellite();
+  const vignette = makeVignette();
 
   const resize = (w: number, h: number) => {
     dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -107,8 +112,9 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     const world = (c: Ctx) => c.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (W / 2 - cx * zoom), dpr * (H / 2 - cy * zoom));
     const t = f.clock;
 
+    sat.draw(ctx, view, dpr * zoom, dpr * (W / 2 - cx * zoom), dpr * (H / 2 - cy * zoom));
     world(ctx);
-    paintTown(ctx, view, { detail: true, t, reduced: reducedMotion });
+    drawPondLife(ctx, t, reducedMotion);
     drawPads(ctx, t, reducedMotion);
     if (!isVan) {
       // the target: a glowing outline round the house and the place to stop
@@ -125,8 +131,10 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     // NPC cars, then yours
     for (const n of f.npcs) {
       if (n.x < view.x - 40 || n.x > view.x + view.w + 40 || n.y < view.y - 40 || n.y > view.y + view.h + 40) continue;
+      carShadow(ctx, n.x, n.y, n.a, NPC_HL, NPC_HW);
       ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(n.a); drawCarTop(ctx, n.color, { hl: NPC_HL, hw: NPC_HW, brake: n.v < 20, npc: n.model }); ctx.restore();
     }
+    carShadow(ctx, C.x, C.y, C.a, CAR_HL, CAR_HW);
     ctx.save(); ctx.translate(C.x, C.y); ctx.rotate(C.a);
     if (isVan) drawVanTop(ctx, { hl: CAR_HL, hw: CAR_HW, brake: f.braking, hatch: f.van?.hatch });
     else drawCarTop(ctx, carLook.color, { roofSign: carLook.roofSign, stripes: carLook.fast, brake: f.braking, hl: CAR_HL, hw: CAR_HW });
@@ -178,6 +186,10 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       for (const l of LAMPS) { ctx.fillStyle = '#FFF1B8'; ctx.beginPath(); ctx.arc(l.x, l.y, 4, 0, TAU); ctx.fill(); }
     }
 
+    // a soft dark edge, like a photo taken from high up
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(vignette, 0, 0, canvas.width, canvas.height);
+
     // the pin and the arrow stay bright, whatever the weather
     world(ctx);
     const bob = reducedMotion ? 0 : Math.abs(Math.sin(t * 3)) * -8;
@@ -225,7 +237,7 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     resize,
     render,
     mapView: (): MapView => ({ kind: 'rect', ...view }),
-    dispose: () => { /* nothing held */ },
+    dispose: () => { sat.dispose(); },
   };
 };
 
