@@ -6,6 +6,7 @@ import { ARRIVE_R, BOOST_PADS, CAR_HL, CAR_HW, NPC_HL, NPC_HW, TOWN, type Rect }
 import type { CreateRenderer, DriveEvent, DriveFrame, DriveRenderer, DriveSetup, MapView } from './driveView';
 import { FONT, LAMPS, drawCarTop, footPath, inView, rr } from './paint2d';
 import { carShadow, createSatellite, drawPondLife, makeVignette } from './satellite';
+import { drawOtherCars, drawOtherTags } from './others2d';
 import { drawJingle, drawVanCalls, drawVanPeople, drawVanSpots, drawVanTop } from './van2d';
 import { WalkIn, playerLook, type WalkPose } from './walkIn';
 import { drawCarDoor2D, drawShopDoor2D, drawWalker2D } from './walk2d';
@@ -147,6 +148,10 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       carShadow(ctx, n.x, n.y, n.a, NPC_HL, NPC_HW);
       ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(n.a); drawCarTop(ctx, n.color, { hl: NPC_HL, hw: NPC_HW, brake: n.v < 20, npc: n.model }); ctx.restore();
     }
+    if (f.others?.length) {
+      for (const o of f.others) if (inView({ x: o.x - 30, y: o.y - 30, w: 60, h: 60 }, view)) carShadow(ctx, o.x, o.y, o.a, CAR_HL, CAR_HW);
+      drawOtherCars(ctx, f.others, view);
+    }
     carShadow(ctx, C.x, C.y, C.a, CAR_HL, CAR_HW);
     // you, under the car while you're still getting out
     if (wp && walk) { drawShopDoor2D(ctx, walk, wp, reducedMotion); drawWalker2D(ctx, wp, look, reducedMotion); }
@@ -216,7 +221,8 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     if (!isVan) drawPin(ctx, pinX, pinY + bob, 1.25 / Math.max(0.9, zoom), house.num ? String(house.num) : house.id === 'market' ? 'M' : 'P');
     if (isVan && f.van) drawJingle(ctx, f.van, C.x, C.y, t, reducedMotion);
     // on a van round the arrow points to a phone order, if there is one
-    const goal = isVan ? f.van?.calls[0]?.curb : house.curb;
+    if (f.others?.length) drawOtherTags(ctx, f.others, view, zoom);
+    const goal = f.guide !== undefined ? f.guide : isVan ? f.van?.calls[0]?.curb : house.curb;
     const dx = (goal?.x ?? C.x) - C.x, dy = (goal?.y ?? C.y) - C.y, dist = Math.hypot(dx, dy);
     if (goal && dist > 170 && f.phase === 'drive') {
       const a = Math.atan2(dy, dx);
