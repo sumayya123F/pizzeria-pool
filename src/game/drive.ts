@@ -149,20 +149,21 @@ const ROOFS: [string, string][] = [
 const WALLS = ['#F2ECDF', '#E9E2D3', '#E4E6E8', '#F5F2EA', '#E8DCC6', '#DCD6CC', '#EFE6D6', '#E2DDD5'];
 /**
  * Everything on the high street, in the order the plots are handed out: the market, the businesses you run (the
- * bakery, the ice cream parlour and the salon), then the town's buildings you visit as a customer.
+ * bakery, the ice cream parlour and the salon), then the town's buildings you visit as a customer (the library last).
  */
-const SHOP_ORDER = ['Market', 'Bakery', 'IceCream', 'Salon', 'Gas', 'Garage', 'Hospital', 'Bank', 'PostOffice', 'TownHall', 'Office'] as const;
+const SHOP_ORDER = ['Market', 'Bakery', 'IceCream', 'Salon', 'Gas', 'Garage', 'Hospital', 'Bank', 'PostOffice', 'TownHall', 'Office', 'Library'] as const;
 export type ShopKind = (typeof SHOP_ORDER)[number];
 /** Every building's own name, on its sign. */
 export const SHOP_NAMES: Record<string, string> = {
   Market: 'Green Basket Market', Bakery: 'Bakery Bay', IceCream: 'Sundae Shore', Salon: 'Snip Lagoon',
   Hospital: 'Seaside Hospital', Bank: 'Golden Coin Bank', PostOffice: 'Post Office', TownHall: 'Town Hall',
-  Office: 'Lighthouse Tower', Garage: 'Gear Up Garage', Gas: 'Pump Stop',
+  Office: 'Lighthouse Tower', Garage: 'Gear Up Garage', Gas: 'Pump Stop', Library: 'Willow Lane Library',
 };
 /** The awning (and roof trim) colour of each building. */
 const AWNING: Record<ShopKind, string> = {
   Market: '#FF5A4E', Bakery: '#3DBE6A', IceCream: '#FF8FB1', Salon: '#2FB5B0', Gas: '#2F8F46', Garage: '#F08A24',
   Hospital: '#E2412F', Bank: '#B8860B', PostOffice: '#D93A2B', TownHall: '#3C8CFF', Office: '#2A8C88',
+  Library: '#6C4BB4',
 };
 /** The big buildings get a bigger plot. */
 const BIG = new Set<string>(['Market', 'Hospital', 'TownHall', 'Office']);
