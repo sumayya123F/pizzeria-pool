@@ -98,7 +98,7 @@ export default function ShopVisit() {
         </header>
 
         <main className="ss-main">
-          {page === 'home' && <Home kind={kind} name={name} brand={brand} go={go} />}
+          {page === 'home' && <Home kind={kind} name={name} brand={brand} go={go} run={OWN_SHOPS[kind] === 'bakery' ? () => store.runBusiness(OWN_SHOPS[kind]) : undefined} />}
           {workOpen && (
             <div data-page="work" hidden={page !== 'work'}>
               <RunIt name={name} brand={brand} keeper={shop.keeper} go={go} run={() => store.runBusiness(OWN_SHOPS[kind])} />
@@ -128,7 +128,9 @@ export default function ShopVisit() {
 
 /* ---------- the front page ---------- */
 
-function Home({ kind, name, brand, go }: { kind: string; name: string; brand: SiteBrand; go: (p: Page) => void }) {
+// Bakery Bay: running the bakery is the main thing to do here, so the big button opens it straight away.
+const RUN_STYLE: CSSProperties = { minHeight: 60, padding: '0 30px', fontSize: 19, boxShadow: '0 6px 0 rgba(0,0,0,.22), 0 10px 24px rgba(0,0,0,.18)' };
+function Home({ kind, name, brand, go, run }: { kind: string; name: string; brand: SiteBrand; go: (p: Page) => void; run?: () => void }) {
   const shop = TOWN_SHOPS[kind];
   return (
     <div data-page="home">
@@ -139,7 +141,9 @@ function Home({ kind, name, brand, go }: { kind: string; name: string; brand: Si
             <h1 className="ss-h1" tabIndex={-1}>{brand.hero.title}</h1>
             <p className="ss-lead">{brand.hero.sub}</p>
             <div className="ss-row">
-              <button type="button" className="ss-btn" onClick={() => go('work')}>Run this bakery</button>
+              {run
+                ? <button type="button" className="ss-btn" style={RUN_STYLE} onClick={run}>🥐 Run this bakery</button>
+                : <button type="button" className="ss-btn" onClick={() => go('work')}>Run this bakery</button>}
               <button type="button" className="ss-btn alt" onClick={() => go('shop')}>Browse the shop</button>
             </div>
           </div>

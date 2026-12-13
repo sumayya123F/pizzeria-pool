@@ -191,7 +191,7 @@ export async function signUp(username: string, code: string, name: string, email
   const real = email.trim();
   let r: RawSession & Partial<RawUser>;
   try {
-    r = await call<RawSession & Partial<RawUser>>('/signup', { body: { email: real || loginFor(u), password, data: { name: (name.trim() || u).slice(0, 24), username: u } } });
+    r = await call<RawSession & Partial<RawUser>>('/signup' + (real ? comeBack() : ''), { body: { email: real || loginFor(u), password, data: { name: (name.trim() || u).slice(0, 24), username: u } } });
   } catch (e) {
     if (e instanceof AccountError && (e.code === 'user_already_exists' || e.code === 'email_exists')) {
       throw new AccountError(real ? 'There’s already an account with that email. Sign in instead.' : `The username “${u}” is taken. Try another one.`, e.code);
@@ -210,6 +210,17 @@ export const CODE_MIN = 4;
  * save your real passwords.
  */
 export const secretFor = (code: string) => 'pp-code:' + code;
+
+/**
+ * Where links in our emails (confirm your email, pick a new secret code) bring you back to: the page you're on, on the
+ * website; the website from the App Store app. (Supabase only follows it if it's on the project's Redirect URLs list,
+ * and uses the Site URL otherwise.)
+ */
+const comeBack = () => {
+  const loc = typeof window !== 'undefined' ? window.location : undefined;
+  const here = loc && /^https?:$/.test(loc.protocol) ? loc.origin + loc.pathname : 'https://pizzeria-pool.vercel.app/';
+  return '?redirect_to=' + encodeURIComponent(here);
+};
 
 /** Sign in with your username (or the email you added) and your secret code. */
 export async function signIn(who: string, code: string): Promise<Session> {
@@ -276,7 +287,7 @@ export async function pushSave(s: Session, save: GameSave | null, keepalive = fa
 export async function sendReset(who: string): Promise<void> {
   const email = who.includes('@') ? who.trim() : knownLogin(who);
   if (!email) throw new AccountError('Type the email you added to your account. Accounts without an email can’t reset a password, so make a new one if you’ve forgotten it.', 'no_email');
-  await call('/recover', { body: { email } });
+  await call('/recover' + comeBack(), { body: { email } });
 }
 
 export async function signOutRemote(s: Session): Promise<void> {

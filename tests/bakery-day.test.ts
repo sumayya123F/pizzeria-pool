@@ -165,7 +165,7 @@ describe('a day at Bakery Bay', () => {
   });
 
   it('a birthday cake: take the order, bake and decorate it, hand it over for a big payday', () => {
-    let d = startDay(3, seeded(12), { birthday: true });
+    let d = startDay(3, seeded(12), { birthday: true, chores: false });
     const bArr = d.arrivals.find((a) => a.phone?.kind === 'birthday')!;
     expect(bArr.shopper!.kind).toBe('birthday');
     const spec = bArr.phone!.cake!;

@@ -2,11 +2,15 @@
 // Everything here is pure: the component keeps a DayState and calls these to change it.
 import type { Look } from '../game/shop';
 import {
-  BENCH_MAX, FLAVOURS, FROSTINGS, PRODUCTS, PROOF_SLOTS, TOPPINGS, ovenSlots, productsOn,
+  FLAVOURS, FROSTINGS, PRODUCTS, TOPPINGS, ovenSlots, productsOn,
   type Flavour, type FrostId, type ProductId, type TempId, type ToppingId,
 } from './recipes';
 import { BURNT, COLLAPSE, GOLDEN, PROVED, avg, bakeScore, bakeState, bakeWord, batchQuality, heatRate, proofScore, proofWord, tempPenalty } from './skills';
 import { TEMPS } from './recipes';
+import {
+  SEASONS, SEASON_BONUS, SPECIAL_BONUS, WASTE, XP, benchMax, difficulty, extraOven, has, patienceAt, proofSlots,
+  type EventId, type Pantry, type Season, missingFor, usePantry,
+} from './progress';
 
 type Rnd = () => number;
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -35,6 +39,13 @@ export const isRush = (clock: number) => clock >= OPEN && clock < RUSH_END;
 export const freshFor = (upgrades: readonly string[]) => (upgrades.includes('dome') ? 80 : FRESH_MINS);
 export const isFresh = (item: CaseItem, clock: number, upgrades: readonly string[]) => clock - item.at <= freshFor(upgrades);
 export const priceOf = (p: ProductId, upgrades: readonly string[]) => r2(PRODUCTS[p].price + (p === 'cookie' && upgrades.includes('cutters') ? 0.4 : 0));
+/** Today's price: the daily special, the season's dish and the gold-leaf finish all pay more. */
+export function unitPrice(d: Pick<DayState, 'upgrades' | 'special' | 'season' | 'level'>, p: ProductId): number {
+  const decorated = PRODUCTS[p].steps.includes('decorate') || PRODUCTS[p].steps.includes('glaze');
+  return r2(priceOf(p, d.upgrades) * (d.special === p ? 1 + SPECIAL_BONUS : 1) * (d.season && SEASONS[d.season].product === p ? 1 + SEASON_BONUS : 1) * (decorated && has(d.level ?? 1, 'fancy') ? 1.1 : 1));
+}
+/** The name it sells under today (the season renames one thing). */
+export const nameToday = (d: Pick<DayState, 'season'>, p: ProductId) => (d.season && SEASONS[d.season].product === p ? SEASONS[d.season].dish : PRODUCTS[p].name);
 
 /* ---------- people ---------- */
 
@@ -57,9 +68,15 @@ export interface Shopper {
   orderId?: string;
   /** what they say at the counter */
   line: string;
+  /** a family or group: the others with them */
+  group?: Look[];
+  /** the food critic: writes a review */
+  critic?: boolean;
+  /** fussy: short patience, big tips */
+  picky?: boolean;
 }
 export interface Special {
-  id: string; kind: 'birthday' | 'delivery'; name: string; look: Look;
+  id: string; kind: 'birthday' | 'delivery' | 'wedding'; name: string; look: Look;
   /** pickup or delivery time on the clock */
   due: number;
   /** a delivery's basket */
@@ -72,6 +89,9 @@ export interface Special {
   packed?: { product: ProductId; item: CaseItem }[];
   /** the birthday customer has come back for the cake */
   arrived?: boolean;
+  /** a wedding cake: how many tiers, and the ones finished */
+  tiers?: number;
+  tiersMade?: (CakeMade & { q: number })[];
 }
 export interface Arrival { at: number; shopper?: Shopper; phone?: Special }
 
@@ -107,11 +127,11 @@ const MORNING = ['Quick, my bus is coming!', 'Morning! It smells amazing in here
 const AFTERNOON = ['Something sweet for the beach.', 'What a lovely afternoon!', 'A little treat for later.', 'The kids are building sandcastles.'];
 
 /** What someone wants: rush hour is bread and croissants; the afternoon is cakes and treats. */
-export function makeWants(menu: readonly ProductId[], rush: boolean, day: number, rnd: Rnd): Want[] {
+export function makeWants(menu: readonly ProductId[], rush: boolean, day: number, rnd: Rnd, bias: Partial<Record<ProductId, number>> = {}, combo?: number): Want[] {
   const weight = (id: ProductId) => {
     const t = PRODUCTS[id].time;
     if (id === 'cake') return rush ? 0 : 0.7;
-    return rush ? (t === 'morning' ? 5 : t === 'any' ? 1.5 : 0.3) : t === 'afternoon' ? 3 : t === 'any' ? 2.5 : 0.8;
+    return (rush ? (t === 'morning' ? 5 : t === 'any' ? 1.5 : 0.3) : t === 'afternoon' ? 3 : t === 'any' ? 2.5 : 0.8) * (bias[id] ?? 1);
   };
   const pool = menu.filter((id) => weight(id) > 0);
   const choose = (not: ProductId[]) => {
@@ -121,7 +141,7 @@ export function makeWants(menu: readonly ProductId[], rush: boolean, day: number
     for (const x of xs) { r -= weight(x); if (r <= 0) return x; }
     return xs[xs.length - 1];
   };
-  const kinds = pool.length > 1 && rnd() < (day === 1 ? 0.2 : 0.38) ? 2 : 1;
+  const kinds = pool.length > 1 && rnd() < (combo ?? (day === 1 ? 0.2 : 0.38)) ? 2 : 1;
   const out: Want[] = [];
   for (let i = 0; i < kinds; i++) {
     const id = choose(out.map((w) => w.product));
@@ -132,12 +152,13 @@ export function makeWants(menu: readonly ProductId[], rush: boolean, day: number
   return out;
 }
 
-export function makeShopper(id: string, at: number, menu: readonly ProductId[], day: number, rnd: Rnd, upgrades: readonly string[] = []): Shopper {
+export interface Crowd { bias?: Partial<Record<ProductId, number>>; combo?: number; patience?: number }
+export function makeShopper(id: string, at: number, menu: readonly ProductId[], day: number, rnd: Rnd, upgrades: readonly string[] = [], crowd: Crowd = {}): Shopper {
   const rush = at < RUSH_END;
-  const wants = makeWants(menu, rush, day, rnd);
+  const wants = makeWants(menu, rush, day, rnd, crowd.bias, crowd.combo);
   const fresh = rnd() < 0.22;
   const base = rush ? 48 + rnd() * 14 : 72 + rnd() * 24;
-  const patience = Math.round(base * (day === 1 ? 1.2 : 1) * (upgrades.includes('chime') ? 1.15 : 1));
+  const patience = Math.round(base * (day === 1 ? 1.2 : 1) * (upgrades.includes('chime') ? 1.15 : 1) * (crowd.patience ?? 1) * patienceAt(at, OPEN, CLOSE));
   const chat = pick(rush ? MORNING : AFTERNOON, rnd);
   const line = fresh ? `Anything warm from the oven? ${cap(wantsText(wants))}, please!` : `${chat} ${cap(wantsText(wants))}, please!`;
   return { id, name: pick(NAMES, rnd), look: randomLook(rnd), kind: 'walkin', wants, patience, left: patience, fresh, line };
@@ -182,7 +203,7 @@ export interface Batch {
   /** the last station's word ("Golden brown!"), shown on the bench */
   note?: string;
 }
-export interface Sale { id: string; name: string; kind: ShopperKind | 'delivery'; stars: number; pay: number; tip: number; walked?: boolean; sorry?: boolean; note: string; look: Look }
+export interface Sale { id: string; name: string; kind: ShopperKind | 'delivery' | 'wedding'; stars: number; pay: number; tip: number; walked?: boolean; sorry?: boolean; note: string; look: Look; critic?: boolean; group?: boolean }
 export interface DayState {
   day: number;
   clock: number;
@@ -207,14 +228,43 @@ export interface DayState {
   known: string[];
   menu: ProductId[];
   nextId: number;
+  /** the progress level you play at, today's special, the season and the event */
+  level: number;
+  special?: ProductId;
+  season?: Season;
+  event?: EventId | null;
+  /** when the doors close (a challenge closes early) */
+  close: number;
+  /** upkeep: flour on the floor, how grimy the oven is, the mixer jammed */
+  chores: { spill: boolean; grime: number; jam: boolean };
+  chorePlan: { at: number; kind: 'spill' | 'jam' }[];
+  /** ingredients left (null: unlimited, in challenges) */
+  pantry: Pantry | null;
+  /** money lost on wasted ingredients */
+  losses: number;
+  /** regulars you asked for their usual today */
+  asked: string[];
+  /** XP earned today */
+  xp: number;
+  stats: DayStats;
+  /** the critic's stars, once served */
+  critic?: number;
 }
+export interface DayStats {
+  perfects: number; combo: number; bestCombo: number; golden: number; rushServed: number; rushWalkouts: number; remembered: number; families: number;
+  seasonal: number; specials: number; chores: number; choresNeeded: number; fixes: number; birthdays3: number; wedding3: number; mistakes: number;
+}
+export const emptyStats = (): DayStats => ({ perfects: 0, combo: 0, bestCombo: 0, golden: 0, rushServed: 0, rushWalkouts: 0, remembered: 0, families: 0, seasonal: 0, specials: 0, chores: 0, choresNeeded: 0, fixes: 0, birthdays3: 0, wedding3: 0, mistakes: 0 });
+/** The oven gets grimy with every tray; past this it bakes unevenly until cleaned. */
+export const GRIMY = 6;
 
 export type DayEvent =
   | { kind: 'open' | 'rush-over' | 'closing' | 'closed' }
   | { kind: 'arrive' | 'walkout' | 'pickup'; name: string; regular?: boolean }
   | { kind: 'phone'; special: Special }
   | { kind: 'golden' | 'dark' | 'burnt' | 'proved' | 'collapsed'; batch: string; product: ProductId }
-  | { kind: 'missed'; special: Special };
+  | { kind: 'missed'; special: Special }
+  | { kind: 'spill' | 'jam' | 'grimy' };
 
 export const emptyStock = (): Stock => ({ loaf: [], croissant: [], cookie: [], cake: [], cupcake: [], doughnut: [], eclair: [] });
 
@@ -230,6 +280,16 @@ export interface DayOpts {
   house?: (rnd: Rnd) => string;
   /** every recipe, whatever the day (dev) */
   all?: boolean;
+  /** progress level (unlocks bench space, families, critics…) */
+  level?: number;
+  special?: ProductId;
+  season?: Season;
+  event?: EventId | null;
+  /** decorations on show (the waiting bench helps patience) */
+  decor?: string[];
+  pantry?: Pantry | null;
+  /** chores happen today (default yes) */
+  chores?: boolean;
 }
 
 /** Will someone order a birthday cake today? Rare: never on day 1, about one day in five, and never more than five days apart. */
@@ -240,23 +300,66 @@ export function birthdayToday(day: number, lastBirthday: number, rnd: Rnd): bool
 }
 export const deliveriesToday = (day: number, rnd: Rnd) => (day === 1 ? 1 : 1 + (rnd() < 0.5 ? 1 : 0));
 
+/** Families come in together: two or three more faces and a bigger order. */
+export function familyOf(s: Shopper, menu: readonly ProductId[], rnd: Rnd): Shopper {
+  const n = 2 + (rnd() < 0.4 ? 1 : 0);
+  const pool = menu.filter((p) => p !== 'cake' && p !== 'loaf');
+  const wants: Want[] = [];
+  for (const p of pool.slice().sort(() => rnd() - 0.5).slice(0, Math.min(pool.length, 2 + (rnd() < 0.3 ? 1 : 0)))) wants.push({ product: p, n: p === 'cookie' ? n + 1 : Math.max(1, n - 1) });
+  const patience = Math.round(s.patience * 1.4);
+  return { ...s, wants: wants.length ? wants : s.wants, patience, left: patience, fresh: false, group: Array.from({ length: n }, () => randomLook(rnd)), line: `We’re a family of ${n + 1}! ${cap(wantsText(wants.length ? wants : s.wants))}, please!` };
+}
+export function criticOf(s: Shopper): Shopper {
+  const patience = Math.round(s.patience * 0.8);
+  return { ...s, name: 'Mx. Crumb', look: L('#E8B48F', '#1E1E1E', 2, '#2B2B3A'), critic: true, fresh: true, patience, left: patience, line: `I write for the Bay Gazette. ${cap(wantsText(s.wants))}. Warm, if you please.` };
+}
+export function pickyOf(s: Shopper): Shopper {
+  const patience = Math.round(s.patience * 0.7);
+  return { ...s, picky: true, patience, left: patience, line: `Quickly now, I haven’t got all day. ${cap(wantsText(s.wants))}.` };
+}
+export const weddingSpec = (rnd: Rnd): CakeSpec => ({ flavour: pick(['vanilla', 'lemon', 'strawberry'] as Flavour[], rnd), layers: 2, frosting: 'white', topping: pick(['berries', 'cherries'] as ToppingId[], rnd), candles: 0, name: 'LOVE' });
+export const WEDDING_TIERS = 3;
+
 /** Plans the day's customers, phone orders and (maybe) the birthday order. */
 export function startDay(day: number, rnd: Rnd, o: DayOpts = {}): DayState {
   const upgrades = o.upgrades ?? [];
+  const level = o.level ?? 1;
   const menu = productsOn(day, o.all);
+  const event = o.event ?? null;
+  const diff = difficulty(day, level);
+  const bias: Partial<Record<ProductId, number>> = {};
+  if (o.special) bias[o.special] = 2;
+  if (o.season && menu.includes(SEASONS[o.season].product)) bias[SEASONS[o.season].product] = (bias[SEASONS[o.season].product] ?? 1) * 1.5;
+  const crowd: Crowd = { bias, combo: day === 1 ? 0.2 : diff.combo, patience: diff.patience * (o.decor?.includes('floor-bench') ? 1.08 : 1) };
   let n = 0;
   const id = (p: string) => `${p}${++n}`;
   const arrivals: Arrival[] = [];
-  const pace = day === 1 ? 1.25 : Math.max(0.78, 1 - (day - 2) * 0.04);
+  const pace = (day === 1 ? 1.25 : Math.max(0.78, 1 - (day - 2) * 0.04)) / diff.pace * (event === 'fete' ? 0.8 : 1);
   for (let t = OPEN + 2; t < CLOSE - 12;) {
-    arrivals.push({ at: Math.round(t), shopper: makeShopper(id('c'), t, menu, day, rnd, upgrades) });
-    t += (t < RUSH_END ? 8 + rnd() * 6 : 15 + rnd() * 11) * pace;
+    // in the rush, people come in twos and threes
+    const clump = t < RUSH_END && diff.clump > 1 ? 1 + Math.floor(rnd() * diff.clump) : 1;
+    for (let k = 0; k < clump; k++) arrivals.push({ at: Math.round(t), shopper: makeShopper(id('c'), t, menu, day, rnd, upgrades, crowd) });
+    t += (t < RUSH_END ? 8 + rnd() * 6 : 15 + rnd() * 11) * pace * clump * (clump > 1 ? 0.75 : 1);
+  }
+  // Fishermen's Dawn: the whole fleet wants bread at opening time
+  if (event === 'dawn') for (let k = 0; k < 7; k++) arrivals.push({ at: OPEN + 1 + k * 3, shopper: { ...makeShopper(id('c'), OPEN, menu, day, rnd, upgrades, crowd), wants: [{ product: 'loaf', n: 1 + (rnd() < 0.3 ? 1 : 0) }], line: 'Bread for the boat, quick as you like!' } });
+  // families and groups (and a whole school trip)
+  const fam = has(level, 'families') || event === 'school';
+  arrivals.forEach((a, i) => {
+    const s = a.shopper;
+    if (!s || s.kind !== 'walkin' || a.at < RUSH_END) return;
+    if (fam && rnd() < (event === 'school' ? 0.4 : 0.12)) arrivals[i] = { ...a, shopper: familyOf(s, menu, rnd) };
+    else if (has(level, 'picky') && rnd() < 0.15) arrivals[i] = { ...a, shopper: pickyOf(s) };
+  });
+  if (has(level, 'critic') && rnd() < 0.5) {
+    const slots = arrivals.map((a, i) => ({ a, i })).filter(({ a }) => a.shopper?.kind === 'walkin' && !a.shopper.group);
+    if (slots.length) { const { a, i } = pick(slots, rnd); arrivals[i] = { ...a, shopper: criticOf(a.shopper!) }; }
   }
   // a regular or two drop by at their usual time
   const regs = REGULARS.filter((r) => r.from <= day || o.all).filter((r) => r.usual.every((w) => menu.includes(w.product)));
   const who = regs.slice().sort(() => rnd() - 0.5).slice(0, Math.min(regs.length, rnd() < 0.5 ? 1 : 2));
   for (const r of who) {
-    const slots = arrivals.map((a, i) => ({ a, i })).filter(({ a }) => (r.when === 'morning' ? a.at < RUSH_END : a.at >= RUSH_END) && a.shopper?.kind === 'walkin');
+    const slots = arrivals.map((a, i) => ({ a, i })).filter(({ a }) => (r.when === 'morning' ? a.at < RUSH_END : a.at >= RUSH_END) && a.shopper?.kind === 'walkin' && !a.shopper.group && !a.shopper.critic);
     if (!slots.length) continue;
     const { a, i } = pick(slots, rnd);
     arrivals[i] = { at: a.at, shopper: regularShopper(r, id('r'), upgrades) };
@@ -285,13 +388,27 @@ export function startDay(day: number, rnd: Rnd, o: DayOpts = {}): DayState {
     arrivals.push({ at, phone: sp });
   }
   arrivals.sort((a, b) => a.at - b.at);
+  // a wedding cake: ordered before dawn, collected after lunch
+  const specials: Special[] = [];
+  if (event === 'wedding') {
+    const couple = pick([['Ada', 'Kai'], ['Nell', 'Otis'], ['Juno', 'Wren'], ['Mae', 'Reef']], rnd);
+    specials.push({ id: id('w'), kind: 'wedding', name: `${couple[0]} & ${couple[1]}`, look: randomLook(rnd), due: 13 * 60 + 15, wants: [{ product: 'cake', n: WEDDING_TIERS }], cake: weddingSpec(rnd), status: 'open', tiers: WEDDING_TIERS, tiersMade: [] });
+  }
+  // upkeep: a flour spill and (from day 2) the mixer jamming, at some point in the day
+  const chorePlan: DayState['chorePlan'] = [];
+  if (o.chores !== false) {
+    chorePlan.push({ at: OPEN + 30 + Math.floor(rnd() * 180), kind: 'spill' });
+    if (day > 1 || level > 1) chorePlan.push({ at: PREP_START + 30 + Math.floor(rnd() * 200), kind: 'jam' });
+    chorePlan.sort((a, b) => a.at - b.at);
+  }
   // Rosa baked the first trays before dawn
   const stock = emptyStock();
   const starter: Want[] = [{ product: 'loaf', n: 3 }, { product: 'croissant', n: 6 }, ...(day === 1 ? [{ product: 'cookie' as ProductId, n: 8 }] : [])];
   for (const w of starter) stock[w.product] = Array.from({ length: w.n }, () => ({ q: 0.75, at: PREP_START - 60 }));
   return {
-    day, clock: PREP_START, phase: 'prep', arrivals, queue: [], bag: [], stock, batches: [], oven: Array(ovenSlots(upgrades)).fill(null), temp: 'mid', proof: Array(PROOF_SLOTS).fill(null),
-    specials: [], sales: [], baked: {}, sold: {}, burnt: 0, upgrades, hearts: { ...(o.hearts ?? {}) }, known: [...(o.known ?? [])], menu, nextId: n + 1,
+    day, clock: PREP_START, phase: 'prep', arrivals, queue: [], bag: [], stock, batches: [], oven: Array(ovenSlots(upgrades) + extraOven(level)).fill(null), temp: 'mid', proof: Array(proofSlots(level)).fill(null),
+    specials, sales: [], baked: {}, sold: {}, burnt: 0, upgrades, hearts: { ...(o.hearts ?? {}) }, known: [...(o.known ?? [])], menu, nextId: n + 1,
+    level, special: o.special, season: o.season, event, close: CLOSE, chores: { spill: false, grime: 0, jam: false }, chorePlan, pantry: o.pantry ?? null, losses: 0, asked: [], xp: 0, stats: emptyStats(),
   };
 }
 
@@ -307,12 +424,22 @@ const returnToStock = (stock: Stock, bag: DayState['bag']): Stock => {
 export function tick(d: DayState, dt: number): { d: DayState; ev: DayEvent[] } {
   if (d.phase === 'closed' || dt <= 0) return { d, ev: [] };
   const ev: DayEvent[] = [];
-  const clock = Math.min(CLOSE, d.clock + dt / SECS_PER_MIN);
+  const close = d.close ?? CLOSE;
+  const clock = Math.min(close, d.clock + dt / SECS_PER_MIN);
   let phase = d.phase;
   if (phase === 'prep' && clock >= OPEN) { phase = 'open'; ev.push({ kind: 'open' }); }
-  if (d.clock < RUSH_END && clock >= RUSH_END) ev.push({ kind: 'rush-over' });
-  if (d.clock < CLOSE - 30 && clock >= CLOSE - 30) ev.push({ kind: 'closing' });
-  let { arrivals, queue, specials, sales, bag, stock, hearts } = d;
+  if (d.clock < RUSH_END && clock >= RUSH_END && close > RUSH_END) ev.push({ kind: 'rush-over' });
+  if (d.clock < close - 30 && clock >= close - 30) ev.push({ kind: 'closing' });
+  let { arrivals, queue, specials, sales, bag, stock, hearts, chores, chorePlan, stats, losses } = d;
+  // upkeep: a flour spill, the mixer jamming
+  if (chorePlan?.length && chorePlan[0].at <= clock) {
+    const now = chorePlan.filter((c) => c.at <= clock);
+    chorePlan = chorePlan.filter((c) => c.at > clock);
+    for (const c of now) {
+      if (c.kind === 'spill' && !chores.spill) { chores = { ...chores, spill: true }; losses = r2(losses + WASTE.spill); stats = { ...stats, choresNeeded: stats.choresNeeded + 1 }; ev.push({ kind: 'spill' }); }
+      if (c.kind === 'jam' && !chores.jam) { chores = { ...chores, jam: true }; stats = { ...stats, choresNeeded: stats.choresNeeded + 1 }; ev.push({ kind: 'jam' }); }
+    }
+  }
   queue = [...queue];
   specials = [...specials];
   if (phase === 'open') {
@@ -335,21 +462,24 @@ export function tick(d: DayState, dt: number): { d: DayState; ev: DayEvent[] } {
     }
     // the birthday customer comes back for the cake
     specials = specials.map((sp) => {
-      if (sp.kind !== 'birthday' || sp.arrived || (sp.status !== 'open' && sp.status !== 'ready') || clock < sp.due) return sp;
-      const pt = 150;
-      queue.splice(Math.min(1, queue.length), 0, { id: sp.id + 'p', name: sp.name, look: sp.look, kind: 'pickup', wants: [], patience: pt, left: pt, fresh: false, orderId: sp.id, line: `Hello again! I’m here for ${sp.cake?.name}’s birthday cake!` });
+      if ((sp.kind !== 'birthday' && sp.kind !== 'wedding') || sp.arrived || (sp.status !== 'open' && sp.status !== 'ready') || clock < sp.due) return sp;
+      const pt = sp.kind === 'wedding' ? 120 : 150;
+      const line = sp.kind === 'wedding' ? `We’re ${sp.name}! We’ve come for our wedding cake!` : `Hello again! I’m here for ${sp.cake?.name}’s birthday cake!`;
+      queue.splice(Math.min(1, queue.length), 0, { id: sp.id + 'p', name: sp.name, look: sp.look, kind: 'pickup', wants: [], patience: pt, left: pt, fresh: false, orderId: sp.id, line });
       ev.push({ kind: 'pickup', name: sp.name });
       return { ...sp, arrived: true };
     });
   }
   // waiting: the one at the counter loses patience fastest
   const gone: Shopper[] = [];
-  queue = queue.map((s, i) => ({ ...s, left: s.left - dt * (i === 0 ? 1 : 0.55) })).filter((s) => (s.left > 0 ? true : (gone.push(s), false)));
+  const drain = chores.spill ? 1.3 : 1;
+  queue = queue.map((s, i) => ({ ...s, left: s.left - dt * drain * (i === 0 ? 1 : 0.55) })).filter((s) => (s.left > 0 ? true : (gone.push(s), false)));
   for (const s of gone) {
     if (d.queue[0]?.id === s.id) { stock = returnToStock(stock, bag); bag = []; }
     sales = [...sales, { id: s.id, name: s.name, kind: s.kind, stars: 0, pay: 0, tip: 0, walked: true, note: 'Got tired of waiting', look: s.look }];
     if (s.regular) hearts = { ...hearts, [s.regular]: Math.max(0, (hearts[s.regular] ?? 0) - 1) };
     if (s.kind === 'pickup' || s.kind === 'birthday') specials = specials.map((sp) => (sp.id === s.orderId ? { ...sp, status: 'missed' } : sp));
+    stats = { ...stats, combo: 0, mistakes: stats.mistakes + 1, rushWalkouts: stats.rushWalkouts + (clock < RUSH_END ? 1 : 0) };
     ev.push({ kind: 'walkout', name: s.name });
   }
   // the oven and the proving cupboard
@@ -362,7 +492,7 @@ export function tick(d: DayState, dt: number): { d: DayState; ev: DayEvent[] } {
       if (was < GOLDEN[0] && heat >= GOLDEN[0]) ev.push({ kind: 'golden', batch: b.id, product: b.product });
       if (was <= GOLDEN[1] && heat > GOLDEN[1]) ev.push({ kind: 'dark', batch: b.id, product: b.product });
       if (was < BURNT && heat >= BURNT) ev.push({ kind: 'burnt', batch: b.id, product: b.product });
-      return { ...b, heat, baked: b.baked + dt, off: b.off + dt * tempPenalty(t, p), hot: b.hot + dt * Math.sign(TEMPS[t].c - TEMPS[p.temp].c) };
+      return { ...b, heat, baked: b.baked + dt, off: b.off + dt * (tempPenalty(t, p) + (chores.grime >= GRIMY ? 0.12 : 0)), hot: b.hot + dt * Math.sign(TEMPS[t].c - TEMPS[p.temp].c) };
     }
     if (d.proof.includes(b.id)) {
       const rise = b.rise + dt / (p.proof ?? 8);
@@ -372,8 +502,8 @@ export function tick(d: DayState, dt: number): { d: DayState; ev: DayEvent[] } {
     }
     return b;
   });
-  let next: DayState = { ...d, clock, phase, arrivals, queue, specials, sales, bag, stock, hearts, batches };
-  if (clock >= CLOSE) {
+  let next: DayState = { ...d, clock, phase, arrivals, queue, specials, sales, bag, stock, hearts, batches, chores, chorePlan, stats, losses };
+  if (clock >= close) {
     // closing time: Rosa sees the last few out, and anything not done is missed
     next = { ...next, phase: 'closed', stock: returnToStock(next.stock, next.bag), bag: [], queue: [], arrivals: [] };
     next.specials = next.specials.map((sp) => {
@@ -392,11 +522,33 @@ export const benchOf = (d: DayState) => d.batches.filter((b) => !d.oven.includes
 export const nextStation = (b: Batch) => PRODUCTS[b.product].steps[b.step];
 
 /** Start a new batch at the mixing bowl. Null when the bench is full. */
+/** Why a batch can't start: the bench is full, the mixer is jammed or the pantry is out of something. */
+export function cantStart(d: DayState, product: ProductId): string | null {
+  if (!d.menu.includes(product)) return 'Not on the menu yet.';
+  if (d.chores?.jam) return 'The mixer is jammed! Fix it first.';
+  if (benchOf(d).length >= benchMax(d.level ?? 1)) return 'The bench is full! Finish a batch first.';
+  const miss = d.pantry ? missingFor(d.pantry, product) : [];
+  if (miss.length) return `Out of ${miss.join(' and ')}! Restock the pantry after closing.`;
+  return null;
+}
+/** Start a new batch at the mixing bowl. Null when it can't start (see cantStart). */
 export function startBatch(d: DayState, product: ProductId, orderId?: string): { d: DayState; id: string } | null {
-  if (benchOf(d).length >= BENCH_MAX || !d.menu.includes(product)) return null;
+  if (cantStart(d, product)) return null;
   const [id, nextId] = newId(d, 'b');
   const b: Batch = { id, product, step: 0, scores: [], heat: 0, baked: 0, off: 0, hot: 0, rise: 0, orderId };
-  return { d: { ...d, nextId, batches: [...d.batches, b] }, id };
+  return { d: { ...d, nextId, batches: [...d.batches, b], pantry: d.pantry ? usePantry(d.pantry, product) : null }, id };
+}
+
+/* ---------- upkeep ---------- */
+
+export type Chore = 'spill' | 'grime' | 'jam';
+/** Does a chore that's needed: sweep the flour, scrub the oven or fix the mixer. */
+export function doChore(d: DayState, c: Chore): DayState {
+  const ch = d.chores;
+  if (c === 'spill' && ch.spill) return { ...d, chores: { ...ch, spill: false }, xp: d.xp + XP.chore, stats: { ...d.stats, chores: d.stats.chores + 1 } };
+  if (c === 'grime' && ch.grime >= GRIMY) return { ...d, chores: { ...ch, grime: 0 }, xp: d.xp + XP.chore, stats: { ...d.stats, chores: d.stats.chores + 1 } };
+  if (c === 'jam' && ch.jam) return { ...d, chores: { ...ch, jam: false }, xp: d.xp + XP.fix, stats: { ...d.stats, chores: d.stats.chores + 1, fixes: d.stats.fixes + 1 } };
+  return d;
 }
 
 /** A station is done with a batch: record its score and move it on. The last step puts it in the case. */
@@ -409,10 +561,18 @@ export function finishStep(d: DayState, id: string, score: number, extra: Partia
   return nb.step >= PRODUCTS[nb.product].steps.length ? complete(next, nb) : next;
 }
 
-function complete(d: DayState, b: Batch): DayState {
+function complete(d0: DayState, b: Batch): DayState {
   const q = batchQuality(b.scores);
+  const d = { ...d0, xp: (d0.xp ?? 0) + XP.batch(q) };
   const batches = d.batches.filter((x) => x.id !== b.id);
   const baked = { ...d.baked, [b.product]: (d.baked[b.product] ?? 0) + PRODUCTS[b.product].yield };
+  const wed = b.orderId ? d.specials.find((x) => x.id === b.orderId && x.kind === 'wedding') : undefined;
+  if (wed) {
+    const tier = { ...(b.made ?? { toppings: [], candles: 0, name: '', layers: 1 }), flavour: b.flavour, layers: b.layers ?? 1, q };
+    const tiersMade = [...(wed.tiersMade ?? []), tier];
+    const done = tiersMade.length >= (wed.tiers ?? WEDDING_TIERS);
+    return { ...d, batches, baked, specials: d.specials.map((x) => (x.id === wed.id ? { ...x, tiersMade, status: done ? 'ready' as const : x.status, made: done ? tier : x.made } : x)) };
+  }
   if (b.orderId) {
     const specials = d.specials.map((sp) => (sp.id === b.orderId ? { ...sp, status: 'ready' as const, made: { ...(b.made ?? { toppings: [], candles: 0, name: '', layers: 1 }), flavour: b.flavour, layers: b.layers ?? 1, q } } : sp));
     return { ...d, batches, specials, baked };
@@ -422,7 +582,7 @@ function complete(d: DayState, b: Batch): DayState {
 }
 
 export function binBatch(d: DayState, id: string): DayState {
-  return { ...d, batches: d.batches.filter((b) => b.id !== id), oven: d.oven.map((x) => (x === id ? null : x)), proof: d.proof.map((x) => (x === id ? null : x)) };
+  return { ...d, losses: r2((d.losses ?? 0) + WASTE.binned), batches: d.batches.filter((b) => b.id !== id), oven: d.oven.map((x) => (x === id ? null : x)), proof: d.proof.map((x) => (x === id ? null : x)) };
 }
 
 export function setTemp(d: DayState, temp: TempId): DayState { return { ...d, temp }; }
@@ -443,9 +603,12 @@ export function ovenOut(d: DayState, slot: number): { d: DayState; word: string;
   const score = bakeScore(b.heat, penalty);
   const word = bakeWord(b.heat, penalty, b.hot);
   const oven = d.oven.map((x, i) => (i === slot ? null : x));
-  if (bakeState(b.heat) === 'burnt') return { d: { ...d, oven, burnt: d.burnt + 1, batches: d.batches.filter((x) => x.id !== b.id) }, word, score: 0, burnt: true };
+  const grime = (d.chores?.grime ?? 0) + 1;
+  const chores = { ...d.chores, grime };
+  const stats = { ...d.stats, golden: d.stats.golden + (bakeState(b.heat) === 'golden' ? 1 : 0), choresNeeded: d.stats.choresNeeded + (grime === GRIMY ? 1 : 0) };
+  if (bakeState(b.heat) === 'burnt') return { d: { ...d, oven, chores, stats, losses: r2((d.losses ?? 0) + WASTE.burnt), burnt: d.burnt + 1, batches: d.batches.filter((x) => x.id !== b.id) }, word, score: 0, burnt: true };
   void p;
-  return { d: finishStep({ ...d, oven }, b.id, score, { note: word }), word, score, burnt: false };
+  return { d: finishStep({ ...d, oven, chores, stats }, b.id, score, { note: word }), word, score, burnt: false };
 }
 
 export function proofIn(d: DayState, id: string, slot = d.proof.indexOf(null)): DayState {
@@ -501,12 +664,16 @@ export function serveFront(d: DayState): Served | null {
   const fresh = got.filter((g) => isFresh(g.item, d.clock, d.upgrades)).length;
   let stars = !got.length ? 0 : got.length < wanted ? (got.length * 2 >= wanted ? 1 : 0) : q >= 0.8 ? 3 : q >= 0.55 ? 2 : 1;
   if (left.length && stars > 1) stars--;
-  const pay = r2(got.reduce((t, g) => t + priceOf(g.product, d.upgrades) * (isFresh(g.item, d.clock, d.upgrades) ? 1 + FRESH_BONUS : 1), 0));
+  const pay = r2(got.reduce((t, g) => t + unitPrice(d, g.product) * (isFresh(g.item, d.clock, d.upgrades) ? 1 + FRESH_BONUS : 1), 0) * (s.group ? 1.15 : 1));
   const hearts0 = s.regular ? d.hearts[s.regular] ?? 0 : 0;
   const speed = Math.max(0, s.left / s.patience);
   const decorated = got.some((g) => PRODUCTS[g.product].steps.includes('decorate') || PRODUCTS[g.product].steps.includes('glaze'));
-  const tipMult = (1 + hearts0 * 0.1) * (s.fresh && fresh === got.length && got.length ? 1.6 : 1) * (decorated && d.upgrades.includes('sprinkles') ? 1.15 : 1);
-  const tip = stars ? r2(pay * (0.08 + 0.22 * speed) * (stars / 3) * tipMult) : 0;
+  const lvl = d.level ?? 1;
+  const tipMult = (1 + hearts0 * 0.1) * (s.fresh && fresh === got.length && got.length ? 1.6 : 1) * (decorated && d.upgrades.includes('sprinkles') ? 1.15 : 1)
+    * (s.picky ? 2 : 1) * (d.event === 'fete' ? 2 : 1) * (has(lvl, 'master') ? 1.1 : 1);
+  // remembering a regular's usual (without asking today) earns a bonus
+  const remembered = !!s.regular && stars >= 2 && d.known.includes(s.regular) && !(d.asked ?? []).includes(s.regular);
+  const tip = stars ? r2(pay * (0.08 + 0.22 * speed) * (stars / 3) * tipMult + (remembered ? 1 : 0)) : 0;
   const missing = s.wants.map((w) => ({ ...w, n: w.n - got.filter((g) => g.product === w.product).length })).filter((w) => w.n > 0);
   const text = stars === 3 ? (fresh && s.fresh ? 'Ooh, still warm! Perfect, thank you!' : fresh ? 'Fresh from the oven! Thank you!' : 'Perfect, thank you!')
     : stars === 2 ? (left.length ? 'Lovely! But I didn’t ask for the extra, you can keep it.' : 'Lovely, thanks!')
@@ -516,8 +683,17 @@ export function serveFront(d: DayState): Served | null {
   const known = s.regular && !d.known.includes(s.regular) ? [...d.known, s.regular] : d.known;
   const sold = { ...d.sold };
   for (const g of got) sold[g.product] = (sold[g.product] ?? 0) + 1;
-  const sale: Sale = { id: s.id, name: s.name, kind: s.kind, stars, pay: stars ? pay : 0, tip, note: text, look: s.look };
-  return { d: { ...d, queue: d.queue.slice(1), bag: [], stock, sales: [...d.sales, sale], hearts, known, sold }, sale, text, mood: stars >= 2 ? 'happy' : stars === 1 ? 'ok' : 'upset', fresh };
+  const sale: Sale = { id: s.id, name: s.name, kind: s.kind, stars, pay: stars ? pay : 0, tip, note: remembered ? `${text} You remembered my usual!` : text, look: s.look, critic: s.critic, group: !!s.group };
+  const st = d.stats ?? emptyStats();
+  const combo = stars === 3 ? st.combo + 1 : 0;
+  const seasonP = d.season ? SEASONS[d.season].product : undefined;
+  const stats: DayStats = {
+    ...st, combo, bestCombo: Math.max(st.bestCombo, combo), perfects: st.perfects + (stars === 3 ? 1 : 0), mistakes: st.mistakes + (stars < 3 ? 1 : 0),
+    rushServed: st.rushServed + (d.clock < RUSH_END && stars > 0 ? 1 : 0), remembered: st.remembered + (remembered ? 1 : 0), families: st.families + (s.group && stars > 0 ? 1 : 0),
+    seasonal: st.seasonal + (stars ? got.filter((g) => g.product === seasonP).length : 0), specials: st.specials + (stars ? got.filter((g) => g.product === d.special).length : 0),
+  };
+  const xp = (d.xp ?? 0) + XP.sale(stars) + (remembered ? XP.remembered : 0) + (s.group && stars ? 3 : 0);
+  return { d: { ...d, queue: d.queue.slice(1), bag: [], stock, sales: [...d.sales, sale], hearts, known, sold, stats, xp, critic: s.critic ? stars : d.critic }, sale, text: sale.note, mood: stars >= 2 ? 'happy' : stars === 1 ? 'ok' : 'upset', fresh };
 }
 
 /** "Sorry, it's all gone": the customer at the front leaves without buying, a little disappointed. */
@@ -525,14 +701,14 @@ export function sorry(d: DayState): DayState {
   const s = d.queue[0];
   if (!s || s.kind === 'pickup' || s.kind === 'birthday') return d;
   const sale: Sale = { id: s.id, name: s.name, kind: s.kind, stars: 0, pay: 0, tip: 0, sorry: true, note: 'Aww, tomorrow then!', look: s.look };
-  return { ...d, queue: d.queue.slice(1), stock: returnToStock(d.stock, d.bag), bag: [], sales: [...d.sales, sale] };
+  return { ...d, queue: d.queue.slice(1), stock: returnToStock(d.stock, d.bag), bag: [], sales: [...d.sales, sale], stats: d.stats ? { ...d.stats, combo: 0, mistakes: d.stats.mistakes + 1 } : d.stats };
 }
 
 /** Ask a regular what their usual is: they tell you, but it takes a moment. */
 export function askUsual(d: DayState): DayState {
   const s = d.queue[0];
   if (!s?.regular || d.known.includes(s.regular)) return d;
-  return { ...d, known: [...d.known, s.regular], queue: [{ ...s, left: Math.max(1, s.left - 4) }, ...d.queue.slice(1)] };
+  return { ...d, known: [...d.known, s.regular], asked: [...(d.asked ?? []), s.regular], queue: [{ ...s, left: Math.max(1, s.left - 4) }, ...d.queue.slice(1)] };
 }
 
 /* ---------- birthday cakes ---------- */
@@ -566,11 +742,33 @@ export function handCake(d: DayState): (Served & { checks: CakeCheck[] }) | null
   const s = d.queue[0];
   const sp = s?.kind === 'pickup' ? d.specials.find((x) => x.id === s.orderId) : undefined;
   if (!s || !sp || sp.status !== 'ready' || !sp.cake || !sp.made) return null;
+  if (sp.kind === 'wedding') return handWedding(d, s, sp);
   const g = gradeCake(sp.cake, sp.made);
   const text = g.stars === 3 ? `It’s perfect! ${sp.cake.name} is going to love it!` : g.stars === 2 ? 'Oh, it’s lovely! Not quite what I asked for, but lovely.' : g.stars === 1 ? 'Hmm. That’s not really the cake I ordered…' : 'That’s not the cake I ordered at all!';
   const sale: Sale = { id: s.id, name: s.name, kind: 'birthday', stars: g.stars, pay: g.pay, tip: g.tip, note: text, look: s.look };
   return {
-    d: { ...d, queue: d.queue.slice(1), specials: d.specials.map((x) => (x.id === sp.id ? { ...x, status: 'done' as const } : x)), sales: [...d.sales, sale], sold: { ...d.sold, cake: (d.sold.cake ?? 0) + 1 } },
+    d: { ...d, queue: d.queue.slice(1), specials: d.specials.map((x) => (x.id === sp.id ? { ...x, status: 'done' as const } : x)), sales: [...d.sales, sale], sold: { ...d.sold, cake: (d.sold.cake ?? 0) + 1 },
+      xp: (d.xp ?? 0) + XP.cake(g.stars), stats: { ...d.stats, birthdays3: d.stats.birthdays3 + (g.stars === 3 ? 1 : 0) } },
+    sale, text, mood: g.stars >= 2 ? 'happy' : g.stars === 1 ? 'ok' : 'upset', fresh: 0, checks: g.checks,
+  };
+}
+
+/** A wedding cake: every tier is graded; the couple pays handsomely for a good one. */
+export function gradeWedding(spec: CakeSpec, tiers: (CakeMade & { q: number })[], want = WEDDING_TIERS): { stars: 0 | 1 | 2 | 3; pay: number; tip: number; checks: CakeCheck[] } {
+  const gs = tiers.map((t) => gradeCake(spec, t));
+  const sum = gs.reduce((a, g) => a + g.stars, 0);
+  const stars = (tiers.length < want ? 0 : Math.round(sum / Math.max(1, gs.length))) as 0 | 1 | 2 | 3;
+  const pay = stars ? 50 + stars * 15 : 0;
+  const checks = gs[0]?.checks.map((c, i) => ({ ...c, ok: gs.every((g) => g.checks[i].ok) })) ?? [];
+  return { stars, pay, tip: r2(pay * [0, 0.05, 0.15, 0.3][stars]), checks };
+}
+function handWedding(d: DayState, s: Shopper, sp: Special): Served & { checks: CakeCheck[] } {
+  const g = gradeWedding(sp.cake!, sp.tiersMade ?? [], sp.tiers);
+  const text = g.stars === 3 ? 'It’s the most beautiful cake we’ve ever seen!' : g.stars === 2 ? 'It’s lovely! Thank you so much.' : g.stars === 1 ? 'Oh… it’s a bit wonky. Never mind.' : 'That’s… not our wedding cake.';
+  const sale: Sale = { id: s.id, name: s.name, kind: 'wedding', stars: g.stars, pay: g.pay, tip: g.tip, note: text, look: s.look };
+  return {
+    d: { ...d, queue: d.queue.slice(1), specials: d.specials.map((x) => (x.id === sp.id ? { ...x, status: 'done' as const } : x)), sales: [...d.sales, sale], sold: { ...d.sold, cake: (d.sold.cake ?? 0) + (sp.tiers ?? WEDDING_TIERS) },
+      xp: (d.xp ?? 0) + XP.wedding(g.stars), stats: { ...d.stats, wedding3: d.stats.wedding3 + (g.stars === 3 ? 1 : 0) } },
     sale, text, mood: g.stars >= 2 ? 'happy' : g.stars === 1 ? 'ok' : 'upset', fresh: 0, checks: g.checks,
   };
 }
@@ -612,7 +810,7 @@ export function deliver(d: DayState, id: string, drive: { stars: number; tipMult
   const sale: Sale = { id: sp.id, name: sp.name, kind: 'delivery', stars, pay, tip, note, look: sp.look };
   const sold = { ...d.sold };
   for (const p of sp.packed) sold[p.product] = (sold[p.product] ?? 0) + 1;
-  return { d: { ...d, specials: d.specials.map((x) => (x.id === id ? { ...x, status: 'done' as const } : x)), sales: [...d.sales, sale], sold }, sale, late };
+  return { d: { ...d, specials: d.specials.map((x) => (x.id === id ? { ...x, status: 'done' as const } : x)), sales: [...d.sales, sale], sold, xp: (d.xp ?? 0) + 4 + stars * 3 }, sale, late };
 }
 
 /* ---------- the end of the day ---------- */
@@ -620,6 +818,8 @@ export function deliver(d: DayState, id: string, drive: { stars: number; tipMult
 export interface DaySummary {
   day: number; served: number; walkouts: number; sorry: number; stars: number; maxStars: number; avgStars: number;
   takings: number; tips: number; total: number; best: ProductId | null; birthdays: number; deliveries: number; burnt: number; baked: number;
+  /** wasted ingredients (burnt and binned trays, spills) */
+  losses: number; weddings: number;
 }
 export function summary(d: DayState): DaySummary {
   const real = d.sales.filter((s) => !s.walked && !s.sorry);
@@ -633,5 +833,6 @@ export function summary(d: DayState): DaySummary {
     stars, maxStars: counted * 3, avgStars: counted ? Math.round((stars / counted) * 10) / 10 : 0,
     takings, tips, total: r2(takings + tips), best, birthdays: d.sales.filter((s) => s.kind === 'birthday' && s.stars > 0).length,
     deliveries: d.sales.filter((s) => s.kind === 'delivery').length, burnt: d.burnt, baked: Object.values(d.baked).reduce((a, b) => a + (b ?? 0), 0),
+    losses: r2(d.losses ?? 0), weddings: d.sales.filter((s) => s.kind === 'wedding' && s.stars > 0).length,
   };
 }
