@@ -7,7 +7,7 @@ import { FONT, drawCarTop, rr } from './paint2d';
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
 const near = (c: OtherCar, v: Rect, pad = 60) => c.x > v.x - pad && c.x < v.x + v.w + pad && c.y > v.y - pad && c.y < v.y + v.h + pad;
-const label = (c: OtherCar) => (c.police ? '🚨 Police' : c.place ? `${c.name} is in ${c.place}` : c.pizza ? `🍕 ${c.name}` : c.name);
+const label = (c: OtherCar) => (c.police ? '🚨 Police' : c.home ? `🏠 ${c.name} is home` : c.place ? `${c.name} is in ${c.place}` : c.pizza ? `🍕 ${c.name}` : c.name);
 
 /** The cars themselves (world transform set; drawn with the traffic, under the night shade). */
 export function drawOtherCars(ctx: Ctx, cars: readonly OtherCar[], view: Rect, t = 0) {
@@ -61,6 +61,7 @@ export function drawOtherTags(ctx: Ctx, cars: readonly OtherCar[], view: Rect, z
 export function drawOthersMini(ctx: Ctx, cars: readonly OtherCar[], ms: number, follow?: string | null) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   for (const c of cars) {
+    if (c.home) continue; // their house has its own pin (drawHomesMini)
     ctx.save(); ctx.translate(c.x, c.y); ctx.scale(1 / ms, 1 / ms);
     if (c.id === follow) { ctx.strokeStyle = '#FFC94A'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, 8.5, 0, TAU); ctx.stroke(); }
     ctx.fillStyle = c.police ? '#1E3A8A' : c.color; ctx.strokeStyle = c.police ? '#FF2A3A' : '#FFFFFF'; ctx.lineWidth = 1.8;
@@ -69,6 +70,22 @@ export function drawOthersMini(ctx: Ctx, cars: readonly OtherCar[], ms: number, 
     ctx.lineWidth = 2.6; ctx.strokeStyle = 'rgba(43,33,24,.85)'; ctx.lineJoin = 'round';
     const t = c.name.length > 10 ? c.name.slice(0, 9) + '…' : c.name;
     ctx.strokeText(t, 0, -6); ctx.fillStyle = '#FFFFFF'; ctx.fillText(t, 0, -6);
+    ctx.restore();
+  }
+}
+
+/** Houses where a player is at home: a little house pin with their name (transform: world units scaled by `ms`). */
+export function drawHomesMini(ctx: Ctx, homes: readonly { name: string; x: number; y: number }[], ms: number) {
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  for (const h of homes) {
+    ctx.save(); ctx.translate(h.x, h.y); ctx.scale(1 / ms, 1 / ms);
+    ctx.fillStyle = '#16A34A'; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(6, -1.5); ctx.lineTo(4.5, -1.5); ctx.lineTo(4.5, 5); ctx.lineTo(-4.5, 5); ctx.lineTo(-4.5, -1.5); ctx.lineTo(-6, -1.5); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.font = `800 9px ${FONT}`;
+    ctx.lineWidth = 2.6; ctx.strokeStyle = 'rgba(22,101,52,.9)'; ctx.lineJoin = 'round';
+    const t = h.name.length > 10 ? h.name.slice(0, 9) + '…' : h.name;
+    ctx.strokeText(t, 0, -8); ctx.fillStyle = '#FFFFFF'; ctx.fillText(t, 0, -8);
     ctx.restore();
   }
 }

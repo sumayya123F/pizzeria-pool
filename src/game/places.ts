@@ -10,7 +10,7 @@
 import { HIGHWAY, SHOP_NAMES, TOWN, pointAt, type House, type Pt, type Town } from './drive';
 import { snapToRoad, type Goal } from './directions';
 
-export type PlaceKind = 'street' | 'shop' | 'house' | 'home' | 'pizzeria' | 'landmark' | 'roundabout' | 'highway';
+export type PlaceKind = 'street' | 'shop' | 'house' | 'home' | 'player' | 'pizzeria' | 'landmark' | 'roundabout' | 'highway';
 
 export interface Place {
   id: string;
@@ -59,6 +59,8 @@ export interface SearchOpts {
   distance?: (p: Place) => number;
   /** Your house, for "my house" / "home". */
   home?: House | null;
+  /** Other players who are at home right now (playerPlace): found by their name. */
+  players?: readonly Place[];
   /** How many hits at most (default 8). */
   limit?: number;
 }
@@ -317,6 +319,20 @@ export function homePlace(h: House): Place {
   };
 }
 
+/**
+ * Another player's house while they're at home: found by their name ("sam", "sam's house", "take me to sam").
+ * Only real players' houses are places you can visit.
+ */
+export function playerPlace(name: string, h: House): Place {
+  const n = normalise(name) || 'player';
+  return {
+    id: 'player:' + h.id, kind: 'player', name: `${name}’s house`, icon: '🏠', what: `${name} is at home`, address: h.label,
+    at: { x: h.cx, y: h.cy }, goal: { pt: h.curb, edge: h.edge }, ref: h.id,
+    names: [n, `${n} house`, `${n}s house`, `${n} home`, `${n}s home`, `${n}s`],
+    info: [`${name} is in their house right now`, 'Drive there and stop by the door to visit'],
+  };
+}
+
 const HOME_WORDS = new Set(['my house', 'home', 'my home', 'house', 'where i live', 'my room', 'go home', 'my place', 'mine', 'my']);
 
 /**
@@ -363,7 +379,7 @@ export function searchPlaces(raw: string, opts: SearchOpts = {}, places: readonl
     if (!query || HOME_WORDS.has(query)) return res;
   }
   if (!query) return res;
-  const pool = opts.home ? [homePlace(opts.home), ...places] : places;
+  const pool = [...(opts.players ?? []), ...(opts.home ? [homePlace(opts.home)] : []), ...places];
   const dist = (p: Place) => (opts.distance ? opts.distance(p) : opts.from ? Math.hypot(p.at.x - opts.from.x, p.at.y - opts.from.y) : 0);
 
   // an address: "12 curly lane", "no 12 curly", "curly lane 12" (but not a place whose name has a number: "a1")
@@ -457,7 +473,7 @@ function rank(q: string, places: readonly Place[], typing: boolean): Hit[] {
 }
 
 /** On a tie: buildings first, then streets, then the rest. */
-const order = (p: Place) => ({ shop: 0, pizzeria: 0, home: 0, landmark: 1, street: 2, roundabout: 3, highway: 3, house: 4 })[p.kind];
+const order = (p: Place) => ({ player: 0, shop: 0, pizzeria: 0, home: 0, landmark: 1, street: 2, roundabout: 3, highway: 3, house: 4 })[p.kind];
 
 const titleCase = (s: string) => s.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 

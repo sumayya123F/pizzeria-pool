@@ -13,6 +13,8 @@ export interface DriveTogether {
   report(car: CarState): void;
   /** I honked. */
   honk(): void;
+  /** Players at home right now: their houses, with names (pins on the minimap). */
+  homes?(): { name: string; x: number; y: number }[];
   /** The friend the guide arrow points at (when following one). */
   follow(): (Pt & { id: string }) | null;
   /** Shown over the drive: who else is driving, how far away, "Follow". */

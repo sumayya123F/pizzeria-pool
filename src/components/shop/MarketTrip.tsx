@@ -16,8 +16,9 @@ import { HomeButton } from '../room/RoomButton';
 import { DeliveryDrive, type DriveResult } from '../drive/DeliveryDrive';
 import { MARKET_STOP, PIZZERIA_PARK, SHOP_STOPS, leaveFrom } from '../../game/drive';
 import { useMyHouse } from '../../state/house';
-import { HOUSE_BY, type House } from '../../game/drive';
+import { HOUSE_BY } from '../../game/drive';
 import { town } from '../../mp/town';
+import { homeAt, homeStop, useHomes } from '../../mp/homes';
 import { myCar } from '../../state/garage';
 import { TOWN_SHOPS, kindOfStop } from '../../game/town';
 import { InTown, placeStop, useTownStay } from '../drive/TownTogether';
@@ -29,20 +30,9 @@ const PlaceVisit = lazy(() => import('../places/Places'));
 const MarketWalk = lazy(() => import('../market/MarketWalk'));
 const HouseWalk = lazy(() => import('../house/HouseWalk'));
 
-/** Friends who are at home right now: their houses are stops on the way, to pull up at and visit. */
-function friendStops(mine: string): House[] {
-  if (!webglAvailable()) return [];
-  const seen = new Set<string>();
-  const out: House[] = [];
-  for (const c of town().cars()) {
-    const hid = c.place?.startsWith('house:') ? c.place.slice(6) : '';
-    const h = HOUSE_BY[hid];
-    if (!h || hid === mine || seen.has(hid)) continue;
-    seen.add(hid);
-    out.push({ ...h, id: 'house:' + hid, label: `${c.name}’s house, ${h.label}` });
-  }
-  return out;
-}
+/** The name of whoever lives in a house, while they're in town (else "your friend"). */
+const goName = (hid: string) => town().cars().find((c) => c.place === homeAt(hid))?.name ?? 'your friend';
+
 /** 'walk' (3D, you walk the shop floor) or 'list' (the shelves as a list). */
 export const MARKET_VIEW_KEY = 'pp-market-view';
 
@@ -117,6 +107,9 @@ export function MarketTrip() {
   const { s, store } = usePizzaBuilder();
   const houseId = useMyHouse();
   const home = s.tripFromRoom ? HOUSE_BY[houseId] : undefined;
+  // players at home: their houses are stops on the way, to pull up at and visit (walking round needs 3D)
+  const homes = useHomes(houseId);
+  const friends = webglAvailable() ? homes.map(homeStop) : [];
   // in a shop (or the market) you're still out in town: your car waits in its bay for everyone to see
   useTownStay(s.trip === 'visit' ? s.tripAt || null : s.trip === 'market' ? 'market' : null, myCar(s.owned));
   const [walk, setWalk] = useState(() => lsGet(MARKET_VIEW_KEY) !== 'list' && webglAvailable());
@@ -127,7 +120,8 @@ export function MarketTrip() {
   if (s.trip === 'visit' && s.tripAt.startsWith('house:')) {
     // visiting a friend at home: walk round their house with them
     const hid = s.tripAt.slice(6);
-    const who = town().cars().find((c) => c.place === s.tripAt)?.name ?? 'your friend';
+    const cars = town().cars();
+    const who = (cars.find((c) => c.place === homeAt(hid)) ?? cars.find((c) => c.place === s.tripAt))?.name ?? 'your friend';
     return (
       <Suspense fallback={<ShopLoading />}>
         <HouseWalk key={hid} houseId={hid} visitor={who} onSpot={(k) => { if (k === 'out') store.leaveVisit(); }} />
@@ -143,12 +137,17 @@ export function MarketTrip() {
     const back = s.trip === 'back';
     const car = myCar(s.owned);
     const parked = placeStop(s.tripAt || (back ? 'market' : '')) ?? (!back ? home : undefined);
-    const done = (r: DriveResult) => (r.at ? store.pullUpAt(r.at) : back ? store.arriveBack() : store.arriveAtMarket());
+    // on the way to see a player at home: their house is where this drive goes
+    const goHid = back && s.tripTo.startsWith('house:') ? s.tripTo.slice(6) : '';
+    const friend = goHid ? homes.find((h) => h.house.id === goHid) : undefined;
+    const friendName = friend?.name ?? goName(goHid);
+    const goal = goHid && HOUSE_BY[goHid] ? { ...HOUSE_BY[goHid], id: s.tripTo, label: `${friendName}’s house, ${HOUSE_BY[goHid].label}` } : null;
+    const done = (r: DriveResult) => (r.at ? store.pullUpAt(r.at) : goal ? store.pullUpAt(s.tripTo) : back ? store.arriveBack() : store.arriveAtMarket());
     return (
       <InTown key={s.trip + s.tripAt} car={car} sfx={store.sfx.bind(store)}>
         {(together) => (
-          <DeliveryDrive purpose={back ? (home ? 'house' : 'home') : 'market'} customerName={back ? (home ? 'Home' : 'Your team') : 'The shopkeeper'} houseId=""
-            stop={back ? home ?? PIZZERIA_PARK : MARKET_STOP} from={parked ? leaveFrom(parked) : undefined} car={car} stops={[PIZZERIA_PARK, ...SHOP_STOPS, ...friendStops(houseId)]}
+          <DeliveryDrive purpose={goal ? 'friend' : back ? (home ? 'house' : 'home') : 'market'} customerName={goal ? friendName : back ? (home ? 'Home' : 'Your team') : 'The shopkeeper'} houseId=""
+            stop={goal ?? (back ? home ?? PIZZERIA_PARK : MARKET_STOP)} from={parked ? leaveFrom(parked) : undefined} car={car} stops={[PIZZERIA_PARK, ...SHOP_STOPS, ...friends]}
             reducedMotion={store.reduced()} sfx={store.sfx.bind(store)} onDone={done} together={together} />
         )}
       </InTown>

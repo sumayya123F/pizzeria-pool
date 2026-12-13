@@ -24,6 +24,8 @@ interface Props {
   reducedMotion?: boolean;
   /** Tapping a building or landmark marker on the map. */
   onPick?: (p: Place) => void;
+  /** Players at home right now (places.ts playerPlace): a green house pin with their name. */
+  players?: readonly Place[];
   label: string;
   /** Screen pixels at the bottom covered by the result card (fitting keeps things above it). */
   coverBottom?: number;
@@ -57,7 +59,9 @@ const Houses = memo(function Houses({ numbers }: { numbers: boolean }) {
   );
 });
 
-export const PhoneMap = forwardRef<PhoneMapHandle, Props>(function PhoneMap({ car, pin, destination, route, reducedMotion, onPick, label, coverBottom = 0, center }, ref) {
+export const PhoneMap = forwardRef<PhoneMapHandle, Props>(function PhoneMap({ car, pin, destination, route, reducedMotion, onPick, label, coverBottom = 0, center, players = [] }, ref) {
+  const playersRef = useRef(players);
+  playersRef.current = players;
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 360, h: 560 });
   const sizeRef = useRef(size);
@@ -180,7 +184,7 @@ export const PhoneMap = forwardRef<PhoneMapHandle, Props>(function PhoneMap({ ca
     if (e.type === 'pointerup' && ptrs.current.size === 1 && G && G.moved < 8 && onPick) {
       const v = viewRef.current, a = toWorld(local(e), v);
       let best: Place | null = null, bd = 22 / v.s;
-      for (const m of MARKERS) { const d = Math.hypot(m.at.x - a.x, m.at.y - a.y); if (d < bd) { bd = d; best = m; } }
+      for (const m of [...playersRef.current, ...MARKERS]) { const d = Math.hypot(m.at.x - a.x, m.at.y - a.y); if (d < bd) { bd = d; best = m; } }
       if (best) onPick(best);
     }
     ptrs.current.delete(e.pointerId);
@@ -249,6 +253,13 @@ export const PhoneMap = forwardRef<PhoneMapHandle, Props>(function PhoneMap({ ca
             <circle r={13} />
             <text textAnchor="middle" dominantBaseline="central" fontSize={14}>{p.icon}</text>
             {s >= 0.5 && <text className="sm-marker-name" y={24} textAnchor="middle" fontSize={11.5}>{p.name}</text>}
+          </g>
+        ))}
+        {players.map((p) => (
+          <g key={p.id} className={'sm-home' + (pin?.id === p.id ? ' sel' : '')} transform={`translate(${r1(p.at.x)} ${r1(p.at.y)}) scale(${Math.round(px(1) * 1000) / 1000})`}>
+            <path d="M0-17 13-5H9V8H-9V-5h-4z" />
+            <text textAnchor="middle" y={4} fontSize={11}>🙂</text>
+            <text className="sm-home-name" y={22} textAnchor="middle" fontSize={12}>{p.name.replace(/’s house$/, '')}</text>
           </g>
         ))}
         {destination && (
