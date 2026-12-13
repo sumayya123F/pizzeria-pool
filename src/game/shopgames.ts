@@ -28,25 +28,6 @@ export const GAMES: Record<string, GameDef> = {
     sample: { sponge: ['chocolate'], frosting: ['pink'], tops: ['cherry', 'cherry', 'sprinkle', 'sprinkle'], candles: ['candle', 'candle', 'candle'] },
   },
 
-  Gelato: {
-    kind: 'Gelato', thing: 'gelato', title: 'Scoop the gelato', serve: 'Hand it over',
-    how: 'Cone or cup first, then the scoops from the bottom up, in the order they ask. Toppings last.',
-    price: { base: 1.4, per: 0.35 },
-    slots: [
-      { id: 'holder', label: 'Cone or cup', kind: 'one', hint: 'Cone or cup?', opts: [o('cone', 'Waffle cone', '#D9A066', '#B9803E'), o('choco', 'Choc cone', '#6B3A1E', '#4A2610'), o('cup', 'Cup', '#FFFFFF', '#F28DB2')] },
-      { id: 'scoops', label: 'Scoops', kind: 'seq', hint: 'Scoop, bottom first', max: 4, unit: 'scoop', pos: (i) => (i === 0 ? 'Bottom scoop' : `Scoop ${i + 1}`), gen: { n: N([1, 1], [1, 2], [2, 2], [2, 3], [3, 4]), kinds: [1, 2, 2, 3, 3] },
-        opts: [o('straw', 'Strawberry', '#F59AB0', '#E0708E'), o('lemon', 'Lemon', '#FBE38A', '#EBC94F'), o('choc', 'Chocolate', '#7A4A2A', '#5C351C'), o('pista', 'Pistachio', '#B5D98A', '#8FBF5E'), o('vanilla', 'Vanilla', '#FFF4D6', '#EEDDB0'), o('blue', 'Blueberry', '#8E8BE0', '#6C68C8'), o('mint', 'Mint', '#A8E6CF', '#7CCFB0')] },
-      { id: 'tops', label: 'Toppings', kind: 'many', hint: 'Finish it off', max: 3, maxEach: 1, unit: 'topping', gen: { n: N([0, 0], [0, 1], [0, 1], [1, 2], [1, 2]), kinds: [1, 1, 1, 2, 2] },
-        opts: [o('sprinkles', 'Sprinkles', '#FF6FA8', '#5BC0EB', 'sprinkles'), o('cherry', 'Cherry', '#D7263D', '#8E1020', 'a cherry'), o('wafer', 'Wafer', '#E8C48A', '#C99B55', 'a wafer'), o('sauce', 'Choc sauce', '#4A2610', '#2E170A', 'choc sauce')] },
-    ],
-    speech: (b, n) => {
-      const sc = (b.scoops ?? []).map((id) => n.name('scoops', id));
-      const what = sc.length === 1 ? `One scoop of ${sc[0]} in a ${n.one('holder')}` : `${sc.length} scoops in a ${n.one('holder')}: ${sc[0]} at the bottom, then ${sc.slice(1).join(', then ')}`;
-      return `${what}${b.tops?.length ? `, with ${n.counts('tops', (id) => n.name('tops', id))}` : ''}, please!`;
-    },
-    sample: { holder: ['cone'], scoops: ['pista', 'straw', 'vanilla'], tops: ['cherry'] },
-  },
-
   Flowers: {
     kind: 'Flowers', thing: 'bouquet', title: 'Make the bouquets', serve: 'Wrap it up',
     how: 'Count out the stems they ask for, then pick the paper and the ribbon.',

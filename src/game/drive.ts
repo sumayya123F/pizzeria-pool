@@ -92,10 +92,10 @@ const ROOFS: [string, string][] = [
   ['#C98BB9', '#A26893'], ['#6FB3A8', '#4E8F85'], ['#D9746A', '#B0534A'], ['#9C8BD1', '#7766AE'],
   ['#E59A6A', '#BE774A'], ['#A3B86B', '#7F944B'],
 ];
-const SHOPS = ['Bakery', 'Books', 'Gelato', 'Flowers', 'Toys', 'Café', 'Market', 'Barber', 'Pets', 'Music', 'Bikes', 'Deli', 'Sweets', 'Tailor', 'Cinema', 'Pharmacy', 'Shoes', 'Library'];
+const SHOPS = ['Bakery', 'Books', 'Flowers', 'Toys', 'Café', 'Market', 'Barber', 'Pets', 'Music', 'Bikes', 'Deli', 'Sweets', 'Tailor', 'Cinema', 'Pharmacy', 'Shoes', 'Library'];
 /** Every shop's own name, on its sign. */
 export const SHOP_NAMES: Record<string, string> = {
-  Bakery: 'Rosa’s Bakery', Books: 'Dog-Ear Books', Gelato: 'Gelato Lido', Flowers: 'Petal & Stem', Toys: 'Tiny Town Toys',
+  Bakery: 'Rosa’s Bakery', Books: 'Dog-Ear Books', Flowers: 'Petal & Stem', Toys: 'Tiny Town Toys',
   Café: 'Bean There Café', Market: 'Green Basket Market', Barber: 'Sharp Eddie’s', Pets: 'Paws Corner', Music: 'Vinyl Grove',
   Bikes: 'Spoke & Pedal', Deli: 'Salt & Thyme Deli', Sweets: 'Sugar Cube', Tailor: 'Fine Stitch', Cinema: 'Starlight Cinema',
   Pharmacy: 'Corner Pharmacy', Shoes: 'Sole Mates', Library: 'Town Library',
@@ -197,7 +197,8 @@ export function buildTown(seed = TOWN_SEED): Town {
     for (const facing of ['n', 's'] as Facing[]) {
       for (let k = 0; k < 3; k++) {
         const sw = 98, sh = 96 + Math.round(rnd() * 12);
-        const kind = SHOPS[si++ % SHOPS.length];
+        if (si >= SHOPS.length) continue; // a spare plot stays empty
+        const kind = SHOPS[si++];
         shops.push({ name: SHOP_NAMES[kind] ?? kind, kind, color: AWNINGS[(si + k) % AWNINGS.length], facing, w: sw, h: sh,
           x: b.x + 14 + k * (sw + 10), y: facing === 'n' ? b.y + 16 : b.y + BH - 16 - sh });
       }

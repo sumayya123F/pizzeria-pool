@@ -49,15 +49,6 @@ export const TOWN_SHOPS: Record<string, TownShop> = {
     ],
     wall: '#E9DFCF', shelf: '#7A4A26',
   },
-  Gelato: {
-    kind: 'Gelato', keeper: { name: 'Lia', look: L('#F5D0B0', '#B23A2A', 1, '#F7B7CF') }, hello: 'Ciao! Want a taste? The pistachio is today’s favourite.',
-    goods: [
-      { id: 'gelato-cups', name: 'Gelato cups', emoji: '🍨', price: 4, desc: '4 little cups to keep customers sweet.', effect: { kind: 'candies', n: 4 } },
-      { id: 'gelato-tub', name: 'Family tub', emoji: '🍦', price: 6, desc: '8 scoops to share with waiting customers.', effect: { kind: 'candies', n: 8 } },
-      { id: 'gelato-treat', name: 'A cone for you', emoji: '🍧', price: 2, desc: 'A break in the sun: +2 chef points.', effect: { kind: 'rep', n: 2 } },
-    ],
-    wall: '#FBE7EF', shelf: '#C98BB9',
-  },
   Flowers: {
     kind: 'Flowers', keeper: { name: 'June', look: L('#E8B48F', '#D9A441', 1, '#8FBF7A') }, hello: 'Flowers make any counter happier. Have a look around!',
     goods: [

@@ -87,7 +87,6 @@ interface ShopLook { bg: string; fg: string; font: 'serif' | 'sans' | 'condensed
 const SHOP_LOOKS: Record<string, ShopLook> = {
   Bakery: { bg: '#EFE5D0', fg: '#5A3A22', font: 'script', awning: ['#6B4A33', '#E9E0CC'], facade: 'render', wall: '#E4D7C1' },
   Books: { bg: '#1F3A2E', fg: '#E3D39E', font: 'serif', caps: true, facade: 'brick' },
-  Gelato: { bg: '#F2E9E4', fg: '#A8485A', font: 'script', awning: ['#B86A78', '#F1EBE4'], facade: 'render', wall: '#E9DCCF' },
   Flowers: { bg: '#2F4A3A', fg: '#F1EBDD', font: 'script', awning: ['#3D5A45'], facade: 'brick' },
   Toys: { bg: '#25416B', fg: '#F0CF55', font: 'sans', facade: 'render', wall: '#D8CBB4' },
   Café: { bg: '#2A2622', fg: '#E8D8B8', font: 'italic', awning: ['#2F4034'], facade: 'brick' },
