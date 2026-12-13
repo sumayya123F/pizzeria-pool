@@ -1,5 +1,5 @@
 // The cars, in the toy-town style: soft jelly-bean bodies with a glass bubble on top, chunky round tyres,
-// round "eye" headlights and a little smile. The delivery car is the Pizza Pod: a pizza on each door and,
+// round "eye" headlights and a little smile. Your car carries the logo of the shop you work for on each door and,
 // if you've bought it, a pizza sign on the roof; the fast car is the low Zoom Pod with stripes and a wing.
 // The traffic is three friendly shapes (pod, loaf van, round bean), each only a few draw calls.
 // A car faces +Z, +Y is up, and the driver sits on the +X side.
@@ -22,7 +22,7 @@ export interface CarShape {
   steering: { x: number; y: number; z: number; r: number; tilt: number };
 }
 
-/** The Pizza Pod: the delivery car. */
+/** The City Pod: the round starter car. */
 export const HATCH: CarShape = {
   body: { y: 0.66, z: 0, hx: 0.95, hy: 0.4, hz: 1.95, plan: 2.8, side: 2.4 },
   bubble: { y: 1.0, z: -0.35, hx: 0.8, hy: 0.7, hz: 1.12, plan: 2.4, side: 2.2 },
@@ -125,7 +125,9 @@ export interface CarModel {
   dispose(): void;
 }
 
-export interface CarLook { paint: string; /** the pizza on the doors (default on) */ logo?: boolean; roofSign?: boolean; stripes?: boolean; wing?: boolean; scale?: number; shadow?: boolean; outline?: boolean; detail?: 'full' | 'low' | 'tiny'; model?: number }
+/** Whose logo a car carries: see Work in src/state/garage.ts. */
+export type CarWork = 'none' | 'pizza' | 'icecream' | 'bakery' | 'salon';
+export interface CarLook { paint: string; /** the logo on the doors (default on) */ logo?: boolean; /** whose logo (default the pizza) */ work?: CarWork; roofSign?: boolean; stripes?: boolean; wing?: boolean; scale?: number; shadow?: boolean; outline?: boolean; detail?: 'full' | 'low' | 'tiny'; model?: number }
 
 const blobTex = (() => { let t: THREE.Texture | null = null; return () => (t ??= softRect(64, 0.36)); })();
 
@@ -142,6 +144,74 @@ function pizzaLogo(m: Merge, shape: CarShape, r: number) {
   }
 }
 
+/* ---------- the other shops' logos, as flat badges (an ice cream cone, a croissant, a pair of scissors) ---------- */
+
+type Badge = { shape: THREE.Shape; color: string }[];
+const ring = (x: number, y: number, r: number, hole = 0) => {
+  const sh = new THREE.Shape();
+  sh.absarc(x, y, r, 0, Math.PI * 2, false);
+  if (hole) { const h = new THREE.Path(); h.absarc(x, y, hole, 0, Math.PI * 2, true); sh.holes.push(h); }
+  return sh;
+};
+const polyShape = (pts: [number, number][]) => {
+  const sh = new THREE.Shape();
+  sh.moveTo(pts[0][0], pts[0][1]);
+  for (const [x, y] of pts.slice(1)) sh.lineTo(x, y);
+  sh.closePath();
+  return sh;
+};
+/** A thin bar from a to b, `w` wide. */
+const bar = (ax: number, ay: number, bx: number, by: number, w: number) => {
+  const l = Math.hypot(bx - ax, by - ay) || 1, nx = (-(by - ay) / l) * w / 2, ny = ((bx - ax) / l) * w / 2;
+  return polyShape([[ax + nx, ay + ny], [bx + nx, by + ny], [bx - nx, by - ny], [ax - nx, ay - ny]]);
+};
+/** A badge's layers, back to front, in a circle of radius 1 (y up). */
+const BADGES: Record<Exclude<CarWork, 'none' | 'pizza'>, () => Badge> = {
+  icecream: () => [
+    { shape: ring(0, 0, 1), color: '#FFF6EC' },
+    { shape: polyShape([[0, -0.84], [-0.4, 0.04], [0.4, 0.04]]), color: '#D99A4E' },
+    { shape: ring(0, 0.3, 0.44), color: '#FF9DB8' },
+    { shape: ring(0.02, 0.78, 0.13), color: '#D9343F' },
+  ],
+  bakery: () => {
+    const out: Badge = [{ shape: ring(0, 0, 1), color: '#FFF6EC' }];
+    // a croissant: puffy rolls along a smile-shaped arc, fattest in the middle
+    for (let k = 0; k < 5; k++) {
+      const a = Math.PI * (1.15 + 0.175 * k), mid = 1 - Math.abs(k - 2) / 2;
+      out.push({ shape: ring(Math.cos(a) * 0.52, 0.32 + Math.sin(a) * 0.52, 0.2 + 0.14 * mid), color: k % 2 ? '#E2A858' : '#C98236' });
+    }
+    return out;
+  },
+  salon: () => [
+    { shape: ring(0, 0, 1), color: '#E4F5F2' },
+    { shape: bar(-0.26, -0.3, 0.36, 0.78, 0.16), color: '#9AA3AD' },
+    { shape: bar(0.26, -0.3, -0.36, 0.78, 0.16), color: '#B7BEC6' },
+    { shape: ring(-0.34, -0.48, 0.24, 0.12), color: '#1F9A94' },
+    { shape: ring(0.34, -0.48, 0.24, 0.12), color: '#1F9A94' },
+    { shape: ring(0, 0.1, 0.07), color: '#2E3238' },
+  ],
+};
+const badgeGeo = new Map<string, THREE.ShapeGeometry[]>();
+/** Puts a badge into `m`: centre (x, y, z), radius r, facing +z turned by rotY. Layers stack outwards. */
+function badgeInto(m: Merge, work: keyof typeof BADGES, x: number, y: number, z: number, r: number, rotY: number) {
+  let geos = badgeGeo.get(work);
+  if (!geos) { geos = BADGES[work]().map((l) => new THREE.ShapeGeometry(l.shape, 10)); badgeGeo.set(work, geos); }
+  const layers = BADGES[work]();
+  const nx = Math.sin(rotY), nz = Math.cos(rotY);
+  geos.forEach((g, i) => {
+    const out = 0.004 * (i + 1);
+    const mtx = new THREE.Matrix4().compose(new THREE.Vector3(x + nx * out, y, z + nz * out), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY), new THREE.Vector3(r, r, r));
+    m.geo(g, mtx, layers[i].color);
+  });
+}
+/** The logo on each door: the pizza, or another shop's badge. */
+function doorLogo(m: Merge, shape: CarShape, r: number, work: CarWork) {
+  if (work === 'none') return;
+  if (work === 'pizza') { pizzaLogo(m, shape, r); return; }
+  const b = shape.body, y = b.y + 0.02, z = b.z + 0.28;
+  for (const s of [-1, 1]) badgeInto(m, work, s * (surfX(b, y, z) + 0.005), y, z, r * 1.05, s * Math.PI / 2);
+}
+
 /** One car body (shell + details) into `m`; returns the lamp positions. */
 function bodyInto(m: Merge, shape: CarShape, look: CarLook, segs: [number, number]) {
   const paint = look.paint;
@@ -156,7 +226,7 @@ function bodyInto(m: Merge, shape: CarShape, look: CarLook, segs: [number, numbe
   const my = van ? b.y + b.hy * 0.25 : b.y + b.hy * 0.95, mz = (B ? B.z + B.hz * 0.55 : b.z + b.hz * 0.6);
   const mx = (B ? surfX(B, my, mz) : surfX(b, my, mz)) + 0.08;
   for (const s of [-1, 1]) m.add(blob(2.4, 2.2, 12, 8), s * mx, my + 0.04, mz, 0.12, 0.08, 0.07, paint);
-  if ((!look.detail || look.detail === 'full') && look.logo !== false) pizzaLogo(m, shape, van ? 0.36 : 0.27);
+  if ((!look.detail || look.detail === 'full') && look.logo !== false) doorLogo(m, shape, van ? 0.36 : 0.27, look.work ?? 'pizza');
   if (look.wing) {
     const y = top(b) + 0.26, z = b.z - b.hz + 0.28;
     m.add(blob(3.4, 2.6, 18, 10), 0, y, z, 0.86, 0.05, 0.2, '#FFFFFF');
@@ -228,10 +298,18 @@ export function buildCar(shape: CarShape, look: CarLook): CarModel {
     // discs facing forwards and backwards: crust, sauce, cheese, pepperoni (each centred on the sign)
     const disc = (r: number, t: number, c: string, x = 0, y = 0) =>
       sm.add(SHAPES.cyl24, x, roofY + 0.52 + y, z - t / 2, r * 2, t, r * 2, c, 0, Math.PI / 2);
-    disc(0.36, 0.12, '#E8A45C');
-    disc(0.3, 0.13, '#E0452F');
-    disc(0.26, 0.14, '#FFE08A');
-    for (const [x, y] of [[-0.1, 0.08], [0.11, 0.06], [0, -0.12], [-0.12, -0.08], [0.12, -0.1]]) disc(0.05, 0.15, '#C8321F', x, y);
+    const work = look.work ?? 'pizza';
+    if (work === 'pizza' || work === 'none') {
+      disc(0.36, 0.12, '#E8A45C');
+      disc(0.3, 0.13, '#E0452F');
+      disc(0.26, 0.14, '#FFE08A');
+      for (const [x, y] of [[-0.1, 0.08], [0.11, 0.06], [0, -0.12], [-0.12, -0.08], [0.12, -0.1]]) disc(0.05, 0.15, '#C8321F', x, y);
+    } else {
+      // a round sign with the shop's badge on both faces
+      disc(0.37, 0.1, '#3B3550');
+      badgeInto(sm, work, 0, roofY + 0.52, z + 0.05, 0.34, 0);
+      badgeInto(sm, work, 0, roofY + 0.52, z - 0.05, 0.34, Math.PI);
+    }
     signMat = toon();
     signLit = new THREE.MeshBasicMaterial({ vertexColors: true });
     signMesh = new THREE.Mesh(sm.build(), signMat);
@@ -339,9 +417,10 @@ export interface Cockpit {
  * The inside of the car for the driver's seat view: the bubble's painted frame from inside, a soft round
  * dashboard with a round speedometer, the steering wheel, and the pizza box on the passenger seat.
  * `pizza`: a pizza box rides on the passenger seat (not on trips to the market); 'cone' puts a big toy ice cream
- * cone there instead (the ice cream van).
+ * cone there instead (the ice cream van, or Sundae Shore's car), 'cake' a pink cake box (Bakery Bay's car).
+ * `work`: whose air freshener hangs from the roof (a pizza slice, or the shop's badge).
  */
-export function buildCockpit(shape: CarShape, paint: string, pizza: boolean | 'cone' = true): Cockpit {
+export function buildCockpit(shape: CarShape, paint: string, pizza: boolean | 'cone' | 'cake' = true, work: CarWork = 'pizza'): Cockpit {
   const g = new THREE.Group();
   g.visible = false;
   const m = new Merge();
@@ -425,7 +504,17 @@ export function buildCockpit(shape: CarShape, paint: string, pizza: boolean | 'c
   const boxHome = new THREE.Vector3(-0.26, floor + 0.14, shape.eye[2] + 0.62);
   box.position.copy(boxHome);
   box.rotation.y = Math.PI + 0.25;   // the lid's top edge away from you, so HOT! reads the right way up
-  box.visible = pizza === true;
+  box.visible = pizza === true || pizza === 'cake';
+  if (pizza === 'cake') {
+    // Bakery Bay's pink cake box, tied with a ribbon
+    box.clear();
+    const cake = new Merge();
+    cake.add(roundBox(0.36, 0.2, 0.36, 0.02, 2), 0, 0, 0, 1, 1, 1, '#F7B6C8');
+    cake.add(roundBox(0.37, 0.205, 0.06, 0.01, 1), 0, 0, 0, 1, 1, 1, '#FFFFFF');
+    cake.add(roundBox(0.06, 0.205, 0.37, 0.01, 1), 0, 0, 0, 1, 1, 1, '#FFFFFF');
+    cake.add(SHAPES.ballLo, 0, 0.22, 0, 0.06, 0.04, 0.06, '#FFFFFF');
+    box.add(new THREE.Mesh(cake.build(), toon()));
+  }
   g.add(box);
   if (pizza === 'cone') {
     // a cone (pointing down) with two scoops, wedged on the passenger seat
@@ -447,10 +536,21 @@ export function buildCockpit(shape: CarShape, paint: string, pizza: boolean | 'c
   fresh.scale.setScalar(0.6);
   const fm = new Merge();
   fm.add(SHAPES.cyl8, 0, -0.12, 0, 0.006, 0.12, 0.006, '#FFFFFF');
-  fm.poly([V(-0.05, -0.12, 0), V(0.05, -0.12, 0), V(0, -0.24, 0)], '#FFD45C', V(0, -0.15, -1));
-  fm.poly([V(-0.05, -0.12, 0.001), V(0.05, -0.12, 0.001), V(0, -0.24, 0.001)], '#FFD45C', V(0, -0.15, 1));
-  fm.add(SHAPES.cyl12, -0.055, -0.125, 0, 0.03, 0.11, 0.03, '#E8A45C', 0, 0, -Math.PI / 2);
-  fm.add(SHAPES.ballLo, -0.01, -0.16, 0.004, 0.015, 0.015, 0.006, '#E0452F');
+  if (work === 'pizza') {
+    fm.poly([V(-0.05, -0.12, 0), V(0.05, -0.12, 0), V(0, -0.24, 0)], '#FFD45C', V(0, -0.15, -1));
+    fm.poly([V(-0.05, -0.12, 0.001), V(0.05, -0.12, 0.001), V(0, -0.24, 0.001)], '#FFD45C', V(0, -0.15, 1));
+    fm.add(SHAPES.cyl12, -0.055, -0.125, 0, 0.03, 0.11, 0.03, '#E8A45C', 0, 0, -Math.PI / 2);
+    fm.add(SHAPES.ballLo, -0.01, -0.16, 0.004, 0.015, 0.015, 0.006, '#E0452F');
+  } else if (work === 'none') {
+    // a little green tree, the classic
+    fm.poly([V(0, -0.11, 0), V(-0.05, -0.2, 0), V(0.05, -0.2, 0)], '#3E8E5A', V(0, -0.15, -1));
+    fm.poly([V(0, -0.11, 0.001), V(0.05, -0.2, 0.001), V(-0.05, -0.2, 0.001)], '#3E8E5A', V(0, -0.15, 1));
+    fm.add(SHAPES.cyl8, 0, -0.24, 0, 0.012, 0.04, 0.012, '#8A5E3C');
+  } else {
+    // the shop's badge, on both sides
+    badgeInto(fm, work, 0, -0.18, 0.002, 0.06, 0);
+    badgeInto(fm, work, 0, -0.18, -0.002, 0.06, Math.PI);
+  }
   fresh.add(new THREE.Mesh(fm.build(), toon()));
   g.add(fresh);
 

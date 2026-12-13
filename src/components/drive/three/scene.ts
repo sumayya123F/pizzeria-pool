@@ -139,10 +139,11 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   const fast = setup.car.fast && !isVan;
   const shape = isVan ? VAN : PLAYER_SHAPES[setup.car.model ?? ''] ?? (fast ? SPORT : HATCH);
   const vanModel: VanModel | null = isVan ? buildIceVan() : null;
-  const player = vanModel ?? buildCar(shape, { paint: setup.car.color, roofSign: setup.car.roofSign, stripes: fast, wing: fast, scale: fast ? 0.98 : 1, outline: true });
+  const player = vanModel ?? buildCar(shape, { paint: setup.car.color, roofSign: setup.car.roofSign, work: setup.car.work, stripes: fast, wing: fast, scale: fast ? 0.98 : 1, outline: true });
   castShadows(player.root);
   scene.add(player.root);
-  const cockpit = buildCockpit(shape, isVan ? '#8FE3CF' : setup.car.color, isVan ? 'cone' : house.id !== 'market' && house.id !== 'pizzeria');
+  const work = setup.car.work ?? 'pizza';
+  const cockpit = buildCockpit(shape, isVan ? '#8FE3CF' : setup.car.color, isVan || work === 'icecream' ? 'cone' : work === 'bakery' ? 'cake' : work === 'pizza' && house.id !== 'market' && house.id !== 'pizzeria', isVan ? 'icecream' : work);
   player.root.add(cockpit.group);
   const head = new THREE.SpotLight('#FFF1D0', night ? 60 : 25, 55, 0.55, 0.55, 1.2);
   head.position.set(0, 0.8, 1.6);

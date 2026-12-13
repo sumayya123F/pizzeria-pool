@@ -259,3 +259,7 @@
 .acc-house .muted{margin:0 0 .4rem;font-size:.9rem}
 .acc-house .hp-scroll{max-height:42vh}
 .acc-home{margin:.2rem 0 .6rem}
+/* three buttons: house and car side by side, the third across the row below */
+.title-duo > :nth-child(3):last-child{grid-column:1/-1}
+.btn-mycar{background:#3B6FB6;color:#fff;box-shadow:0 4px 0 #284E85}
+.btn-mycar:hover{background:#3563A3}

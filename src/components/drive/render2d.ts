@@ -142,7 +142,7 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     if (wp && walk) { drawShopDoor2D(ctx, walk, wp, reducedMotion); drawWalker2D(ctx, wp, look, reducedMotion); }
     ctx.save(); ctx.translate(C.x, C.y); ctx.rotate(C.a);
     if (isVan) drawVanTop(ctx, { hl: CAR_HL, hw: CAR_HW, brake: f.braking, hatch: f.van?.hatch });
-    else drawCarTop(ctx, carLook.color, { roofSign: carLook.roofSign, stripes: carLook.fast, brake: f.braking, hl: CAR_HL, hw: CAR_HW });
+    else drawCarTop(ctx, carLook.color, { roofSign: carLook.roofSign, work: carLook.work, stripes: carLook.fast, brake: f.braking, hl: CAR_HL, hw: CAR_HW });
     ctx.restore();
     if (wp && walk) drawCarDoor2D(ctx, walk, wp, isVan ? '#8FE3CF' : carLook.color);
     if (isVan && f.van) drawVanPeople(ctx, f.van, t, reducedMotion);

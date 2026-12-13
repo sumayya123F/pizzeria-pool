@@ -29,6 +29,7 @@ import { BuilderStore, SITE_NAME } from './state/store';
 import { StoreContext, usePizzaBuilder } from './state/usePizzaBuilder';
 import { BUSINESSES, BUSINESS_BY, lastBusiness, rememberBusiness } from './businesses';
 import { onTownNews } from './state/townlife';
+import { MyCarButton } from './components/places/MyCar';
 
 const MultiplayerHub = lazy(() => import('./components/mp/Multiplayer').then((m) => ({ default: m.MultiplayerHub })));
 
@@ -70,6 +71,7 @@ function TitleScreen({ onRun }: { onRun: (id: string) => void }) {
       </button>
       <div className="title-duo">
         <MyHouseButton size="lg" />
+        <MyCarButton />
         <button type="button" className="btn btn-lg btn-drinks" onClick={() => setChallenges(true)}>🏆 Chef Challenges</button>
       </div>
       <button type="button" className="btn btn-ghost btn-lg title-order" onClick={() => setParty(true)}>👥 Play with friends</button>

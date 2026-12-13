@@ -85,7 +85,12 @@ export function Room({ wall, floor, tiles = false }: { wall: string; floor: stri
 }
 
 /** A side view of one of the town's cars, in any paint. */
-export function CarSide({ model, paint, size = 200 }: { model: CarId; paint: string; size?: number }) {
+/** Each shop's logo for the side of a car: an emoji on a round badge, in the shop's colour. */
+const CAR_BADGE: Record<string, [string, string]> = { pizza: ['🍕', '#E8A45C'], icecream: ['🍨', '#FF9DB8'], bakery: ['🥐', '#C98236'], salon: ['✂️', '#1F9A94'] };
+
+export function CarSide({ model, paint, size = 200, work, sign }: { model: CarId; paint: string; size?: number; /** whose logo is on the door */ work?: string; /** and on a roof sign */ sign?: boolean }) {
+  const badge = work ? CAR_BADGE[work] : undefined;
+  const roofY: Record<CarId, number> = { hatch: 24, bean: 22, loaf: 24, pod: 24, sport: 32 };
   const dark = shade(paint, -0.3);
   const glass = '#BFE3F2';
   const body: Record<CarId, ReactNode> = {
@@ -103,6 +108,8 @@ export function CarSide({ model, paint, size = 200 }: { model: CarId; paint: str
       <rect x="182" y="70" width="10" height="6" rx="2" fill="#FFE29A" />
       <rect x="16" y="70" width="8" height="6" rx="2" fill="#F26B5B" />
       {[56, 154].map((x) => <g key={x}><circle cx={x} cy="92" r="15" fill="#2B2118" /><circle cx={x} cy="92" r="6" fill="#C9CED3" /></g>)}
+      {badge && <g><circle cx="104" cy="70" r="12" fill="#FFF8EE" stroke={badge[1]} strokeWidth="3" /><text x="104" y="75" textAnchor="middle" fontSize="13">{badge[0]}</text></g>}
+      {badge && sign && <g><rect x="102" y={roofY[model] - 10} width="4" height="10" fill="#3B3550" /><circle cx="104" cy={roofY[model] - 18} r="11" fill="#FFF8EE" stroke={badge[1]} strokeWidth="3" /><text x="104" y={roofY[model] - 13.5} textAnchor="middle" fontSize="12">{badge[0]}</text></g>}
     </svg>
   );
 }
