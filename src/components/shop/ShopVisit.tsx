@@ -1,231 +1,234 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { SHOP_NAMES, TOWN } from '../../game/drive';
-import { SHIFT_BONUS, SHIFT_LEN, SHIFT_PAY, SHIFT_WAIT, TOWN_SHOPS, kindOfStop, oncePerTrip, shiftPlan, type TownGood, type TownShop } from '../../game/town';
-import type { Look } from '../../game/shop';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { SHOP_NAMES } from '../../game/drive';
+import { TOWN_SHOPS, kindOfStop } from '../../game/town';
+import { GAMES } from '../../game/shopgames';
+import { SITES, TOWN_NAME, type SiteBrand } from '../../game/shopsites';
 import { fmt } from '../../lib/svg';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { trapFocus } from '../checkout/ReviewDialog';
 import { Customer } from './Customer';
 import { CoinIcon } from './ShopCounter';
-import './town.css';
+import { ItemArt } from './site/art';
+import { WorkGame } from './site/WorkGame';
+import { StorePage } from './site/StorePage';
+import './site/site.css';
 
-const PEOPLE: Look[] = [
-  { skin: '#F5D0B0', hair: '#B23A2A', hairStyle: 3, shirt: '#8E4FA3' },
-  { skin: '#7A4B2C', hair: '#2B2118', hairStyle: 2, shirt: '#E08A1E' },
-  { skin: '#E8B48F', hair: '#D9A441', hairStyle: 1, shirt: '#3B6FB6' },
-  { skin: '#C98E62', hair: '#2B2118', hairStyle: 0, shirt: '#2F8F46' },
-  { skin: '#A86F4C', hair: '#5A3A22', hairStyle: 3, shirt: '#E0508A' },
-  { skin: '#F2C9A5', hair: '#C9CED3', hairStyle: 1, shirt: '#6E7F21' },
-];
+export type Page = 'home' | 'work' | 'shop' | 'about';
+const PAGES: { id: Exclude<Page, 'home'>; label: string }[] = [{ id: 'work', label: 'Work here' }, { id: 'shop', label: 'Shop' }, { id: 'about', label: 'About' }];
 
-/** Parked outside a shop in town: go in to work a shift or to buy things for the pizzeria. */
-export function ShopVisit() {
+/** The shop's logo mark: its own finished item in a round badge. */
+export function LogoMark({ kind, size = 56 }: { kind: string; size?: number }) {
+  return (
+    <span className="ss-logo" style={{ width: size, height: size }} aria-hidden="true">
+      <ItemArt kind={kind} b={GAMES[kind].sample} />
+    </span>
+  );
+}
+
+/**
+ * Parked outside a shop in town and went in: the shop's own website, full screen. Its own header, pages and
+ * footer, in its own colours; the bar along the top keeps you in the game (your wallet, and the drive on).
+ * Loaded only when you go in (see MarketTrip).
+ */
+export default function ShopVisit() {
   const { s, store } = usePizzaBuilder();
   const kind = kindOfStop(s.tripAt);
   const shop = TOWN_SHOPS[kind];
-  const [tab, setTab] = useState<'hello' | 'work' | 'shop'>('hello');
-  const [busy, setBusy] = useState(false);
-  const awning = TOWN.shops.find((x) => x.kind === kind)?.color ?? '#E63B2E';
-  if (!shop) return null;
+  const brand = SITES[kind];
+  const def = GAMES[kind];
+  const [page, setPage] = useState<Page>('home');
+  const [workOpen, setWorkOpen] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [leave, setLeave] = useState<null | 'home' | 'market'>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const stay = useRef<HTMLButtonElement>(null);
+
+  const go = useCallback((p: Page) => {
+    setPage(p);
+    if (p === 'work') setWorkOpen(true);
+    scroller.current?.scrollTo({ top: 0, behavior: 'auto' });
+    // move focus to the new page's heading, so screen readers start there
+    window.setTimeout(() => root.current?.querySelector<HTMLElement>(`[data-page="${p}"] .ss-h1`)?.focus(), 30);
+  }, []);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => root.current?.querySelector<HTMLElement>('[data-page="home"] .ss-h1')?.focus(), 60);
+    return () => window.clearTimeout(t);
+  }, [kind]);
+  useEffect(() => { if (leave) stay.current?.focus(); }, [leave]);
+
+  if (!shop || !brand || !def) return null;
   const name = SHOP_NAMES[kind] ?? kind;
   const worked = s.tripDone.includes('work:' + kind);
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => trapFocus(e, () => { if (!busy) setTab('hello'); });
+  const drive = (where: 'home' | 'market') => {
+    if (playing && !leave) { setLeave(where); return; }
+    setLeave(null);
+    if (where === 'home') store.driveBack();
+    else store.driveToMarket();
+  };
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => trapFocus(e, () => {
+    if (leave) setLeave(null);
+    else if (page !== 'home' && !playing) go('home');
+  });
+  const c = brand.colors;
+  const style = { '--b': c.brand, '--a': c.accent, '--t': c.tint, '--d': c.deep } as CSSProperties;
 
   return (
-    <div className="dlg-bd">
-      <div className="dlg tv-dlg" role="dialog" aria-modal="true" aria-labelledby="tv-h" onKeyDown={onKey}
-        style={{ ['--aw' as string]: awning, ['--wall' as string]: shop.wall, ['--shelf' as string]: shop.shelf }}>
-        <div className="tv-front" aria-hidden="true">
-          <div className="tv-awning" />
+    <div ref={root} className={`ss-root ss-f-${brand.font} ss-p-${brand.pattern} ss-h-${brand.header}`} style={style} role="dialog" aria-modal="true" aria-labelledby="ss-name" onKeyDown={onKey}>
+      <div className="ss-bar">
+        <span className="ss-url" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+          {brand.domain}
+        </span>
+        <span className="ss-wallet" aria-label={`Your wallet: ${fmt(s.wallet)}`}><CoinIcon size={20} /> {fmt(s.wallet)}</span>
+        <button type="button" className="ss-go" onClick={() => drive('market')} aria-label="Drive to the market">
+          <span aria-hidden="true">🛒</span><span className="ss-go-l">Drive to the market</span><span className="ss-go-s" aria-hidden="true">Market</span>
+        </button>
+        <button type="button" className="ss-go home" onClick={() => drive('home')} aria-label="Drive back to Pizzeria Pool">
+          <span aria-hidden="true">🚗</span><span className="ss-go-l">Drive back to Pizzeria Pool</span><span className="ss-go-s" aria-hidden="true">Pizzeria</span>
+        </button>
+      </div>
+
+      <div className="ss-page" ref={scroller}>
+        <header className="ss-head">
+          <div className="ss-wrap ss-head-in">
+            <button type="button" className="ss-brand" onClick={() => go('home')} aria-label={`${name}, front page`}>
+              <LogoMark kind={kind} />
+              <span className="ss-brand-t"><strong id="ss-name">{name}</strong><small>{brand.tagline}</small></span>
+            </button>
+            <nav className="ss-nav" aria-label={`${name} pages`}>
+              {PAGES.map((p) => (
+                <button key={p.id} type="button" className={'ss-nav-b' + (page === p.id ? ' on' : '')} aria-current={page === p.id ? 'page' : undefined} onClick={() => go(p.id)}>
+                  {p.label}{p.id === 'work' && playing && <><span className="ss-dot" aria-hidden="true" /><span className="vh"> (shift in progress)</span></>}
+                </button>
+              ))}
+            </nav>
+          </div>
+        </header>
+
+        <main className="ss-main">
+          {page === 'home' && <Home kind={kind} name={name} brand={brand} worked={worked} go={go} />}
+          {workOpen && (
+            <div data-page="work" hidden={page !== 'work'}>
+              <WorkGame kind={kind} name={name} active={page === 'work'} worked={worked} onPlaying={setPlaying} onShop={() => go('shop')} onHome={() => go('home')} />
+            </div>
+          )}
+          {page === 'shop' && <div data-page="shop"><StorePage kind={kind} name={name} brand={brand} onWork={() => go('work')} /></div>}
+          {page === 'about' && <About kind={kind} name={name} brand={brand} go={go} />}
+        </main>
+
+        <footer className="ss-foot">
+          <div className="ss-wrap ss-foot-in">
+            <div className="ss-foot-brand">
+              <LogoMark kind={kind} size={44} />
+              <div><strong>{name}</strong><span>{brand.about.address}, {TOWN_NAME}</span><span>{brand.about.hours}</span></div>
+            </div>
+            <nav className="ss-foot-nav" aria-label="More pages">
+              {PAGES.map((p) => <button key={p.id} type="button" onClick={() => go(p.id)}>{p.label}</button>)}
+            </nav>
+            <p className="ss-foot-note">One of the shops on {TOWN_NAME}. Your car is parked outside.</p>
+          </div>
+        </footer>
+      </div>
+
+      {leave && (
+        <div className="ss-confirm-bd">
+          <div className="ss-confirm" role="alertdialog" aria-modal="true" aria-labelledby="ss-leave-h" aria-describedby="ss-leave-d">
+            <h2 id="ss-leave-h">Leave in the middle of a shift?</h2>
+            <p id="ss-leave-d">The customers are still waiting. If you go now, you won’t be paid for this shift.</p>
+            <div className="ss-row">
+              <button ref={stay} type="button" className="btn btn-primary" onClick={() => setLeave(null)}>Stay and finish</button>
+              <button type="button" className="btn btn-ghost" onClick={() => drive(leave)}>{leave === 'home' ? 'Drive back anyway' : 'Go to the market anyway'}</button>
+            </div>
+          </div>
         </div>
-        <div className="dlg-h tv-head">
+      )}
+    </div>
+  );
+}
+
+/* ---------- the front page ---------- */
+
+function Home({ kind, name, brand, worked, go }: { kind: string; name: string; brand: SiteBrand; worked: boolean; go: (p: Page) => void }) {
+  const shop = TOWN_SHOPS[kind];
+  const def = GAMES[kind];
+  return (
+    <div data-page="home">
+      <section className="ss-hero">
+        <div className="ss-wrap ss-hero-in">
+          <div className="ss-hero-t">
+            <p className="ss-eyebrow">{brand.about.address} · {TOWN_NAME}</p>
+            <h1 className="ss-h1" tabIndex={-1}>{brand.hero.title}</h1>
+            <p className="ss-lead">{brand.hero.sub}</p>
+            <div className="ss-row">
+              <button type="button" className="ss-btn" onClick={() => go('work')}>{worked ? 'Play the shop game' : 'Work a shift'}</button>
+              <button type="button" className="ss-btn alt" onClick={() => go('shop')}>Browse the shop</button>
+            </div>
+          </div>
+          <div className="ss-hero-art">
+            <div className="ss-keeper"><Customer look={shop.keeper.look} mood="happy" size={150} /></div>
+            <div className="ss-desk" aria-hidden="true" />
+            <div className="ss-stand"><ItemArt kind={kind} b={def.sample} label={`A ${def.thing} from ${name}`} /></div>
+            <p className="ss-say"><strong>{shop.keeper.name}, {brand.role.toLowerCase()}</strong>“{shop.hello}”</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="ss-sec" aria-labelledby="ss-what">
+        <div className="ss-wrap">
+          <h2 id="ss-what" className="ss-h2">At {name} today</h2>
+          <div className="ss-cards">
+            <button type="button" className="ss-card" onClick={() => go('work')}>
+              <span className="ss-card-k">Work here</span>
+              <strong>{def.title}</strong>
+              <span>{brand.workPitch} {worked ? 'You already worked here this trip, so another shift is just for fun.' : 'Earn real money for your wallet.'}</span>
+              <span className="ss-card-go" aria-hidden="true">Start →</span>
+            </button>
+            <button type="button" className="ss-card" onClick={() => go('shop')}>
+              <span className="ss-card-k">Shop</span>
+              <strong>{shop.goods.length} things for your pizzeria</strong>
+              <span>{brand.shopPitch}</span>
+              <span className="ss-card-emo" aria-hidden="true">{shop.goods.slice(0, 4).map((g) => g.emoji).join(' ')}</span>
+            </button>
+            <button type="button" className="ss-card" onClick={() => go('about')}>
+              <span className="ss-card-k">About</span>
+              <strong>Meet {shop.keeper.name}</strong>
+              <span>{brand.about.fact}</span>
+              <span className="ss-card-go" aria-hidden="true">Read more →</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/* ---------- about us ---------- */
+
+function About({ kind, name, brand, go }: { kind: string; name: string; brand: SiteBrand; go: (p: Page) => void }) {
+  const shop = TOWN_SHOPS[kind];
+  return (
+    <div data-page="about">
+      <section className="ss-sec ss-about">
+        <div className="ss-wrap ss-about-in">
           <div>
-            <p className="eyebrow">A shop on Slice Street</p>
-            <h2 id="tv-h">{name}</h2>
+            <p className="ss-eyebrow">About us</p>
+            <h1 className="ss-h1" tabIndex={-1}>The story of {name}</h1>
+            <p className="ss-lead">{brand.about.story}</p>
+            <p className="ss-fact"><strong>Did you know?</strong> {brand.about.fact}</p>
+            <div className="ss-row"><button type="button" className="ss-btn" onClick={() => go('work')}>Help out behind the counter</button></div>
           </div>
-          <span className="mk-wallet" aria-label={`You have ${fmt(s.wallet)}`}><CoinIcon size={22} /> {fmt(s.wallet)}</span>
+          <aside className="ss-info" aria-label="Visit us">
+            <div className="ss-info-keeper"><Customer look={shop.keeper.look} mood="happy" size={90} /><p><strong>{shop.keeper.name}</strong><span>{brand.role}</span></p></div>
+            <dl>
+              <dt>Find us</dt><dd>{brand.about.address}, {TOWN_NAME}</dd>
+              <dt>Open</dt><dd>{brand.about.hours}</dd>
+              <dt>On the web</dt><dd>{brand.domain}</dd>
+            </dl>
+          </aside>
         </div>
-
-        {tab === 'hello' && (
-          <div className="tv-body">
-            <div className="tv-scene">
-              <Shelves shop={shop} />
-              <div className="tv-keeper"><Customer look={shop.keeper.look} mood="happy" size={96} /></div>
-              <div className="tv-counter" aria-hidden="true" />
-              <p className="tv-bubble"><strong>{shop.keeper.name}:</strong> “{shop.hello}”</p>
-            </div>
-            <div className="tv-choices">
-              <button type="button" className="tv-choice" onClick={() => setTab('work')}>
-                <span className="tv-ci" aria-hidden="true">🧑‍🍳</span>
-                <span><strong>Work a shift</strong><small>{worked ? 'You already worked here this trip.' : `${shop.job.title}. Earn up to ${fmt(SHIFT_LEN * SHIFT_PAY + SHIFT_BONUS)}.`}</small></span>
-              </button>
-              <button type="button" className="tv-choice" onClick={() => setTab('shop')}>
-                <span className="tv-ci" aria-hidden="true">🛍️</span>
-                <span><strong>Shop here</strong><small>Buy things that help Pizzeria Pool.</small></span>
-              </button>
-            </div>
-          </div>
-        )}
-        {tab === 'work' && <Shift kind={kind} shop={shop} worked={worked} onBusy={setBusy} onBack={() => setTab('hello')} />}
-        {tab === 'shop' && <Goods kind={kind} shop={shop} onBack={() => setTab('hello')} />}
-
-        {!busy && (
-          <div className="tv-leave">
-            <button type="button" className="btn btn-primary" onClick={store.driveBack}>🚗 Drive back to Pizzeria Pool</button>
-            <button type="button" className="btn btn-ghost" onClick={store.driveToMarket}>🛒 Drive to the market</button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function Shelves({ shop }: { shop: TownShop }) {
-  const all = [...shop.job.items.map((x) => x.emoji), ...shop.goods.map((g) => g.emoji)];
-  return (
-    <div className="tv-shelves" aria-hidden="true">
-      {[0, 1].map((r) => (
-        <div key={r} className="tv-shelf">{Array.from({ length: 6 }, (_, i) => <span key={i}>{all[(i * 2 + r * 3) % all.length]}</span>)}</div>
-      ))}
-    </div>
-  );
-}
-
-/* ---------- shop here ---------- */
-
-function Goods({ kind, shop, onBack }: { kind: string; shop: TownShop; onBack: () => void }) {
-  const { s, store } = usePizzaBuilder();
-  const state = (g: TownGood) => {
-    if (g.effect.kind === 'own' && s.owned.includes(g.effect.id)) return 'Yours';
-    if (oncePerTrip(g) && s.tripDone.includes('good:' + g.id)) return 'Done';
-    if (g.price > s.wallet) return 'short';
-    return 'ok';
-  };
-  return (
-    <div className="tv-body">
-      <div className="tv-goods">
-        {shop.goods.map((g) => {
-          const st = state(g);
-          return (
-            <div key={g.id} className={'tv-good' + (st === 'Yours' || st === 'Done' ? ' got' : '')}>
-              <span className="tv-ge" aria-hidden="true">{g.emoji}</span>
-              <div className="tv-gt"><strong>{g.name}</strong><small>{g.desc}</small></div>
-              <button type="button" className="btn btn-sm btn-collect" disabled={st !== 'ok'} onClick={() => store.buyInTown(kind, g.id)}
-                aria-label={`Buy ${g.name} for ${g.price ? fmt(g.price) : 'free'}`}>
-                {st === 'Yours' ? 'Yours' : st === 'Done' ? 'Done ✓' : g.price ? fmt(g.price) : 'Free'}
-              </button>
-            </div>
-          );
-        })}
-      </div>
-      {shop.goods.some((g) => state(g) === 'short') && <p className="tv-note">Short of money? Work a shift here first.</p>}
-      <button type="button" className="btn btn-soft btn-sm" onClick={onBack}>← Back</button>
-    </div>
-  );
-}
-
-/* ---------- work a shift ---------- */
-
-type Phase = 'intro' | 'play' | 'done';
-
-function Shift({ kind, shop, worked, onBusy, onBack }: { kind: string; shop: TownShop; worked: boolean; onBusy: (b: boolean) => void; onBack: () => void }) {
-  const { store } = usePizzaBuilder();
-  const [phase, setPhase] = useState<Phase>('intro');
-  const [seed, setSeed] = useState(0);
-  const plan = useMemo(() => shiftPlan(shop, Math.random), [shop, seed]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [i, setI] = useState(0);
-  const [correct, setCorrect] = useState(0);
-  const [flash, setFlash] = useState<'' | 'yes' | 'no'>('');
-  const [left, setLeft] = useState(SHIFT_WAIT);
-  const [pay, setPay] = useState(0);
-  const lock = useRef(false);
-  const firstBtn = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => { onBusy(phase === 'play'); return () => onBusy(false); }, [phase, onBusy]);
-
-  // the customer's patience
-  useEffect(() => {
-    if (phase !== 'play') return;
-    setLeft(SHIFT_WAIT);
-    const t0 = performance.now();
-    const id = window.setInterval(() => {
-      const l = SHIFT_WAIT - (performance.now() - t0) / 1000;
-      setLeft(l);
-      if (l <= 0) { window.clearInterval(id); answer(-1); }
-    }, 100);
-    return () => window.clearInterval(id);
-  }, [phase, i]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => { if (phase === 'play') firstBtn.current?.focus(); }, [phase]);
-
-  const answer = (k: number) => {
-    if (lock.current || phase !== 'play') return;
-    lock.current = true;
-    const ok = k === plan[i];
-    const nextCorrect = correct + (ok ? 1 : 0);
-    setCorrect(nextCorrect);
-    setFlash(ok ? 'yes' : 'no');
-    store.sfx(ok ? 'ding' : 'aww');
-    window.setTimeout(() => {
-      lock.current = false;
-      setFlash('');
-      if (i + 1 >= SHIFT_LEN) { setPay(store.earnShift(kind, nextCorrect)); setPhase('done'); } else setI(i + 1);
-    }, 550);
-  };
-
-  if (worked && phase !== 'done') {
-    return (
-      <div className="tv-body">
-        <p className="tv-bubble"><strong>{shop.keeper.name}:</strong> “Thanks for your help earlier! Come back on your next trip.”</p>
-        <button type="button" className="btn btn-soft btn-sm" onClick={onBack}>← Back</button>
-      </div>
-    );
-  }
-
-  if (phase === 'intro') {
-    return (
-      <div className="tv-body">
-        <p className="tv-bubble"><strong>{shop.keeper.name}:</strong> “Can you help me out? {SHIFT_LEN} customers are coming. Hand each one what they ask for, before they get tired of waiting.”</p>
-        <p className="tv-note">{fmt(SHIFT_PAY)} for each happy customer, and {fmt(SHIFT_BONUS)} extra if you get all {SHIFT_LEN}.</p>
-        <div className="tv-row">
-          <button type="button" className="btn btn-primary btn-lg" onClick={() => { setSeed(seed + 1); setI(0); setCorrect(0); setPhase('play'); }}>Start the shift</button>
-          <button type="button" className="btn btn-soft btn-sm" onClick={onBack}>← Back</button>
-        </div>
-      </div>
-    );
-  }
-
-  if (phase === 'done') {
-    return (
-      <div className="tv-body">
-        <div className="tv-result" role="status">
-          <p className="tv-big">{correct === SHIFT_LEN ? '🌟' : correct >= SHIFT_LEN / 2 ? '😊' : '😅'}</p>
-          <h3>You served {correct} of {SHIFT_LEN}</h3>
-          <p><CoinIcon size={20} /> You earned <strong>{fmt(pay)}</strong>{correct === SHIFT_LEN ? ', bonus included!' : '.'}</p>
-          <p className="tv-bubble"><strong>{shop.keeper.name}:</strong> “{correct >= SHIFT_LEN - 1 ? 'You’re a natural! Come back any time.' : 'Thanks for the help! It gets easier.'}”</p>
-        </div>
-        <button type="button" className="btn btn-soft btn-sm" onClick={onBack}>← Back to the shop</button>
-      </div>
-    );
-  }
-
-  const want = shop.job.items[plan[i]];
-  const who = PEOPLE[(plan[i] + i) % PEOPLE.length];
-  return (
-    <div className="tv-body">
-      <p className="tv-progress" aria-live="off">Customer {i + 1} of {SHIFT_LEN} · {correct} served</p>
-      <div className={'tv-ask' + (flash ? ' ' + flash : '')} key={i}>
-        <div className="tv-cust"><Customer look={who} mood={flash === 'no' ? 'upset' : flash === 'yes' ? 'happy' : left < 2.5 ? 'waiting' : 'ok'} size={84} /></div>
-        <p className="tv-bubble" role="status">“{shop.job.ask} {want.name}, please?”</p>
-        <div className="tv-wait" aria-hidden="true"><span style={{ width: `${Math.max(0, left / SHIFT_WAIT) * 100}%` }} /></div>
-      </div>
-      <div className="tv-items" role="group" aria-label="Hand over">
-        {shop.job.items.map((it, k) => (
-          <button key={k} ref={k === 0 ? firstBtn : undefined} type="button" className={'tv-item' + (flash && k === plan[i] ? ' right' : '')} onClick={() => answer(k)} aria-label={it.name}>
-            <span aria-hidden="true">{it.emoji}</span>
-          </button>
-        ))}
-      </div>
+      </section>
     </div>
   );
 }
