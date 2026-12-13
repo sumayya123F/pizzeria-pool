@@ -1,18 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { HOUSES } from '../src/game/drive';
-import { PLANS, findSpot, floorOf, footprint, planFor, roomAt, spotAt, standAt, type SpotId } from '../src/game/home';
+import { PLANS, findSpot, floorOf, footprint, mirrored, planFor, roomAt, spotAt, standAt, type Plan, type SpotId } from '../src/game/home';
 
 const ALL_SPOTS: SpotId[] = ['out', 'cook', 'recipes', 'pantry', 'friends', 'reviews', 'menu', 'photos', 'challenges', 'maps', 'sleep', 'chefbook', 'decor', 'sound', 'books', 'read', 'mirror'];
 
 describe('houses', () => {
-  it('come in three kinds, spread over the town', () => {
+  it('come in five kinds, each either way round, spread over the town', () => {
     const kinds = new Set(HOUSES.map((h) => planFor(h.id).id));
-    expect(kinds).toEqual(new Set(['cottage', 'townhouse', 'villa']));
+    expect(kinds).toEqual(new Set(['cottage', 'bungalow', 'townhouse', 'loft', 'villa']));
+    const layouts = new Set(HOUSES.map((h) => planFor(h.id).id + (planFor(h.id).mirror ? '<' : '>')));
+    expect(layouts.size).toBeGreaterThanOrEqual(9);
     expect(planFor(HOUSES[0].id)).toBe(planFor(HOUSES[0].id));
   });
 
-  for (const plan of Object.values(PLANS)) {
-    describe(plan.name, () => {
+  it('turns round left to right, keeping the front door in the middle', () => {
+    const p = PLANS.cottage, m = mirrored(p);
+    expect(m.mirror).toBe(true);
+    const k = p.rooms.find((r) => r.kind === 'kitchen')!, mk = m.rooms.find((r) => r.kind === 'kitchen')!;
+    expect(mk.x0).toBe(-k.x1);
+    expect(m.furn.find((f) => f.kind === 'frontdoor')!.x).toBeCloseTo(0);
+    expect(mirrored(m).furn.map((f) => [f.x, f.z])).toEqual(p.furn.map((f) => [f.x + 0, f.z]));
+  });
+
+  // every plan, and every house in town (some of them the other way round)
+  const all = new Set<Plan>([...Object.values(PLANS), ...Object.values(PLANS).map(mirrored), ...HOUSES.map((h) => planFor(h.id))]);
+  for (const plan of all) {
+    describe(plan.name + (plan.mirror ? ' (the other way round)' : ''), () => {
       it('has a kitchen, a bedroom, a library and a bathroom', () => {
         const kinds = new Set(plan.rooms.map((r) => r.kind));
         for (const k of ['kitchen', 'bedroom', 'library', 'bathroom', 'living'] as const) expect(kinds.has(k), k).toBe(true);
