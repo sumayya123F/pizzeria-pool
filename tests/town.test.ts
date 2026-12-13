@@ -12,6 +12,8 @@ import {
 import { seeded } from '../src/lib/svg';
 
 const KINDS = TOWN.shops.map((s) => s.kind).filter((k) => k !== 'Market');
+/** Shops with a build-to-order shift. Not the bakery: Bakery Bay is a whole business you run (src/bakery). */
+const GAME_KINDS = KINDS.filter((k) => k !== 'Bakery');
 
 /** Builds an order by tapping its parts in, the way a player would. */
 const tapIn = (def: GameDef, o: Build) => {
@@ -59,13 +61,14 @@ describe('the shops of Slice Street', () => {
     }
   });
 
-  it('every shop has a complete website and game', () => {
+  it('every shop has a complete website, and every shop but the bakery a game', () => {
+    expect(SHOP_NAMES.Bakery).toBe('Bakery Bay');
+    expect(SITES.Bakery.domain).toBe('bakery-bay.crust');
+    expect(TOWN_SHOPS.Bakery.keeper.name).toBe('Rosa');
+    expect(GAMES.Bakery).toBeUndefined();
     for (const kind of KINDS) {
-      const def = GAMES[kind];
       const site = SITES[kind];
-      expect(def, kind).toBeTruthy();
       expect(site, kind).toBeTruthy();
-      expect(def.kind).toBe(kind);
       expect(site.kind).toBe(kind);
       for (const k of ['domain', 'tagline', 'role', 'workPitch', 'shopPitch', 'thanks'] as const) expect(site[k], `${kind} ${k}`).toBeTruthy();
       for (const k of ['story', 'hours', 'address', 'fact'] as const) expect(site.about[k], `${kind} about.${k}`).toBeTruthy();
@@ -73,6 +76,10 @@ describe('the shops of Slice Street', () => {
       for (const c of Object.values(site.colors)) expect(c).toMatch(/^#[0-9A-Fa-f]{6}$/);
       // only original names: no real brands, and every shop on its own pretend address
       expect(site.domain).toMatch(/^[a-z-]+\.crust$/);
+      if (kind === 'Bakery') continue;
+      const def = GAMES[kind];
+      expect(def, kind).toBeTruthy();
+      expect(def.kind).toBe(kind);
       expect(def.slots.length, kind).toBeGreaterThanOrEqual(2);
       expect(new Set(def.slots.map((s) => s.id)).size).toBe(def.slots.length);
       for (const s of def.slots) {
@@ -86,7 +93,7 @@ describe('the shops of Slice Street', () => {
       expect(gradeBuild(def, sample, tapIn(def, sample)).stars, kind).toBe(3);
       expect(speechOf(def, sample).length).toBeGreaterThan(10);
     }
-    expect(Object.keys(GAMES).sort()).toEqual([...KINDS].sort());
+    expect(Object.keys(GAMES).sort()).toEqual([...GAME_KINDS].sort());
     expect(Object.keys(SITES).sort()).toEqual([...KINDS].sort());
     // every shop's site looks different
     expect(new Set(KINDS.map((k) => SITES[k].colors.brand)).size).toBe(KINDS.length);
@@ -97,7 +104,7 @@ describe('the shops of Slice Street', () => {
 describe('the build-to-order game', () => {
   it('makes orders that can always be built, and that read as sensible words', () => {
     const rnd = seeded(11);
-    for (const kind of KINDS) {
+    for (const kind of GAME_KINDS) {
       const def = GAMES[kind];
       for (let n = 0; n < 60; n++) {
         const o = makeOrder(def, n % 5, rnd);
@@ -129,7 +136,7 @@ describe('the build-to-order game', () => {
   });
 
   it('gets harder through the shift: first customers want less', () => {
-    for (const kind of KINDS) {
+    for (const kind of GAME_KINDS) {
       const def = GAMES[kind];
       const rnd = seeded(5);
       const avg = (level: number) => {
@@ -142,7 +149,7 @@ describe('the build-to-order game', () => {
   });
 
   it('a shift is five customers, easiest first, each with a name, a look and the patience to wait', () => {
-    const def = GAMES.Bakery;
+    const def = GAMES.Flowers;
     const shift = makeShift(def, seeded(3));
     expect(shift).toHaveLength(SHIFT_CUSTOMERS);
     expect(new Set(shift.map((c) => c.name)).size).toBe(SHIFT_CUSTOMERS);
@@ -163,30 +170,30 @@ describe('the build-to-order game', () => {
   });
 
   it('grades like the pizza shop: wrong parts, wrong amounts, wrong order and extras all cost stars', () => {
-    const cake = GAMES.Bakery;
-    const o: Build = { sponge: ['chocolate'], frosting: ['pink'], tops: ['cherry', 'cherry'], candles: ['candle', 'candle', 'candle'] };
-    const perfect = tapIn(cake, o);
-    expect(gradeBuild(cake, o, perfect).stars).toBe(3);
+    const cafe = GAMES.Café;
+    const o: Build = { size: ['L'], drink: ['coffee'], milk: [], extras: ['sugar', 'sugar'], art: [] };
+    const perfect = tapIn(cafe, o);
+    expect(gradeBuild(cafe, o, perfect).stars).toBe(3);
     // the ticket ticks things off as you build
-    const half = { ...emptyBuild(cake), sponge: ['chocolate'], tops: ['cherry'] };
-    const lines = orderLines(cake, o, half);
-    expect(lines.find((l) => l.key === 'sponge')!.ok).toBe(true);
-    expect(lines.find((l) => l.key === 'tops:cherry')).toMatchObject({ ok: false, have: 1, want: 2 });
-    // wrong sponge
-    const wrong = gradeBuild(cake, o, { ...perfect, sponge: ['vanilla'] });
+    const half = { ...emptyBuild(cafe), size: ['L'], extras: ['sugar'] };
+    const lines = orderLines(cafe, o, half);
+    expect(lines.find((l) => l.key === 'size')!.ok).toBe(true);
+    expect(lines.find((l) => l.key === 'extras:sugar')).toMatchObject({ ok: false, have: 1, want: 2 });
+    // wrong drink
+    const wrong = gradeBuild(cafe, o, { ...perfect, drink: ['cocoa'] });
     expect(wrong.stars).toBeLessThan(3);
-    expect(wrong.mistake).toMatch(/chocolate/);
-    // one candle short
-    const short = gradeBuild(cake, o, { ...perfect, candles: ['candle', 'candle'] });
+    expect(wrong.mistake).toMatch(/coffee/i);
+    // one sugar cube short
+    const short = gradeBuild(cafe, o, { ...perfect, extras: ['sugar'] });
     expect(short.stars).toBe(2);
-    expect(short.mistake).toMatch(/3 candle/);
+    expect(short.mistake).toMatch(/2 sugar cube/);
     // something extra
-    const extra = { ...perfect, tops: ['cherry', 'cherry', 'chip'] };
-    expect(extras(cake, o, extra)).toEqual(['tops:chip']);
-    expect(gradeBuild(cake, o, extra).stars).toBe(2);
-    expect(gradeBuild(cake, o, extra).mistake).toMatch(/choc chips/);
+    const extra = { ...perfect, extras: ['sugar', 'sugar', 'biscuit'] };
+    expect(extras(cafe, o, extra)).toEqual(['extras:biscuit']);
+    expect(gradeBuild(cafe, o, extra).stars).toBe(2);
+    expect(gradeBuild(cafe, o, extra).mistake).toMatch(/biscuit/);
     // nothing at all
-    expect(gradeBuild(cake, o, emptyBuild(cake)).stars).toBe(0);
+    expect(gradeBuild(cafe, o, emptyBuild(cafe)).stars).toBe(0);
 
     // order matters for sandwich layers
     const deli = GAMES.Deli;
@@ -223,10 +230,10 @@ describe('the build-to-order game', () => {
   });
 
   it('pays per order, tips for quick perfect work, and caps a shift', () => {
-    const def = GAMES.Bakery;
-    const o: Build = { sponge: ['chocolate'], frosting: ['pink'], tops: [], candles: ['candle'] };
+    const def = GAMES.Café;
+    const o: Build = { size: ['M'], drink: ['cocoa'], milk: [], extras: [], art: [] };
     const price = orderPrice(def, o);
-    expect(price).toBeCloseTo(def.price.base + 3 * def.price.per, 5);
+    expect(price).toBeCloseTo(def.price.base + 2 * def.price.per, 5);
     expect(payFor(def, o, 0, 1)).toEqual({ pay: 0, tip: 0 });
     expect(payFor(def, o, 1, 1).pay).toBeCloseTo(price * 0.5, 2);
     expect(payFor(def, o, 2, 1)).toEqual({ pay: Math.round(price * 0.8 * 100) / 100, tip: 0 });
@@ -237,7 +244,7 @@ describe('the build-to-order game', () => {
     expect(slow.tip).toBeGreaterThan(0);
     expect(payFor(def, o, 3, 0).tip).toBe(0);
     // harder orders are worth more
-    const big: Build = { sponge: ['chocolate'], frosting: ['pink'], tops: ['cherry', 'cherry', 'blue'], candles: ['candle', 'candle', 'candle'] };
+    const big: Build = { size: ['M'], drink: ['cocoa'], milk: ['oat'], extras: ['mallow', 'mallow', 'biscuit'], art: ['heart'] };
     expect(orderPrice(def, big)).toBeGreaterThan(price);
     expect(shiftTotal(12.345)).toBe(12.35);
     expect(shiftTotal(999)).toBe(SHIFT_CAP);
@@ -250,7 +257,7 @@ describe('the build-to-order game', () => {
   });
 
   it('a perfect, quick shift pays a fair amount, under the cap for most shops', () => {
-    for (const kind of KINDS) {
+    for (const kind of GAME_KINDS) {
       const def = GAMES[kind];
       const shift = makeShift(def, seeded(21));
       const earned = shift.reduce((t, c) => { const p = payFor(def, c.order, 3, 0.7); return t + p.pay + p.tip; }, 0);

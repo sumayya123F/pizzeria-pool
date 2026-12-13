@@ -1,10 +1,10 @@
 import type { Build, GameDef, Namer, Opt, Slot } from './shopgame';
 
-// What you build behind the counter of every shop in town. Each shop's game is the same engine
+// What you build behind the counter of the shops in town. (Not the bakery: Bakery Bay is a whole business you
+// run, src/bakery/, picked on the title screen.) Each shop's game is the same engine
 // (src/game/shopgame.ts) with its own parts. The drawings live in src/components/shop/site/art.tsx.
 
 const o = (id: string, name: string, color: string, color2?: string, one?: string): Opt => ({ id, name, color, color2, one });
-const s = (n: number, word: string, plural = word + 's') => `${n} ${n === 1 ? word : plural}`;
 const a = (w: string) => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
 const pos = (word: string, first?: string) => (i: number) => (i === 0 && first ? first : `${word} ${i + 1}`);
 
@@ -12,22 +12,6 @@ type Gen = NonNullable<Slot['gen']>;
 const N = (...n: [number, number][]): Gen['n'] => n;
 
 export const GAMES: Record<string, GameDef> = {
-  Bakery: {
-    kind: 'Bakery', thing: 'cake', title: 'Decorate the cakes', serve: 'Box the cake',
-    how: 'Pick the sponge and the frosting, add the toppings and the right number of candles.',
-    price: { base: 1.6, per: 0.25 },
-    slots: [
-      { id: 'sponge', label: 'Sponge', kind: 'one', hint: 'Pick the sponge', opts: [o('vanilla', 'Vanilla', '#F3D9A4', '#E2BF7E'), o('chocolate', 'Chocolate', '#7A4A2A', '#5C351C'), o('strawberry', 'Strawberry', '#F4A7B9', '#E58AA0'), o('lemon', 'Lemon', '#F6E27A', '#E3C94E'), o('velvet', 'Red velvet', '#B8323A', '#8E2229')] },
-      { id: 'frosting', label: 'Frosting', kind: 'one', hint: 'Spread the frosting', opts: [o('white', 'White', '#FFFDF6', '#E8E0D0'), o('pink', 'Pink', '#FF9EC4', '#F07AA8'), o('choc', 'Chocolate', '#5A341C', '#3E2212'), o('mint', 'Mint', '#9FE0C3', '#78C9A5'), o('blue', 'Sky blue', '#9CC8F2', '#77AEE6')] },
-      { id: 'tops', label: 'Toppings', kind: 'many', hint: 'Add toppings', max: 8, maxEach: 4, unit: 'topping', gen: { n: N([0, 1], [1, 2], [1, 3], [2, 4], [2, 5]), kinds: [1, 1, 2, 2, 3] },
-        opts: [o('cherry', 'Cherries', '#D7263D', '#8E1020', 'a cherry'), o('berry', 'Strawberries', '#E8414E', '#3E9B3A', 'a strawberry'), o('blue', 'Blueberries', '#4357B0', '#2A3880', 'a blueberry'), o('sprinkle', 'Sprinkles', '#FF6FA8', '#5BC0EB', 'some sprinkles'), o('chip', 'Choc chips', '#3E2416', '#6B4226', 'a choc chip')] },
-      { id: 'candles', label: 'Candles', kind: 'many', hint: 'Count the candles', max: 8, maxEach: 8, unit: 'candle', gen: { n: N([1, 2], [1, 3], [2, 5], [3, 6], [4, 8]), kinds: [1, 1, 1, 1, 1] },
-        opts: [o('candle', 'Candle', '#7FB8F0', '#FFFFFF', 'one candle')] },
-    ],
-    speech: (_o, n) => `A ${n.one('sponge')} cake with ${n.one('frosting')} frosting${n.n('tops') ? `, ${n.counts('tops')} on top` : ''}, and ${s(n.n('candles'), 'candle')}, please!`,
-    sample: { sponge: ['chocolate'], frosting: ['pink'], tops: ['cherry', 'cherry', 'sprinkle', 'sprinkle'], candles: ['candle', 'candle', 'candle'] },
-  },
-
   Flowers: {
     kind: 'Flowers', thing: 'bouquet', title: 'Make the bouquets', serve: 'Wrap it up',
     how: 'Count out the stems they ask for, then pick the paper and the ribbon.',

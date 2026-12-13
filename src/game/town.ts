@@ -32,7 +32,7 @@ const L = (skin: string, hair: string, hairStyle: 0 | 1 | 2 | 3, shirt: string):
 
 export const TOWN_SHOPS: Record<string, TownShop> = {
   Bakery: {
-    kind: 'Bakery', keeper: { name: 'Rosa', look: L('#E8B48F', '#5A3A22', 3, '#F2E3C6') }, hello: 'Fresh out of the oven! Our ovens are almost as hot as yours.',
+    kind: 'Bakery', keeper: { name: 'Rosa', look: L('#E8B48F', '#5A3A22', 3, '#F2E3C6') }, hello: 'Welcome to Bakery Bay! Everything’s fresh out of the oven, and the sea air is free.',
     goods: [
       { id: 'brownie-tray', name: 'Brownie tray', emoji: '🍫', price: 5, desc: '8 mini brownies for welcome gift bags.', effect: { kind: 'supply', id: 'brownies', n: 8 } },
       { id: 'cinnamon-twists', name: 'Cinnamon twists', emoji: '🥨', price: 3, desc: '4 sweet treats to give waiting customers.', effect: { kind: 'candies', n: 4 } },
