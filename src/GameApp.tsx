@@ -12,6 +12,8 @@ import { CashRegister } from './components/shop/CashRegister';
 import { Customer } from './components/shop/Customer';
 import { MarketTrip } from './components/shop/MarketTrip';
 import { ShopKitchen } from './components/kitchen/ShopKitchen';
+import { VanRoundHost } from './components/van/VanRoundHost';
+import { DEFAULT_VAN_STOCK } from './game/vanServe';
 import { PhotoMode } from './components/PhotoMode';
 import { ChefBook, DecorateDialog, ProgressPopups } from './components/progress/ChefBook';
 import { ShiftResults } from './components/shop/ShiftResults';
@@ -67,6 +69,7 @@ function TitleScreen() {
       <div className="title-row">
         <button type="button" className="btn btn-soft btn-sm" onClick={() => store.openBook('levels')}>📖 Chef’s book · Lv {levelOf(s.profile.rep).n}</button>
         <button type="button" className="btn btn-soft btn-sm" onClick={store.openDecor}>🎨 Decorate</button>
+        <button type="button" className="btn btn-soft btn-sm" onClick={() => store.startVanRound(DEFAULT_VAN_STOCK)}>🍦 Ice cream van</button>
         <button type="button" className="btn btn-soft btn-sm" onClick={store.toggleSound} aria-pressed={s.soundOn}>{s.soundOn ? '🔊 Sound on' : '🔇 Sound off'}</button>
         <AccountButton />
         <FeedbackButton />
@@ -111,6 +114,7 @@ function Game() {
       <CashRegister />
       <MarketTrip />
       <ShopKitchen />
+      <VanRoundHost />
       <PhotoMode />
       <ChefBook />
       <DecorateDialog />

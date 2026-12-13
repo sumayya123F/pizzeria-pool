@@ -3,7 +3,7 @@
 // game/drive.ts and the React shell, which hand over a DriveFrame each frame.
 
 import * as THREE from 'three';
-import { CAR_HL, NPC_HL, TOP_SPEED, type Npc } from '../../../game/drive';
+import { CAR_HL, HOUSE_BY, NPC_HL, TOP_SPEED, type Npc } from '../../../game/drive';
 import type { CreateRenderer, DriveEvent, DriveFrame, DriveRenderer, DriveSetup, MapView } from '../driveView';
 import { CameraRig } from './camera';
 import { HATCH, SPORT, buildCar, buildCockpit, buildNpcCar, type CarModel } from './car';
@@ -12,6 +12,7 @@ import { S, softDot, textSprite, yawOf } from './kit';
 import { skyTexture } from './textures';
 import { buildCustomer, buildWalkers } from './people';
 import { buildTown, disposeTree } from './town';
+import { VAN, buildIceVan, buildVanPeople, createVanFx, type VanModel } from './van';
 
 interface Look {
   sky: string; horizon: string; fog: string; fogNear: number; fogFar: number;
@@ -132,13 +133,15 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   scene.add(town.group);
   const castShadows = (o: THREE.Object3D) => { if (!lowPower) o.traverse((c) => { if ((c as THREE.Mesh).isMesh) c.castShadow = true; }); };
 
-  // ----- the player's car -----
-  const fast = setup.car.fast;
-  const shape = fast ? SPORT : HATCH;
-  const player = buildCar(shape, { paint: setup.car.color, roofSign: setup.car.roofSign, stripes: fast, wing: fast, scale: fast ? 0.98 : 1, outline: true });
+  // ----- the player's car (or the ice cream van) -----
+  const isVan = setup.vehicle === 'van';
+  const fast = setup.car.fast && !isVan;
+  const shape = isVan ? VAN : fast ? SPORT : HATCH;
+  const vanModel: VanModel | null = isVan ? buildIceVan() : null;
+  const player = vanModel ?? buildCar(shape, { paint: setup.car.color, roofSign: setup.car.roofSign, stripes: fast, wing: fast, scale: fast ? 0.98 : 1, outline: true });
   castShadows(player.root);
   scene.add(player.root);
-  const cockpit = buildCockpit(shape, setup.car.color, house.id !== 'market' && house.id !== 'pizzeria');
+  const cockpit = buildCockpit(shape, isVan ? '#8FE3CF' : setup.car.color, isVan ? 'cone' : house.id !== 'market' && house.id !== 'pizzeria');
   player.root.add(cockpit.group);
   const head = new THREE.SpotLight('#FFF1D0', night ? 60 : 25, 55, 0.55, 0.55, 1.2);
   head.position.set(0, 0.8, 1.6);
@@ -147,6 +150,8 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   head.visible = night || rain;
   const rig = new CameraRig(camera, player.root, new THREE.Vector3(...shape.eye), new THREE.Vector3(...shape.look));
   rig.walls = town.walls;
+  // the van is taller: the chase camera sits higher and further back
+  if (isVan) rig.cfg = { back: 8.2, height: 3.9, lookY: 1.7 };
   rig.intro = reduced ? 0 : 1;
 
   // ----- traffic: one model per NPC, built when first seen -----
@@ -168,16 +173,22 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   };
 
   // ----- people -----
-  const customer = buildCustomer(house, setup.customerName);
-  castShadows(customer.group);
-  scene.add(customer.group);
-  const walkers = buildWalkers(lowPower ? 8 : 14);
+  // (a van round has no customer at a door: its people come from the round itself)
+  const customer = isVan ? null : buildCustomer(house, setup.customerName);
+  if (customer) { castShadows(customer.group); scene.add(customer.group); }
+  const walkers = buildWalkers(isVan ? (lowPower ? 4 : 8) : lowPower ? 8 : 14);
   castShadows(walkers.group);
   scene.add(walkers.group);
 
+  const vanPeople = isVan ? buildVanPeople(24) : null;
+  if (vanPeople) scene.add(vanPeople.group);
+  let vanFx: ReturnType<typeof createVanFx> | null = null;
+  // phone orders: a beacon over each house that rang
+  const calls = new Map<string, ReturnType<typeof createBeacon>>();
+
   // ----- effects -----
-  const beacon = createBeacon(house);
-  scene.add(beacon.group);
+  const beacon = isVan ? null : createBeacon(house);
+  if (beacon) scene.add(beacon.group);
   const skids = createSkids(lowPower ? 240 : 420);
   const puffs = createPuffs(lowPower ? 48 : 90);
   const confetti = createConfetti(lowPower ? 90 : 160);
@@ -312,10 +323,28 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     for (const [id, o] of npcModels) if (!seen.has(id)) { scene.remove(o.model.root); o.model.dispose(); npcModels.delete(id); }
 
     // ----- people, the beacon, the town -----
-    customer.update(dt, t, { carX: C.x * S, carZ: C.y * S, arrived: celebrate, reduced });
+    customer?.update(dt, t, { carX: C.x * S, carZ: C.y * S, arrived: celebrate, reduced });
     walkers.update(dt, t, reduced);
-    const camDist = camera.position.distanceTo(v3.set(house.cx * S, 0, house.cy * S));
-    beacon.update(t, f.phase === 'arrived' || f.phase === 'result', reduced, camDist);
+    if (beacon) {
+      const camDist = camera.position.distanceTo(v3.set(house.cx * S, 0, house.cy * S));
+      beacon.update(t, f.phase === 'arrived' || f.phase === 'result', reduced, camDist);
+    }
+    if (isVan) {
+      const V = f.van;
+      if (V && !vanFx) { vanFx = createVanFx(V.spots); scene.add(vanFx.group); }
+      vanModel!.setHatch(!!V?.hatch);
+      vanPeople!.update(V, t, dt, { x: C.x * S, z: C.y * S }, reduced);
+      vanFx?.update(V, t, { x: C.x * S, z: C.y * S, yaw: yawOf(C.a) }, reduced);
+      const want = new Set((V?.calls ?? []).map((c) => c.houseId));
+      for (const [id, b] of calls) if (!want.has(id)) { scene.remove(b.group); b.dispose(); calls.delete(id); }
+      for (const id of want) {
+        let b = calls.get(id);
+        const h = HOUSE_BY[id];
+        if (!h) continue;
+        if (!b) { b = createBeacon(h); calls.set(id, b); scene.add(b.group); }
+        b.update(t, false, reduced, camera.position.distanceTo(v3.set(h.cx * S, 0, h.cy * S)));
+      }
+    }
     town.update(t, reduced);
     puffs.update(dt, camera.quaternion);
     confetti.update(dt);
@@ -372,7 +401,8 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     mapView: (): MapView => ({ kind: 'eye', x: camera.position.x / S, y: camera.position.z / S, a: rig.mapHeading }),
     dispose() {
       canvas.removeEventListener('webglcontextlost', lost);
-      customer.dispose(); walkers.dispose(); beacon.dispose(); skids.dispose(); puffs.dispose(); confetti.dispose(); rainFx?.dispose();
+      customer?.dispose(); walkers.dispose(); beacon?.dispose(); vanPeople?.dispose(); vanFx?.dispose();
+      for (const b of calls.values()) b.dispose(); skids.dispose(); puffs.dispose(); confetti.dispose(); rainFx?.dispose();
       cockpit.dispose(); player.dispose();
       for (const o of npcModels.values()) o.model.dispose();
       for (const s of [beep, bump]) { (s.material as THREE.SpriteMaterial).map?.dispose(); s.material.dispose(); }

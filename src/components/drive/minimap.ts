@@ -1,7 +1,8 @@
 // The drive's minimap: the whole town drawn once into an offscreen canvas, then the cars, the target and the camera on top.
 
 import { type CarState, type House, type Npc } from '../../game/drive';
-import type { MapView } from './driveView';
+import type { MapView, VanView } from './driveView';
+import { drawVanMarker, drawVanMini } from './van2d';
 import { footPath, paintTown } from './paint2d';
 
 type Ctx = CanvasRenderingContext2D;
@@ -16,6 +17,8 @@ export function paintMiniTown(ctx: Ctx, s: number) {
 /** Draw a frame of the minimap: the painted town (`town`, same pixel size as the minimap), the view, the cars, the house. */
 export function drawMinimap(mctx: Ctx, town: HTMLCanvasElement, o: {
   dpr: number; ms: number; view: MapView; npcs: readonly Npc[]; car: CarState; house: House; color: string; t: number; reduced: boolean;
+  /** a van round: busy spots and phone orders instead of the house; the van's marker instead of the car's */
+  van?: VanView;
 }) {
   const { dpr, ms, view, house, t } = o;
   const C = o.car;
@@ -36,6 +39,11 @@ export function drawMinimap(mctx: Ctx, town: HTMLCanvasElement, o: {
   }
   mctx.fillStyle = '#2B2118';
   for (const n of o.npcs) { mctx.beginPath(); mctx.arc(n.x, n.y, 3 / ms, 0, TAU); mctx.fill(); }
+  if (o.van) {
+    drawVanMini(mctx, o.van, ms, t, o.reduced);
+    drawVanMarker(mctx, C.x, C.y, C.a, ms);
+    return;
+  }
   const blink = o.reduced || Math.sin(t * 6) > -0.4;
   mctx.strokeStyle = '#FFC94A'; mctx.lineWidth = 3 / ms;
   mctx.lineJoin = 'round';

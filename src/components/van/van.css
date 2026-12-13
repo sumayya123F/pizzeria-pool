@@ -1,0 +1,105 @@
+/* The ice cream van round (VanRound.tsx), over the drive's own layout (drive/drive.css). */
+
+.vr-stats dd small{font-size:13px;color:var(--muted)}
+.vr-sad dd{color:var(--tomato-ink)}
+
+/* stock: tubs left, the day going by, parked or driving */
+.vr-stock{position:absolute;left:calc(14px + env(safe-area-inset-left));top:calc(156px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:4px;width:150px;padding:8px 10px;border-radius:16px;background:color-mix(in srgb,var(--surface) 90%,transparent);box-shadow:0 4px 14px rgba(0,0,0,.2);font-weight:800;font-size:12px;pointer-events:none}
+.vr-day{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;margin-bottom:2px}
+.vr-day span{display:block;height:100%;background:linear-gradient(90deg,#FFD45C,#FF8FB1)}
+.vr-tub{display:flex;align-items:center;gap:6px}
+.vr-dot{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid}
+.vr-bar{flex:1;height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.vr-bar span{display:block;height:100%;border-radius:4px;transition:width .3s}
+.vr-tub b{min-width:16px;text-align:right;font:700 13px Fredoka,sans-serif}
+.vr-left{margin:2px 0 0;color:var(--muted)}
+.vr-park{margin:0;padding:2px 8px;border-radius:999px;background:var(--surface-2);text-align:center;color:var(--muted)}
+.vr-park.on{background:#C9F2DE;color:#1F6B47}
+
+/* toasts: beeps, phone orders, sad queues */
+.vr-toasts{position:absolute;left:50%;top:calc(150px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;width:min(520px,calc(100% - 360px));pointer-events:none}
+.dv-3d .vr-toasts{top:calc(160px + env(safe-area-inset-top))}
+.vr-toast{margin:0;padding:9px 16px;border-radius:18px;background:#FFFDF6;color:var(--charcoal);font-weight:800;font-size:15px;text-align:center;box-shadow:0 6px 16px rgba(0,0,0,.25);border:3px solid #FFD45C}
+.vr-toast.good{border-color:#7ED6A6}
+.vr-toast.bad{border-color:#FF8A7A;background:#FFF1EE}
+.vr-toast.phone{border-color:#FFC94A;background:#FFF6D6}
+.vr-toast.anim{animation:vrIn .35s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes vrIn{from{transform:translateY(-10px) scale(.9);opacity:0}to{transform:none;opacity:1}}
+
+/* the serving hatch: a panel sliding up from the bottom */
+.vr-serve{position:absolute;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(640px,calc(100% - 24px));padding:14px 16px 14px;border-radius:24px;background:var(--surface);color:var(--text);box-shadow:0 16px 50px rgba(0,0,0,.4);border:4px solid #FFB8D0}
+.vr-serve.anim{animation:vrUp .35s cubic-bezier(.3,1.3,.5,1) both}
+@keyframes vrUp{from{transform:translate(-50%,40px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+.vr-serve::before{content:'';position:absolute;left:18px;right:18px;top:-14px;height:14px;border-radius:10px 10px 0 0;background:repeating-linear-gradient(90deg,#FF7FA6 0 22px,#FFFFFF 22px 44px)}
+.vr-tuck{position:absolute;right:10px;top:8px;width:36px;height:36px;border:0;border-radius:50%;background:var(--surface-2);color:var(--text);font-size:18px;cursor:pointer}
+.vr-reopen{position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%)}
+.vr-scoop{display:flex;gap:14px;align-items:flex-start}
+.vr-who{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none}
+.vr-patience{width:76px;height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.vr-patience span{display:block;height:100%;background:linear-gradient(90deg,#FF8A7A,#FFD45C,#7ED6A6);background-size:76px 100%}
+.vr-tag{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#FFF6D6;color:#6A4A00}
+.vr-order{flex:1;min-width:0}
+.vr-bubble{margin:0 40px 8px 0;padding:8px 12px;border-radius:16px;background:var(--surface-2);font-weight:800;font-size:15px;line-height:1.7}
+.vr-bubble small{color:var(--muted)}
+.vr-chip{display:inline-block;margin:0 3px;padding:0 8px;border-radius:999px;border:2px solid;color:#2B2118;font-size:13px;line-height:1.5}
+.vr-make{display:flex;gap:10px;align-items:flex-end}
+.vr-cone-svg{flex:none}
+.vr-flavours{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.vr-flav{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:54px;padding:6px 10px;border:3px solid;border-radius:16px;color:#2B2118;font:800 15px Nunito,sans-serif;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.15);text-align:left}
+.vr-flav small{font-size:11px;opacity:.75}
+.vr-flav:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.15)}
+.vr-flav:disabled{opacity:.35;cursor:default}
+.vr-acts{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+.vr-result .vr-cone{font-size:54px;margin:4px 0 0}
+.vr-result > p:not(.vr-cone){margin:12px 0 14px;line-height:1.35}
+
+@media (max-width:640px){
+  .vr-stock{top:calc(196px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:112px;padding:6px 8px;font-size:11px}
+  .vr-toasts{width:calc(100% - 24px);top:auto;bottom:calc(220px + env(safe-area-inset-bottom))}
+  .dv-3d .vr-toasts{top:auto}
+  .vr-toast{font-size:13px;padding:7px 12px}
+  .vr-stats>div:nth-child(4){display:none}
+  .vr-serve{padding:12px 10px 10px;border-radius:20px}
+  .vr-scoop{gap:8px}
+  .vr-who .customer,.vr-who svg{width:60px;height:auto}
+  .vr-bubble{font-size:13px;margin-right:34px}
+  .vr-flav{min-height:48px;font-size:14px}
+  .vr-cone-svg{width:56px;height:90px}
+}
+/* wide screens: the panel sits to the left, so the hatch and its queue (on the van's right) stay in view */
+@media (min-width:1000px){
+  .vr-serve{left:calc(24px + env(safe-area-inset-left));transform:none;width:min(600px,calc(100% - 300px))}
+  .vr-serve.anim{animation:vrUpL .35s cubic-bezier(.3,1.3,.5,1) both}
+}
+@keyframes vrUpL{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.vr-stats dd{white-space:nowrap}
+@media (max-width:640px){
+  .vr-stats dd{font-size:15px}
+  .vr-serve{padding:10px 10px 8px}
+  .vr-scoop{display:block}
+  .vr-who{position:absolute;left:10px;top:8px;gap:3px}
+  .vr-who svg{width:46px;height:auto}
+  .vr-patience{width:46px;height:6px}
+  .vr-tag{display:none}
+  .vr-bubble{margin:0 38px 8px 54px;min-height:52px;padding:6px 10px;line-height:1.55}
+  .vr-flavours{gap:6px}
+  .vr-flav{min-height:44px;padding:4px 8px;font-size:13px;border-radius:14px}
+  .vr-flav span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .vr-cone-svg{width:46px;height:74px}
+  .vr-acts{margin-top:8px;flex-wrap:nowrap}
+  .vr-acts .btn{padding-left:10px;padding-right:10px}
+}
+@media (max-width:640px){
+  /* between the stock card and the serving panel / pedals */
+  .vr-toasts,.dv-3d .vr-toasts{top:calc(340px + env(safe-area-inset-top));bottom:auto}
+}
+@media (max-width:640px){
+  .vr-stats{gap:4px}
+  .vr-stats>div{padding:3px 2px}
+  .vr-stats dt{font-size:9.5px;letter-spacing:.03em}
+  .vr-stats dd{font-size:14px}
+}
+@media (max-width:640px){
+  /* above the touch pedals */
+  .vr-reopen{bottom:calc(150px + env(safe-area-inset-bottom));white-space:nowrap}
+}

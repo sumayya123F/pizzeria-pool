@@ -4,6 +4,7 @@
 import { ARRIVE_R, BOOST_PADS, CAR_HL, CAR_HW, NPC_HL, NPC_HW, TOWN, type Rect } from '../../game/drive';
 import type { CreateRenderer, DriveEvent, DriveFrame, DriveRenderer, DriveSetup, MapView } from './driveView';
 import { FONT, LAMPS, drawCarTop, footPath, inView, paintTown, rr } from './paint2d';
+import { drawJingle, drawVanCalls, drawVanPeople, drawVanSpots, drawVanTop } from './van2d';
 
 const TAU = Math.PI * 2;
 
@@ -65,6 +66,7 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('No 2D canvas');
   const { house, weather, reducedMotion, car: carLook } = setup;
+  const isVan = setup.vehicle === 'van';
   const mask = document.createElement('canvas');
   const kctx = mask.getContext('2d')!;
   let W = 1, H = 1, dpr = 1;
@@ -108,21 +110,28 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     world(ctx);
     paintTown(ctx, view, { detail: true, t, reduced: reducedMotion });
     drawPads(ctx, t, reducedMotion);
-    // the target: a glowing outline round the house and the place to stop
-    ctx.strokeStyle = '#FFC94A'; ctx.lineWidth = 6; ctx.lineJoin = 'round';
-    footPath(ctx, house, 8); ctx.stroke();
-    const pulse = reducedMotion ? 0 : Math.sin(t * 4) * 4;
-    ctx.fillStyle = f.phase === 'arrived' || f.phase === 'result' ? 'rgba(47,143,70,.35)' : 'rgba(255,201,74,.28)';
-    ctx.beginPath(); ctx.arc(house.curb.x, house.curb.y, ARRIVE_R - 14 + pulse, 0, TAU); ctx.fill();
-    ctx.setLineDash([8, 7]); ctx.strokeStyle = '#FFC94A'; ctx.lineWidth = 3; ctx.stroke(); ctx.setLineDash([]);
+    if (!isVan) {
+      // the target: a glowing outline round the house and the place to stop
+      ctx.strokeStyle = '#FFC94A'; ctx.lineWidth = 6; ctx.lineJoin = 'round';
+      footPath(ctx, house, 8); ctx.stroke();
+      const pulse = reducedMotion ? 0 : Math.sin(t * 4) * 4;
+      ctx.fillStyle = f.phase === 'arrived' || f.phase === 'result' ? 'rgba(47,143,70,.35)' : 'rgba(255,201,74,.28)';
+      ctx.beginPath(); ctx.arc(house.curb.x, house.curb.y, ARRIVE_R - 14 + pulse, 0, TAU); ctx.fill();
+      ctx.setLineDash([8, 7]); ctx.strokeStyle = '#FFC94A'; ctx.lineWidth = 3; ctx.stroke(); ctx.setLineDash([]);
+    } else if (f.van) {
+      drawVanSpots(ctx, f.van, t, reducedMotion);
+      drawVanCalls(ctx, f.van, t, reducedMotion);
+    }
     // NPC cars, then yours
     for (const n of f.npcs) {
       if (n.x < view.x - 40 || n.x > view.x + view.w + 40 || n.y < view.y - 40 || n.y > view.y + view.h + 40) continue;
       ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(n.a); drawCarTop(ctx, n.color, { hl: NPC_HL, hw: NPC_HW, brake: n.v < 20, npc: n.model }); ctx.restore();
     }
     ctx.save(); ctx.translate(C.x, C.y); ctx.rotate(C.a);
-    drawCarTop(ctx, carLook.color, { roofSign: carLook.roofSign, stripes: carLook.fast, brake: f.braking, hl: CAR_HL, hw: CAR_HW });
+    if (isVan) drawVanTop(ctx, { hl: CAR_HL, hw: CAR_HW, brake: f.braking, hatch: f.van?.hatch });
+    else drawCarTop(ctx, carLook.color, { roofSign: carLook.roofSign, stripes: carLook.fast, brake: f.braking, hl: CAR_HL, hw: CAR_HW });
     ctx.restore();
+    if (isVan && f.van) drawVanPeople(ctx, f.van, t, reducedMotion);
 
     if (weather === 'night') {
       kctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -151,7 +160,7 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       for (const n of f.npcs) cone(n.x, n.y, n.a, 150, 0.6);
       glow(C.x, C.y, 48, 0.75);
       cone(C.x, C.y, C.a, 300, 0.95);
-      glow(house.curb.x, house.curb.y, 90, 0.8);
+      if (!isVan) glow(house.curb.x, house.curb.y, 90, 0.8);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(mask, 0, 0);
       // lit windows and lamp heads glow through the dark
@@ -173,9 +182,12 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     world(ctx);
     const bob = reducedMotion ? 0 : Math.abs(Math.sin(t * 3)) * -8;
     const pinX = house.door.x - Math.cos(house.facing) * 22, pinY = house.door.y - Math.sin(house.facing) * 22;
-    drawPin(ctx, pinX, pinY + bob, 1.25 / Math.max(0.9, zoom), house.num ? String(house.num) : house.id === 'market' ? 'M' : 'P');
-    const dx = house.curb.x - C.x, dy = house.curb.y - C.y, dist = Math.hypot(dx, dy);
-    if (dist > 170 && f.phase === 'drive') {
+    if (!isVan) drawPin(ctx, pinX, pinY + bob, 1.25 / Math.max(0.9, zoom), house.num ? String(house.num) : house.id === 'market' ? 'M' : 'P');
+    if (isVan && f.van) drawJingle(ctx, f.van, C.x, C.y, t, reducedMotion);
+    // on a van round the arrow points to a phone order, if there is one
+    const goal = isVan ? f.van?.calls[0]?.curb : house.curb;
+    const dx = (goal?.x ?? C.x) - C.x, dy = (goal?.y ?? C.y) - C.y, dist = Math.hypot(dx, dy);
+    if (goal && dist > 170 && f.phase === 'drive') {
       const a = Math.atan2(dy, dx);
       ctx.save(); ctx.translate(C.x + Math.cos(a) * 54, C.y + Math.sin(a) * 54); ctx.rotate(a);
       ctx.fillStyle = '#FFC94A'; ctx.strokeStyle = '#3A2600'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';

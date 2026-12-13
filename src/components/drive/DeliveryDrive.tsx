@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import {
   ARRIVE_R, ARRIVE_SPEED, BOOST_SECONDS, HOUSES, HOUSE_BY, TOWN, arrived, boostPadAt, boostTop, carOpts, createTraffic, driveScore,
   kickCar, parFor, speedOf, startCar, stepCar, stepTraffic, type CarState, type House, type Npc,
@@ -6,7 +6,7 @@ import {
 import { seeded } from '../../lib/svg';
 import { trapFocus } from '../checkout/ReviewDialog';
 import { drawMinimap, paintMiniTown } from './minimap';
-import type { CameraView, CreateRenderer, DriveEvent, DriveRenderer } from './driveView';
+import type { CameraView, CreateRenderer, DriveEvent, DriveRenderer, VanView } from './driveView';
 import './drive.css';
 
 /** You drive from the driver's seat unless you switched to the view from behind (remembered). */
@@ -35,16 +35,40 @@ export interface DeliveryDriveProps {
   stop?: House;
   /** Where the car starts (the pizzeria unless given). */
   from?: { x: number; y: number; a: number };
-  /** What the drive is for: delivering a pizza (the default), going to the market, or going back to the pizzeria. */
-  purpose?: 'delivery' | 'market' | 'home';
+  /** What the drive is for: delivering a pizza (the default), going to the market, going back to the pizzeria, or an ice cream van round (needs `van`). */
+  purpose?: 'delivery' | 'market' | 'home' | 'van';
   /** Other places you may pull up at on the way (shops in town). Stopping at one ends the drive there. */
   stops?: House[];
+  /** A van round: you drive the ice cream van, with no house to reach. The round (components/van/VanRound.tsx) runs the logic. */
+  van?: VanDriveMode;
+}
+
+/**
+ * A van round plugged into the drive. The drive keeps the car, the camera, the renderers and the controls;
+ * the round decides everything else through these.
+ */
+export interface VanDriveMode {
+  /** Every frame while driving, after the van moved. Return true when the round is over (the drive stops there). */
+  tick(car: CarState, dt: number, gas: boolean): boolean;
+  /** Space, H or the horn button. */
+  beep(): void;
+  /** What to draw this frame (people, spots, phone orders). */
+  view(): VanView;
+  /** The round's header stats (in place of time / par / bumps). */
+  stats: ReactNode;
+  /** The round's toasts, panels and results, over the drive. */
+  hud: ReactNode;
+  /** The serving panel is up: hide the touch pedals. */
+  busy?: boolean;
+  /** "End round" (after "are you sure?"). */
+  quit(): void;
 }
 
 const WORDS = {
   delivery: { title: (n: string) => `Deliver to ${n}`, there: 'Delivered!', live: (n: string) => `Delivered to ${n}!`, skip: (n: string) => `The pizza still gets to ${n}, but the tip is smaller.`, help: 'Drive the pizza to', stop: 'to deliver' },
   market: { title: () => 'Drive to the market', there: 'At the market!', live: () => 'You’re at the market!', skip: () => 'You still get to the market.', help: 'Drive to', stop: 'to park' },
   home: { title: () => 'Drive back to the pizzeria', there: 'Home!', live: () => 'You’re back at Pizzeria Pool!', skip: () => 'You still get back to the pizzeria.', help: 'Drive back to', stop: 'to park' },
+  van: { title: () => 'Ice cream van', there: 'Round over!', live: () => 'Round over!', skip: () => 'You keep what you’ve earned so far.', help: 'Drive the ice cream van round town. Start near', stop: 'to park' },
 };
 
 type Phase = 'count' | 'drive' | 'arrived' | 'result';
@@ -124,18 +148,21 @@ interface Game {
   side: House | null;
 }
 
-export function DeliveryDrive({ customerName, houseId, car: carLook, weather = 'clear', reducedMotion = false, sfx, onCar, onDone, stop, from, purpose = 'delivery', stops }: DeliveryDriveProps) {
+export function DeliveryDrive({ customerName, houseId, car: carLook, weather = 'clear', reducedMotion = false, sfx, onCar, onDone, stop, from, purpose = 'delivery', stops, van }: DeliveryDriveProps) {
+  const isVan = purpose === 'van' && !!van;
+  const vanRef = useRef(van);
+  vanRef.current = van;
   const house = stop ?? HOUSE_BY[houseId] ?? HOUSES[0];
   const par = parFor(house, TOWN, from);
   const words = WORDS[purpose];
   // the shop you set off from doesn't count until you drive somewhere else
   const start = from ?? TOWN.start;
-  const sides = (stops ?? []).filter((x) => x.id !== house.id && Math.hypot(x.curb.x - start.x, x.curb.y - start.y) > ARRIVE_R);
+  const sides = (isVan ? [] : stops ?? []).filter((x) => x.id !== house.id && Math.hypot(x.curb.x - start.x, x.curb.y - start.y) > ARRIVE_R);
   const [sideName, setSideName] = useState('');
   const opts = carOpts(carLook.fast, weather);
 
   const [mode, setMode] = useState<Mode>(() => (webglAvailable() ? 'loading' : '2d'));
-  const [view, setView] = useState<CameraView>(savedView);
+  const [view, setView] = useState<CameraView>(() => (purpose === 'van' ? 'chase' : savedView()));
   const [phase, setPhase] = useState<Phase>('count');
   const [countLabel, setCountLabel] = useState('3');
   const [confirm, setConfirm] = useState(false);
@@ -175,7 +202,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     g.current = {
       car, npcs: createTraffic(10, rnd), rnd, keys: { up: false, down: false, left: false, right: false }, touch: { up: false, down: false, left: false, right: false },
       time: 0, count: COUNT_STEP * 3, phase: 'count', arrivedAt: 0, shake: 0, horn: 0, bumpText: 0, boost: 0, emit: 0, hudTick: 0, clock: 0,
-      paused: false, goHidden: false, view: savedView(), events: [], side: null,
+      paused: false, goHidden: false, view: isVan ? 'chase' : savedView(), events: [], side: null,
     };
   }
 
@@ -209,6 +236,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     G.horn = 0.5;
     G.events.push({ kind: 'honk' });
     cb.current.sfx?.('horn');
+    if (G.phase === 'drive') vanRef.current?.beep();
   }, []);
 
   const toggleView = useCallback(() => {
@@ -221,6 +249,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   const finish = useCallback((r: DriveResult) => { cb.current.onDone(r); }, []);
   const skip = useCallback(() => {
     const G = g.current!;
+    if (vanRef.current) { setConfirm(false); vanRef.current.quit(); return; }
     finish({ seconds: Math.round(G.time * 10) / 10, bumps: G.car.bumps, stars: 1, tipMult: 0.8, skipped: true });
   }, [finish]);
   const askSkip = useCallback(() => { if (g.current!.phase === 'count' || g.current!.phase === 'drive') setConfirm(true); }, []);
@@ -266,7 +295,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     const canvas = canvasRef.current!, mini = miniRef.current!, stage = stageRef.current!;
     const mctx = mini.getContext('2d');
     if (!mctx) return;
-    const setup = { house, customerName, weather, reducedMotion, car: carLook, lowPower: touch };
+    const setup = { house, customerName, weather, reducedMotion, car: carLook, lowPower: touch, vehicle: isVan ? 'van' as const : 'car' as const };
     let renderer: DriveRenderer;
     try {
       renderer = mode === '3d' && create3d.current
@@ -330,8 +359,12 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           G.events.push({ kind: 'bump', hit: G.car.hit });
           if (!reducedMotion) G.shake = 0.3;
         }
-        const side = arrived(G.car, house) ? null : sides.find((x) => arrived(G.car, x));
-        if (side || arrived(G.car, house)) {
+        const vm = vanRef.current;
+        const side = vm || arrived(G.car, house) ? null : sides.find((x) => arrived(G.car, x));
+        if (vm) {
+          // a van round: the round decides when it's over
+          if (vm.tick(G.car, dt, !!input.up)) { G.phase = 'result'; setPhase('result'); setHintOnce(''); }
+        } else if (side || arrived(G.car, house)) {
           G.phase = 'arrived'; G.arrivedAt = G.clock; G.car.vx = 0; G.car.vy = 0; G.boost = 0;
           setPhase('arrived'); setHintOnce('');
           if (side) { G.side = side; setSideName(placeName(side)); setLive(`You pulled up at ${placeName(side)}.`); } else setLive(words.live(customerName));
@@ -362,7 +395,8 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
       G.hudTick -= dt;
       if (G.hudTick <= 0) {
         G.hudTick = 0.1;
-        const m = `${Math.round(Math.hypot(G.car.x - house.curb.x, G.car.y - house.curb.y) / 10)} m`;
+        const goal = vanRef.current ? vanRef.current.view().calls[0]?.curb ?? G.car : house.curb;
+        const m = `${Math.round(Math.hypot(G.car.x - goal.x, G.car.y - goal.y) / 10)} m`;
         if (timeRef.current) timeRef.current.textContent = fmtTime(G.time);
         if (bumpsRef.current) bumpsRef.current.textContent = String(G.car.bumps);
         if (distRef.current) distRef.current.textContent = m;
@@ -384,19 +418,22 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
       if (run) update(dt);
       const events = G.events;
       G.events = [];
+      const vv = vanRef.current?.view();
       renderer.render({
         car: G.car, npcs: G.npcs, phase: G.phase, clock: G.clock, time: G.time, dt: run ? dt : 0,
-        horn: G.horn, bumpText: G.bumpText, shake: G.shake, boost: G.boost, braking: G.keys.down || G.touch.down, view: G.view,
+        horn: G.horn, bumpText: G.bumpText, shake: G.shake, boost: G.boost, braking: G.keys.down || G.touch.down, view: G.view, van: vv,
       }, events);
       const mv = renderer.mapView();
-      drawMinimap(mctx, miniTown, { dpr, ms, view: mv, npcs: G.npcs, car: G.car, house, color: carLook.color, t: G.clock, reduced: reducedMotion });
+      drawMinimap(mctx, miniTown, { dpr, ms, view: mv, npcs: G.npcs, car: G.car, house, color: carLook.color, t: G.clock, reduced: reducedMotion, van: vv });
       // the HUD guide arrow (3D only): which way the house is from where the camera looks
       const gEl = guideRef.current, aEl = guideArrowRef.current;
       if (gEl && aEl && mv.kind === 'eye') {
-        const show = G.phase === 'drive' || G.phase === 'count';
+        // on a van round it points to a phone order, when there is one
+        const goal = vv ? vv.calls[0]?.curb : house.curb;
+        const show = !!goal && (G.phase === 'drive' || G.phase === 'count');
         gEl.style.visibility = show ? 'visible' : 'hidden';
-        if (show) {
-          const rel = Math.atan2(house.curb.y - G.car.y, house.curb.x - G.car.x) - mv.a;
+        if (show && goal) {
+          const rel = Math.atan2(goal.y - G.car.y, goal.x - G.car.x) - mv.a;
           aEl.style.transform = `rotate(${Math.atan2(Math.sin(rel), Math.cos(rel))}rad)`;
         }
       }
@@ -440,18 +477,20 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         <header className="dv-top">
           <div className="dv-title">
             <h2 id="dv-title">{words.title(customerName)}</h2>
-            <p className="dv-addr"><PinIcon /> {house.label}</p>
+            {!isVan && <p className="dv-addr"><PinIcon /> {house.label}</p>}
           </div>
-          <dl className="dv-stats">
-            <div><dt>Time</dt><dd><span ref={timeRef}>0:00</span></dd></div>
-            <div><dt>Par</dt><dd>{fmtTime(par)}</dd></div>
-            <div><dt>Bumps</dt><dd><span ref={bumpsRef}>0</span></dd></div>
-            <div className="dv-dist"><dt>To go</dt><dd><span ref={distRef}>–</span></dd></div>
-          </dl>
-          <button type="button" className="btn btn-sm dv-skip" onClick={skip} disabled={phase === 'arrived' || phase === 'result'}>Skip drive</button>
+          {isVan ? van!.stats : (
+            <dl className="dv-stats">
+              <div><dt>Time</dt><dd><span ref={timeRef}>0:00</span></dd></div>
+              <div><dt>Par</dt><dd>{fmtTime(par)}</dd></div>
+              <div><dt>Bumps</dt><dd><span ref={bumpsRef}>0</span></dd></div>
+              <div className="dv-dist"><dt>To go</dt><dd><span ref={distRef}>–</span></dd></div>
+            </dl>
+          )}
+          <button type="button" className="btn btn-sm dv-skip" onClick={isVan ? askSkip : skip} disabled={phase === 'arrived' || phase === 'result'}>{isVan ? 'End round' : 'Skip drive'}</button>
         </header>
 
-        <canvas ref={miniRef} className="dv-mini" role="img" aria-label={`Town map: your car and ${house.label}, marked in yellow`} />
+        <canvas ref={miniRef} className="dv-mini" role="img" aria-label={isVan ? 'Town map: your van, busy spots in pink and phone orders in yellow' : `Town map: your car and ${house.label}, marked in yellow`} />
 
         {is3d && (
           <div ref={guideRef} className="dv-guide" aria-hidden="true">
@@ -467,7 +506,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         )}
 
         <p id="dv-help" className="vh">
-          {words.help} {house.label}, marked with a big yellow arrow and a red pin. Arrow keys or W A S D to drive, Space to honk{is3d ? ', C to switch between the view behind the car and the driver’s seat' : ''}.
+          {isVan ? <>Drive the ice cream van round town. Stop and press Space or the horn button to beep: people come out of nearby houses and queue at the hatch. Busy spots are on the map in pink; phone orders in yellow. Arrow keys or W A S D to drive.</> : <>{words.help} {house.label}</>}, marked with a big yellow arrow and a red pin. Arrow keys or W A S D to drive, Space to honk{is3d ? ', C to switch between the view behind the car and the driver’s seat' : ''}.
           Stop in the yellow circle by the door {words.stop}.{sides.length > 0 && ' You can also stop outside any shop on the way to go in.'} Blue pads on the road give you a burst of speed. Press Escape to skip the drive.
         </p>
         <p className="vh" role="status" aria-live="polite">{live}</p>
@@ -483,11 +522,18 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         {phase === 'arrived' && <div className={'dv-delivered' + (reducedMotion ? '' : ' anim')} aria-hidden="true">{sideName || words.there}</div>}
         {!touch && phase !== 'result' && (
           <p className="dv-keys" aria-hidden="true">
-            <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd> to drive · <kbd>Space</kbd> honk{is3d && <> · <kbd>C</kbd> camera</>} · <kbd>Esc</kbd> skip
+            <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd> to drive · <kbd>Space</kbd> {isVan ? 'beep' : 'honk'}{is3d && <> · <kbd>C</kbd> camera</>} · <kbd>Esc</kbd> {isVan ? 'end' : 'skip'}
           </p>
         )}
 
-        {touch && phase !== 'result' && (
+        {isVan && van!.hud}
+        {isVan && !touch && phase === 'drive' && !van!.busy && (
+          <button type="button" className={'dv-vanhorn' + (pressed.horn ? ' on' : '')} aria-label="Beep the horn (Space): people nearby come out for ice cream"
+            onPointerDown={press('horn', true)} onPointerUp={press('horn', false)} onPointerCancel={press('horn', false)} onLostPointerCapture={press('horn', false)}
+            onContextMenu={(e) => e.preventDefault()}><span aria-hidden="true">📯</span><small>Beep</small></button>
+        )}
+
+        {touch && phase !== 'result' && !(isVan && van!.busy) && (
           <div className="dv-touch" aria-hidden="true">
             <div className="dv-steer">
               {pedal('left', 'Steer left', 'dv-left', <Chevron dir="left" />)}
@@ -495,7 +541,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
             </div>
             <div className="dv-pedals">
               <div className="dv-col">
-                {pedal('horn', 'Horn', 'dv-horn', <span>Beep</span>)}
+                {isVan ? pedal('horn', 'Beep the horn', 'dv-horn dv-horn-van', <span>📯</span>) : pedal('horn', 'Horn', 'dv-horn', <span>Beep</span>)}
                 {pedal('down', 'Brake', 'dv-brake', <span>Brake</span>)}
               </div>
               {pedal('up', 'Gas', 'dv-gas', <span>Gas</span>)}
@@ -506,11 +552,11 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         {confirm && (
           <div className="dv-layer">
             <div className="dv-card" role="alertdialog" aria-modal="true" aria-labelledby="dv-skip-h" aria-describedby="dv-skip-p">
-              <h3 id="dv-skip-h">Skip the drive?</h3>
+              <h3 id="dv-skip-h">{isVan ? 'End the round now?' : 'Skip the drive?'}</h3>
               <p id="dv-skip-p">{words.skip(customerName)}</p>
               <div className="dv-actions">
                 <button ref={keepRef} type="button" className="btn btn-primary" onClick={keepDriving}>Keep driving</button>
-                <button type="button" className="btn btn-ghost" onClick={skip}>Skip drive</button>
+                <button type="button" className="btn btn-ghost" onClick={skip}>{isVan ? 'End round' : 'Skip drive'}</button>
               </div>
             </div>
           </div>

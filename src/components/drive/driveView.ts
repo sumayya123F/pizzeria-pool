@@ -16,6 +16,26 @@ export interface DriveSetup {
   car: { color: string; roofSign: boolean; fast: boolean };
   /** A phone or tablet: draw less (pixel ratio, particles). */
   lowPower: boolean;
+  /** What you drive: the delivery car (the default) or the ice cream van (a van round: no house to drive to). */
+  vehicle?: 'car' | 'van';
+}
+
+/** Someone out for an ice cream on a van round (world units). `seed` picks their look. */
+export interface VanPerson { id: number; x: number; y: number; state: 'coming' | 'queue' | 'happy' | 'sad'; seed: number }
+/** A busy spot on a van round: where to park, how many people are there now, and when it's busiest. */
+export interface VanSpotView { id: string; kind: string; label: string; x: number; y: number; crowd: number; busy: string; resting: boolean }
+/** A phone order: the house's door and kerb, and seconds left. */
+export interface VanCallView { houseId: string; door: { x: number; y: number }; curb: { x: number; y: number }; left: number }
+/** What a van round adds to each frame (DeliveryDrive's `van` mode). */
+export interface VanView {
+  parked: boolean;
+  people: readonly VanPerson[];
+  spots: readonly VanSpotView[];
+  calls: readonly VanCallView[];
+  /** seconds since the last beep that brought people out (the jingle's notes) */
+  jingle: number;
+  /** the serving hatch is open (parked with someone at the window) */
+  hatch: boolean;
 }
 
 /** Things that happened since the last frame (one-off effects: confetti, puffs, shakes, reactions). */
@@ -43,6 +63,8 @@ export interface DriveFrame {
   boost: number;
   braking: boolean;
   view: CameraView;
+  /** A van round's people, spots and phone orders. */
+  van?: VanView;
 }
 
 /** What the minimap shows of the camera: the 2D view's rectangle, or where the 3D camera stands and looks. */
