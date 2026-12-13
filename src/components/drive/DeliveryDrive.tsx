@@ -8,6 +8,9 @@ import { CAR_BY, CRAWL_SPEED, FUEL_PER_UNIT, drove, fuelOf, getGarage, updateGar
 import { recordDrive } from '../../state/townlife';
 import { trapFocus } from '../checkout/ReviewDialog';
 import { drawMinimap, paintMiniTown } from './minimap';
+import { aheadOnRoute, fmtDistance, reachedWaypoint, routeBetween, type Waypoint } from '../../game/directions';
+import { drawNavMini } from '../phone/navMini';
+import { SliceMapsLayer } from '../phone/PhoneButton';
 import type { CameraView, CreateRenderer, DriveEvent, DriveRenderer, VanView } from './driveView';
 import './drive.css';
 
@@ -190,6 +193,13 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   const [hint, setHint] = useState('');
   const [live, setLive] = useState('Get ready. 3');
   const [pressed, setPressed] = useState<Record<string, boolean>>({});
+  // Slice Maps, the phone's maps app: open (the drive waits), and the waypoint you asked it for directions to
+  const [phone, setPhone] = useState<{ x: number; y: number; a: number } | null>(null);
+  const [wp, setWp] = useState<Waypoint | null>(null);
+  const [navDone, setNavDone] = useState('');
+  const phoneRef = useRef(false);
+  phoneRef.current = !!phone;
+  const nav = useRef<{ wp: Waypoint; pts: { x: number; y: number }[]; len: number; t: number } | null>(null);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -284,16 +294,42 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   const askSkip = useCallback(() => { if (g.current!.phase === 'count' || g.current!.phase === 'drive') setConfirm(true); }, []);
   const keepDriving = useCallback(() => { setConfirm(false); requestAnimationFrame(() => stageRef.current?.focus()); }, []);
 
+  // the phone: the drive waits while it's out; Directions in it sets a waypoint the guide arrow and minimap follow
+  const openPhone = useCallback(() => {
+    const G = g.current!;
+    if (G.phase === 'result' || confirmRef.current) return;
+    (Object.keys(G.keys) as Key[]).forEach((k) => { G.keys[k] = false; G.touch[k] = false; });
+    setPressed({});
+    setPhone({ x: G.car.x, y: G.car.y, a: G.car.a });
+  }, []);
+  const closePhone = useCallback(() => { setPhone(null); requestAnimationFrame(() => stageRef.current?.focus()); }, []);
+  const navigate = useCallback((w: Waypoint) => {
+    const r = routeBetween(g.current!.car, w.goal);
+    nav.current = { wp: w, pts: r?.pts ?? [w.goal.pt], len: r?.length ?? 0, t: 0.4 };
+    setWp(w); setNavDone('');
+    setLive(`Directions to ${w.name}. Follow the yellow arrow.`);
+  }, []);
+  const stopNav = useCallback(() => {
+    nav.current = null; setWp(null);
+    setLive(`Directions off. Back to ${house.label}.`);
+  }, [house.label]);
+  useEffect(() => {
+    if (!navDone) return;
+    const t = window.setTimeout(() => setNavDone(''), 3000);
+    return () => window.clearTimeout(t);
+  }, [navDone]);
+
   // keyboard
   useEffect(() => {
     const G = g.current!;
     const down = (e: globalThis.KeyboardEvent) => {
-      if (confirmRef.current || G.phase === 'result') return;
+      if (confirmRef.current || phoneRef.current || G.phase === 'result') return;
       const t = e.target as HTMLElement | null;
       const onControl = !!t && t !== stageRef.current && /^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/.test(t.tagName);
       const k = KEYS[e.code];
       if (k) { e.preventDefault(); G.keys[k] = true; return; }
       if ((e.code === 'Space' || e.code === 'KeyH') && !onControl) { e.preventDefault(); if (!e.repeat) honk(); }
+      if (e.code === 'KeyM' && !e.repeat && !onControl && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); openPhone(); return; }
       if (e.code === 'KeyC' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && modeRef.current === '3d') { e.preventDefault(); toggleView(); }
     };
     const up = (e: globalThis.KeyboardEvent) => { const k = KEYS[e.code]; if (k) { G.keys[k] = false; } };
@@ -309,13 +345,13 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
       window.removeEventListener('blur', clear);
       document.removeEventListener('visibilitychange', vis);
     };
-  }, [honk, toggleView]);
+  }, [honk, toggleView, openPhone]);
 
   // focus the driving area on open; the result's button when it shows; "keep driving" when asked to skip
   useEffect(() => { stageRef.current?.focus(); }, []);
   useEffect(() => { if (phase === 'result') continueRef.current?.focus(); }, [phase]);
   useEffect(() => { if (confirm) keepRef.current?.focus(); }, [confirm]);
-  useEffect(() => { g.current!.paused = confirm; }, [confirm]);
+  useEffect(() => { g.current!.paused = confirm || !!phone; }, [confirm, phone]);
 
   // the game loop: runs once a renderer is ready (the countdown waits for three.js)
   useEffect(() => {
@@ -418,6 +454,18 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           G.phase = 'result'; setPhase('result');
         }
       }
+      // directions from the phone: follow the route until you get there
+      const N = nav.current;
+      if (N && G.phase === 'drive') {
+        if (reachedWaypoint(G.car, N.wp)) {
+          nav.current = null; setWp(null); setNavDone(N.wp.name);
+          setLive(`You reached ${N.wp.name}. The arrow points to ${house.label} again.`);
+        } else if ((N.t -= dt) <= 0) {
+          N.t = 0.4;
+          const r = routeBetween(G.car, N.wp.goal);
+          if (r) { N.pts = r.pts; N.len = r.length; }
+        }
+      }
       if (!G.goHidden && G.phase !== 'count' && (G.time > 0.7 || G.phase !== 'drive')) { G.goHidden = true; setCountLabel(''); }
       stepTraffic(G.npcs, dt, G.car, G.rnd);
       G.shake = Math.max(0, G.shake - dt);
@@ -437,7 +485,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           fuelRef.current.textContent = litres(left);
           fuelRef.current.parentElement?.parentElement?.classList.toggle('low', left / fuel.current!.tank < 0.2);
         }
-        if (guideDistRef.current) guideDistRef.current.textContent = m;
+        if (guideDistRef.current) guideDistRef.current.textContent = nav.current ? fmtDistance(nav.current.len) : m;
       }
       G.emit -= dt;
       if (G.emit <= 0 && G.phase !== 'result') {
@@ -461,16 +509,21 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         horn: G.horn, bumpText: G.bumpText, shake: G.shake, boost: G.boost, braking: G.keys.down || G.touch.down, view: G.view, van: vv,
       }, events);
       const mv = renderer.mapView();
-      drawMinimap(mctx, miniTown, { dpr, ms, view: mv, npcs: G.npcs, car: G.car, house, color: carLook.color, t: G.clock, reduced: reducedMotion, van: vv });
-      // the HUD guide arrow (3D only): which way the house is from where the camera looks
+      const N = nav.current;
+      drawMinimap(mctx, miniTown, {
+        dpr, ms, view: mv, npcs: G.npcs, car: G.car, house, color: carLook.color, t: G.clock, reduced: reducedMotion, van: vv,
+        under: N ? (c) => drawNavMini(c, N.pts, N.wp.pin, ms, G.clock, reducedMotion) : undefined,
+      });
+      // the HUD guide arrow (3D, or following directions): which way the house is from where the camera looks
       const gEl = guideRef.current, aEl = guideArrowRef.current;
-      if (gEl && aEl && mv.kind === 'eye') {
-        // on a van round it points to a phone order, when there is one
-        const goal = vv ? vv.calls[0]?.curb : house.curb;
+      if (gEl && aEl && (mv.kind === 'eye' || N)) {
+        // on a van round it points to a phone order, when there is one; following directions, along the route
+        const goal = N ? aheadOnRoute(N.pts, G.car, 170) : vv ? vv.calls[0]?.curb : house.curb;
         const show = !!goal && (G.phase === 'drive' || G.phase === 'count');
         gEl.style.visibility = show ? 'visible' : 'hidden';
+        gEl.classList.toggle('dv-guide-nav', !!N);
         if (show && goal) {
-          const rel = Math.atan2(goal.y - G.car.y, goal.x - G.car.x) - mv.a;
+          const rel = Math.atan2(goal.y - G.car.y, goal.x - G.car.x) - (mv.kind === 'eye' ? mv.a : -Math.PI / 2);
           aEl.style.transform = `rotate(${Math.atan2(Math.sin(rel), Math.cos(rel))}rad)`;
         }
       }
@@ -530,7 +583,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
 
         <canvas ref={miniRef} className="dv-mini" role="img" aria-label={isVan ? 'Town map: your van, busy spots in pink and phone orders in yellow' : `Town map: your car and ${house.label}, marked in yellow`} />
 
-        {is3d && (
+        {(is3d || wp) && (
           <div ref={guideRef} className="dv-guide" aria-hidden="true">
             <span ref={guideArrowRef} className="dv-guide-arrow"><GuideArrow /></span>
             <span ref={guideDistRef} className="dv-guide-dist">–</span>
@@ -543,9 +596,27 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           </button>
         )}
 
+        {phase !== 'result' && phase !== 'arrived' && (
+          <button type="button" className="dv-phone" onClick={openPhone} aria-haspopup="dialog" aria-label="Open Slice Maps on your phone: search the town and get directions (M)">
+            <span aria-hidden="true">📱</span><span>Maps</span>
+          </button>
+        )}
+        {wp && phase === 'drive' && (
+          <div className="dv-nav" role="group" aria-label="Directions">
+            <span aria-hidden="true">{wp.icon}</span>
+            <span><small>Directions to</small><b>{wp.name}</b></span>
+            <button type="button" onClick={stopNav} aria-label="Stop directions"><span aria-hidden="true">✕</span> Stop<span className="dv-nav-long"> directions</span></button>
+          </div>
+        )}
+        {navDone && phase === 'drive' && <div className="dv-hint dv-navdone" aria-hidden="true">📍 You reached {navDone}!</div>}
+        {phone && (
+          <SliceMapsLayer car={phone} destination={isVan ? null : { name: house.label, at: { x: house.cx, y: house.cy } }} navigating={wp}
+            onNavigate={navigate} onStopNav={stopNav} onClose={closePhone} reducedMotion={reducedMotion} />
+        )}
+
         <p id="dv-help" className="vh">
           {isVan ? <>Drive the ice cream van round town. Stop and press Space or the horn button to beep: people come out of nearby houses and queue at the hatch. Busy spots are on the map in pink; phone orders in yellow. Arrow keys or W A S D to drive.</> : <>{words.help} {house.label}</>}, marked with a big yellow arrow and a red pin. Arrow keys or W A S D to drive, Space to honk{is3d ? ', C to switch between the view behind the car and the driver’s seat' : ''}.
-          Stop in the yellow circle by the door {words.stop}.{sides.length > 0 && ' You can also stop outside any shop on the way to go in.'} Blue pads on the road give you a burst of speed. Press Escape to skip the drive.
+          Stop in the yellow circle by the door {words.stop}.{sides.length > 0 && ' You can also stop outside any shop on the way to go in.'} Blue pads on the road give you a burst of speed. Press M to open Slice Maps on your phone: search for any place in town and get directions. Press Escape to skip the drive.
         </p>
         <p className="vh" role="status" aria-live="polite">{live}</p>
 

@@ -23,6 +23,7 @@ import { AccountButton, ChooseSave } from './components/account/Account';
 import { FeedbackButton } from './components/feedback/Feedback';
 import { account } from './state/account';
 import { HomeButton, MyHouseButton, RoomHub } from './components/room';
+import { PhoneButton } from './components/phone/PhoneButton';
 import { fmt } from './lib/svg';
 import { levelOf } from './game/kitchen';
 import { BuilderStore, SITE_NAME } from './state/store';
@@ -76,6 +77,7 @@ function TitleScreen({ onRun }: { onRun: (id: string) => void }) {
       <div className="title-row">
         <button type="button" className="btn btn-soft btn-sm" onClick={() => store.openBook('levels')}>📖 Chef’s book · Lv {levelOf(s.profile.rep).n}</button>
         <button type="button" className="btn btn-soft btn-sm" onClick={store.openDecor}>🎨 Decorate</button>
+        <PhoneButton className="btn btn-soft btn-sm" label="Slice Maps" />
         <button type="button" className="btn btn-soft btn-sm" onClick={store.toggleSound} aria-pressed={s.soundOn}>{s.soundOn ? '🔊 Sound on' : '🔇 Sound off'}</button>
         <AccountButton />
         <FeedbackButton />
