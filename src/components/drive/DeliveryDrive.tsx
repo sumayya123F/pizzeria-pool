@@ -172,6 +172,8 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   const start = from ?? TOWN.start;
   const sides = (isVan ? [] : stops ?? []).filter((x) => x.id !== house.id && Math.hypot(x.curb.x - start.x, x.curb.y - start.y) > ARRIVE_R);
   const [sideName, setSideName] = useState('');
+  /** walking into this shop (a small label instead of the big arrival banner, so you can watch the walk) */
+  const [walkingInto, setWalkingInto] = useState('');
   /** the shop whose bay you're parked in: shows the "Go in" button */
   const [parkedAt, setParkedAt] = useState<House | null>(null);
   const base = carOpts(carLook.fast, weather);
@@ -291,6 +293,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     G.parked = null; setParkedAt(null);
     if (s.id !== house.id) { G.side = s; setSideName(placeName(s)); }
     setPhase('arrived');
+    setWalkingInto(placeName(s));
     setLive(`You get out and walk into ${placeName(s)}.`);
     G.events.push({ kind: 'walkIn', from: walkFrom(G.car, s), door: s.door });
     cb.current.sfx?.('arrive');
@@ -359,16 +362,12 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     }
     const miniTown = document.createElement('canvas');
     if (import.meta.env.DEV) {
-      // browser checks only: park outside a shop (the nearest, or one by kind) and walk in; call what it returns to drive on
-      (window as unknown as { __ppDriveWalkIn?: (kind?: string) => () => void }).__ppDriveWalkIn = (kind) => {
+      // browser checks only: put the car, stopped, in a shop's parking bay (the nearest, or one by kind)
+      (window as unknown as { __ppDrivePark?: (kind?: string) => string }).__ppDrivePark = (kind) => {
         const d = (p: { x: number; y: number }) => Math.hypot(p.x - G.car.x, p.y - G.car.y);
-        const shop = TOWN.shops.find((x) => x.kind === kind) ?? [...TOWN.shops].sort((p, q) => d(p.curb) - d(q.curb))[0];
-        const was = { ...G.car }, phase = G.phase;
-        const nx = shop.door.x - shop.curb.x, ny = shop.door.y - shop.curb.y, l = Math.hypot(nx, ny) || 1;
-        Object.assign(G.car, { x: shop.curb.x, y: shop.curb.y, a: shop.facing + Math.PI / 2, vx: 0, vy: 0, steer: 0 });
-        G.phase = 'result';
-        G.events.push({ kind: 'walkIn', from: { x: shop.curb.x + (nx / l) * 29, y: shop.curb.y + (ny / l) * 29 }, door: shop.door });
-        return () => { Object.assign(G.car, was); G.phase = phase; };
+        const shop = TOWN.shops.find((x) => x.kind === kind) ?? [...TOWN.shops].sort((p, q) => d(p.bay) - d(q.bay))[0];
+        Object.assign(G.car, { x: shop.bay.x, y: shop.bay.y, a: shop.bay.a, vx: 0, vy: 0, steer: 0 });
+        return shop.kind;
       };
     }
     let dpr = 1, MW = 0, MH = 0, ms = 1;
@@ -615,7 +614,9 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
             <span aria-hidden="true">🚶</span> Go into {placeName(parkedAt)}{!touch && <kbd aria-hidden="true">Enter</kbd>}
           </button>
         )}
-        {phase === 'arrived' && <div className={'dv-delivered' + (reducedMotion ? '' : ' anim')} aria-hidden="true">{sideName || words.there}</div>}
+        {phase === 'arrived' && (walkingInto
+          ? <div className="dv-walking" aria-hidden="true">🚶 {walkingInto}</div>
+          : <div className={'dv-delivered' + (reducedMotion ? '' : ' anim')} aria-hidden="true">{sideName || words.there}</div>)}
         {!touch && phase !== 'result' && (
           <p className="dv-keys" aria-hidden="true">
             <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd> to drive · <kbd>Space</kbd> {isVan ? 'beep' : 'honk'}{is3d && <> · <kbd>C</kbd> camera</>} · <kbd>Esc</kbd> {isVan ? 'end' : 'skip'}
