@@ -173,3 +173,6 @@
 .dt-card .mp-map{margin-top:8px}
 .dt-who{list-style:none;margin:0 0 4px;padding:0;display:flex;flex-wrap:wrap;gap:6px 12px;font-weight:800}
 .dt-who li{display:flex;align-items:center;gap:6px}
+
+/* friends nearby, out in town (over the drive) */
+.nb-town .dlg-bd{z-index:135}

@@ -196,6 +196,8 @@ const SHOP_INFO: Record<string, { icon: string; what: string; words: string[]; i
     info: ['Books to buy and read at home', 'Your library card comes with a free book'] },
   Homes: { icon: '🛋️', what: 'Home store', words: ['home store', 'homes', 'furniture', 'furniture shop', 'furniture store', 'bed', 'beds', 'sofa', 'sofas', 'couch', 'rug', 'lamp', 'tv', 'wallpaper', 'houses for sale', 'house for sale', 'buy a house', 'new house', 'move house', 'estate agent', 'home shop', 'snug harbour'],
     info: ['Beds, sofas, rugs, lamps and wallpaper for your house', 'Houses for sale: look round, then move in', 'Work here: help customers find what they need'] },
+  School: { icon: '🏫', what: 'School', words: ['school', 'primary school', 'classroom', 'class', 'teacher', 'playground', 'lessons', 'lesson', 'maths', 'math', 'spelling', 'science', 'learn', 'homework'],
+    info: ['Go in for lessons: maths, spelling, science and the town', 'Earn gold stars on your report card', 'A playground and a big sports field'] },
 };
 
 /** Words for each kind of road (so "highway" finds the Coast Road, "roundabout" every circle). */
@@ -257,11 +259,8 @@ export function buildPlaces(town: Town = TOWN): Place[] {
     });
   }
   // landmarks
-  const S = town.school;
   const near = (p: Pt) => { const r = snapToRoad(p, town, ['street']); return town.edges[r.edge].name; };
   const landmarks: Omit<Place, 'goal' | 'kind'>[] = [
-    { id: 'school', name: 'Slice Street School', icon: '🏫', what: 'School', address: near({ x: S.cx, y: S.cy }), at: { x: S.cx, y: S.cy },
-      names: ['slice street school', 'school', 'primary school', 'classroom', 'class', 'teacher', 'playground', 'lessons'], info: ['Lessons, a playground and a big sports field'] },
     { id: 'field', name: 'School Sports Field', icon: '⚽', what: 'Sports field', address: 'Behind Slice Street School', at: { x: town.field.x, y: town.field.y },
       names: ['sports field', 'school sports field', 'field', 'football', 'football pitch', 'soccer', 'pitch', 'running track', 'track', 'sports'] },
     { id: 'park', name: 'Slice Street Park', icon: '🌳', what: 'Park', address: 'Off ' + near(town.park[0]), at: { x: town.park[0].x, y: town.park[0].y },

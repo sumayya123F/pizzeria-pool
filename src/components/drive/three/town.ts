@@ -581,6 +581,7 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     c.fillText(s.name, hh + (w - hh - 8) / 2, hh / 2 + 2);
   });
   for (const s of T.shops) {
+    if (s.kind === 'School') continue; // its own building (drawn with the school), only its bay is a "shop"
     const F = frameOf(s), m = tileAt(F.cx, F.cz);
     const W = F.hw * 2 * 0.96, D = F.hd * 2 * 0.96;
     const H = TALL[s.kind] ?? 4.4;

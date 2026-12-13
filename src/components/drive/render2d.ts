@@ -204,7 +204,7 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       world(ctx);
       ctx.fillStyle = '#FFD66B';
       // lit windows along the fronts of the houses and shops
-      for (const h of [...TOWN.houses, ...TOWN.shops]) {
+      for (const h of [...TOWN.houses, ...TOWN.shops.filter((s) => s.kind !== 'School')]) {
         if (!inView(h, view, 40)) continue;
         const fx = Math.cos(h.facing), fy = Math.sin(h.facing), rx = -fy, ry = fx;
         for (const k of [-0.5, 0.5]) {

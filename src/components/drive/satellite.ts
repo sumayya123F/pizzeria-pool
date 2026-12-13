@@ -795,7 +795,7 @@ export function paintSatellite(ctx: Ctx, r: Rect) {
   paintPond(ctx, r);
   paintCarPark(ctx, r);
   const houses = T.houses.filter((h) => hits(footBox(h, 40), r));
-  const shops = T.shops.filter((s) => hits(footBox(s, 60), r));
+  const shops = T.shops.filter((s) => s.kind !== 'School' && hits(footBox(s, 60), r));
   const pz = hits(footBox(T.pizzeria, 50), r), sc = hits(footBox(T.school, 60), r), pr = T.prison.hw > 0 && hits(footBox(T.prison, 60), r);
   ctx.lineJoin = 'miter';
   for (const h of houses) houseGround(ctx, h);

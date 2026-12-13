@@ -165,3 +165,35 @@
 .hs-said.bad{background:color-mix(in srgb,#C42F20 12%,var(--pl-card))}
 @media (prefers-color-scheme: dark){.hs-msg.bad{color:#FF8E7E}.hs-said.good{color:#9BE3AE}}
 .hs-houses .pl-row{margin-top:10px}
+
+/* Slice Street School (School.tsx): lessons and your report card */
+.sc-msg{margin-top:10px!important;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,#F2C230 22%,var(--pl-card));font-weight:800;font-size:15px}
+.sc-subjects{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.sc-subject{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;min-height:100%;padding:14px;border-radius:18px;border:3px solid var(--pl-line);background:var(--pl-card2);color:var(--pl-ink);font:inherit;text-align:left;cursor:pointer}
+.sc-subject:hover{border-color:var(--pl-c)}
+.sc-subject-e{font-size:34px;line-height:1}
+.sc-subject strong{font:700 20px Fredoka,sans-serif}
+.sc-subject small{color:var(--pl-muted);font-weight:700;font-size:13.5px;line-height:1.35}
+.sc-subject-t{font-weight:800;font-size:13px}
+.sc-stars{margin-top:auto;padding:3px 10px;border-radius:999px;background:var(--pl-card);font-weight:900;font-size:13px}
+.sc-report table{width:100%;border-collapse:collapse;font-weight:700}
+.sc-report th,.sc-report td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--pl-line)}
+.sc-report thead th{font-size:13px;color:var(--pl-muted);text-transform:uppercase;letter-spacing:.04em}
+.sc-report .pl-note{margin-top:8px!important}
+.sc-progress{display:flex;gap:6px;margin:4px 0 10px}
+.sc-progress span{display:block;flex:1;height:8px;min-width:0;border-radius:999px;background:var(--pl-line)}
+.sc-progress .sc-p-done{background:var(--pl-c)}
+.sc-progress .sc-p-now{background:color-mix(in srgb,var(--pl-c) 50%,var(--pl-line))}
+.sc-lesson .pl-says{font-size:18px}
+.sc-choices{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.sc-choice{width:100%;min-height:58px;padding:10px 14px;border-radius:16px;border:3px solid var(--pl-line);background:var(--pl-card2);color:var(--pl-ink);font:700 18px Fredoka,sans-serif;cursor:pointer;text-align:center}
+.sc-choice:hover:not(:disabled){border-color:var(--pl-c)}
+.sc-choice:disabled{cursor:default}
+.sc-choice.right{border-color:#2F8F46;background:color-mix(in srgb,#2F8F46 20%,var(--pl-card))}
+.sc-choice.wrong{border-color:#C42F20;background:color-mix(in srgb,#C42F20 14%,var(--pl-card))}
+.sc-choice.dim{opacity:.5}
+.sc-said{margin-top:12px!important;padding:10px 14px;border-radius:14px;font-weight:800;font-size:15px;line-height:1.4}
+.sc-said.good{background:color-mix(in srgb,#2F8F46 16%,var(--pl-card))}
+.sc-said.bad{background:color-mix(in srgb,#C42F20 12%,var(--pl-card))}
+.sc-lesson .pl-row,.sc-end .pl-row{margin-top:12px}
+.sc-big{font:700 26px Fredoka,sans-serif}

@@ -369,6 +369,8 @@ export interface MeshTransportOptions {
   heartbeatMs?: number;
   timeoutMs?: number;
   settleMs?: number;
+  /** more players than this and the newest is told 'full' (default MAX_PLAYERS; the public town allows more) */
+  maxPlayers?: number;
 }
 
 /** This browser's other tabs as one link: whatever one tab posts, every other tab gets. */
@@ -495,7 +497,7 @@ export function createMeshTransport(code: string, opts: MeshTransportOptions = {
       return new Promise((resolve) => {
         setTimeout(() => {
           if (!me) { resolve(); return; }
-          if (rankIn(roster(), me.id) > MAX_PLAYERS) {
+          if (rankIn(roster(), me.id) > (opts.maxPlayers ?? MAX_PLAYERS)) {
             h.status('full');
             leave();
           } else {
