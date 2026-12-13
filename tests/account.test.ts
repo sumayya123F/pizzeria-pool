@@ -4,12 +4,15 @@ import { AccountStore } from '../src/state/account';
 
 /** A fake browser storage, and a fake sign-in server keeping one account's metadata. */
 let ls: Record<string, string>;
-interface Srv { users: Record<string, { pw: string; meta: Record<string, unknown>; confirmed: boolean }>; calls: string[]; down: boolean; confirm: boolean }
+interface Srv { users: Record<string, { pw: string; meta: Record<string, unknown>; confirmed: boolean }>; calls: string[]; redirects: string[]; down: boolean; confirm: boolean }
 let srv: Srv;
 
 function fakeServer() {
   setFetch(async (url, init) => {
-    const path = String(url).replace(/^.*\/auth\/v1/, '');
+    const full = String(url).replace(/^.*\/auth\/v1/, '');
+    const back = /[?&]redirect_to=([^&]*)/.exec(full);
+    if (back) srv.redirects.push(decodeURIComponent(back[1]));
+    const path = full.replace(/\?redirect_to=[^&]*$/, '');
     const body = init?.body ? JSON.parse(String(init.body)) : {};
     srv.calls.push(`${init?.method ?? 'GET'} ${path}`);
     if (srv.down) throw new TypeError('Failed to fetch');
@@ -37,7 +40,7 @@ function fakeServer() {
 beforeEach(() => {
   ls = {};
   (globalThis as { window?: unknown }).window = { localStorage: { getItem: (k: string) => ls[k] ?? null, setItem: (k: string, v: string) => { ls[k] = String(v); }, removeItem: (k: string) => { delete ls[k]; } } };
-  srv = { users: {}, calls: [], down: false, confirm: false };
+  srv = { users: {}, calls: [], redirects: [], down: false, confirm: false };
   fakeServer();
 });
 afterEach(() => { delete (globalThis as { window?: unknown }).window; });
@@ -151,6 +154,8 @@ describe('accounts', () => {
     srv.confirm = true;
     await a.signUp('neo', 'pizza123', 'Neo', 'new@example.com');
     expect(a.state.note).toMatch(/confirm your email/);
+    // the link in that email brings you back to the game
+    expect(srv.redirects[srv.redirects.length - 1]).toMatch(/^https?:\/\//);
     await a.signIn('new@example.com', 'pizza123');
     expect(a.state.error).toMatch(/Confirm your email/);
     srv.down = true;
