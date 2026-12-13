@@ -19,6 +19,8 @@ export function drawMinimap(mctx: Ctx, town: HTMLCanvasElement, o: {
   dpr: number; ms: number; view: MapView; npcs: readonly Npc[]; car: CarState; house: House; color: string; t: number; reduced: boolean;
   /** a van round: busy spots and phone orders instead of the house; the van's marker instead of the car's */
   van?: VanView;
+  /** drawn in world units under the cars (directions from the phone: the route and its pin) */
+  under?: (ctx: Ctx) => void;
 }) {
   const { dpr, ms, view, house, t } = o;
   const C = o.car;
@@ -37,6 +39,7 @@ export function drawMinimap(mctx: Ctx, town: HTMLCanvasElement, o: {
     mctx.fillStyle = gr;
     mctx.beginPath(); mctx.moveTo(view.x, view.y); mctx.arc(view.x, view.y, r, view.a - half, view.a + half); mctx.closePath(); mctx.fill();
   }
+  o.under?.(mctx);
   mctx.fillStyle = '#2B2118';
   for (const n of o.npcs) { mctx.beginPath(); mctx.arc(n.x, n.y, 3 / ms, 0, TAU); mctx.fill(); }
   if (o.van) {

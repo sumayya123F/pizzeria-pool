@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react';
+import { memo, type KeyboardEvent } from 'react';
 import { HOUSES, HOUSE_BY, TOWN, footCorners, type Fillet, type Footprint, type Pt } from '../../game/drive';
 import { PAL, mixHex, offset, trimmed } from './paint2d';
 import './drive.css';
@@ -43,12 +43,64 @@ const STATIC = (() => {
   };
 })();
 
+/**
+ * The town's ground, roads, parks and buildings (not the houses): everything on the map that never changes.
+ * Drawn in world units, for an <svg> whose viewBox is in world units (DriveMap, the phone's maps app).
+ */
+export const TownGround = memo(function TownGround() {
+  const T = TOWN;
+  const P = T.pizzeria, S = T.school;
+  return (
+    <g aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      {STATIC.walks.map((r) => <path key={r.id} d={r.d} stroke={r.c} strokeWidth={r.w} />)}
+      <path d={STATIC.walkFillets} fill={PAL.walk} />
+      {T.park.map((c, i) => <circle key={i} cx={c.x} cy={c.y} r={c.r} fill={PAL.meadow} />)}
+      {STATIC.roads.map((r) => <path key={r.id} d={r.d} stroke={r.c} strokeWidth={r.w} />)}
+      <path d={STATIC.fillets} fill={PAL.road} />
+      {T.roundabouts.map((R, i) => (
+        <g key={i}>
+          <circle cx={R.x} cy={R.y} r={R.island} fill={PAL.walk} />
+          <circle cx={R.x} cy={R.y} r={R.island - 6} fill={PAL.island} />
+          <circle cx={R.x} cy={R.y} r={R.island * 0.32} fill={PAL.tree} />
+        </g>
+      ))}
+      <path d={STATIC.centre} stroke={PAL.line} strokeWidth={5} strokeDasharray="22 22" strokeLinecap="butt" />
+      <path d={STATIC.lanes} stroke="rgba(255,255,255,.8)" strokeWidth={4} strokeDasharray="26 28" strokeLinecap="butt" />
+      <path d={STATIC.barriers} stroke={PAL.barrier} strokeWidth={10} />
+      <ellipse cx={T.field.x} cy={T.field.y} rx={T.field.rx} ry={T.field.ry} fill="#FF9F7A" />
+      <ellipse cx={T.field.x} cy={T.field.y} rx={T.field.rx - 16} ry={T.field.ry - 16} fill="#7DD35E" />
+      <ellipse cx={T.pond.x} cy={T.pond.y} rx={T.pond.rx + 8} ry={T.pond.ry + 8} fill={PAL.walk} />
+      <ellipse cx={T.pond.x} cy={T.pond.y} rx={T.pond.rx} ry={T.pond.ry} fill={PAL.water} />
+      <g transform={frame(T.carPark)}><rect x={-T.carPark.hw} y={-T.carPark.hd} width={T.carPark.hw * 2} height={T.carPark.hd * 2} rx={16} fill="#A9AED2" /></g>
+      {T.deco.filter((c) => c.x > 0 && c.x < T.w && c.y > 0 && c.y < T.h).map((c, i) => (
+        <circle key={i} cx={r1(c.x)} cy={r1(c.y)} r={c.r} fill={c.k === 'pine' ? PAL.pine : c.k === 'bush' ? PAL.bush : PAL.tree} />
+      ))}
+      {T.trees.map((c, i) => <circle key={i} cx={c.x} cy={c.y} r={c.r} fill={PAL.tree} />)}
+      {T.shops.map((s) => (
+        <g key={s.kind} transform={frame(s)}>
+          <rect x={-s.hw} y={-s.hd} width={s.hw * 2} height={s.hd * 2} rx={14} fill="#FFF3E0" />
+          <rect x={-s.hw + 4} y={s.hd - 14} width={s.hw * 2 - 8} height={12} rx={6} fill={s.color} />
+        </g>
+      ))}
+      <g transform={frame(S)}>
+        <rect x={-S.hw} y={-S.hd} width={S.hw * 2} height={S.hd * 2} rx={22} fill="#FFB45E" />
+        <circle cy={-6} r={18} fill="#7FB8FF" />
+      </g>
+      <g transform={frame(P)}>
+        <rect x={-P.hw} y={-P.hd} width={P.hw * 2} height={P.hd * 2} rx={24} fill="#FF5A4E" />
+        <circle cy={-4} r={34} fill="#E8A45C" />
+        <circle cy={-4} r={26} fill="#FFE08A" />
+      </g>
+      <text x={P.cx} y={P.cy - P.hd - 30} textAnchor="middle" fontFamily="Fredoka, sans-serif" fontWeight={700} fontSize={50} fill="#fff" stroke="#2B2118" strokeWidth={10} paintOrder="stroke">Pizzeria</text>
+    </g>
+  );
+});
+
 /** A small top-down map of the delivery town, for spectators and for choosing a house. */
 export function DriveMap({ houseId, car, others, onPickHouse, size = 320 }: DriveMapProps) {
   const T = TOWN;
   const target = houseId ? HOUSE_BY[houseId] : undefined;
   const pick = onPickHouse;
-  const P = T.pizzeria, S = T.school;
   const vb = `${-PAD} ${-PAD} ${T.w + 2 * PAD} ${T.h + 2 * PAD}`;
   const height = Math.round((size * (T.h + 2 * PAD)) / (T.w + 2 * PAD));
   const label = pick
@@ -62,48 +114,7 @@ export function DriveMap({ houseId, car, others, onPickHouse, size = 320 }: Driv
   return (
     <svg className="dv-map" width={size} height={height} viewBox={vb} role={pick ? 'group' : 'img'} aria-label={label}>
       <rect x={-PAD} y={-PAD} width={T.w + 2 * PAD} height={T.h + 2 * PAD} fill={PAL.grass} />
-      <g aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
-        {STATIC.walks.map((r) => <path key={r.id} d={r.d} stroke={r.c} strokeWidth={r.w} />)}
-        <path d={STATIC.walkFillets} fill={PAL.walk} />
-        {T.park.map((c, i) => <circle key={i} cx={c.x} cy={c.y} r={c.r} fill={PAL.meadow} />)}
-        {STATIC.roads.map((r) => <path key={r.id} d={r.d} stroke={r.c} strokeWidth={r.w} />)}
-        <path d={STATIC.fillets} fill={PAL.road} />
-        {T.roundabouts.map((R, i) => (
-          <g key={i}>
-            <circle cx={R.x} cy={R.y} r={R.island} fill={PAL.walk} />
-            <circle cx={R.x} cy={R.y} r={R.island - 6} fill={PAL.island} />
-            <circle cx={R.x} cy={R.y} r={R.island * 0.32} fill={PAL.tree} />
-          </g>
-        ))}
-        <path d={STATIC.centre} stroke={PAL.line} strokeWidth={5} strokeDasharray="22 22" strokeLinecap="butt" />
-        <path d={STATIC.lanes} stroke="rgba(255,255,255,.8)" strokeWidth={4} strokeDasharray="26 28" strokeLinecap="butt" />
-        <path d={STATIC.barriers} stroke={PAL.barrier} strokeWidth={10} />
-        <ellipse cx={T.field.x} cy={T.field.y} rx={T.field.rx} ry={T.field.ry} fill="#FF9F7A" />
-        <ellipse cx={T.field.x} cy={T.field.y} rx={T.field.rx - 16} ry={T.field.ry - 16} fill="#7DD35E" />
-        <ellipse cx={T.pond.x} cy={T.pond.y} rx={T.pond.rx + 8} ry={T.pond.ry + 8} fill={PAL.walk} />
-        <ellipse cx={T.pond.x} cy={T.pond.y} rx={T.pond.rx} ry={T.pond.ry} fill={PAL.water} />
-        <g transform={frame(T.carPark)}><rect x={-T.carPark.hw} y={-T.carPark.hd} width={T.carPark.hw * 2} height={T.carPark.hd * 2} rx={16} fill="#A9AED2" /></g>
-        {T.deco.filter((c) => c.x > 0 && c.x < T.w && c.y > 0 && c.y < T.h).map((c, i) => (
-          <circle key={i} cx={r1(c.x)} cy={r1(c.y)} r={c.r} fill={c.k === 'pine' ? PAL.pine : c.k === 'bush' ? PAL.bush : PAL.tree} />
-        ))}
-        {T.trees.map((c, i) => <circle key={i} cx={c.x} cy={c.y} r={c.r} fill={PAL.tree} />)}
-        {T.shops.map((s) => (
-          <g key={s.kind} transform={frame(s)}>
-            <rect x={-s.hw} y={-s.hd} width={s.hw * 2} height={s.hd * 2} rx={14} fill="#FFF3E0" />
-            <rect x={-s.hw + 4} y={s.hd - 14} width={s.hw * 2 - 8} height={12} rx={6} fill={s.color} />
-          </g>
-        ))}
-        <g transform={frame(S)}>
-          <rect x={-S.hw} y={-S.hd} width={S.hw * 2} height={S.hd * 2} rx={22} fill="#FFB45E" />
-          <circle cy={-6} r={18} fill="#7FB8FF" />
-        </g>
-        <g transform={frame(P)}>
-          <rect x={-P.hw} y={-P.hd} width={P.hw * 2} height={P.hd * 2} rx={24} fill="#FF5A4E" />
-          <circle cy={-4} r={34} fill="#E8A45C" />
-          <circle cy={-4} r={26} fill="#FFE08A" />
-        </g>
-        <text x={P.cx} y={P.cy - P.hd - 30} textAnchor="middle" fontFamily="Fredoka, sans-serif" fontWeight={700} fontSize={50} fill="#fff" stroke="#2B2118" strokeWidth={10} paintOrder="stroke">Pizzeria</text>
-      </g>
+      <TownGround />
 
       {HOUSES.map((h) => {
         const sel = h.id === houseId;
