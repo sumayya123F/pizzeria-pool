@@ -633,6 +633,12 @@ function drawSatShop(ctx: Ctx, s: Shop) {
         for (let x = -s.hw + 6; x < s.hw - 4; x += 4) { ctx.moveTo(x, -s.hd + 4); ctx.lineTo(x, s.hd - 4); }
         ctx.stroke();
         break;
+      case 'Homes': // two big roof lights, like a showroom
+        for (const k of [-1, 1]) {
+          ctx.fillStyle = '#9DB4BE'; ctx.fillRect(k * s.hw * 0.4 - 10, z - 8, 20, 16);
+          ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(k * s.hw * 0.4 - 10, z - 8, 20, 4);
+        }
+        break;
       case 'Market': case 'Bank': // skylights
         for (let k = -1; k <= 1; k++) {
           ctx.fillStyle = '#8FA6B0'; ctx.fillRect(k * s.hw * 0.5 - 7, z - 5, 14, 10);

@@ -176,18 +176,23 @@ const WALLS = ['#F2ECDF', '#E9E2D3', '#E4E6E8', '#F5F2EA', '#E8DCC6', '#DCD6CC',
  * bakery, the ice cream parlour and the salon), then the town's buildings you visit as a customer (the library last).
  */
 const SHOP_ORDER = ['Market', 'Bakery', 'IceCream', 'Salon', 'Cafe', 'Gas', 'Garage', 'Hospital', 'Bank', 'PostOffice', 'TownHall', 'Office', 'Library'] as const;
-export type ShopKind = (typeof SHOP_ORDER)[number];
+type FirstKind = (typeof SHOP_ORDER)[number];
+/** Every kind of building on the high street: the first ones, then the home store (put in after the houses). */
+export type ShopKind = FirstKind | 'Homes';
+/** The home store's own street, and where else it can go if that's full (it's placed after the houses, so it never moves one). */
+const HOMES_STREETS = ['Bramble Close', 'Orchard Close', 'Church Lane', 'Duckpond Drive', 'Meadow Way', 'Hilltop Rise', 'Kings Road', 'Station Road', 'Maple Avenue'];
 /** Every building's own name, on its sign. */
 export const SHOP_NAMES: Record<string, string> = {
   Market: 'Green Basket Market', Bakery: 'Bakery Bay', IceCream: 'Sundae Shore', Salon: 'Snip Lagoon', Cafe: 'Latte Lagoon',
   Hospital: 'Seaside Hospital', Bank: 'Golden Coin Bank', PostOffice: 'Post Office', TownHall: 'Town Hall',
   Office: 'Lighthouse Tower', Garage: 'Gear Up Garage', Gas: 'Pump Stop', Library: 'Willow Lane Library',
+  Homes: 'Snug Harbour Homes',
 };
 /** The awning (and roof trim) colour of each building. */
 const AWNING: Record<ShopKind, string> = {
   Market: '#FF5A4E', Bakery: '#3DBE6A', IceCream: '#FF8FB1', Salon: '#2FB5B0', Cafe: '#7A4A2E', Gas: '#2F8F46', Garage: '#F08A24',
   Hospital: '#E2412F', Bank: '#B8860B', PostOffice: '#D93A2B', TownHall: '#3C8CFF', Office: '#2A8C88',
-  Library: '#6C4BB4',
+  Library: '#6C4BB4', Homes: '#C2577A',
 };
 /** The big buildings get a bigger plot. */
 const BIG = new Set<string>(['Market', 'Hospital', 'TownHall', 'Office']);
@@ -195,7 +200,7 @@ const BIG = new Set<string>(['Market', 'Hospital', 'TownHall', 'Office']);
  * Which street each building is on (the streets are named after what's on them), and how far along it: the market
  * and the town hall on the High Street, the salon on Curly Lane, the bank on Coin Street and so on.
  */
-const SHOP_AT: Record<ShopKind, { street: string; t: number; toward?: 'sea' }> = {
+const SHOP_AT: Record<FirstKind, { street: string; t: number; toward?: 'sea' }> = {
   Market: { street: 'High Street', t: 0.3 }, Bakery: { street: 'Sugar Loaf Row', t: 0.5, toward: 'sea' }, IceCream: { street: 'Seaside Walk', t: 0.62, toward: 'sea' },
   Salon: { street: 'Curly Lane', t: 0.5 }, Cafe: { street: 'Espresso Row', t: 0.5, toward: 'sea' }, Gas: { street: 'Piston Road', t: 0.62 }, Garage: { street: 'Piston Road', t: 0.25 },
   Hospital: { street: 'Hope Street', t: 0.5 }, Bank: { street: 'Coin Street', t: 0.5 }, PostOffice: { street: 'Letterbox Lane', t: 0.5 },
@@ -862,34 +867,31 @@ export function buildTown(seed = TOWN_SEED): Town {
 
   // ----- shops and the town's buildings, each on the street named after it -----
   const shops: Shop[] = [];
-  for (const kind of SHOP_ORDER) {
-    const big = BIG.has(kind);
-    const hw = big ? 58 : 46, hd = big ? 54 : 46;
-    const at = SHOP_AT[kind];
-    const toward = at.toward === 'sea' ? { x: 1600, y: 2600 } : undefined;
-    // the bay has to sit straight along the kerb, with the street running straight up to it so passing traffic
-    // keeps clear of a parked car: as straight as can be found (a little less so only if nowhere is)
-    const bayOk = (tight: number, near: number) => (e: RoadEdge, s: number, side: 1 | -1) => {
-      const p = pointAt(e.pts, s), a = Math.atan2(p.dy, p.dx);
-      const bo = e.hw + BAY_OUT;
-      const bay: Bay = { x: p.x - p.dy * side * bo, y: p.y + p.dx * side * bo, a, hl: BAY_HL, hw: BAY_HW };
-      const off = (u: number) => projectOn(e.pts, { x: bay.x + Math.cos(a) * u, y: bay.y + Math.sin(a) * u }).d - bo;
-      for (const u of [-BAY_HL, -BAY_HL / 2, 0, BAY_HL / 2, BAY_HL]) {
-        const q = { x: bay.x + Math.cos(a) * u, y: bay.y + Math.sin(a) * u };
-        if (Math.abs(off(u)) > tight) return false;
-        // and nothing else is in it
-        if (solids.some((f) => inFoot(q, f, BAY_HW + 6))) return false;
-        if (shops.some((o) => dist(o.bay, q) < BAY_HL + BAY_HW + 8)) return false;
-      }
-      for (const u of [-130, -90, 90, 130]) if (s + u > 0 && s + u < e.len && Math.abs(off(u)) > near) return false;
-      return true;
-    };
+  // the bay has to sit straight along the kerb, with the street running straight up to it so passing traffic
+  // keeps clear of a parked car: as straight as can be found (a little less so only if nowhere is)
+  const bayOk = (tight: number, near: number) => (e: RoadEdge, s: number, side: 1 | -1) => {
+    const p = pointAt(e.pts, s), a = Math.atan2(p.dy, p.dx);
+    const bo = e.hw + BAY_OUT;
+    const bay: Bay = { x: p.x - p.dy * side * bo, y: p.y + p.dx * side * bo, a, hl: BAY_HL, hw: BAY_HW };
+    const off = (u: number) => projectOn(e.pts, { x: bay.x + Math.cos(a) * u, y: bay.y + Math.sin(a) * u }).d - bo;
+    for (const u of [-BAY_HL, -BAY_HL / 2, 0, BAY_HL / 2, BAY_HL]) {
+      const q = { x: bay.x + Math.cos(a) * u, y: bay.y + Math.sin(a) * u };
+      if (Math.abs(off(u)) > tight) return false;
+      // and nothing else is in it
+      if (solids.some((f) => inFoot(q, f, BAY_HW + 6))) return false;
+      if (shops.some((o) => dist(o.bay, q) < BAY_HL + BAY_HW + 8)) return false;
+    }
+    for (const u of [-130, -90, 90, 130]) if (s + u > 0 && s + u < e.len && Math.abs(off(u)) > near) return false;
+    return true;
+  };
+  /** Put a shop (and its parking bay) on a street, as near `t` of the way along it as there's room. */
+  const placeShop = (kind: ShopKind, street: string, hw: number, hd: number, t: number, toward?: Pt, gap = 14, levels: number[][] = [[2.5, 6], [3.5, 12], [5, 40]]): boolean => {
     let sp: ReturnType<typeof spotOn> = null;
-    for (const [tight, near] of [[2.5, 6], [3.5, 12], [5, 40]]) {
-      sp = spotOn(at.street, hw, hd, 18, { t: at.t, toward, gap: 14, ok: bayOk(tight, near) });
+    for (const [tight, near] of levels) {
+      sp = spotOn(street, hw, hd, 18, { t, toward, gap, ok: bayOk(tight, near) });
       if (sp) break;
     }
-    if (!sp) { noRoom(`the ${kind} on ${at.street}`); continue; }
+    if (!sp) return false;
     solids.push(sp.foot);
     // its parking bay: in the pavement right in front of the door, along the road
     const bo = sp.e.hw + BAY_OUT, n = { x: -Math.cos(sp.foot.facing), y: -Math.sin(sp.foot.facing) };
@@ -898,6 +900,14 @@ export function buildTown(seed = TOWN_SEED): Town {
     // the drivable area now has this bay in it
     town.shops = shops;
     GEO.delete(town);
+    return true;
+  };
+  for (const kind of SHOP_ORDER) {
+    const big = BIG.has(kind);
+    const hw = big ? 58 : 46, hd = big ? 54 : 46;
+    const at = SHOP_AT[kind];
+    const toward = at.toward === 'sea' ? { x: 1600, y: 2600 } : undefined;
+    if (!placeShop(kind, at.street, hw, hd, at.t, toward)) noRoom(`the ${kind} on ${at.street}`);
   }
 
   // ----- houses along the streets -----
@@ -949,6 +959,12 @@ export function buildTown(seed = TOWN_SEED): Town {
   }
   if (!jail) noRoom('the prison');
   solids.push(jail!);
+
+  // ----- Snug Harbour Homes, the home store: beds, sofas and the rest, and houses for sale. Put in after the
+  // houses (and the prison) in the first street with room for it, so it never moves anyone's house -----
+  const anyStreet = [...HOMES_STREETS, ...new Set(edges.filter((e) => e.kind === 'street').map((e) => e.name))];
+  const tryHomes = (hw: number, gap: number, levels?: number[][]) => anyStreet.some((st) => placeShop('Homes', st, hw, hw, 0.5, undefined, gap, levels));
+  if (!tryHomes(46, 14) && !tryHomes(40, 10) && !tryHomes(38, 8, [[5, 40], [8, 80]])) noRoom('the home store');
 
   // ----- trees: back gardens, the orchard, empty corners, the countryside; bushes by the doors -----
   const treeOk = (p: Pt, r: number, gap = 10) =>

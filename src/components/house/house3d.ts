@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { floorOf, footprint, roomAt, spotAt, standAt, type Furn, type Plan, type Room, type SpotId } from '../../game/home';
 import type { HouseStyle } from '../../game/houseStyle';
+import { DEFAULTS, FURN_BY, type FurnCat } from '../../game/furniture';
+import { drawBought, extras } from './bought3d';
 import type { P2 } from '../../game/walkgrid';
 import type { Look } from '../../game/shop';
 import type { TownWalker } from '../../mp/town';
@@ -46,6 +48,8 @@ export interface HouseOptions {
   wall: string; roof: string; label: string; car: string;
   /** how this house looks (every house is a bit different): see game/houseStyle.ts */
   style: HouseStyle;
+  /** your furniture from Snug Harbour Homes (your own house only): one thing of each kind */
+  decor?: Partial<Record<FurnCat, string>>;
   look: Look;
   reduced: boolean;
   lowPower: boolean;
@@ -89,9 +93,13 @@ function local(m: Merge, f: Furn, y0: number) {
     m.add(g, f.x + lx * c + lz * s, y0 + f.y + ly, f.z - lx * s + lz * c, sx, sy, sz, color, f.yaw + rot, rx, rz);
 }
 
-function furnInto(m: Merge, f: Furn, y0: number, r: () => number, trim: string, st: HouseStyle, stairs?: { floor0: boolean }) {
+function furnInto(m: Merge, f: Furn, y0: number, r: () => number, trim: string, st: HouseStyle, dec: Record<FurnCat, string>, stairs?: { floor0: boolean }) {
   const a = local(m, f, y0), B = SHAPES.box, C = SHAPES.cyl12, O = SHAPES.ball;
   const { w, d, h } = f;
+  // your own furniture from the home store, in place of what the house came with
+  const cat: FurnCat | null = f.kind === 'bed' ? (f.room.startsWith('guest') ? null : 'bed') : f.kind === 'sofa' || f.kind === 'armchair' || f.kind === 'rug' || f.kind === 'tv' || f.kind === 'plant' ? f.kind : null;
+  extras(a, f, dec);
+  if (cat && dec[cat] !== DEFAULTS[cat] && drawBought(a, f, dec[cat])) return;
   switch (f.kind) {
     case 'frontdoor':
       a(B, -w / 2 - 0.05, 0, 0, 0.1, h + 0.1, 0.16, '#FFFFFF'); a(B, w / 2 + 0.05, 0, 0, 0.1, h + 0.1, 0.16, '#FFFFFF');
@@ -263,7 +271,14 @@ function furnInto(m: Merge, f: Furn, y0: number, r: () => number, trim: string, 
 /* ---------- the scene ---------- */
 
 export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseScene {
-  const { plan, style: st } = o;
+  const { plan } = o;
+  const dec = { ...DEFAULTS, ...o.decor } as Record<FurnCat, string>;
+  // your own wallpaper and floors, if you bought some
+  const st: HouseStyle = {
+    ...o.style,
+    ...(dec.wallpaper !== DEFAULTS.wallpaper ? { wallpaper: FURN_BY[dec.wallpaper].color, stripe: '' } : {}),
+    ...(dec.floor !== DEFAULTS.floor ? { wood: [FURN_BY[dec.floor].color, mix(FURN_BY[dec.floor].color, '#000000', 0.08)] as [string, string] } : {}),
+  };
   const FLOORS = floorsOf(st);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !o.lowPower, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, o.lowPower ? 1.25 : 2));
@@ -384,12 +399,18 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       const len = along ? w.x1 - w.x0 : w.z1 - w.z0;
       const cx = (w.x0 + w.x1) / 2, cz = (w.z0 + w.z1) / 2;
       m.add(SHAPES.box, cx, y0, cz, along ? len + 0.14 : 0.14, h, along ? 0.14 : len + 0.14, w.outer ? o.wall : st.wallpaper);
+      // wallpaper you bought goes on the inside of the outside walls too
+      if (w.outer && dec.wallpaper !== DEFAULTS.wallpaper) {
+        const inX = along ? 0 : Math.sign((B.x0 + B.x1) / 2 - cx) * 0.075, inZ = along ? Math.sign((B.z0 + B.z1) / 2 - cz) * 0.075 : 0;
+        m.add(SHAPES.box, cx + inX, y0 + 0.01, cz + inZ, along ? len - 0.02 : 0.01, h - 0.02, along ? 0.01 : len - 0.02, st.wallpaper);
+      }
       // a painted band along the inside walls, in some houses
       if (st.stripe && !w.outer) m.add(SHAPES.box, cx, y0 + 0.7, cz, along ? len + 0.15 : 0.16, 0.16, along ? 0.16 : len + 0.15, st.stripe);
       m.add(SHAPES.box, cx, y0 + h, cz, along ? len + 0.16 : 0.17, 0.05, along ? 0.17 : len + 0.16, o.roof);
+      if (back && dec.lamp === 'lamp-fairy') for (let x = w.x0 + 0.2, k = 0; x < w.x1 - 0.1; x += 0.3, k++) m.add(SHAPES.ball, x, y0 + 2.35 - Math.abs(Math.sin(k * 0.6)) * 0.18, w.z0 + 0.12, 0.05, 0.05, 0.05, ['#F7A6C8', '#FFE29A', '#8EC9E8', '#C9F2D0', '#E8304A'][k % 5]);
       if (back) for (let x = w.x0 + 1; x < w.x1 - 0.6; x += 2.2) { m.box(x + 0.5, y0 + 1, w.z0 + 0.08, 1, 1.1, 0.03, '#BFE3F2'); m.box(x + 0.5, y0 + 1.53, w.z0 + 0.09, 1.04, 0.05, 0.03, '#FFFFFF'); m.box(x + 0.5, y0 + 1, w.z0 + 0.09, 0.05, 1.1, 0.03, '#FFFFFF'); }
     }
-    for (const f of plan.furn.filter((x) => x.floor === fl)) furnInto(m, f, y0, r, o.roof, st, { floor0: fl === 0 });
+    for (const f of plan.furn.filter((x) => x.floor === fl)) furnInto(m, f, y0, r, o.roof, st, dec, { floor0: fl === 0 });
     const geo = m.build();
     geos.push(geo);
     g.add(new THREE.Mesh(geo, mat));

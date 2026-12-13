@@ -14,9 +14,17 @@ const KEYS: Record<string, [number, number]> = {
 };
 
 /** Walk with the keys; Enter or E does what the big button says. Paused while `paused` (a panel is open). */
+/** Walks open now, newest last: only the newest one (a house tour over your house) listens to the keys. */
+const walking: object[] = [];
+
 export function useWalkKeys(move: (x: number, z: number) => void, act: () => void, paused: boolean) {
-  const moveRef = useRef(move), actRef = useRef(act);
+  const moveRef = useRef(move), actRef = useRef(act), me = useRef({});
   moveRef.current = move; actRef.current = act;
+  useEffect(() => {
+    const m = me.current;
+    walking.push(m);
+    return () => { walking.splice(walking.indexOf(m), 1); };
+  }, []);
   useEffect(() => {
     const held = new Set<string>();
     const push = () => {
@@ -26,7 +34,7 @@ export function useWalkKeys(move: (x: number, z: number) => void, act: () => voi
     };
     const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && !!e.target.closest('input,select,textarea,[role="dialog"].mw-panel,.wk-chat-box');
     const down = (e: KeyboardEvent) => {
-      if (paused || typing(e)) return;
+      if (paused || typing(e) || walking[walking.length - 1] !== me.current) return;
       if (KEYS[e.code]) { held.add(e.code); push(); e.preventDefault(); }
       else if ((e.code === 'Enter' || e.code === 'KeyE') && e.target === document.body) { actRef.current(); e.preventDefault(); }
     };
