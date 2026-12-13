@@ -1,7 +1,7 @@
 {
-  "name": "Pizzeria Pool — Build Your Own Pizza",
-  "short_name": "Pizzeria Pool",
-  "description": "Drag on toppings, build your dream pizza and order it hot. Works offline.",
+  "name": "Slice City — Home of Pizzeria Pool",
+  "short_name": "Slice City",
+  "description": "Run Pizzeria Pool in Slice City: build pizzas, drive them across town, work in other shops. Works offline.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

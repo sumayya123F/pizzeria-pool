@@ -172,8 +172,8 @@ export function InviteNearby({ code, onClose }: { code: string; onClose: () => v
         </div>
       ) : step === 'show' ? (
         <div className="nb-step">
-          <p><strong>1.</strong> Your friend connects to the same wifi, opens Pizzeria Pool, taps <strong>👥 Play with friends</strong>, then <strong>📶 Join nearby</strong> and scans this. Or they can scan it with their phone’s camera.</p>
-          {inv ? <div className="nb-qr-box"><QrCode text={inviteLink(inviteBase(), inv.code)} label={`Invite to room ${code}`} /><ShareCode text={inv.code} title={`Join my Pizzeria Pool room ${code}`} /></div>
+          <p><strong>1.</strong> Your friend connects to the same wifi, opens Slice City, taps <strong>👥 Play with friends</strong>, then <strong>📶 Join nearby</strong> and scans this. Or they can scan it with their phone’s camera.</p>
+          {inv ? <div className="nb-qr-box"><QrCode text={inviteLink(inviteBase(), inv.code)} label={`Invite to room ${code}`} /><ShareCode text={inv.code} title={`Join my Slice City room ${code}`} /></div>
             : !err && <p className="mp-wait">Making an invite…</p>}
           <p><strong>2.</strong> A code appears on your friend’s screen. Scan it to let them in.</p>
           <button type="button" className="btn btn-primary btn-lg" disabled={!inv} onClick={() => setStep('scan')}>📷 Scan my friend’s code</button>
@@ -229,7 +229,7 @@ export function JoinNearby({ invite, onJoined, onClose }: { invite?: string; onJ
       ) : (
         <div className="nb-step">
           <p>Now your friend taps <strong>📷 Scan my friend’s code</strong> and scans this:</p>
-          <div className="nb-qr-box"><QrCode text={joining.answer} label="Your answer code" /><ShareCode text={joining.answer} title="My Pizzeria Pool answer code" /></div>
+          <div className="nb-qr-box"><QrCode text={joining.answer} label="Your answer code" /><ShareCode text={joining.answer} title="My Slice City answer code" /></div>
           <p className="mp-wait" role="status">Waiting for your friend to scan it…</p>
         </div>
       )}

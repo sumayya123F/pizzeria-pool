@@ -4,7 +4,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 // it must match the one you register in App Store Connect and can't change after release.
 const config: CapacitorConfig = {
   appId: 'com.pizzeriapool.game',
-  appName: 'Pizzeria Pool',
+  appName: 'Slice City',
   // the game-only build (`npm run build:app`)
   webDir: 'dist-app',
   backgroundColor: '#FFF4E0',
