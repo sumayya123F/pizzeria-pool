@@ -15,6 +15,7 @@ import { HOUSE_BY } from '../../game/drive';
 import { useMyHouse } from '../../state/house';
 import { RoomScene, type Spot } from './RoomScene';
 import { getGallery } from './gallery';
+import { SliceMapsLayer } from '../phone/PhoneButton';
 import './room.css';
 
 const MultiplayerHub = lazy(() => import('../mp/Multiplayer').then((m) => ({ default: m.MultiplayerHub })));
@@ -65,6 +66,7 @@ export function RoomHub() {
   const [challenges, setChallenges] = useState(false);
   const [party, setParty] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [maps, setMaps] = useState(false);
   const house = HOUSE_BY[useMyHouse()];
   const box = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -108,7 +110,7 @@ export function RoomHub() {
   const goto = (t: RoomTab) => { if (tab === 'hub') lastTile.current = t; store.setRoomTab(t); };
   const fromTile = (id: string, fn: () => void) => () => { lastTile.current = id; fn(); };
   const back = () => (tab === 'hub' ? store.closeRoom() : store.setRoomTab('hub'));
-  const nested = challenges || party || moving;
+  const nested = challenges || party || moving || maps;
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => { if (!nested) trapFocus(e, back); };
   const sum = reviewSummary(s.profile.reviews);
   const spots: Record<Spot, () => void> = {
@@ -161,6 +163,7 @@ export function RoomHub() {
                 <Tile id="book" tone="t-book" emoji="📖" title="Chef’s book" onClick={fromTile('book', () => store.openBook('levels'))} sub={`Level ${levelOf(s.profile.rep).n} · stickers`} />
                 <Tile id="decor" tone="t-paint" emoji="🎨" title="Decorate" onClick={fromTile('decor', store.openDecor)} sub="Themes & toys" />
                 <Tile id="friends" tone="t-friends" emoji="👥" title="Play with friends" onClick={fromTile('friends', () => setParty(true))} sub="Cook together" />
+                <Tile id="maps" tone="t-maps" emoji="📱" title="Slice Maps" onClick={fromTile('maps', () => setMaps(true))} sub="Find anywhere in town" />
                 <Tile id="sound" tone="t-sound" emoji={s.soundOn ? '🔊' : '🔇'} title={s.soundOn ? 'Sound on' : 'Sound off'} onClick={fromTile('sound', store.toggleSound)} pressed={s.soundOn} sub="Tap to switch" />
               </nav>
             </>
@@ -184,6 +187,7 @@ export function RoomHub() {
       </div>
       {challenges && <ChallengesHub onClose={() => { setChallenges(false); setTimeout(() => box.current?.querySelector<HTMLElement>('[data-tile="challenges"]')?.focus(), 0); }} />}
       {party && <Suspense fallback={null}><MultiplayerHub onClose={() => { setParty(false); setTimeout(() => box.current?.querySelector<HTMLElement>('[data-tile="friends"]')?.focus(), 0); }} /></Suspense>}
+      {maps && <SliceMapsLayer onClose={() => { setMaps(false); setTimeout(() => box.current?.querySelector<HTMLElement>('[data-tile="maps"]')?.focus(), 0); }} />}
       {moving && <HousePickerDialog onClose={() => setMoving(false)} onDone={() => setMoving(false)} />}
     </>
   );
