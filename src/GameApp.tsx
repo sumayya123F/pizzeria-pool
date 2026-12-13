@@ -124,6 +124,8 @@ export default function GameApp() {
     document.documentElement.classList.add('is-app');
     store.mount();
     account.start();
+    // dev builds only: lets browser checks reach the game (stripped from real builds)
+    if (import.meta.env.DEV) (window as unknown as { __ppStore?: BuilderStore }).__ppStore = store;
     return () => store.unmount();
   }, [store]);
   return (

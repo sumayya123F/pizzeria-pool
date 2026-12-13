@@ -310,14 +310,18 @@ export function routeDistance(house: House, town: Town = TOWN, from: Pt = town.s
 
 /** The kerb in front of the town's Market shop, as a stop you drive to like a house. */
 export function marketStop(town: Town = TOWN): House {
-  const shop = town.shops.find((x) => x.kind === 'Market') ?? town.shops[0];
+  return { ...shopStop(town.shops.find((x) => x.kind === 'Market') ?? town.shops[0], town), id: 'market' };
+}
+
+/** The kerb in front of any shop in town, as a stop you can pull up at. Its id is `shop:<kind>`. */
+export function shopStop(shop: Shop, town: Town = TOWN): House {
   const b = town.blocks.find((k) => inRect({ x: shop.x + 1, y: shop.y + 1 }, k))!;
   const north = shop.facing === 'n';
   const door = { x: Math.round(shop.x + shop.w / 2), y: north ? shop.y : shop.y + shop.h };
   const curb = { x: door.x, y: north ? b.y - town.lane : b.y + b.h + town.lane };
   const street = town.streets.h[north ? b.r : b.r + 1];
   return {
-    id: 'market', label: `${shop.name}, ${street}`, num: 0, street, x: shop.x, y: shop.y, w: shop.w, h: shop.h, door, curb, facing: shop.facing,
+    id: 'shop:' + shop.kind, label: `${shop.name}, ${street}`, num: 0, street, x: shop.x, y: shop.y, w: shop.w, h: shop.h, door, curb, facing: shop.facing,
     color: shop.color, trim: shop.color, lot: { x: b.x, y: north ? b.y : b.y + b.h / 2, w: b.w, h: b.h / 2 }, edge: edgeAt(curb, town),
   };
 }
@@ -339,6 +343,12 @@ export function leaveFrom(stop: House): { x: number; y: number; a: number } {
 }
 
 export const MARKET_STOP: House = marketStop();
+/** Every shop you can pull up at while driving round town (the market's id is 'market'). */
+export const SHOP_STOPS: House[] = TOWN.shops.map((x) => (x.kind === 'Market' ? MARKET_STOP : shopStop(x)));
+/** A stop by its id: 'market', 'pizzeria' or 'shop:<kind>'. */
+export function stopById(id: string): House | undefined {
+  return id === 'pizzeria' ? PIZZERIA_STOP : SHOP_STOPS.find((x) => x.id === id);
+}
 export const PIZZERIA_STOP: House = pizzeriaStop();
 
 /** Speed (units/s) a good, careful driver averages, corners and all. */
