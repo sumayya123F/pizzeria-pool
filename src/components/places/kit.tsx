@@ -24,6 +24,7 @@ export const PLACE_INFO: Record<PlaceKind, { name: string; emoji: string; colour
 export const OWN_INFO: Record<string, { name: string; emoji: string; colour: string; tagline: string }> = {
   IceCream: { name: SHOP_NAMES.IceCream, emoji: '🍨', colour: '#E0557F', tagline: 'Your ice cream parlour' },
   Salon: { name: SHOP_NAMES.Salon, emoji: '💇', colour: '#1F9A94', tagline: 'Your hair salon' },
+  Cafe: { name: SHOP_NAMES.Cafe ?? 'Latte Lagoon', emoji: '☕', colour: '#1F8A8A', tagline: 'Your seaside café' },
 };
 
 export const L = (skin: string, hair: string, hairStyle: 0 | 1 | 2 | 3, shirt: string): Look => ({ skin, hair, hairStyle, shirt });
@@ -87,7 +88,7 @@ export function Room({ wall, floor, tiles = false }: { wall: string; floor: stri
 
 /** A side view of one of the town's cars, in any paint. */
 /** Each shop's logo for the side of a car: an emoji on a round badge, in the shop's colour. */
-const CAR_BADGE: Record<string, [string, string]> = { pizza: ['🍕', '#E8A45C'], icecream: ['🍨', '#FF9DB8'], bakery: ['🥐', '#C98236'], salon: ['✂️', '#1F9A94'] };
+const CAR_BADGE: Record<string, [string, string]> = { pizza: ['🍕', '#E8A45C'], icecream: ['🍨', '#FF9DB8'], bakery: ['🥐', '#C98236'], salon: ['✂️', '#1F9A94'], cafe: ['☕', '#1F8A8A'] };
 
 export function CarSide({ model, paint, size = 200, work, sign }: { model: CarId; paint: string; size?: number; /** whose logo is on the door */ work?: string; /** and on a roof sign */ sign?: boolean }) {
   const badge = work ? CAR_BADGE[work] : undefined;

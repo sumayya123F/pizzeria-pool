@@ -2,7 +2,7 @@ import type { SupplyId } from './market';
 import type { Look } from './shop';
 
 // The rest of Slice Street. Park outside on a drive and go in: Bakery Bay has its own little website where you can
-// shop for things that help the pizzeria; the ice cream parlour and the salon are yours to run; and the town's
+// shop for things that help the pizzeria; the ice cream parlour, the salon and the café are yours to run; and the town's
 // buildings (hospital, bank, post office, town hall, office tower, garage, gas station) you visit as a customer.
 
 export type TownEffect =
@@ -51,7 +51,7 @@ export const PLACE_KINDS: PlaceKind[] = ['Hospital', 'Bank', 'PostOffice', 'Town
 export const isPlace = (kind: string): kind is PlaceKind => (PLACE_KINDS as string[]).includes(kind);
 
 /** Shops on the high street that are businesses you run yourself: their kind → the business id (src/businesses.ts). */
-export const OWN_SHOPS: Record<string, string> = { Bakery: 'bakery', IceCream: 'icecream', Salon: 'salon' };
+export const OWN_SHOPS: Record<string, string> = { Bakery: 'bakery', IceCream: 'icecream', Salon: 'salon', Cafe: 'cafe' };
 
 /** Can you park outside this kind of building and go in? */
 export const canVisit = (kind: string) => !!TOWN_SHOPS[kind] || isPlace(kind) || kind in OWN_SHOPS;

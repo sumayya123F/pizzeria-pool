@@ -155,6 +155,11 @@ function rooftop(m: Merge, F: Frame, kind: string, y: number, color: string) {
       at(SHAPES.cyl12, 0.2, 0, z, 0.4, 1.3, 0.4, '#FF8FB1');
       at(ball, 0, 1.75, z, 1.3, 0.75, 0.75, '#FF8FB1'); at(SHAPES.cyl16, 1.3, 1.75, z - 0.1, 0.9, 0.3, 0.9, '#3B3550', 0, Math.PI / 2);
       at(ball, -1.0, 1.75, z, 0.5, 0.5, 0.5, '#FFFFFF'); break;
+    case 'Cafe': // a big teal coffee cup with a saucer
+      at(SHAPES.cyl16, 0, 0.15, z, 2.4, 0.2, 2.4, '#FFF4E6');
+      at(SHAPES.cyl16, 0, 0.9, z, 1.6, 1.4, 1.6, '#1F8A8A');
+      at(SHAPES.torus, 0.95, 0.95, z, 0.45, 0.45, 0.45, '#1F8A8A', Math.PI / 2, Math.PI / 2);
+      at(SHAPES.cyl16, 0, 1.62, z, 1.45, 0.06, 1.45, '#6B4226'); break;
     case 'Hospital': // a red cross on a white sign
       at(roundBox(2.8, 2.8, 0.4, 0.3), 0, 0.1, z, 1, 1, 1, '#FFFFFF');
       at(roundBox(0.8, 2.2, 0.5, 0.15), 0, 0.4, z, 1, 1, 1, '#E2412F'); at(roundBox(2.2, 0.8, 0.5, 0.15), 0, 1.1, z, 1, 1, 1, '#E2412F'); break;

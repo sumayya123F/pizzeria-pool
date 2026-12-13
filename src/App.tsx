@@ -39,7 +39,7 @@ function OfflineBanner() {
 }
 
 /**
- * One of your own shops (Sundae Shore, Bakery Bay, Snip Lagoon) opened from town on a drive: it runs on top, and
+ * One of your own shops (Sundae Shore, Bakery Bay, Snip Lagoon, Latte Lagoon) opened from town on a drive: it runs on top, and
  * closing it puts you back on the pavement outside, as in the app.
  */
 function OwnShopHost() {

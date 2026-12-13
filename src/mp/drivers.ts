@@ -40,7 +40,7 @@ export interface DriveState {
   place?: string;
 }
 
-const WORK_RE = /^(none|pizza|icecream|bakery|salon)$/;
+const WORK_RE = /^(none|pizza|icecream|bakery|salon|cafe)$/;
 const PLACE_RE = /^[\w:.-]{1,40}$/;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -72,7 +72,7 @@ export function unpackDrive(raw: unknown): DriveState | 'off' | null {
   if (!Array.isArray(p) || p.length !== 4 || !p.every((v) => typeof v === 'number' && Number.isInteger(v))) return null;
   const [x, y, turn, v] = p as number[];
   if (Math.abs(x) > MAX_COORD || Math.abs(y) > MAX_COORD || turn < 0 || turn >= TURN || Math.abs(v) > MAX_SPEED) return null;
-  const look = typeof m.c === 'string' ? /^([a-z]{1,12}):([0-9a-f]{6})(:r)?(?::(none|pizza|icecream|bakery|salon))?$/i.exec(m.c) : null;
+  const look = typeof m.c === 'string' ? /^([a-z]{1,12}):([0-9a-f]{6})(:r)?(?::(none|pizza|icecream|bakery|salon|cafe))?$/i.exec(m.c) : null;
   const h = typeof m.h === 'number' && Number.isInteger(m.h) && m.h >= 0 && m.h < HONK_MOD ? m.h : 0;
   const s: DriveState = {
     x, y, a: wrap((turn / TURN) * TAU), v,

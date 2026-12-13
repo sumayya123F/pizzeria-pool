@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seeded } from '../src/lib/svg';
 import {
-  CAR_BY, CRAWL_SPEED, FUEL_PER_UNIT, STARTERS, bought, workOf, working, signed, carPerformance, drove, fillUp, freshGarage, fuelOf, loadGarage, repairPrice, repaired, switched,
+  CAR_BY, CRAWL_SPEED, FUEL_PER_UNIT, STARTERS, bought, workOf, working, signed, carPerformance, drove, fillUp, freshGarage, fuelOf, loadGarage, repairPrice, repaired, switched, WORKS,
 } from '../src/state/garage';
 import { DRIVING_TEST, addInterest, afterDrive, errands, freshLife, loadLife, sentPostcard, testQuestions } from '../src/state/townlife';
 
@@ -64,6 +64,9 @@ describe('choosing your car', () => {
   it('lets you work for any shop, or none, and follows the shop you run on auto', () => {
     expect(workOf('auto', 'icecream')).toBe('icecream');
     expect(workOf('auto', 'salon')).toBe('salon');
+    expect(workOf('auto', 'cafe')).toBe('cafe');
+    expect(WORKS.find((w) => w.id === 'cafe')?.name).toBe('Latte Lagoon');
+    expect(loadGarage(JSON.stringify(working(freshGarage(), 'cafe'))).work).toBe('cafe');
     expect(workOf('auto', 'pizzeria')).toBe('pizza');
     expect(workOf('auto', 'nonsense')).toBe('pizza');
     expect(workOf('none', 'bakery')).toBe('none');

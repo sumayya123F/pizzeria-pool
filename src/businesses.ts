@@ -5,6 +5,7 @@ import type { Sfx } from './lib/sound';
 import { lsGet, lsSet } from './lib/storage';
 import { DAY_KEY } from './state/store';
 import { parseSave, SAVE_KEY as BAKERY_SAVE } from './bakery/save';
+import { CAFE_KEY, cafeDay } from './cafe/save';
 
 /** What a business gets from the game: the shared wallet, sounds and a way back to the title screen. */
 export interface BusinessBridge {
@@ -41,6 +42,7 @@ export const BUSINESSES: Business[] = [
   { id: 'icecream', name: 'Sundae Shore', tagline: 'Churn, scoop & swirl by the sea', icon: '🍦', day: () => savedDay('ss-sundae-shore-v1'), component: lazy(() => import('./icecream/SundaeShore')) },
   { id: 'bakery', name: 'Bakery Bay', tagline: 'Knead, bake and decorate by the sea', icon: '🥐', day: () => parseSave(lsGet(BAKERY_SAVE)).day, component: lazy(() => import('./bakery/BakeryBay')) },
   { id: 'salon', name: 'Snip Lagoon', tagline: 'Wash, cut, colour & style', icon: '💇', day: () => savedDay('pp-salon'), component: lazy(() => import('./salon/Salon')) },
+  { id: 'cafe', name: 'Latte Lagoon', tagline: 'Pull shots, steam milk & pour latte art', icon: '☕', day: () => cafeDay(lsGet(CAFE_KEY)), component: lazy(() => import('./cafe/Cafe')) },
 ];
 export const BUSINESS_BY = Object.fromEntries(BUSINESSES.map((b) => [b.id, b])) as Record<string, Business>;
 
