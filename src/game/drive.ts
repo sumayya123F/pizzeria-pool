@@ -4,9 +4,11 @@
 // Coordinates are world units (10 cm each). x grows to the right, y grows down (like a canvas).
 // An angle a is a heading in radians: 0 points right (+x), +PI/2 points down (+y).
 //
-// The town is a road graph, not a grid: streets are polylines that can curve, junctions can be crossroads,
-// T-junctions or roundabouts (one-way rings, driven anticlockwise on the map, keeping right), and a ring-road
-// highway (the Crust Loop) goes round the outside, joined to the town by slip roads.
+// The town is a road graph, not a grid: a seaside town that grew up crooked. Streets are polylines that wind,
+// junctions can be crossroads, T-junctions or roundabouts (one-way rings, driven anticlockwise on the map, keeping
+// right), the closes end in turning heads, and a dual-carriageway highway (the Coast Road, A1) sweeps round the
+// west and north of town, joined to it by pairs of slip roads, and carries on past the map's edges to other towns.
+// The sea is along the south-west. The layout is hand-placed and nudged by a fixed seed: everyone gets the same town.
 // What you can drive on is the union of the roads (each polyline segment a capsule as wide as the road), the
 // rounded kerb corners at junctions and the open grass of the park. Everything else (pavements, gardens,
 // buildings) is off-road: the car bumps the kerb and stays on the road.
@@ -25,7 +27,7 @@ export interface Footprint { cx: number; cy: number; facing: number; hw: number;
 
 export interface House extends Rect, Footprint {
   id: string;
-  /** Street address, e.g. "14 Basil Lane". */
+  /** Street address, e.g. "14 Curly Lane". */
   label: string;
   num: number;
   street: string;
@@ -75,6 +77,11 @@ export interface Fillet { k: Pt; t1: Pt; t2: Pt; o: Pt; r: number }
 /** A crash barrier down the middle of the highway (a thin wall along `pts`). */
 export interface Barrier { pts: Pt[]; r: number }
 export type TreeKind = 'round' | 'fruit' | 'pine' | 'bush';
+/**
+ * A big blue sign on the highway's verge before a junction: where it stands, the way it faces (towards the traffic
+ * coming up to it), the junction's number and where its slip roads go.
+ */
+export interface ExitSign { x: number; y: number; a: number; no: number; to: string[] }
 export interface Tree extends Circle { k: TreeKind }
 
 export interface Town {
@@ -93,7 +100,9 @@ export interface Town {
   fillets: Fillet[];
   walkFillets: Fillet[];
   barriers: Barrier[];
-  /** Every street name. */
+  /** Turning heads at the dead end of each close: round patches of road you can turn the car round in. */
+  bulbs: Circle[];
+  /** Every street name (each one is a different street). */
   streets: string[];
   houses: House[];
   shops: Shop[];
@@ -112,6 +121,13 @@ export interface Town {
   carPark: Footprint;
   /** "Welcome to Slice Street" signs by the slip roads into town. */
   signs: { x: number; y: number; a: number }[];
+  /** The highway's junction signs. */
+  exits: ExitSign[];
+  /** The highway carrying on past the edges of the map, to other towns: centre lines, drawn but not driven. */
+  tails: Pt[][];
+  /** The shoreline, west to east, and the sea (a closed outline below it, well past the map's edges). */
+  coast: Pt[];
+  sea: Pt[];
   start: { x: number; y: number; a: number };
   /** Every building's footprint (houses, shops, the pizzeria, the school). */
   solids: Footprint[];
@@ -126,6 +142,10 @@ export const LANE = 21;
 /** Pavement width along streets. */
 export const WALK = 20;
 const STREET_HW = ROAD / 2;
+/** The highway's name. */
+export const HIGHWAY = 'Coast Road (A1)';
+/** A close's turning head (radius). */
+const BULB_R = 64;
 const HWY_HW = 70;
 /** Lane middles on the highway, out from the centre line (the slow lane; the fast lane is further in). */
 export const HWY_LANE = 48;
@@ -133,7 +153,7 @@ const RAMP_HW = 40;
 const RING_HW = 40;
 const RING_LANE = 6;
 const FILLET_R = 34;
-const YARD = 24;
+const YARD = 20;
 export const CAR_HL = 20;
 export const CAR_HW = 10;
 /** Parking bays: half their length and width, and how far their middle line is past the road's edge. */
@@ -151,22 +171,34 @@ const WALLS = ['#F2ECDF', '#E9E2D3', '#E4E6E8', '#F5F2EA', '#E8DCC6', '#DCD6CC',
  * Everything on the high street, in the order the plots are handed out: the market, the businesses you run (the
  * bakery, the ice cream parlour and the salon), then the town's buildings you visit as a customer (the library last).
  */
-const SHOP_ORDER = ['Market', 'Bakery', 'IceCream', 'Salon', 'Gas', 'Garage', 'Hospital', 'Bank', 'PostOffice', 'TownHall', 'Office', 'Library'] as const;
+const SHOP_ORDER = ['Market', 'Bakery', 'IceCream', 'Salon', 'Cafe', 'Gas', 'Garage', 'Hospital', 'Bank', 'PostOffice', 'TownHall', 'Office', 'Library'] as const;
 export type ShopKind = (typeof SHOP_ORDER)[number];
 /** Every building's own name, on its sign. */
 export const SHOP_NAMES: Record<string, string> = {
-  Market: 'Green Basket Market', Bakery: 'Bakery Bay', IceCream: 'Sundae Shore', Salon: 'Snip Lagoon',
+  Market: 'Green Basket Market', Bakery: 'Bakery Bay', IceCream: 'Sundae Shore', Salon: 'Snip Lagoon', Cafe: 'Latte Lagoon',
   Hospital: 'Seaside Hospital', Bank: 'Golden Coin Bank', PostOffice: 'Post Office', TownHall: 'Town Hall',
   Office: 'Lighthouse Tower', Garage: 'Gear Up Garage', Gas: 'Pump Stop', Library: 'Willow Lane Library',
 };
 /** The awning (and roof trim) colour of each building. */
 const AWNING: Record<ShopKind, string> = {
-  Market: '#FF5A4E', Bakery: '#3DBE6A', IceCream: '#FF8FB1', Salon: '#2FB5B0', Gas: '#2F8F46', Garage: '#F08A24',
+  Market: '#FF5A4E', Bakery: '#3DBE6A', IceCream: '#FF8FB1', Salon: '#2FB5B0', Cafe: '#7A4A2E', Gas: '#2F8F46', Garage: '#F08A24',
   Hospital: '#E2412F', Bank: '#B8860B', PostOffice: '#D93A2B', TownHall: '#3C8CFF', Office: '#2A8C88',
   Library: '#6C4BB4',
 };
 /** The big buildings get a bigger plot. */
 const BIG = new Set<string>(['Market', 'Hospital', 'TownHall', 'Office']);
+/**
+ * Which street each building is on (the streets are named after what's on them), and how far along it: the market
+ * and the town hall on the High Street, the salon on Curly Lane, the bank on Coin Street and so on.
+ */
+const SHOP_AT: Record<ShopKind, { street: string; t: number; toward?: 'sea' }> = {
+  Market: { street: 'High Street', t: 0.3 }, Bakery: { street: 'Sugar Loaf Row', t: 0.5, toward: 'sea' }, IceCream: { street: 'Seaside Walk', t: 0.62, toward: 'sea' },
+  Salon: { street: 'Curly Lane', t: 0.5 }, Cafe: { street: 'Espresso Row', t: 0.5, toward: 'sea' }, Gas: { street: 'Piston Road', t: 0.62 }, Garage: { street: 'Piston Road', t: 0.25 },
+  Hospital: { street: 'Hope Street', t: 0.5 }, Bank: { street: 'Coin Street', t: 0.5 }, PostOffice: { street: 'Letterbox Lane', t: 0.5 },
+  TownHall: { street: 'High Street', t: 0.72 }, Office: { street: 'Cliff Road', t: 0.55, toward: 'sea' }, Library: { street: 'Willow Lane', t: 0.5 },
+};
+/** How far buildings and trees keep back from the shoreline (the beach). */
+const SHORE = 36;
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -206,6 +238,33 @@ function cubic(p0: Pt, c1: Pt, c2: Pt, p3: Pt, step = 16): Pt[] {
     });
   }
   return resample(raw, step);
+}
+
+/** A smooth curve through every point (Catmull-Rom), evenly spaced about `step` apart. */
+function spline(ctrl: Pt[], step = 16): Pt[] {
+  const raw: Pt[] = [];
+  const at = (i: number) => ctrl[Math.max(0, Math.min(ctrl.length - 1, i))];
+  for (let i = 0; i < ctrl.length - 1; i++) {
+    const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+    const n = Math.max(4, Math.ceil(dist(p1, p2) / 6));
+    for (let k = 0; k < n; k++) {
+      const t = k / n, t2 = t * t, t3 = t2 * t;
+      const f = (a: number, b: number, c: number, d: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3);
+      raw.push({ x: f(p0.x, p1.x, p2.x, p3.x), y: f(p0.y, p1.y, p2.y, p3.y) });
+    }
+  }
+  raw.push(ctrl[ctrl.length - 1]);
+  return resample(raw, step);
+}
+
+/** Is p in the sea? */
+export function inSea(p: Pt, town: Town = TOWN): boolean {
+  const s = town.sea;
+  let inside = false;
+  for (let i = 0, j = s.length - 1; i < s.length; j = i++) {
+    if ((s[i].y > p.y) !== (s[j].y > p.y) && p.x < ((s[j].x - s[i].x) * (p.y - s[i].y)) / (s[j].y - s[i].y) + s[i].x) inside = !inside;
+  }
+  return inside;
 }
 
 function polyLen(pts: Pt[]) { let L = 0; for (let i = 1; i < pts.length; i++) L += dist(pts[i - 1], pts[i]); return L; }
@@ -274,6 +333,11 @@ function geoOf(town: Town): Geo {
   for (const s of town.shops) {
     const b = s.bay, l = b.hl - b.hw, ux = Math.cos(b.a) * l, uy = Math.sin(b.a) * l;
     segs.push({ ax: b.x - ux, ay: b.y - uy, bx: b.x + ux, by: b.y + uy, r: b.hw, e: s.edge });
+  }
+  // each close's turning head: a round patch of road at its dead end
+  for (const c of town.bulbs) {
+    const n = town.nodes.find((q) => q.x === c.x && q.y === c.y);
+    segs.push({ ax: c.x, ay: c.y, bx: c.x, by: c.y, r: c.r, e: n?.adj[0]?.edge ?? -1 });
   }
   const bars: Seg[] = [];
   for (const b of town.barriers) for (let i = 1; i < b.pts.length; i++) bars.push({ ax: b.pts[i - 1].x, ay: b.pts[i - 1].y, bx: b.pts[i].x, by: b.pts[i].y, r: b.r, e: -1 });
@@ -451,8 +515,16 @@ export function buildTown(seed = TOWN_SEED): Town {
    * A street from node a to node b: straight, bent sideways by `bend` (+ = to the right of a→b) or a cubic with
    * the given control points. Ends at a roundabout always come in square to the ring.
    */
-  const road = (a: number, b: number, name: string, o: { bend?: number; c1?: Pt; c2?: Pt; kind?: RoadKind } = {}) => {
+  const road = (a: number, b: number, name: string, o: { bend?: number; c1?: Pt; c2?: Pt; kind?: RoadKind; via?: Pt[] } = {}) => {
     const A = nodes[a], B = nodes[b];
+    if (o.via) {
+      // through the given points; ends at a roundabout leave it square to the ring
+      const ctrl: Pt[] = [A, ...o.via, B];
+      const ra = radial(a), rb = radial(b);
+      if (ra) ctrl.splice(1, 0, { x: A.x + ra.x * 50, y: A.y + ra.y * 50 });
+      if (rb) ctrl.splice(ctrl.length - 1, 0, { x: B.x + rb.x * 50, y: B.y + rb.y * 50 });
+      return link(a, b, name, o.kind ?? 'street', spline(ctrl));
+    }
     const L = dist(A, B);
     let c1 = o.c1, c2 = o.c2;
     if (!c1 || !c2) {
@@ -488,107 +560,128 @@ export function buildTown(seed = TOWN_SEED): Town {
     return ids;
   };
 
-  const E = 0, S = Math.PI / 2, Wd = Math.PI, N = -Math.PI / 2;
+  // ----- the layout: hand-placed, then nudged by the seed so nothing lines up too neatly -----
+  /** A seeded wobble in -0.5..0.5 for a spot (the same spot always wobbles the same way). */
+  const wob = (x: number, y: number, salt: number) => {
+    let h = (seed ^ Math.imul(Math.round(x), 73856093) ^ Math.imul(Math.round(y), 19349663) ^ Math.imul(salt, 83492791)) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296 - 0.5;
+  };
+  const J = (x: number, y: number, k = 14): Pt => ({ x: x + wob(x, y, 1) * 2 * k, y: y + wob(x, y, 2) * 2 * k });
+  /** A junction, nudged a little by the seed. */
+  const tn = (x: number, y: number) => { const p = J(x, y); return node(p.x, p.y); };
+  /** A street along a smooth curve through the given (nudged) points. */
+  const lane = (a: number, b: number, name: string, via: [number, number][], kind: RoadKind = 'street') => road(a, b, name, { via: via.map(([x, y]) => J(x, y, 10)), kind });
 
-  // the town's junctions
-  const nW = node(600, 560), n2 = node(1100, 505), n3 = node(1700, 500), n4 = node(2300, 505), nE = node(2740, 560);
-  const w1 = node(560, 1150), e1 = node(2770, 1130);
-  const sW = node(600, 1740), s2 = node(1100, 1790), s4 = node(2300, 1795), sE = node(2740, 1730);
-  const m = node(1700, 1120);
-  const [r1E, r1S, r1W, r1N] = roundabout('Margherita Circle', 1100, 1120, 100, [E, S, Wd, N]);
-  const [r2E, r2S, r2W, r2N] = roundabout('Pepperoni Circle', 2300, 1120, 100, [E, S, Wd, N]);
-  const [r3E, r3S, r3W, r3N] = roundabout('Calzone Circle', 1700, 1800, 84, [E, S, Wd, N]);
-  // T-junctions for the crescent, Truffle Rise and Caper Bend
-  const pc1 = node(574, 850), pc2 = node(1100, 830);
-  const tr1 = node(2300, 800), tr2 = node(2800, 820);
-  const cb1 = node(2300, 1460), cb2 = node(2790, 1440);
-  const rl1 = node(1700, 1450), dl1 = node(1700, 820);
+  // the old town: the High Street winds from Market Cross to the Clock Tower roundabout, crooked lanes run off it
+  const [ctW, ctN, ctE, ctS] = roundabout('Clock Tower Roundabout', 2080, 1205, 88, [Math.PI + 0.12, -Math.PI / 2 + 0.42, 0.12, Math.PI / 2 + 0.3]);
+  // by the harbour, where the seafront meets the lanes from town
+  const [hbN, hbE, hbW, hbSW] = roundabout('Harbour Roundabout', 1235, 1640, 88, [-Math.PI / 2 + 0.1, 0.08, Math.PI - 0.28, 1.55]);
 
-  // Basil Lane, along the top of town, gently wavy; round the corners down Tomato Way and Pesto Drive
-  road(nW, n2, 'Basil Lane', { c1: { x: 700, y: 480 }, c2: { x: 920, y: 520 } });
-  road(n2, n3, 'Basil Lane', { bend: 22 });
-  road(n3, n4, 'Basil Lane', { bend: -22 });
-  road(n4, nE, 'Basil Lane', { c1: { x: 2500, y: 490 }, c2: { x: 2660, y: 480 } });
-  road(nW, pc1, 'Tomato Way', { bend: 18 });
-  road(pc1, w1, 'Tomato Way', { bend: 14 });
-  road(w1, sW, 'Tomato Way', { bend: 30 });
-  road(nE, tr2, 'Pesto Drive', { bend: -20 });
-  road(tr2, e1, 'Pesto Drive', { bend: -18 });
-  road(e1, cb2, 'Pesto Drive', { bend: -14 });
-  road(cb2, sE, 'Pesto Drive', { bend: -16 });
-  // Crust Boulevard along the bottom, through Calzone Circle
-  road(sW, s2, 'Crust Boulevard', { c1: { x: 760, y: 1830 }, c2: { x: 940, y: 1780 } });
-  road(s2, r3W, 'Crust Boulevard');
-  road(r3E, s4, 'Crust Boulevard');
-  road(s4, sE, 'Crust Boulevard', { c1: { x: 2480, y: 1840 }, c2: { x: 2620, y: 1790 } });
-  // Mozzarella Avenue across the middle, and Olive Road, the high street, between the two big roundabouts
-  road(w1, r1W, 'Mozzarella Avenue', { bend: -12 });
-  road(r1E, m, 'Olive Road');
-  road(m, r2W, 'Olive Road');
-  road(r2E, e1, 'Mozzarella Avenue', { bend: 10 });
-  // the north–south streets
-  road(r1N, pc2, 'Pepper Street');
-  road(pc2, n2, 'Pepper Street', { bend: 10 });
-  road(r1S, s2, 'Garlic Lane');
-  road(m, dl1, 'Rocket Street', { bend: -8 });
-  road(dl1, n3, 'Rocket Street', { bend: -8 });
-  road(m, rl1, 'Mushroom Way');
-  road(rl1, r3N, 'Mushroom Way');
-  road(r2N, tr1, 'Oregano Street');
-  road(tr1, n4, 'Oregano Street', { bend: 12 });
-  road(r2S, cb1, 'Onion Road');
-  road(cb1, s4, 'Onion Road', { bend: -14 });
-  // a crescent, a winding rise and a bendy lane
-  road(pc1, pc2, 'Parmesan Crescent', { c1: { x: 700, y: 660 }, c2: { x: 980, y: 640 } });
-  road(tr1, tr2, 'Truffle Rise', { c1: { x: 2480, y: 720 }, c2: { x: 2620, y: 930 } });
-  road(cb1, cb2, 'Caper Bend', { c1: { x: 2480, y: 1360 }, c2: { x: 2600, y: 1560 } });
-  road(rl1, cb1, 'Ricotta Lane', { c1: { x: 1900, y: 1560 }, c2: { x: 2100, y: 1360 } });
-  road(pc2, dl1, 'Dough Lane', { c1: { x: 1300, y: 930 }, c2: { x: 1500, y: 720 } });
+  // where the slip roads come into town
+  const j1 = tn(700, 990), j2 = tn(1810, 470), j3 = tn(2790, 620);
+  const sr = tn(985, 1075);          // Station Road meets Maple Avenue and Duckpond Drive
+  const mc = tn(1320, 1150);         // Market Cross: the west end of the High Street
+  const hs = tn(1680, 1100);         // the High Street meets Church Lane and Letterbox Lane
+  const m1 = tn(1010, 840), m2 = tn(1240, 720);
+  const wl = tn(1720, 800);          // Willow Lane, School Lane, Church Lane and Hilltop Rise
+  const ag = tn(2090, 815);          // on Willow Lane: Orchard Close
+  const p1 = tn(2490, 900);          // Willow Lane meets Piston Road
+  const ml = tn(2560, 1330);         // on Mill Lane: Meadow Way and Bramble Close
+  const mill = tn(3000, 1240);       // the end of Mill Lane, by the old mill
+  const w1 = tn(470, 1330);          // Kings Road, Margherita Way and Hope Street
+  const h1 = tn(640, 1750);          // the west end of Espresso Row
+  const sx2 = tn(1600, 1700), sx3 = tn(1990, 1720), sx4 = tn(2380, 1745);
+  const fern = tn(760, 720);         // the end of Fern Close
+  const duck = tn(905, 1330);        // the end of Duckpond Drive, by the pond
+  const orch = tn(2120, 570);        // the end of Orchard Close
+  const bram = tn(2740, 1080);       // the end of Bramble Close
+  const haw = tn(2850, 1640);        // the end of Hawthorn Close
+  const mw = tn(2500, 1560);         // on Meadow Way: Hawthorn Close
+  const cliff = tn(3040, 1930);      // the end of Cliff Road, on the cliff top
 
-  // ----- the Crust Loop: a ring-road highway round the town, with slip roads in -----
-  const loop: Pt[] = [];
-  {
-    const cx = 1650, cy = 1150, ax = 1480, ay = 1000, cr = 420;
-    const L = cx - ax + cr, Rr = cx + ax - cr, T = cy - ay + cr, B = cy + ay - cr;
-    const arc = (ox: number, oy: number, t0: number, t1: number) => { const n = Math.ceil((Math.abs(t1 - t0) * cr) / 24); for (let k = 0; k < n; k++) { const t = t0 + (t1 - t0) * (k / n); loop.push({ x: ox + Math.cos(t) * cr, y: oy + Math.sin(t) * cr }); } };
-    const line = (a: Pt, b: Pt) => { const n = Math.ceil(dist(a, b) / 40); for (let k = 0; k < n; k++) loop.push({ x: a.x + (b.x - a.x) * (k / n), y: a.y + (b.y - a.y) * (k / n) }); };
-    line({ x: L, y: cy - ay }, { x: Rr, y: cy - ay });
-    arc(Rr, T, -Math.PI / 2, 0);
-    line({ x: cx + ax, y: T }, { x: cx + ax, y: B });
-    arc(Rr, B, 0, Math.PI / 2);
-    line({ x: Rr, y: cy + ay }, { x: L, y: cy + ay });
-    arc(L, B, Math.PI / 2, Math.PI);
-    line({ x: cx - ax, y: B }, { x: cx - ax, y: T });
-    arc(L, T, Math.PI, Math.PI * 1.5);
-  }
-  // the slip roads: [town node, where they join the loop, the way they leave town, how far straight]
-  const slips: [number, Pt, Pt, number][] = [
-    [w1, { x: 170, y: 880 }, { x: -1, y: 0 }, 200],
-    [n3, { x: 1960, y: 150 }, { x: 0, y: -1 }, 170],
-    [e1, { x: 3130, y: 1400 }, { x: 1, y: 0 }, 200],
-    [r3S, { x: 1460, y: 2150 }, { x: 0, y: 1 }, 120],
+  lane(j1, sr, 'Station Road', [[830, 1050]]);
+  lane(sr, mc, 'Station Road', [[1150, 1130]]);
+  lane(mc, hs, 'High Street', [[1440, 1105], [1560, 1125]]);
+  lane(hs, ctW, 'High Street', [[1820, 1135], [1930, 1180]]);
+  lane(sr, m1, 'Maple Avenue', [[1040, 960]]);
+  lane(m1, m2, 'Maple Avenue', [[1100, 745]]);
+  lane(m2, wl, 'School Lane', [[1420, 712], [1580, 752]]);
+  lane(j2, wl, 'Hilltop Rise', [[1790, 640]]);
+  lane(wl, hs, 'Church Lane', [[1760, 930], [1700, 1010]]);
+  lane(ctN, p1, 'Piston Road', [[2280, 990]]);
+  lane(p1, j3, 'Piston Road', [[2650, 770]]);
+  lane(wl, ag, 'Willow Lane', [[1900, 790]]);
+  lane(ag, p1, 'Willow Lane', [[2300, 840]]);
+  lane(ag, orch, 'Orchard Close', [[2100, 690]]);
+  lane(ctE, ml, 'Mill Lane', [[2330, 1240]]);
+  lane(ml, mill, 'Mill Lane', [[2780, 1330]]);
+  lane(ml, bram, 'Bramble Close', [[2680, 1190]]);
+  lane(ml, mw, 'Meadow Way', [[2520, 1450]]);
+  lane(mw, sx4, 'Meadow Way', [[2450, 1660]]);
+  lane(mw, haw, 'Hawthorn Close', [[2690, 1580]]);
+  lane(sx4, cliff, 'Cliff Road', [[2600, 1835], [2820, 1895]]);
+  lane(hs, sx2, 'Letterbox Lane', [[1640, 1300], [1570, 1500]]);
+  lane(ctS, sx3, 'Coin Street', [[2010, 1450]]);
+  lane(mc, hbN, 'Curly Lane', [[1300, 1300], [1225, 1450]]);
+  lane(hbE, sx2, 'Seaside Walk', [[1460, 1676]]);
+  lane(sx2, sx3, 'Seaside Walk', [[1790, 1700]]);
+  lane(sx3, sx4, 'Sugar Loaf Row', [[2185, 1733]]);
+  lane(hbSW, h1, 'Espresso Row', [[1160, 1800], [960, 1790]]);
+  lane(w1, hbW, 'Margherita Way', [[760, 1415], [1000, 1470]]);
+  lane(sr, duck, 'Duckpond Drive', [[900, 1200]]);
+  lane(w1, h1, 'Hope Street', [[548, 1540]]);
+  lane(j1, w1, 'Kings Road', [[560, 1160]]);
+  lane(m1, fern, 'Fern Close', [[880, 800]]);
+
+  // ----- the Coast Road (A1): a dual carriageway sweeping round the west and north of town, off to other towns -----
+  const hwCtrl: Pt[] = [[-120, 1262], [150, 1160], [370, 965], [510, 730], [710, 490], [985, 305], [1350, 205], [1800, 190], [2250, 245], [2650, 330], [3010, 292], [3420, 150]]
+    .map(([x, y], i, all) => (i === 0 || i === all.length - 1 ? { x, y } : J(x, y, 18)));
+  const hwLine = spline(hwCtrl, 24);
+  const hwCum = [0];
+  for (let i = 1; i < hwLine.length; i++) hwCum.push(hwCum[i - 1] + dist(hwLine[i - 1], hwLine[i]));
+  const hwAt = (p: Pt) => { let bi = 0; hwLine.forEach((q, i) => { if (dist(q, p) < dist(hwLine[bi], p)) bi = i; }); return bi; };
+  const hwIdx = (s: number) => { let i = 0; while (i < hwLine.length - 1 && hwCum[i] < s) i++; return i; };
+  // the junctions: [the town end of the slip roads, where on the highway, its number, where it goes]
+  const junctions: { town: number; at: Pt; no: number; to: string[] }[] = [
+    { town: j1, at: { x: 455, y: 840 }, no: 1, to: ['Slice Street West', 'Station Road'] },
+    { town: j2, at: { x: 1800, y: 192 }, no: 2, to: ['Slice Street', 'Town Centre'] },
+    { town: j3, at: { x: 2810, y: 320 }, no: 3, to: ['Slice Street East', 'Piston Road'] },
   ];
-  const joins = slips.map(([, at]) => { let bi = 0; loop.forEach((p, i) => { if (dist(p, at) < dist(loop[bi], at)) bi = i; }); return bi; });
-  const joinNodes = joins.map((i) => node(loop[i].x, loop[i].y));
-  const order = joins.map((i, k) => ({ i, k })).sort((p, q) => p.i - q.i);
-  for (let k = 0; k < order.length; k++) {
-    const a = order[k], b = order[(k + 1) % order.length];
-    const pts: Pt[] = [];
-    for (let i = a.i; ; i = (i + 1) % loop.length) { pts.push(loop[i]); if (i === b.i) break; }
-    link(joinNodes[a.k], joinNodes[b.k], 'Crust Loop', 'highway', resample(pts, 24));
-  }
-  const loopC = { x: 1650, y: 1150 };
-  slips.forEach(([from, , out, straight], k) => {
-    const i = joins[k], H0 = loop[i];
-    const t = norm(loop[(i + 1) % loop.length].x - loop[(i - 1 + loop.length) % loop.length].x, loop[(i + 1) % loop.length].y - loop[(i - 1 + loop.length) % loop.length].y);
-    let n = { x: -t.y, y: t.x };
-    if (n.x * (loopC.x - H0.x) + n.y * (loopC.y - H0.y) < 0) n = { x: -n.x, y: -n.y };
-    const A = nodes[from];
-    // join the loop going its way round (clockwise on the map), at a shallow angle, like a real slip road
-    const c1 = { x: A.x + out.x * straight, y: A.y + out.y * straight };
-    const c2 = { x: H0.x - t.x * 230 + n.x * 80, y: H0.y - t.y * 230 + n.y * 80 };
-    road(from, joinNodes[k], 'Crust Loop', { kind: 'ramp', c1, c2 });
+  const SLIP = 250;
+  const cuts: { i: number; j: number; side: 'a' | 'b' }[] = [];
+  junctions.forEach((jn, j) => {
+    const s = hwCum[hwAt(jn.at)];
+    cuts.push({ i: hwIdx(s - SLIP), j, side: 'a' }, { i: hwIdx(s + SLIP), j, side: 'b' });
   });
+  const hwEnds = [node(hwLine[0].x, hwLine[0].y), node(hwLine[hwLine.length - 1].x, hwLine[hwLine.length - 1].y)];
+  const cutNodes = cuts.map((c) => node(hwLine[c.i].x, hwLine[c.i].y));
+  const stops = [{ i: 0, n: hwEnds[0] }, ...cuts.map((c, k) => ({ i: c.i, n: cutNodes[k] })), { i: hwLine.length - 1, n: hwEnds[1] }];
+  for (let k = 1; k < stops.length; k++) link(stops[k - 1].n, stops[k].n, HIGHWAY, 'highway', hwLine.slice(stops[k - 1].i, stops[k].i + 1));
+  // the slip roads: from the town end, splitting left and right to join the highway at a shallow angle, each way
+  cuts.forEach((c, k) => {
+    const jn = junctions[c.j], T = nodes[jn.town], H0 = hwLine[c.i];
+    const t = norm(hwLine[Math.min(hwLine.length - 1, c.i + 1)].x - hwLine[Math.max(0, c.i - 1)].x, hwLine[Math.min(hwLine.length - 1, c.i + 1)].y - hwLine[Math.max(0, c.i - 1)].y);
+    let n = { x: -t.y, y: t.x };
+    if (n.x * (T.x - H0.x) + n.y * (T.y - H0.y) < 0) n = { x: -n.x, y: -n.y };
+    const along = c.side === 'a' ? 1 : -1;
+    const L = dist(T, H0);
+    const up = norm(H0.x - T.x, H0.y - T.y);
+    const c1 = { x: T.x + up.x * L * 0.3 - t.x * along * L * 0.12, y: T.y + up.y * L * 0.3 - t.y * along * L * 0.12 };
+    const c2 = { x: H0.x + t.x * along * 200 + n.x * 60, y: H0.y + t.y * along * 200 + n.y * 60 };
+    road(jn.town, cutNodes[k], HIGHWAY, { kind: 'ramp', c1, c2 });
+  });
+  // the highway carrying on past both edges of the map (drawn, not driven)
+  const tails = [[hwLine[1], hwLine[0]], [hwLine[hwLine.length - 2], hwLine[hwLine.length - 1]]].map(([a, b]) => {
+    const d = norm(b.x - a.x, b.y - a.y);
+    return resample([b, { x: b.x + d.x * 1600, y: b.y + d.y * 1600 }], 40);
+  });
+
+  // ----- the coast: the sea along the south-west, a sandy bay by the harbour, farmland to the east -----
+  const coast = spline([[-700, 1430], [-200, 1470], [160, 1560], [360, 1740], [560, 1905], [820, 1990], [1060, 2010], [1250, 1975], [1500, 1960],
+    [1760, 1985], [2010, 1990], [2200, 2060], [2330, 2200], [2420, 2400], [2470, 2800]].map(([x, y], i) => (i < 2 || i > 12 ? { x, y } : J(x, y, 16))), 30);
+  const sea: Pt[] = [...coast, { x: -900, y: 3200 }, { x: -900, y: 1430 }];
 
   // the median barrier, with gaps where the slip roads join
   const barriers: Barrier[] = [];
@@ -604,6 +697,8 @@ export function buildTown(seed = TOWN_SEED): Town {
     circles.push({ ...pts[0], r: 3 }, { ...pts[pts.length - 1], r: 3 });
   }
   for (const R of roundabouts) circles.push({ x: R.x, y: R.y, r: R.island });
+  // turning heads at the end of each close
+  const bulbs: Circle[] = nodes.filter((n) => n.adj.length === 1 && edges[n.adj[0].edge].kind === 'street').map((n) => ({ x: n.x, y: n.y, r: BULB_R }));
 
   // ----- rounded kerb corners at every junction -----
   const fillets: Fillet[] = [], walkFillets: Fillet[] = [];
@@ -640,30 +735,31 @@ export function buildTown(seed = TOWN_SEED): Town {
     }
   }
 
-  // the park: open grass between Garlic Lane, Mushroom Way and Crust Boulevard, with a pond and trees
-  const park: Circle[] = [{ x: 1305, y: 1580, r: 208 }, { x: 1495, y: 1575, r: 206 }, { x: 1400, y: 1500, r: 128 }];
-  const pond = { x: 1400, y: 1585, rx: 100, ry: 62 };
+  // the park: open grass along Duckpond Drive, with the duck pond and trees
+  const park: Circle[] = [{ x: 1060, y: 1290, r: 140 }, { x: 1150, y: 1345, r: 115 }, { x: 1010, y: 1360, r: 100 }];
+  const pond = { x: 1080, y: 1325, rx: 80, ry: 50 };
 
   const town: Town = {
-    seed, w: W, h: H, road: ROAD, lane: LANE, walk: WALK, nodes, edges, roundabouts, fillets, walkFillets, barriers,
+    seed, w: W, h: H, road: ROAD, lane: LANE, walk: WALK, nodes, edges, roundabouts, fillets, walkFillets, barriers, bulbs,
     streets: [...new Set(edges.filter((e) => e.kind === 'street').map((e) => e.name))],
     houses: [], shops: [], park, pond, trees: [], deco: [],
     school: { cx: 0, cy: 0, facing: 0, hw: 0, hd: 0, x: 0, y: 0, w: 0, h: 0 },
-    field: { x: 2000, y: 822, rx: 186, ry: 84 },
-    orchard: { x: 2370, y: 590, w: 330, h: 150 },
+    field: { x: 1400, y: 398, rx: 160, ry: 64 },
+    orchard: { x: 2190, y: 480, w: 280, h: 140 },
     pizzeria: { cx: 0, cy: 0, facing: 0, hw: 0, hd: 0, x: 0, y: 0, w: 0, h: 0, door: { x: 0, y: 0 } },
     carPark: { cx: 0, cy: 0, facing: 0, hw: 0, hd: 0 },
-    signs: [], start: { x: 0, y: 0, a: 0 }, solids: [], circles,
+    signs: [], exits: [], tails, coast, sea, start: { x: 0, y: 0, a: 0 }, solids: [], circles,
   };
   GEO.delete(town);
 
   // ----- placing buildings along the streets -----
   const solids: Footprint[] = [];
-  /** Places nothing may be built: the park, the pond, the school field, the orchard. */
+  /** Places nothing may be built: the park, the pond, the school field, the orchard, the beach and the sea. */
   const keepOut = (p: Pt) =>
     park.some((c) => dist(c, p) < c.r + 26) ||
     Math.hypot((p.x - town.field.x) / (town.field.rx + 30), (p.y - town.field.y) / (town.field.ry + 30)) < 1 ||
-    (p.x > town.orchard.x - 10 && p.x < town.orchard.x + town.orchard.w + 10 && p.y > town.orchard.y - 10 && p.y < town.orchard.y + town.orchard.h + 10);
+    (p.x > town.orchard.x - 10 && p.x < town.orchard.x + town.orchard.w + 10 && p.y > town.orchard.y - 10 && p.y < town.orchard.y + town.orchard.h + 10) ||
+    inSea(p, town) || projectOn(coast, p).d < SHORE;
   /** Clear of every road and its pavement (the highway's verge is wider), and of the no-build places. */
   const clearOfRoads = (pts: Pt[]) => pts.every((p) => {
     const h = roadSD(town, p.x, p.y);
@@ -679,72 +775,120 @@ export function buildTown(seed = TOWN_SEED): Town {
     return { foot, door: P(p.x + n.x * f0, p.y + n.y * f0), curb: P(p.x + n.x * LANE, p.y + n.y * LANE), at: p };
   };
   const fits = (f: Footprint, gap = 18) => clearOfRoads(outline(f, 4)) && !solids.some((o) => footsOverlap(o, f, gap));
-  /** Far enough from both ends of the edge that the stop isn't in a junction. */
-  const clearOfEnds = (e: RoadEdge, s: number, need: number) => s > need && s < e.len - need;
+  /** How far from each end of an edge a stop has to be to keep out of the junction. */
   const endClear = (e: RoadEdge) => 54 + Math.max(...[e.a, e.b].flatMap((n) => nodes[n].adj.map((x) => edges[x.edge].hw)));
+  /** Where each street's pieces start, along the whole street (for house numbers and "how far along"). */
+  const along: Record<string, number> = {};
+  const streetStart: Record<number, number> = {};
+  for (const e of edges) if (e.kind === 'street') { streetStart[e.id] = along[e.name] ?? 0; along[e.name] = (along[e.name] ?? 0) + e.len; }
+  /** The side of edge e that p is on. */
+  const sideOf = (e: RoadEdge, p: Pt): 1 | -1 => { const q = pointAt(e.pts, projectOn(e.pts, p).s); return (p.x - q.x) * -q.dy + (p.y - q.y) * q.dx >= 0 ? 1 : -1; };
+  /**
+   * The best free spot on a street for a building `hw` × `hd`: nearest to `t` of the way along it, on `side` if
+   * given (or the side towards `toward`). `ok` can turn a spot down.
+   */
+  const spotOn = (name: string, hw: number, hd: number, yard: number, o: { t: number; side?: 1 | -1; toward?: Pt; gap?: number; ok?: (e: RoadEdge, s: number, side: 1 | -1) => boolean }) => {
+    const want = o.t * (along[name] ?? 0);
+    const tries: { e: RoadEdge; s: number; side: 1 | -1; d: number }[] = [];
+    for (const e of edges) {
+      if (e.kind !== 'street' || e.name !== name) continue;
+      const need = endClear(e) - 12;
+      for (let s = need + hw; s <= e.len - need - hw; s += 6) {
+        for (const side of [1, -1] as const) {
+          const sd = o.side ?? (o.toward ? sideOf(e, o.toward) : side);
+          if (sd !== side) continue;
+          tries.push({ e, s, side, d: Math.abs(streetStart[e.id] + s - want) });
+        }
+      }
+    }
+    tries.sort((p, q) => p.d - q.d);
+    for (const c of tries) {
+      const sp = front(c.e, c.s, c.side, hw, hd, yard);
+      if (!fits(sp.foot, o.gap ?? 12) || (o.ok && !o.ok(c.e, c.s, c.side))) continue;
+      return { ...sp, e: c.e, s: c.s, side: c.side };
+    }
+    return null;
+  };
 
-  // ----- the pizzeria on Crust Boulevard, its car park beside it -----
-  const pe = edges.find((e) => e.name === 'Crust Boulevard' && e.a === sW)!;
-  const pz = front(pe, 300, -1, 78, 62, 22);
+  const noRoom = (what: string): never => {
+    throw new Error(`No room for ${what}`);
+  };
+  // ----- the pizzeria on Margherita Way, its car park beside it -----
+  const pz = spotOn('Margherita Way', 78, 62, 22, { t: 0.4, ok: (e, s, side) => [-150, 150, -180, 180].some((d) => s + d > 60 && s + d < e.len - 60 && fits(front(e, s + d, side, 56, 54, 22).foot, 10)) }) ?? noRoom('the pizzeria');
   const pizzeria = { ...aabb(pz.foot), ...pz.foot, door: pz.door };
   solids.push(pz.foot);
-  let cp = front(pe, 120, -1, 56, 54, 22);
-  for (let at = 120; at > 70 && footsOverlap(cp.foot, pz.foot, 10); at -= 4) cp = front(pe, at, -1, 56, 54, 22);
+  let cp = front(pz.e, pz.s + 180, pz.side, 56, 54, 22);
+  found: for (let off = 128; off <= 260; off += 4) {
+    for (const q of [pz.s + off, pz.s - off]) {
+      if (q < 60 || q > pz.e.len - 60) continue;
+      const c = front(pz.e, q, pz.side, 56, 54, 22);
+      if (!footsOverlap(c.foot, pz.foot, 10) && fits(c.foot, 10)) { cp = c; break found; }
+    }
+  }
   const carPark: Footprint = cp.foot;
   solids.push({ ...carPark, hw: carPark.hw - 8, hd: carPark.hd - 8 });
   // start on the kerb outside, driving along the road with the pizzeria on the right
   const start = { x: pz.curb.x, y: pz.curb.y, a: Math.round(wrapA(pz.foot.facing + Math.PI / 2) * 1e4) / 1e4 };
 
-  // ----- the school on Basil Lane, its field behind -----
-  const be = edges.find((e) => e.name === 'Basil Lane' && e.a === n3)!;
-  const sc = front(be, be.len * 0.5, 1, 118, 56, 30);
+  // ----- the school on School Lane, its field behind -----
+  const sc = spotOn('School Lane', 112, 54, 24, { t: 0.5, toward: town.field, gap: 18 }) ?? noRoom('the school');
   const school = { ...aabb(sc.foot), ...sc.foot };
   solids.push(sc.foot);
 
-  // ----- shops and town buildings: along Olive Road, the high street, and round Margherita Circle -----
+  // ----- shops and the town's buildings, each on the street named after it -----
   const shops: Shop[] = [];
-  const shopEdges = edges.filter((e) => e.name === 'Olive Road' || (e.name === 'Garlic Lane' && e.a === r1S) || (e.name === 'Mozzarella Avenue' && e.a === w1))
-    .sort((p, q) => +(p.name !== 'Olive Road') - +(q.name !== 'Olive Road'));
-  let si = 0;
-  for (const e of shopEdges) for (const side of [1, -1] as const) {
-    if (e.name === 'Garlic Lane' && side === -1) continue;   // the park side
-    const need = endClear(e) - 12;
-    for (let s = need; s < e.len - need && si < SHOP_ORDER.length; s += 10) {
-      const kind = SHOP_ORDER[si];
-      const big = BIG.has(kind);
-      const hw = big ? 58 : 46, hd = big ? 54 : 46;
-      const at = s + hw;
-      if (!clearOfEnds(e, at, need)) break;
-      const sp = front(e, at, side, hw, hd, 18);
-      if (!fits(sp.foot, 12)) continue;
-      solids.push(sp.foot);
-      // its parking bay: in the pavement right in front of the door, along the road
-      const bo = e.hw + BAY_OUT, n = { x: -Math.cos(sp.foot.facing), y: -Math.sin(sp.foot.facing) };
-      const bay: Bay = { x: r1(sp.at.x + n.x * bo), y: r1(sp.at.y + n.y * bo), a: Math.round(wrapA(sp.foot.facing + Math.PI / 2) * 1e4) / 1e4, hl: BAY_HL, hw: BAY_HW };
-      shops.push({ name: SHOP_NAMES[kind] ?? kind, kind, color: AWNING[kind], ...aabb(sp.foot), ...sp.foot, door: sp.door, curb: sp.curb, edge: e.id, street: e.name, bay });
-      si++;
-      s = at + hw + 3;
+  for (const kind of SHOP_ORDER) {
+    const big = BIG.has(kind);
+    const hw = big ? 58 : 46, hd = big ? 54 : 46;
+    const at = SHOP_AT[kind];
+    const toward = at.toward === 'sea' ? { x: 1600, y: 2600 } : undefined;
+    // the bay has to sit straight along the kerb, with the street running straight up to it so passing traffic
+    // keeps clear of a parked car: as straight as can be found (a little less so only if nowhere is)
+    const bayOk = (tight: number, near: number) => (e: RoadEdge, s: number, side: 1 | -1) => {
+      const p = pointAt(e.pts, s), a = Math.atan2(p.dy, p.dx);
+      const bo = e.hw + BAY_OUT;
+      const bay: Bay = { x: p.x - p.dy * side * bo, y: p.y + p.dx * side * bo, a, hl: BAY_HL, hw: BAY_HW };
+      const off = (u: number) => projectOn(e.pts, { x: bay.x + Math.cos(a) * u, y: bay.y + Math.sin(a) * u }).d - bo;
+      for (const u of [-BAY_HL, -BAY_HL / 2, 0, BAY_HL / 2, BAY_HL]) {
+        const q = { x: bay.x + Math.cos(a) * u, y: bay.y + Math.sin(a) * u };
+        if (Math.abs(off(u)) > tight) return false;
+        // and nothing else is in it
+        if (solids.some((f) => inFoot(q, f, BAY_HW + 6))) return false;
+        if (shops.some((o) => dist(o.bay, q) < BAY_HL + BAY_HW + 8)) return false;
+      }
+      for (const u of [-130, -90, 90, 130]) if (s + u > 0 && s + u < e.len && Math.abs(off(u)) > near) return false;
+      return true;
+    };
+    let sp: ReturnType<typeof spotOn> = null;
+    for (const [tight, near] of [[2.5, 6], [3.5, 12], [5, 40]]) {
+      sp = spotOn(at.street, hw, hd, 18, { t: at.t, toward, gap: 14, ok: bayOk(tight, near) });
+      if (sp) break;
     }
+    if (!sp) { noRoom(`the ${kind} on ${at.street}`); continue; }
+    solids.push(sp.foot);
+    // its parking bay: in the pavement right in front of the door, along the road
+    const bo = sp.e.hw + BAY_OUT, n = { x: -Math.cos(sp.foot.facing), y: -Math.sin(sp.foot.facing) };
+    const bay: Bay = { x: r1(sp.at.x + n.x * bo), y: r1(sp.at.y + n.y * bo), a: Math.round(wrapA(sp.foot.facing + Math.PI / 2) * 1e4) / 1e4, hl: BAY_HL, hw: BAY_HW };
+    shops.push({ name: SHOP_NAMES[kind] ?? kind, kind, color: AWNING[kind], ...aabb(sp.foot), ...sp.foot, door: sp.door, curb: sp.curb, edge: sp.e.id, street: sp.e.name, bay });
+    // the drivable area now has this bay in it
+    town.shops = shops;
+    GEO.delete(town);
   }
-  if (shops.length !== SHOP_ORDER.length) throw new Error(`Only ${shops.length} shops fit`);
 
-  // ----- houses along every other street -----
+  // ----- houses along the streets -----
   const houses: House[] = [];
   const deco: Tree[] = [];
-  const along: Record<string, number> = {};
-  const streetStart: Record<string, number> = {};
-  for (const e of edges) if (e.kind === 'street') { streetStart[e.id] = along[e.name] ?? 0; along[e.name] = (along[e.name] ?? 0) + e.len; }
   const labels = new Set<string>();
   for (const e of edges) {
-    if (e.kind !== 'street' || shopEdges.includes(e)) continue;
-    const need = endClear(e);
+    if (e.kind !== 'street') continue;
+    const need = endClear(e) - 16;
     for (const side of [1, -1] as const) {
-      for (let s = need + 10 + rnd() * 40; s < e.len - need - 10; ) {
-        const hw = 44 + Math.round(rnd() * 12), hd = 38 + Math.round(rnd() * 8);
+      for (let s = need + rnd() * 24; s < e.len - need; ) {
+        const hw = 40 + Math.round(rnd() * 12), hd = 36 + Math.round(rnd() * 8);
         const at = s + hw;
         if (at > e.len - need) break;
         const sp = front(e, at + (rnd() - 0.5) * 6, side, hw, hd);
-        if (!fits(sp.foot)) { s += 26; continue; }
+        if (!fits(sp.foot, 12)) { s += 26; continue; }
         // the door a little off-centre, the kerb in front of it
         const k = (rnd() - 0.5) * hw * 0.5;
         const t = { x: Math.cos(sp.foot.facing + Math.PI / 2), y: Math.sin(sp.foot.facing + Math.PI / 2) };
@@ -759,7 +903,7 @@ export function buildTown(seed = TOWN_SEED): Town {
           id: `${num}-${slug(e.name)}`, label: `${num} ${e.name}`, num, street: e.name, ...aabb(sp.foot), ...sp.foot, door, curb,
           color, trim, wall: pick(WALLS), lot: aabb(sp.foot, 26), edge: e.id,
         });
-        s = at + hw + 22 + rnd() * 46;
+        s = at + hw + 12 + rnd() * 28;
       }
     }
   }
@@ -767,7 +911,8 @@ export function buildTown(seed = TOWN_SEED): Town {
   // ----- trees: back gardens, the orchard, empty corners, the countryside; bushes by the doors -----
   const treeOk = (p: Pt, r: number, gap = 10) =>
     roadSD(town, p.x, p.y).d > r + (WALK + 4) && !solids.some((f) => inFoot(p, f, r + gap)) && !inFoot(p, carPark, r + 6) &&
-    !deco.some((t) => dist(t, p) < t.r + r + 4) && Math.hypot((p.x - town.field.x) / (town.field.rx + r + 8), (p.y - town.field.y) / (town.field.ry + r + 8)) >= 1;
+    !deco.some((t) => dist(t, p) < t.r + r + 4) && Math.hypot((p.x - town.field.x) / (town.field.rx + r + 8), (p.y - town.field.y) / (town.field.ry + r + 8)) >= 1 &&
+    !inSea(p, town) && projectOn(coast, p).d > r + SHORE;
   for (const h of houses) {
     const ux = Math.cos(h.facing), uy = Math.sin(h.facing), vx = -uy, vy = ux;
     const side = rnd() < 0.5 ? -1 : 1, r = 15 + Math.round(rnd() * 7);
@@ -789,19 +934,21 @@ export function buildTown(seed = TOWN_SEED): Town {
     if (park.some((c) => dist(c, p) < c.r + r)) continue;
     if (treeOk(p, r, 14)) { deco.push({ ...p, r, k: rnd() < 0.2 ? 'pine' : 'round' }); n++; }
   }
-  for (let tries = 0, n = 0; n < 150 && tries < 4000; tries++) {
+  // woods and hedgerows out in the country, thicker the further from town
+  for (let tries = 0, n = 0; n < 170 && tries < 6000; tries++) {
     const p = P(-300 + rnd() * (W + 600), -300 + rnd() * (H + 600));
-    if (p.x > 60 && p.x < W - 60 && p.y > 40 && p.y < H - 40 && Math.abs(p.x - 1650) < 1380 && Math.abs(p.y - 1150) < 900) continue;
+    const out = Math.max(-p.x, p.x - W, -p.y, p.y - H, p.x > 2850 ? 1 : -1, p.y < 380 ? 1 : -1);
+    if (out < 0) continue;
     const r = 18 + Math.round(rnd() * 12);
     if (treeOk(p, r, 14)) { deco.push({ ...p, r, k: rnd() < 0.45 ? 'pine' : 'round' }); n++; }
   }
 
   // ----- the park's trees, and the pond, solid -----
-  circles.push({ x: pond.x - 46, y: pond.y, r: 52 }, { x: pond.x, y: pond.y, r: 60 }, { x: pond.x + 46, y: pond.y, r: 52 });
+  circles.push({ x: pond.x - 38, y: pond.y, r: 44 }, { x: pond.x, y: pond.y, r: 50 }, { x: pond.x + 38, y: pond.y, r: 44 });
   const trees: Circle[] = [];
-  for (let tries = 0; trees.length < 12 && tries < 600; tries++) {
+  for (let tries = 0; trees.length < 9 && tries < 600; tries++) {
     const c = park[Math.floor(rnd() * park.length) % park.length];
-    const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * (c.r - 50);
+    const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * (c.r - 40);
     const t = { x: Math.round(c.x + Math.cos(a) * d), y: Math.round(c.y + Math.sin(a) * d), r: 14 + Math.round(rnd() * 5) };
     if (Math.hypot((t.x - pond.x) / (pond.rx + 50), (t.y - pond.y) / (pond.ry + 50)) < 1) continue;
     if (trees.some((o) => dist(o, t) < 80)) continue;
@@ -811,17 +958,34 @@ export function buildTown(seed = TOWN_SEED): Town {
   }
   circles.push(...trees);
 
-  // "Welcome to Slice Street" by the slip roads from the west and the east
-  const signs = [w1, e1].map((n) => {
+  // "Welcome to Slice Street" beside the slip roads into town from the west and the east
+  const signs = [j1, j3].map((n) => {
     const e = edges.find((x) => x.kind === 'ramp' && (x.a === n || x.b === n))!;
     const p = pointAt(e.pts, e.len * 0.42);
     const nx = -p.dy, ny = p.dx;
     const off = e.hw + 34;
     return { x: r1(p.x + nx * off), y: r1(p.y + ny * off), a: Math.round(Math.atan2(-p.dy, -p.dx) * 1e3) / 1e3 };
   });
+  // the junction signs: on the verge before each junction, one for each way, facing the traffic coming up to them
+  const exits: ExitSign[] = [];
+  junctions.forEach((jn) => {
+    const s0 = hwCum[hwAt(jn.at)];
+    for (const way of [1, -1] as const) {
+      for (const back of [SLIP + 240, SLIP + 320, SLIP + 160]) {
+        const s = s0 - way * back;
+        if (s < 60 || s > hwCum[hwCum.length - 1] - 60) continue;
+        const p = pointAt(hwLine, s);
+        // on the right of the traffic going this way
+        const off = (HWY_HW + 30) * way;
+        const q = P(p.x - p.dy * off, p.y + p.dx * off);
+        if (roadSD(town, q.x, q.y).d < 16 || solids.some((f) => inFoot(q, f, 20))) continue;
+        exits.push({ x: q.x, y: q.y, a: Math.round(Math.atan2(-p.dy * way, -p.dx * way) * 1e3) / 1e3, no: jn.no, to: jn.to });
+        break;
+      }
+    }
+  });
 
-  Object.assign(town, { houses, shops, trees, deco, school, pizzeria, carPark, start, solids: solids.filter((f) => f.cx !== carPark.cx || f.cy !== carPark.cy), signs });
-  // the drivable area was worked out before there were shops: again, now with their parking bays
+  Object.assign(town, { houses, shops, trees, deco, school, pizzeria, carPark, start, solids: solids.filter((f) => f.cx !== carPark.cx || f.cy !== carPark.cy), signs, exits });
   GEO.delete(town);
   return town;
 }
@@ -915,7 +1079,7 @@ export function pizzeriaStop(town: Town = TOWN): House {
   const p = town.pizzeria;
   const curb = { x: town.start.x, y: town.start.y };
   const edge = edgeAt(curb, town);
-  const street = edge >= 0 ? town.edges[edge].name : 'Crust Boulevard';
+  const street = edge >= 0 ? town.edges[edge].name : 'Slice Street';
   return {
     id: 'pizzeria', label: `Pizzeria Pool, ${street}`, num: 0, street, x: p.x, y: p.y, w: p.w, h: p.h, cx: p.cx, cy: p.cy, facing: p.facing, hw: p.hw, hd: p.hd,
     door: p.door, curb, color: '#FF5A4E', trim: '#D83A2E', wall: '#FFF1D6', lot: aabb(p, 24), edge,
@@ -980,7 +1144,7 @@ export interface CarState {
   bumped: boolean;
   /** On the park grass (slower). */
   offroad: boolean;
-  /** On the Crust Loop (faster). */
+  /** On the Coast Road or its slip roads (faster). */
   highway?: boolean;
 }
 
@@ -1042,7 +1206,7 @@ function subStep(car: CarState, input: DriveInput, dt: number, opts: CarOpts) {
   let vF = car.vx * fx + car.vy * fy;
   let vR = car.vx * rx + car.vy * ry;
   const e = edgeAt(car, town);
-  car.highway = e >= 0 && town.edges[e].kind === 'highway';
+  car.highway = e >= 0 && (town.edges[e].kind === 'highway' || town.edges[e].kind === 'ramp');
   car.offroad = e < 0 && town.park.some((c) => Math.hypot(car.x - c.x, car.y - c.y) < c.r);
   const top = opts.topSpeed * (car.offroad ? 0.55 : car.highway ? HIGHWAY_MULT : 1);
   const up = num(input.up), down = num(input.down);
@@ -1209,7 +1373,7 @@ export function parkedIn(car: CarState, stop: House): boolean {
   const b = stop.bay;
   if (!b) return false;
   const q = bayLocal(car, b);
-  if (Math.abs(q.along) > b.hl - CAR_HL + 6 || Math.abs(q.across) > b.hw - CAR_HW) return false;
+  if (Math.abs(q.along) > b.hl - CAR_HL + 6 + 1e-6 || Math.abs(q.across) > b.hw - CAR_HW + 1e-6) return false;
   const turn = Math.abs(wrapA(car.a - b.a));
   return Math.min(turn, Math.PI - turn) <= PARK_ANGLE && speedOf(car) < PARK_SPEED;
 }
@@ -1225,7 +1389,7 @@ export function walkFrom(car: Pt, stop: House): Pt {
 
 // ---------------------------------------------------------------------------------------------------------------
 // Traffic: cars pottering round the roads in the right-hand lane, round the roundabouts anticlockwise and along the
-// Crust Loop. They slow for bends and stop for you and for each other.
+// Coast Road. They slow for bends and stop for you and for each other.
 
 export interface NpcPt extends Pt { /** speed limit here (bends, junctions, the road) */ v: number }
 export interface Npc {
@@ -1468,15 +1632,17 @@ const PAD_LEN = 44;
 const PAD_CLEAR = 115;
 
 function buildPads(town: Town): BoostPad[] {
-  const want = ['Mushroom Way', 'Basil Lane', 'Crust Boulevard', 'Pesto Drive', 'Tomato Way', 'Rocket Street', 'Onion Road', 'Pepper Street'];
+  const want = ['Margherita Way', 'Espresso Row', 'Kings Road', 'Bramble Close', 'Cliff Road', 'Letterbox Lane', 'Mill Lane', 'Piston Road', 'Coin Street'];
   const stops = [...town.houses.map((h) => h.curb), ...town.shops.map((s) => s.curb), { x: town.start.x, y: town.start.y }];
   const pads: BoostPad[] = [];
   for (const name of want) {
     const list = town.edges.filter((e) => e.name === name && e.kind === 'street').sort((p, q) => q.len - p.len);
     let done = false;
     for (const e of list) {
-      for (const t of [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7]) {
-        const s = e.len * t;
+      // Middle first, then further out in 10-unit steps each way.
+      const tries: number[] = [];
+      for (let k = 0; k <= e.len / 20; k++) tries.push(e.len / 2 + k * 10, e.len / 2 - k * 10);
+      for (const s of tries) {
         if (s < 130 || e.len - s < 130) continue;
         const p = pointAt(e.pts, s), p0 = pointAt(e.pts, s - 40), p1 = pointAt(e.pts, s + 40);
         if (Math.abs(wrapA(Math.atan2(p1.dy, p1.dx) - Math.atan2(p0.dy, p0.dx))) > 0.12) continue;
