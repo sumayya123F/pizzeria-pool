@@ -14,6 +14,7 @@ import { BOOST_PADS, HIGHWAY, TOWN, inSea, projectOn, roadSD, type Bay, type Foo
 import type { DriveWeather } from '../driveView';
 import { LAMPS, PAL, bayBox, bayOutline, bayPt, guardRails, offset, trimmed } from '../paint2d';
 import { parkedCarGeometry } from './car';
+import { signalsOf } from '../../../game/lights';
 import { FONT, LabelAtlas, Merge, S, SHAPES, V, blob, fitText, hashStr, mix, rng, roundBox, softDot, sweep, toon } from './kit';
 
 /** Ground heights (m): the whole town is flat (pavements and grass at road level, round kerbs between them). */
@@ -215,6 +216,8 @@ function libraryFront(m: Merge, F: Frame, W: number, D: number, H: number, door:
 export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
   const T = TOWN;
   const night = weather === 'night';
+  /** lit windows and glowing lamps: at night and at sunset */
+  const lit = night || weather === 'dusk';
   const R = rng(T.seed + 17);
   const group = new THREE.Group();
   const walls: Wall[] = [];
@@ -290,6 +293,11 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     for (const d of dashes(offset(e.pts, s * 33), 22, 26)) ground.ribbon(d.map(W2), -0.14, 0.14, 0, '#FFFFFF');
     ground.ribbon(offset(e.pts, s * (e.hw - 6)).map(W2), -0.12, 0.12, 0, '#FFFFFF');
   }
+  // stop lines at the traffic lights, across the lane coming in
+  for (const sg of signalsOf(T)) for (const ap of sg.approaches) {
+    const rx = -ap.uy, ry = ap.ux;
+    ground.ribbon([W2({ x: ap.x + rx * 2, y: ap.y + ry * 2 }), W2({ x: ap.x + rx * (ap.hw - 3), y: ap.y + ry * (ap.hw - 3) })], -0.22, 0.22, 0, '#FFFFFF');
+  }
   // each bay: a white box and a big P that reads from the road (its top towards the shop)
   for (const s of T.shops) {
     const b = s.bay, { u, v } = bayBox(b), w = 0.13;
@@ -363,7 +371,7 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     return tiles[j * TX + i];
   };
   const glass = new Merge(), glow = new Merge(), signs = new Merge(true), shade = new Merge(true);
-  const glassC = night ? GLASS_NIGHT : GLASS_DAY;
+  const glassC = lit ? GLASS_NIGHT : GLASS_DAY;
   const atlas = new LabelAtlas(1024);
   const blobShadow = (x: number, z: number, rx: number, rz: number, a = 0) => {
     if (realShadows) return;
@@ -731,7 +739,7 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     m.add(SHAPES.cyl8, x, 0, z, 0.36, 0.3, 0.36, POST);
     m.add(SHAPES.cyl6, x, 0, z, 0.18, 3.9, 0.18, POST);
     m.add(SHAPES.cone6, x, 4.25, z, 0.7, 0.35, 0.7, POST);
-    glow.add(BALL_LO, x, 4.05, z, 0.36, 0.36, 0.36, night ? '#FFE7A8' : '#FFFBEA');
+    glow.add(BALL_LO, x, 4.05, z, 0.36, 0.36, 0.36, lit ? '#FFE7A8' : '#FFFBEA');
     lamps.push(new THREE.Vector3(x, 4.05, z));
   }
 
@@ -816,11 +824,11 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     group.add(mesh);
   }
   if (!glass.empty) {
-    const gm = new THREE.Mesh(glass.build(), night ? new THREE.MeshBasicMaterial({ vertexColors: true }) : toon({ emissive: '#2A5A80', emissiveIntensity: 0.25 }));
+    const gm = new THREE.Mesh(glass.build(), lit ? new THREE.MeshBasicMaterial({ vertexColors: true }) : toon({ emissive: '#2A5A80', emissiveIntensity: 0.25 }));
     gm.receiveShadow = realShadows;
     group.add(gm);
   }
-  group.add(new THREE.Mesh(glow.build(), night ? new THREE.MeshBasicMaterial({ vertexColors: true }) : toon()));
+  group.add(new THREE.Mesh(glow.build(), lit ? new THREE.MeshBasicMaterial({ vertexColors: true }) : toon()));
   const signMesh = new THREE.Mesh(signs.build(), new THREE.MeshBasicMaterial({ map: atlas.texture, alphaTest: 0.5, color: night ? '#E8E0FF' : '#FFFFFF' }));
   group.add(signMesh);
   if (!shade.empty) {

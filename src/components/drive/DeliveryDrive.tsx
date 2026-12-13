@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import {
   ARRIVE_R, ARRIVE_SPEED, BOOST_SECONDS, BUMP_MIN, HOUSES, HOUSE_BY, TOWN, arrived, boostPadAt, boostTop, carOpts, createTraffic, driveScore,
-  inBay, kickCar, parFor, parkedIn, speedOf, startCar, stepCar, stepTraffic, walkFrom, type CarState, type House, type Npc,
+  NPC_HL, inBay, kickCar, parFor, parkedIn, speedOf, startCar, stepCar, stepTraffic, walkFrom, type CarState, type House, type Npc,
 } from '../../game/drive';
+import { lightClock, ranRed, stopAhead } from '../../game/lights';
+import { PART_EMOJI, clockLabel, dayPart, skyFor, townHour } from '../../game/clock';
 import { seeded } from '../../lib/svg';
 import { CAR_BY, CRAWL_SPEED, FUEL_PER_UNIT, drove, fuelOf, getGarage, updateGarage } from '../../state/garage';
 import { recordDrive } from '../../state/townlife';
@@ -17,6 +19,12 @@ import { drawNavMini } from '../phone/navMini';
 import { SliceMapsLayer } from '../phone/PhoneButton';
 import { useLookAround } from './LookAround';
 import './drive.css';
+
+/** The town's hour (browser checks can set it with localStorage pp-town-hour). */
+const hourNow = () => {
+  if (import.meta.env.DEV) { try { const v = localStorage.getItem('pp-town-hour'); if (v !== null && v !== '') return Number(v); } catch { /* the real clock */ } }
+  return townHour();
+};
 
 /** You drive from the driver's seat unless you switched to the view from behind (remembered). */
 const VIEW_KEY = 'pp-drive-view';
@@ -164,6 +172,9 @@ interface Game {
   /** other players' cars this frame (multiplayer), and when we last bumped one */
   others: readonly OtherCar[];
   friendBump: number;
+  /** red lights you drove through, and when the last one was */
+  reds: number;
+  redAt: number;
 }
 
 export function DeliveryDrive({ customerName, houseId, car: carLook, weather = 'clear', reducedMotion = false, sfx, onCar, onDone, stop, from, purpose = 'delivery', stops, van, together }: DeliveryDriveProps) {
@@ -185,6 +196,8 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   /** the shop whose bay you're parked in: shows the "Go in" button */
   const [parkedAt, setParkedAt] = useState<House | null>(null);
   const base = carOpts(carLook.fast, weather);
+  // the sky follows the town's clock (rain stays rain): set when the drive starts
+  const [sky] = useState(() => skyFor(weather, hourNow()));
   const opts = { ...base, topSpeed: carLook.top ?? base.topSpeed };
   // fuel: the van round has its own; any other drive uses your car's tank
   const fuel = useRef<{ start: number; use: number; tank: number } | null>(null);
@@ -206,6 +219,10 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   const [touch, setTouch] = useState(() => typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || (navigator.maxTouchPoints || 0) > 0));
   const [result, setResult] = useState<DriveResult | null>(null);
   const [hint, setHint] = useState('');
+  /** "You ran a red light!" for a moment, and how many you ran (for the result card) */
+  const [redFlash, setRedFlash] = useState(false);
+  const [reds, setReds] = useState(0);
+  useEffect(() => { if (!redFlash) return; const id = setTimeout(() => setRedFlash(false), 2200); return () => clearTimeout(id); }, [redFlash]);
   const [live, setLive] = useState('Get ready. 3');
   const [pressed, setPressed] = useState<Record<string, boolean>>({});
   // Slice Maps, the phone's maps app: open (the drive waits), and the waypoint you asked it for directions to
@@ -223,6 +240,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   const bumpsRef = useRef<HTMLSpanElement>(null);
   const distRef = useRef<HTMLSpanElement>(null);
   const fuelRef = useRef<HTMLSpanElement>(null);
+  const clockRef = useRef<HTMLSpanElement>(null);
   const guideRef = useRef<HTMLDivElement>(null);
   const guideArrowRef = useRef<HTMLSpanElement>(null);
   const guideDistRef = useRef<HTMLSpanElement>(null);
@@ -250,7 +268,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
       car, npcs: createTraffic(10, rnd), rnd, keys: { up: false, down: false, left: false, right: false }, touch: { up: false, down: false, left: false, right: false },
       time: 0, count: COUNT_STEP * 3, phase: 'count', arrivedAt: 0, shake: 0, horn: 0, bumpText: 0, boost: 0, emit: 0, hudTick: 0, clock: 0,
       paused: false, goHidden: false, view: savedView(), events: [], side: null, parked: null, walk: 0,
-      dist: 0, lx: car.x, ly: car.y, out: fuelLeft(0) <= 0, others: [], friendBump: -9,
+      dist: 0, lx: car.x, ly: car.y, out: fuelLeft(0) <= 0, others: [], friendBump: -9, reds: 0, redAt: -9,
     };
   }
 
@@ -412,7 +430,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     const canvas = canvasRef.current!, mini = miniRef.current!, stage = stageRef.current!;
     const mctx = mini.getContext('2d');
     if (!mctx) return;
-    const setup = { house, customerName, weather, reducedMotion, car: carLook, lowPower: touch, vehicle: isVan ? 'van' as const : 'car' as const };
+    const setup = { house, customerName, weather: sky, reducedMotion, car: carLook, lowPower: touch, vehicle: isVan ? 'van' as const : 'car' as const };
     let renderer: DriveRenderer;
     try {
       renderer = mode === '3d' && create3d.current
@@ -478,9 +496,17 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           G.boost = BOOST_SECONDS;
           G.events.push({ kind: 'boost' });
         }
+        const was = { x: G.car.x, y: G.car.y };
         stepCar(G.car, input, dt, { ...opts, topSpeed: G.out ? Math.min(CRAWL_SPEED, opts.topSpeed) : boostTop(opts.topSpeed, G.boost), npcs: G.npcs });
         G.dist += Math.hypot(G.car.x - G.lx, G.car.y - G.ly);
         G.lx = G.car.x; G.ly = G.car.y;
+        // traffic lights: driving over the stop line on red
+        if (ranRed(was, G.car, lightClock()) && G.clock - G.redAt > 3) {
+          G.redAt = G.clock; G.reds++;
+          cb.current.sfx?.('bump');
+          setRedFlash(true);
+          setLive('You drove through a red light! That counts as a bump. Stop at red lights.');
+        }
         if (!G.out && fuelLeft(G.dist) <= 0) { G.out = true; G.boost = 0; cb.current.sfx?.('bump'); setLive('Out of fuel! The car can only crawl now.'); }
         // friends' cars: soft bumps (only my car moves, no dents)
         const fh = G.others.length ? bumpOthers(G.car, G.others) : 0;
@@ -531,10 +557,12 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         if (G.side && G.clock - G.arrivedAt > (G.walk || 1.2)) {
           // a stop on the way: no score, straight in
           G.phase = 'result';
-          cb.current.onDone({ seconds: Math.round(G.time * 10) / 10, bumps: G.car.bumps, stars: 0, tipMult: 1, skipped: false, at: G.side.id });
+          cb.current.onDone({ seconds: Math.round(G.time * 10) / 10, bumps: G.car.bumps + G.reds, stars: 0, tipMult: 1, skipped: false, at: G.side.id });
         } else if (!G.side && G.clock - G.arrivedAt > (G.walk || (modeRef.current === '3d' ? 2.2 : 1.4))) {
-          const sc = driveScore({ seconds: G.time, bumps: G.car.bumps, par });
-          setResult({ seconds: Math.round(G.time * 10) / 10, bumps: G.car.bumps, stars: sc.stars, tipMult: sc.tipMult, skipped: false });
+          // a red light you drove through counts like a bump
+          const sc = driveScore({ seconds: G.time, bumps: G.car.bumps + G.reds, par });
+          setResult({ seconds: Math.round(G.time * 10) / 10, bumps: G.car.bumps + G.reds, stars: sc.stars, tipMult: sc.tipMult, skipped: false });
+          setReds(G.reds);
           G.phase = 'result'; setPhase('result');
         }
       }
@@ -551,7 +579,8 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         }
       }
       if (!G.goHidden && G.phase !== 'count' && (G.time > 0.7 || G.phase !== 'drive')) { G.goHidden = true; setCountLabel(''); }
-      stepTraffic(G.npcs, dt, G.car, G.rnd);
+      const lt = lightClock();
+      stepTraffic(G.npcs, dt, G.car, G.rnd, TOWN, (c) => stopAhead(c, NPC_HL, lt));
       G.shake = Math.max(0, G.shake - dt);
       G.horn = Math.max(0, G.horn - dt);
       G.bumpText = Math.max(0, G.bumpText - dt);
@@ -563,7 +592,8 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         const goal = friend ?? (roam ? null : vanRef.current ? vanRef.current.view().calls[0]?.curb ?? G.car : house.curb);
         const m = goal ? `${Math.round(Math.hypot(G.car.x - goal.x, G.car.y - goal.y) / 10)} m` : '–';
         if (timeRef.current) timeRef.current.textContent = fmtTime(G.time);
-        if (bumpsRef.current) bumpsRef.current.textContent = String(G.car.bumps);
+        if (bumpsRef.current) bumpsRef.current.textContent = String(G.car.bumps + G.reds);
+        if (clockRef.current) { const h = hourNow(); clockRef.current.textContent = `${PART_EMOJI[dayPart(h)]} ${clockLabel(h)}`; }
         if (distRef.current) distRef.current.textContent = m;
         if (fuelRef.current && !isVan) {
           const left = fuelLeft(G.dist);
@@ -655,7 +685,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
 
   return (
     <div className="dv-bd" onPointerDown={(e) => { if (e.pointerType === 'touch' && !touch) setTouch(true); }}>
-      <div className={'dv-dlg dv-' + weather + (is3d ? ' dv-3d' : '')} role="dialog" aria-modal="true" aria-labelledby="dv-title" aria-describedby="dv-help" onKeyDown={onKey}>
+      <div className={'dv-dlg dv-' + sky + (is3d ? ' dv-3d' : '')} role="dialog" aria-modal="true" aria-labelledby="dv-title" aria-describedby="dv-help" onKeyDown={onKey}>
         <div ref={stageRef} className="dv-stage" tabIndex={0} role="application" aria-roledescription="driving game" aria-label={`Drive to ${house.label}`} aria-describedby="dv-help" {...look.stage}>
           <canvas key={mode} ref={canvasRef} className="dv-canvas" aria-hidden="true" />
         </div>
@@ -664,6 +694,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           <div className="dv-title">
             <h2 id="dv-title">{words.title(customerName)}</h2>
             {!isVan && !roam && <p className="dv-addr"><PinIcon /> {house.label}</p>}
+            <p className="dv-clock" title="The time in town: a day here lasts 24 minutes">Town time <span ref={clockRef}>{`${PART_EMOJI[dayPart(hourNow())]} ${clockLabel(hourNow())}`}</span></p>
           </div>
           {isVan ? van!.stats : (
             <dl className="dv-stats">
@@ -742,7 +773,8 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           </div>
         )}
         {loaded && countLabel && <div className={'dv-count' + (reducedMotion ? '' : ' anim')} key={countLabel} aria-hidden="true">{countLabel}</div>}
-        {hint && phase === 'drive' && !parkedAt && <div className="dv-hint" aria-live="polite">{hint}</div>}
+        {hint && phase === 'drive' && !parkedAt && !redFlash && <div className="dv-hint" aria-live="polite">{hint}</div>}
+        {redFlash && phase === 'drive' && <div className="dv-hint dv-red" aria-hidden="true">🚦 You ran a red light! <small>That counts as a bump.</small></div>}
         {parkedAt && phase === 'drive' && (
           <button type="button" className="dv-goin" onClick={goIn} aria-keyshortcuts="Enter E">
             <span aria-hidden="true">🚶</span> Go into {placeName(parkedAt)}{!touch && <kbd aria-hidden="true">Enter</kbd>}
@@ -805,7 +837,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
               <p className="dv-label">{sc.label}</p>
               <dl className="dv-res">
                 <div><dt>Time</dt><dd>{fmtTime(result.seconds)} <small>(par {fmtTime(par)})</small></dd></div>
-                <div><dt>Bumps</dt><dd>{result.bumps}</dd></div>
+                <div><dt>Bumps</dt><dd>{result.bumps}{reds > 0 && <small> ({reds} red light{reds > 1 ? 's' : ''})</small>}</dd></div>
                 {purpose === 'delivery' && <div><dt>Tip</dt><dd>×{result.tipMult.toFixed(2)}</dd></div>}
               </dl>
               <button ref={continueRef} type="button" className="btn btn-primary btn-lg" onClick={onContinue}>Continue</button>

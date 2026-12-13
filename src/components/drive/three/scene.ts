@@ -14,6 +14,8 @@ import { skyTexture } from './textures';
 import { buildCustomer, buildWalkers } from './people';
 import { createRemoteCars } from './remoteCars';
 import { buildTown, disposeTree } from './town';
+import { buildSignals3D } from './lights3d';
+import { lightClock } from '../../../game/lights';
 import { VAN, VAN_HEAD, buildIceVan, buildVanPeople, createVanFx, type VanModel } from './van';
 import { createWalkInFx, type WalkInFx } from './walker';
 
@@ -34,6 +36,11 @@ const LOOKS: Record<DriveSetup['weather'], Look> = {
     sky: '#9AA6B2', horizon: '#D3D9DE', fog: '#C3CBD2', fogNear: 35, fogFar: 230,
     sun: '#F2F0FF', sunI: 1.0, sunDir: [-0.3, 0.8, 0.5], hemiSky: '#E1E5E9', hemiGround: '#A9C99A', hemiI: 1.6, exposure: 1.0,
   },
+  // sunset (and sunrise): a low orange sun, a lilac sky warming to peach at the horizon, the lamps coming on
+  dusk: {
+    sky: '#5A4E98', horizon: '#FFB07A', fog: '#E9A98C', fogNear: 80, fogFar: 420,
+    sun: '#FFB078', sunI: 1.7, sunDir: [-0.85, 0.24, 0.35], hemiSky: '#FFD0B4', hemiGround: '#8C8A6A', hemiI: 1.0, exposure: 1.0,
+  },
   night: {
     sky: '#0F1A2C', horizon: '#2E3E58', fog: '#1C2840', fogNear: 50, fogFar: 300,
     sun: '#B9C4FF', sunI: 0.75, sunDir: [0.35, 0.8, -0.45], hemiSky: '#5A6A86', hemiGround: '#2E3A5A', hemiI: 0.9, exposure: 1.0,
@@ -42,7 +49,9 @@ const LOOKS: Record<DriveSetup['weather'], Look> = {
 
 export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setup: DriveSetup, onLost: () => void): DriveRenderer => {
   const { weather, reducedMotion: reduced, house, lowPower } = setup;
-  const night = weather === 'night', rain = weather === 'rain';
+  const night = weather === 'night', rain = weather === 'rain', dusk = weather === 'dusk';
+  /** headlights, lamps and lit windows: at night and at sunset */
+  const lit = night || dusk;
   const L = LOOKS[weather];
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: false });
@@ -76,12 +85,12 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   sky.add(dome);
   const sunDir = new THREE.Vector3(...L.sunDir).normalize();
   if (!rain) {
-    const glare = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(128, 0.3), color: night ? '#B8B0FF' : '#FFF0B0', transparent: true, opacity: night ? 0.35 : 0.7, fog: false, depthWrite: false, toneMapped: false }));
+    const glare = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(128, 0.3), color: night ? '#B8B0FF' : dusk ? '#FFB27A' : '#FFF0B0', transparent: true, opacity: night ? 0.35 : dusk ? 0.85 : 0.7, fog: false, depthWrite: false, toneMapped: false }));
     glare.position.copy(sunDir).multiplyScalar(740 * DK);
-    glare.scale.setScalar((night ? 110 : 150) * DK);
+    glare.scale.setScalar((night ? 110 : dusk ? 230 : 150) * DK);
     glare.renderOrder = -9;
     sky.add(glare);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry((night ? 22 : 26) * DK, 40), new THREE.MeshBasicMaterial({ color: night ? '#FFF6D8' : '#FFE873', fog: false, depthWrite: false, toneMapped: false }));
+    const disc = new THREE.Mesh(new THREE.CircleGeometry((night ? 22 : 26) * DK, 40), new THREE.MeshBasicMaterial({ color: night ? '#FFF6D8' : dusk ? '#FF8A4C' : '#FFE873', fog: false, depthWrite: false, toneMapped: false }));
     disc.renderOrder = -8;
     disc.position.copy(sunDir).multiplyScalar(745 * DK);
     disc.lookAt(0, 0, 0);
@@ -134,6 +143,8 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   // ----- the town -----
   const town = buildTown(weather, lowPower);
   scene.add(town.group);
+  const signals = buildSignals3D(lit, lowPower);
+  scene.add(signals.group);
   const castShadows = (o: THREE.Object3D) => { if (!lowPower) o.traverse((c) => { if ((c as THREE.Mesh).isMesh) c.castShadow = true; }); };
 
   // ----- the player's car (or the ice cream van) -----
@@ -147,11 +158,11 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   const work = setup.car.work ?? 'pizza';
   const cockpit = buildCockpit(shape, isVan ? '#8FE3CF' : setup.car.color, isVan || work === 'icecream' ? 'cone' : work === 'bakery' ? 'cake' : work === 'pizza' && house.id !== 'market' && house.id !== 'pizzeria', isVan ? 'icecream' : work, !isVan);
   player.root.add(cockpit.group);
-  const head = new THREE.SpotLight('#FFF1D0', night ? 60 : 25, 55, 0.55, 0.55, 1.2);
+  const head = new THREE.SpotLight('#FFF1D0', night ? 60 : dusk ? 40 : 25, 55, 0.55, 0.55, 1.2);
   head.position.set(0, 0.8, 1.6);
   head.target.position.set(0, 0, 14);
   player.root.add(head, head.target);
-  head.visible = night || rain;
+  head.visible = lit || rain;
   const rig = new CameraRig(camera, player.root, new THREE.Vector3(...shape.eye), new THREE.Vector3(...shape.look));
   rig.walls = town.walls;
   // the van is taller: the chase camera sits higher and further back
@@ -230,8 +241,8 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
 
   // night: a few real lights that hop to the lamps nearest the car
   const lampLights: THREE.PointLight[] = [];
-  if (night) for (let k = 0; k < (lowPower ? 2 : 4); k++) {
-    const l = new THREE.PointLight('#FFC870', 40, 18, 1.6);
+  if (lit) for (let k = 0; k < (lowPower ? 2 : 4); k++) {
+    const l = new THREE.PointLight('#FFC870', night ? 40 : 22, 18, 1.6);
     scene.add(l);
     lampLights.push(l);
   }
@@ -305,7 +316,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     player.root.position.set(C.x * S, 0, C.y * S);
     player.root.rotation.y = yawOf(C.a);
     player.pose(dt, C.steer, vF * S, reduced ? 0 : THREE.MathUtils.clamp(-latAcc * 0.012, -0.07, 0.07), reduced ? 0 : THREE.MathUtils.clamp(-longAcc * 0.006, -0.05, 0.05));
-    player.lights(night || rain, f.braking && vF > 1, false);
+    player.lights(lit || rain, f.braking && vF > 1, false);
 
     // skids: sliding sideways, braking hard, or spinning up off the line
     // (one dash every half metre, so the marks join up)
@@ -346,11 +357,11 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       o.last = n.v;
       o.model.pose(dt, THREE.MathUtils.clamp(-d / Math.max(dt, 1e-3) * 0.25, -1, 1), n.v * S, reduced ? 0 : THREE.MathUtils.clamp(d / Math.max(dt, 1e-3) * n.v * S * 0.004, -0.05, 0.05), reduced ? 0 : THREE.MathUtils.clamp(-acc * S * 0.01, -0.04, 0.04));
       const blink = o.react > 0 && Math.sin(t * 18) > 0;
-      o.model.lights(night || rain, acc < -40 || n.v < 12, blink);
+      o.model.lights(lit || rain, acc < -40 || n.v < 12, blink);
       o.bang.visible = o.react > 0;
     }
     for (const [id, o] of npcModels) if (!seen.has(id)) { scene.remove(o.model.root); o.model.dispose(); npcModels.delete(id); }
-    remotes.update(f.others ?? [], dt, { camera, lights: night || rain, reduced });
+    remotes.update(f.others ?? [], dt, { camera, lights: lit || rain, reduced });
 
     // ----- people, the beacon, the town -----
     customer?.update(dt, t, { carX: C.x * S, carZ: C.y * S, arrived: celebrate, reduced });
@@ -376,6 +387,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       }
     }
     town.update(t, reduced);
+    signals.update(lightClock());
     puffs.update(dt, camera.quaternion);
     confetti.update(dt);
     if (!reduced) dome.rotation.y += dt * 0.002;
@@ -399,7 +411,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     const inside = rig.inside;
     cockpit.group.visible = rig.blend > 0.35;
     cockpit.update(dt, { steer: C.steer, kmh: Math.abs(vF) * S * 3.6, horn: f.horn > 0.25, lat: latAcc, bump: sinceBump, wipers: rain, t, reduced });
-    head.visible = (night || rain);
+    head.visible = (lit || rain);
     // from inside, the roof sign and the outline would get in the way
     player.setInside(inside);
 
@@ -439,7 +451,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       walkIn?.dispose(); cockpit.dispose(); player.dispose(); remotes.dispose();
       for (const o of npcModels.values()) o.model.dispose();
       for (const s of [beep, bump]) { (s.material as THREE.SpriteMaterial).map?.dispose(); s.material.dispose(); }
-      disposeTree(town.group); disposeTree(sky);
+      disposeTree(town.group); disposeTree(signals.group); disposeTree(sky);
       renderer.dispose();
       // a real unmount (not React's strict-mode rehearsal): give the GPU context back now
       if (!canvas.isConnected) renderer.forceContextLoss();
