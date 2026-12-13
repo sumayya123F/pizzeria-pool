@@ -146,7 +146,7 @@ export interface CarModel {
 }
 
 /** Whose logo a car carries: see Work in src/state/garage.ts. */
-export type CarWork = 'none' | 'pizza' | 'icecream' | 'bakery' | 'salon';
+export type CarWork = 'none' | 'pizza' | 'icecream' | 'bakery' | 'salon' | 'cafe';
 export interface CarLook { paint: string; /** the logo on the doors (default on) */ logo?: boolean; /** whose logo (default the pizza) */ work?: CarWork; roofSign?: boolean; stripes?: boolean; wing?: boolean; scale?: number; shadow?: boolean; outline?: boolean; detail?: 'full' | 'low' | 'tiny'; model?: number }
 
 const blobTex = (() => { let t: THREE.Texture | null = null; return () => (t ??= softRect(64, 0.36)); })();
@@ -209,6 +209,16 @@ const BADGES: Record<Exclude<CarWork, 'none' | 'pizza'>, () => Badge> = {
     { shape: ring(-0.34, -0.48, 0.24, 0.12), color: '#1F9A94' },
     { shape: ring(0.34, -0.48, 0.24, 0.12), color: '#1F9A94' },
     { shape: ring(0, 0.1, 0.07), color: '#2E3238' },
+  ],
+  cafe: () => [
+    // a teal coffee cup on a saucer, with a curl of steam
+    { shape: ring(0, 0, 1), color: '#FFF4E6' },
+    { shape: polyShape([[-0.62, -0.5], [0.62, -0.5], [0.4, -0.62], [-0.4, -0.62]]), color: '#6B4226' },
+    { shape: polyShape([[-0.44, -0.44], [0.44, -0.44], [0.52, 0.2], [-0.52, 0.2]]), color: '#1F8A8A' },
+    { shape: ring(0.56, -0.1, 0.2, 0.1), color: '#1F8A8A' },
+    { shape: polyShape([[-0.48, 0.12], [0.48, 0.12], [0.5, 0.2], [-0.5, 0.2]]), color: '#6B4226' },
+    { shape: bar(-0.12, 0.32, 0.02, 0.6, 0.09), color: '#B7BEC6' },
+    { shape: bar(0.02, 0.6, -0.06, 0.8, 0.09), color: '#B7BEC6' },
   ],
 };
 const badgeGeo = new Map<string, THREE.ShapeGeometry[]>();
@@ -628,6 +638,19 @@ export function buildCockpit(shape: CarShape, paint: string, pizza: boolean | 'c
     }
     g.add(new THREE.Mesh(cargo.build(), toon({ emissive: '#1E2024', emissiveIntensity: 0.15 })));
   }
+  if (work === 'cafe') {
+    // Latte Lagoon's car: a cardboard cup carrier with four lidded coffees on the passenger seat
+    const cc = new Merge();
+    cc.add(roundBox(0.34, 0.06, 0.34, 0.01, 1), 0, 0.03, 0, 1, 1, 1, '#C9A27A');
+    for (const [x, z] of [[-0.08, -0.08], [0.08, -0.08], [-0.08, 0.08], [0.08, 0.08]]) {
+      cc.add(SHAPES.cyl12, x, 0.13, z, 0.11, 0.18, 0.11, '#FFF4E6');
+      cc.add(SHAPES.cyl12, x, 0.12, z, 0.115, 0.06, 0.115, '#1F8A8A');
+      cc.add(SHAPES.cyl12, x, 0.235, z, 0.12, 0.03, 0.12, '#FFFFFF');
+    }
+    const carrier = new THREE.Mesh(cc.build(), toon());
+    carrier.position.set(boxHome.x, floor + 0.1, boxHome.z - 0.05);
+    g.add(carrier);
+  }
 
   // a pizza-slice air freshener swinging under the roof
   const fresh = new THREE.Group();
@@ -641,6 +664,11 @@ export function buildCockpit(shape: CarShape, paint: string, pizza: boolean | 'c
     fm.poly([V(-0.05, -0.12, 0.001), V(0.05, -0.12, 0.001), V(0, -0.24, 0.001)], '#FFD45C', V(0, -0.15, 1));
     fm.add(SHAPES.cyl12, -0.055, -0.125, 0, 0.03, 0.11, 0.03, '#E8A45C', 0, 0, -Math.PI / 2);
     fm.add(SHAPES.ballLo, -0.01, -0.16, 0.004, 0.015, 0.015, 0.006, '#E0452F');
+  } else if (work === 'cafe') {
+    // a big coffee bean, with its crease
+    fm.add(SHAPES.ballLo, 0, -0.18, 0, 0.045, 0.065, 0.018, '#5A3420');
+    fm.add(SHAPES.cyl8, 0, -0.18, 0.012, 0.006, 0.05, 0.006, '#2E1A0F', 0, 0, 0.25);
+    fm.add(SHAPES.cyl8, 0, -0.18, -0.012, 0.006, 0.05, 0.006, '#2E1A0F', 0, 0, 0.25);
   } else if (work === 'none') {
     // a little green tree, the classic
     fm.poly([V(0, -0.11, 0), V(-0.05, -0.2, 0), V(0.05, -0.2, 0)], '#3E8E5A', V(0, -0.15, -1));

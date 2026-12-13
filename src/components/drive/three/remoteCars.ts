@@ -9,7 +9,7 @@ import { S, textSprite, yawOf } from './kit';
 
 interface Remote { key: string; model: CarModel; tag: THREE.Sprite; tagH: number; beep: THREE.Sprite; yaw: number; a: number; v: number; steer: number }
 
-const WORKS = new Set(['none', 'pizza', 'icecream', 'bakery', 'salon']);
+const WORKS = new Set(['none', 'pizza', 'icecream', 'bakery', 'salon', 'cafe']);
 /** What floats over a car: their name, or where they went in. */
 export const tagText = (c: OtherCar) => (c.place ? `${c.name} is in ${c.place}` : c.pizza ? `🍕 ${c.name}` : c.name);
 const disposeSprite = (s: THREE.Sprite) => { (s.material as THREE.SpriteMaterial).map?.dispose(); s.material.dispose(); };

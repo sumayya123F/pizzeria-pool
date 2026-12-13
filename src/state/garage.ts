@@ -52,18 +52,19 @@ export const repairPrice = (damage: number) => Math.round(Math.max(0, Math.min(1
  * Which shop's logo your car carries (doors, roof sign, what rides on the seat). 'auto' follows the shop you
  * last ran; 'none' is a plain car.
  */
-export type Work = 'auto' | 'none' | 'pizza' | 'icecream' | 'bakery' | 'salon';
+export type Work = 'auto' | 'none' | 'pizza' | 'icecream' | 'bakery' | 'salon' | 'cafe';
 export const WORKS: { id: Work; name: string; icon: string }[] = [
   { id: 'auto', name: 'The shop I run', icon: '🔁' },
   { id: 'pizza', name: 'Pizzeria Pool', icon: '🍕' },
   { id: 'icecream', name: 'Sundae Shore', icon: '🍨' },
   { id: 'bakery', name: 'Bakery Bay', icon: '🥐' },
   { id: 'salon', name: 'Snip Lagoon', icon: '💇' },
+  { id: 'cafe', name: 'Latte Lagoon', icon: '☕' },
   { id: 'none', name: 'No logo', icon: '🚗' },
 ];
 const isWork = (x: unknown): x is Work => WORKS.some((w) => w.id === x);
 /** A business id (src/businesses.ts) → the logo for it. */
-const WORK_OF: Record<string, Exclude<Work, 'auto'>> = { pizzeria: 'pizza', icecream: 'icecream', bakery: 'bakery', salon: 'salon' };
+const WORK_OF: Record<string, Exclude<Work, 'auto'>> = { pizzeria: 'pizza', icecream: 'icecream', bakery: 'bakery', salon: 'salon', cafe: 'cafe' };
 /** The shop you last picked on the title screen (the same key as src/businesses.ts). */
 const PICK_KEY = 'slice-street-business';
 /** What 'auto' means right now. */
