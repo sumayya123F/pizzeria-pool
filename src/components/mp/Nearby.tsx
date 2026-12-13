@@ -6,8 +6,9 @@ import { encode } from 'uqr';
 import { trapFocus } from '../checkout/ReviewDialog';
 import { IS_APP } from '../../lib/env';
 import { acceptInvite, inviteLink, makeInvite, nearbyHub, NearbyError, type Invite, type Joining } from '../../mp/nearby';
+import { SITE_URL } from '../../lib/site';
 
-const WEBSITE_URL = 'https://pizzeria-pool.vercel.app';
+const WEBSITE_URL = SITE_URL;
 /** Where a phone's own camera app should open an invite: this site (the app has no web address of its own). */
 const inviteBase = () => (IS_APP || !/^https?:/.test(window.location.origin) ? WEBSITE_URL : window.location.origin);
 

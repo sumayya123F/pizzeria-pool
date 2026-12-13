@@ -28,6 +28,7 @@ import { fmt } from './lib/svg';
 import { levelOf } from './game/kitchen';
 import { BuilderStore, SITE_NAME } from './state/store';
 import { StoreContext, usePizzaBuilder } from './state/usePizzaBuilder';
+import { SITE_URL } from './lib/site';
 import { IS_APP } from './lib/env';
 import { BUSINESSES, BUSINESS_BY, lastBusiness, rememberBusiness } from './businesses';
 import { NO_WEBGL_REASON, WORLD_STYLE_LABEL, effectiveWorldStyle, loadWorldStyle, otherWorldStyle, saveWorldStyle, webglAvailable } from './components/drive/worldStyle';
@@ -36,7 +37,7 @@ import { MyCarButton } from './components/places/MyCar';
 
 const MultiplayerHub = lazy(() => import('./components/mp/Multiplayer').then((m) => ({ default: m.MultiplayerHub })));
 
-export const WEBSITE_URL = 'https://pizzeria-pool.vercel.app';
+export const WEBSITE_URL = SITE_URL;
 
 /** How the town looks when you drive: satellite (from above) or the cartoon town. Cartoon needs WebGL. */
 function WorldStyleButton({ onPick }: { onPick: () => void }) {
