@@ -44,7 +44,16 @@ export type DriveEvent =
   | { kind: 'bump'; hit: number }
   | { kind: 'honk' }
   | { kind: 'boost' }
-  | { kind: 'arrive' };
+  | { kind: 'arrive' }
+  /**
+   * You parked in a shop's bay and chose to go in: your character gets out of the car at `from` (the driver's
+   * door, on the pavement side) and walks to the shop's `door`, which opens. Takes WALK_IN_SECONDS; the drive
+   * opens the shop when it's over. A renderer that can't show it just ignores it.
+   */
+  | { kind: 'walkIn'; from: { x: number; y: number }; door: { x: number; y: number } };
+
+/** How long the walk from the car to a shop's door lasts (both renderers play it in this time). */
+export const WALK_IN_SECONDS = 1.8;
 
 export interface DriveFrame {
   car: CarState;
