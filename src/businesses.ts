@@ -16,6 +16,8 @@ export interface BusinessBridge {
   soundOn: boolean;
   reduced: boolean;
   onExit: () => void;
+  /** load the ice cream van with this stock and drive it round town (you come back here after) */
+  van?: (stock: Record<string, number>, flavours: { id: string; name: string; color: string }[]) => void;
 }
 
 export interface Business {

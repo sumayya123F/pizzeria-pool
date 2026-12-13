@@ -8,7 +8,8 @@ import type { Rnd } from '../lib/svg';
 export interface Pt { x: number; y: number }
 export interface VanHouse { id: string; door: Pt; label?: string }
 export type SpotKind = 'beach' | 'park' | 'school' | 'pitch' | 'pool';
-export interface VanSpot { id: string; kind: SpotKind; at: Pt; label: string }
+/** A busy place: `at` is where to park (on the road), `from` where its crowd walks over from (defaults to `at`). */
+export interface VanSpot { id: string; kind: SpotKind; at: Pt; label: string; from?: Pt }
 export type Heat = 'mild' | 'warm' | 'hot';
 
 export type WalkerState = 'coming' | 'queue' | 'happy' | 'sad';
@@ -40,6 +41,8 @@ export interface VanState {
   /** seconds since the van set off */
   t: number;
   van: Pt;
+  /** which way the van points (map heading, radians: 0 = +x, PI/2 = +y); the serving hatch is on its right */
+  a: number;
   /** the van is parked (people only queue at a parked van) */
   parked: boolean;
   heat: Heat;
@@ -104,8 +107,8 @@ export function spotCrowd(kind: SpotKind, hour: number): number {
   }
 }
 
-export function newVan(stock: Record<string, number>, opts: { at: Pt; heat?: Heat } ): VanState {
-  return { t: 0, van: { ...opts.at }, parked: false, heat: opts.heat ?? 'warm', stock: { ...stock }, walkers: [], queue: [], rested: {}, spotRested: {}, lastBeep: -99, phone: [], served: 0, sad: 0, earned: 0, nextId: 1 };
+export function newVan(stock: Record<string, number>, opts: { at: Pt; a?: number; heat?: Heat } ): VanState {
+  return { t: 0, van: { ...opts.at }, a: opts.a ?? 0, parked: false, heat: opts.heat ?? 'warm', stock: { ...stock }, walkers: [], queue: [], rested: {}, spotRested: {}, lastBeep: -99, phone: [], served: 0, sad: 0, earned: 0, nextId: 1 };
 }
 
 export const servingsLeft = (s: VanState) => Object.values(s.stock).reduce((a, n) => a + Math.max(0, n), 0);
@@ -159,8 +162,8 @@ export function beep(s0: VanState, houses: VanHouse[], spots: VanSpot[], rnd: Rn
       if (n <= 0) continue;
       s.spotRested[sp.id] = s.t;
       for (let i = 0; i < n; i++) {
-        const a = rnd() * Math.PI * 2, r = 1 + rnd() * 2.5;
-        s.walkers.push(walker(s, { x: sp.at.x + Math.cos(a) * r, y: sp.at.y + Math.sin(a) * r }, rnd, { spotId: sp.id }));
+        const a = rnd() * Math.PI * 2, r = 1 + rnd() * 2.5, c = sp.from ?? sp.at;
+        s.walkers.push(walker(s, { x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r }, rnd, { spotId: sp.id }));
         came++;
       }
     }
@@ -168,12 +171,22 @@ export function beep(s0: VanState, houses: VanHouse[], spots: VanSpot[], rnd: Rn
   return { s, came, why: came ? undefined : 'nobody' };
 }
 
-/** Where people stand to be served: just beside the van. */
-export const windowAt = (s: VanState): Pt => ({ x: s.van.x + 0.8, y: s.van.y + 0.8 });
+/** Where people stand to be served: beside the serving hatch, on the van's right (the pavement side), a little behind the cab. */
+export function windowAt(s: VanState): Pt {
+  const fx = Math.cos(s.a), fy = Math.sin(s.a);
+  return { x: s.van.x - fy * WINDOW_OUT - fx * 0.15, y: s.van.y + fx * WINDOW_OUT - fy * 0.15 };
+}
+/** Where the i-th person in the queue stands: a line from the hatch back along the van's side. */
+export function queueSpot(s: VanState, i: number): Pt {
+  const w = windowAt(s), fx = Math.cos(s.a), fy = Math.sin(s.a), out = 0.12 * (i % 2);
+  return { x: w.x - fx * QUEUE_GAP * i - fy * out, y: w.y - fy * QUEUE_GAP * i + fx * out };
+}
+export const WINDOW_OUT = 0.6;
+export const QUEUE_GAP = 0.5;
 
-/** Move the van (from the driving view). Moving un-parks it. */
-export function moveVan(s: VanState, at: Pt, parked: boolean): VanState {
-  return { ...s, van: { ...at }, parked };
+/** Move the van (from the driving view). Moving un-parks it. `a` is its heading (kept if left out). */
+export function moveVan(s: VanState, at: Pt, parked: boolean, a = s.a): VanState {
+  return { ...s, van: { ...at }, parked, a };
 }
 
 /**
@@ -202,8 +215,10 @@ export function step(s0: VanState, dt: number, rnd: Rnd, houses: VanHouse[] = []
       if (left <= WINDOW_R && s.parked) {
         w.state = 'queue';
         // phone customers and families stick together near the front
-        const lead = w.withId != null ? s.queue.indexOf(w.withId) : -1;
-        const at = w.phone ? s.queue.filter((id) => s.walkers.find((x) => x.id === id)?.phone).length : lead >= 0 ? lead + 1 : s.queue.length;
+        const fam = w.withId ?? w.id;
+        let last = -1;
+        s.queue.forEach((id, i) => { const x = s.walkers.find((y) => y.id === id); if (x && (x.withId ?? x.id) === fam) last = i; });
+        const at = w.phone ? s.queue.filter((id) => s.walkers.find((x) => x.id === id)?.phone).length : last >= 0 ? last + 1 : s.queue.length;
         s.queue.splice(at, 0, w.id);
       }
     } else if (w.state === 'queue') {
@@ -211,8 +226,7 @@ export function step(s0: VanState, dt: number, rnd: Rnd, houses: VanHouse[] = []
       w.patience -= dt;
       if (w.patience <= 0) { leave(w, 'sad'); continue; }
       // shuffle into line behind the window
-      const i = s.queue.indexOf(w.id);
-      toward(w, { x: win.x + 0.55 * i, y: win.y + 0.2 * (i % 2) });
+      toward(w, queueSpot(s, s.queue.indexOf(w.id)));
     } else if (toward(w, w.home) < 0.2) {
       w.x = NaN; // home: removed below
     }
