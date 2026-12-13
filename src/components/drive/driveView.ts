@@ -98,6 +98,11 @@ export interface DriveFrame {
   boost: number;
   braking: boolean;
   view: CameraView;
+  /**
+   * In the driver's seat: where you're looking (radians from straight ahead, + left; see look.ts for the stops).
+   * Absent or 0: ahead. The chase camera and the 2D view ignore it.
+   */
+  look?: number;
   /** A van round's people, spots and phone orders. */
   van?: VanView;
   /** Other players driving in the same town (multiplayer). */

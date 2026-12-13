@@ -5,6 +5,7 @@
 // A car faces +Z, +Y is up, and the driver sits on the +X side.
 
 import * as THREE from 'three';
+import type { LookStopId } from '../look';
 import { FONT, Merge, SHAPES, V, blob, blobAngles, canvasTexture, mix, roundBox, roundRect, softRect, toon, type TriColor } from './kit';
 
 /** A superellipsoid part of a car: centre (y, z), half sizes, how square its plan and side are. */
@@ -60,6 +61,25 @@ const LOAF: CarShape = {
 };
 /** The cars you can buy at the garage, by their id there. */
 export const PLAYER_SHAPES: Record<string, CarShape> = { hatch: HATCH, sport: SPORT, pod: NPC_SHAPES[0], bean: NPC_SHAPES[2], loaf: LOAF };
+
+/** Where the head goes for a look stop (look.ts): how far the eye moves from the seat (car-local m) and the tilt (+ up). */
+export interface HeadPose { move: [number, number, number]; pitch: number }
+export type HeadPoses = Record<LookStopId, HeadPose>;
+
+/**
+ * A car's look stops: at the side windows you lean a little towards the glass and look down a touch (the door, the
+ * mirror); for the back seat you turn round between the front seats and look down at it.
+ */
+export function carHeadPoses(shape: CarShape): HeadPoses {
+  const [ex] = shape.eye;
+  return {
+    front: { move: [0, 0, 0], pitch: 0 },
+    left: { move: [0.06, 0.02, 0.04], pitch: -0.18 },
+    right: { move: [-0.1, 0.02, 0.04], pitch: -0.18 },
+    back: { move: [-ex, 0.14, 0.22], pitch: -0.42 },
+    hatch: { move: [0, 0, 0], pitch: 0 },
+  };
+}
 
 /** Where a part's surface is: the z of its front (or, with sign -1, its back) at (x, y). */
 function surfZ(p: Part, x: number, y: number, sign = 1) {
@@ -415,19 +435,33 @@ export interface Cockpit {
 
 /**
  * The inside of the car for the driver's seat view: the bubble's painted frame from inside, a soft round
- * dashboard with a round speedometer, the steering wheel, and the pizza box on the passenger seat.
+ * dashboard with a round speedometer, the steering wheel, and the pizza box on the passenger seat. Turning round
+ * (look.ts) shows the rest: door panels below the side windows with an armrest and a handle, a mirror outside each
+ * front corner, a carpet, a little console between the seats, and a back seat with more of what the car carries.
  * `pizza`: a pizza box rides on the passenger seat (not on trips to the market); 'cone' puts a big toy ice cream
  * cone there instead (the ice cream van, or Sundae Shore's car), 'cake' a pink cake box (Bakery Bay's car).
  * `work`: whose air freshener hangs from the roof (a pizza slice, or the shop's badge).
+ * `rear`: build the back seat (the van has its parlour behind the cab instead).
  */
-export function buildCockpit(shape: CarShape, paint: string, pizza: boolean | 'cone' | 'cake' = true, work: CarWork = 'pizza'): Cockpit {
+export function buildCockpit(shape: CarShape, paint: string, pizza: boolean | 'cone' | 'cake' = true, work: CarWork = 'pizza', rear = true): Cockpit {
   const g = new THREE.Group();
   g.visible = false;
   const m = new Merge();
   const B = shape.bubble!, b = shape.body;
   const lining = '#D9D5CE', trim = mix(paint, '#1E2024', 0.35);
+  const floor = top(b) - 0.02;
+  // the window line: below it the doors are solid (you see the door panel, not the road)
+  const belt = top(b) + 0.2;
+  const doorCard = mix(paint, '#F4EEE4', 0.72), sill = mix(paint, '#FFFFFF', 0.1);
   // the bubble's roof and pillars, seen from inside (the glass is left out, so you see through it)
-  m.add(blob(B.plan, B.side, 36, 36), 0, B.y, B.z, B.hx - 0.02, B.hy - 0.02, B.hz - 0.02, bubbleColor(lining, null, false));
+  const frame = bubbleColor(lining, null, false);
+  m.add(blob(B.plan, B.side, 36, 36), 0, B.y, B.z, B.hx - 0.02, B.hy - 0.02, B.hz - 0.02, (x, y, z) => {
+    const c = frame(x, y, z), wy = B.y + y * (B.hy - 0.02), { fwd } = blobAngles(x, y, z);
+    if (fwd < 62) return c;
+    // doors and the back below the window line: a painted sill, then the door card
+    if (wy < belt) return wy > belt - 0.05 ? sill : doorCard;
+    return c;
+  });
   const shell = m.build();
   const lineMat = toon({ side: THREE.BackSide, emissive: '#1E2024', emissiveIntensity: 0.5 });
   g.add(new THREE.Mesh(shell, lineMat));
@@ -437,13 +471,44 @@ export function buildCockpit(shape: CarShape, paint: string, pizza: boolean | 'c
   inner.add(blob(3.2, 2.4, 28, 16), 0, d.y, d.z, d.w / 2, 0.13, 0.22, (_x, y) => (y > 0.35 ? '#3A3D42' : trim));
   // a round pod for the speedometer, in the middle where the wheel can't hide it
   inner.add(SHAPES.cyl24, 0.02, d.y + 0.08, d.z - 0.12, 0.27, 0.08, 0.27, '#26282C', 0, -Math.PI / 2 + 0.35);
-  // seats: soft cushions on the body's floor
-  const floor = top(b) - 0.02;
+  // the carpet, a soft floor over the body's top
+  inner.add(blob(3, 3, 24, 8), 0, floor - 0.005, B.z, B.hx * 0.9, 0.025, B.hz * 0.92, '#5B5466');
+  // seats: soft cushions on the body's floor; low backs with a little headrest, so you can look back over them
+  const seat = '#4A4E55', stripe = mix(paint, '#4A4E55', 0.55);
+  const sb = shape.eye[2] - 0.2;
   for (const x of [shape.eye[0], -shape.eye[0]]) {
-    inner.add(blob(3, 2.4, 18, 12), x, floor + 0.06, shape.eye[2] + 0.12, 0.26, 0.08, 0.26, '#4A4E55');
-    inner.add(blob(3, 2.4, 18, 12), x, floor + 0.32, shape.eye[2] - 0.2, 0.25, 0.26, 0.07, '#4A4E55');
+    inner.add(blob(3, 2.4, 18, 12), x, floor + 0.06, shape.eye[2] + 0.12, 0.26, 0.08, 0.26, seat);
+    inner.add(blob(3, 2.4, 18, 12), x, floor + 0.27, sb, 0.25, 0.22, 0.07, (xx) => (Math.abs(xx) < 0.22 ? stripe : seat));
+    inner.add(blob(2.6, 2.4, 14, 10), x, floor + 0.56, sb - 0.02, 0.13, 0.08, 0.06, seat);
+  }
+  // a little console between the seats, with a round gear knob
+  inner.add(blob(3, 2.4, 14, 10), 0, floor + 0.08, shape.eye[2] + 0.2, 0.07, 0.08, 0.24, '#3A3D42');
+  inner.add(SHAPES.ball, 0, floor + 0.2, shape.eye[2] + 0.34, 0.04, 0.04, 0.04, paint);
+  // door panels: an armrest and a door pull on each side, just under the window line
+  for (const s of [1, -1]) {
+    const az = shape.eye[2] + 0.05, ay = belt - 0.12;
+    const ax = s * (surfX(B, ay, az) - 0.07);
+    inner.add(blob(3, 2.4, 14, 8), ax, ay, az, 0.05, 0.035, 0.24, trim);
+    inner.add(blob(2.4, 2.4, 10, 8), ax - s * 0.01, ay + 0.07, az + 0.22, 0.03, 0.02, 0.06, '#C9CED6');
+  }
+  // the back seat: a bench against the back of the bubble
+  const rz = surfZ(B, 0, floor + 0.3, -1) + 0.06;
+  if (rear) {
+    const bw = Math.max(0.3, surfX(B, floor + 0.2, rz + 0.25) - 0.1);
+    inner.add(blob(3, 2.4, 20, 12), 0, floor + 0.07, rz + 0.27, bw, 0.08, 0.19, seat);
+    inner.add(blob(3, 2.4, 20, 12), 0, floor + 0.3, rz + 0.06, bw, 0.24, 0.07, (xx) => (Math.abs(xx) > 0.3 && Math.abs(xx) < 0.4 ? stripe : seat), 0, -0.18);
   }
   g.add(new THREE.Mesh(inner.build(), toon({ emissive: '#1E2024', emissiveIntensity: 0.35 })));
+
+  // the wing mirrors, just outside each front corner of the side windows (you see the left one looking left)
+  const mm = new Merge();
+  for (const s of [1, -1]) {
+    const my = belt + 0.04, mz = B.z + B.hz * 0.55, mx = s * (surfX(B, my, mz) + 0.1);
+    mm.add(SHAPES.cyl8, mx, my - 0.02, mz, 0.025, 0.1, 0.025, trim, 0, 0, s * Math.PI / 2);
+    mm.add(blob(2.6, 2.4, 14, 10), mx, my, mz, 0.065, 0.05, 0.04, paint);
+    mm.add(blob(2.6, 2.4, 14, 10), mx, my, mz - 0.025, 0.055, 0.04, 0.02, (_x, y) => (y > 0.45 ? '#FFFFFF' : '#9FD4F0'), s * -0.25);
+  }
+  g.add(new THREE.Mesh(mm.build(), toon({ emissive: '#1E2024', emissiveIntensity: 0.15 })));
 
   // speedometer: a round dial, redrawn when the number changes
   const cv = document.createElement('canvas');
@@ -527,6 +592,41 @@ export function buildCockpit(shape: CarShape, paint: string, pizza: boolean | 'c
     cone.position.set(boxHome.x, floor + 0.02, boxHome.z - 0.1);
     cone.rotation.z = -0.25;
     g.add(cone);
+  }
+
+  // on the back seat: more of what the car carries (a stack of pizza boxes, a cake box, a cool box with a cone),
+  // or the shopping bags on a trip to the market
+  if (rear) {
+    const cargo = new Merge(), cz = rz + 0.27, cy = floor + 0.15, cx = -0.16;
+    if (pizza === true) {
+      // three boxes, a little askew, the lid of the top one showing
+      for (let k = 0; k < 3; k++) cargo.add(roundBox(0.4, 0.07, 0.4, 0.015, 2), cx, cy + k * 0.075, cz, 1, 1, 1, '#E9C28E', Math.PI + 0.12 * (k - 1));
+      const l = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.38).rotateX(-Math.PI / 2), new THREE.MeshToonMaterial({ map: lid }));
+      l.position.set(cx, cy + 2 * 0.075 + 0.0705, cz);
+      l.rotation.y = 0.12;   // HOT! reads the right way up as you look back at it
+      g.add(l);
+    } else if (pizza === 'cake') {
+      cargo.add(roundBox(0.36, 0.2, 0.36, 0.02, 2), cx, cy, cz, 1, 1, 1, '#F7B6C8', 0.2);
+      cargo.add(roundBox(0.37, 0.205, 0.06, 0.01, 1), cx, cy, cz, 1, 1, 1, '#FFFFFF', 0.2);
+      cargo.add(roundBox(0.06, 0.205, 0.37, 0.01, 1), cx, cy, cz, 1, 1, 1, '#FFFFFF', 0.2);
+      cargo.add(SHAPES.ballLo, cx, cy + 0.22, cz, 0.06, 0.04, 0.06, '#FFFFFF');
+      cargo.add(roundBox(0.24, 0.14, 0.24, 0.02, 2), cx + 0.32, cy, cz + 0.02, 1, 1, 1, '#FFF4DF', -0.3);
+      cargo.add(SHAPES.ball, cx + 0.32, cy + 0.17, cz + 0.02, 0.06, 0.04, 0.06, '#FF9CB8');
+    } else if (pizza === 'cone') {
+      // a mint cool box, a cone poking out of it
+      cargo.add(roundBox(0.42, 0.24, 0.3, 0.04, 2), cx, cy, cz, 1, 1, 1, '#8FE3CF', 0.1);
+      cargo.add(roundBox(0.44, 0.05, 0.32, 0.02, 2), cx, cy + 0.24, cz, 1, 1, 1, '#FFFFFF', 0.1);
+      cargo.add(SHAPES.cone16, cx + 0.3, cy + 0.02, cz, 0.13, 0.22, 0.13, '#E8A45C', 0, Math.PI);
+      cargo.add(SHAPES.ball, cx + 0.3, cy + 0.27, cz, 0.09, 0.08, 0.09, '#FFB3C7');
+    } else {
+      // shopping bags: kraft paper, greens and a loaf poking out
+      cargo.add(roundBox(0.3, 0.32, 0.2, 0.02, 2), cx, cy - 0.06, cz, 1, 1, 1, '#D9B07A', 0.15);
+      cargo.add(SHAPES.ball, cx - 0.05, cy + 0.3, cz, 0.08, 0.07, 0.07, '#6DBA4E');
+      cargo.add(SHAPES.cyl8, cx + 0.07, cy + 0.2, cz, 0.06, 0.24, 0.06, '#E8A45C', 0, 0, -0.3);
+      cargo.add(roundBox(0.26, 0.26, 0.18, 0.02, 2), cx + 0.34, cy - 0.06, cz + 0.02, 1, 1, 1, '#FFFDF6', -0.2);
+      cargo.add(SHAPES.ball, cx + 0.34, cy + 0.22, cz + 0.02, 0.07, 0.06, 0.07, '#E0452F');
+    }
+    g.add(new THREE.Mesh(cargo.build(), toon({ emissive: '#1E2024', emissiveIntensity: 0.15 })));
   }
 
   // a pizza-slice air freshener swinging under the roof

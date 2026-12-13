@@ -181,3 +181,47 @@
 .dt-toggle input{width:18px;height:18px;accent-color:var(--basil)}
 /* a van round's stock panel sits under the world buttons: keep the no-WebGL note out of its way */
 .dv-dlg:has(.vr-stock) .dv-world-why{display:none}
+
+/* the driver's seat: looking round (LookAround.tsx). Bottom centre: above the key list, or above the touch pedals */
+.dv-look{position:absolute;left:50%;bottom:calc(60px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(43,33,24,.66);color:#FFF4E0;box-shadow:0 4px 0 rgba(0,0,0,.22);white-space:nowrap}
+.dv-look-b{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#FFF4E0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dv-look-b:hover{background:rgba(255,255,255,.26)}
+.dv-look-b:active{background:rgba(255,255,255,.34)}
+.dv-look-at{display:flex;align-items:center;gap:6px;min-width:150px;padding-right:4px}
+.dv-look-dial{flex:none}
+.dv-look-name{font:700 16px Fredoka,sans-serif}
+.dv-look-ahead,.dv-look-auto{display:flex;align-items:center;gap:5px;min-height:40px;padding:0 14px 0 12px;border:0;border-radius:999px;background:var(--cheese);color:#3A2600;font:800 14px Nunito,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dv-look-auto{background:rgba(255,255,255,.14);color:#FFF4E0}
+.dv-look-auto[aria-pressed="true"]{background:#FFB8D0;color:#5A1F35}
+.dv-look-b:focus-visible,.dv-look-ahead:focus-visible,.dv-look-auto:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.dv-look-hint{position:absolute;left:50%;bottom:calc(116px + env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;padding:9px 16px;border-radius:999px;background:#FFFDF6;color:var(--charcoal);font:800 15px Nunito,sans-serif;box-shadow:0 6px 16px rgba(0,0,0,.25);white-space:nowrap;pointer-events:none;animation:dvLookHint 5s ease both}
+.dv-look-hint span{margin-right:4px}
+.dv-look-hint kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 5px;border-radius:6px;background:var(--charcoal);color:#FFF4E0;font:800 12px Nunito,sans-serif}
+@keyframes dvLookHint{0%{opacity:0;transform:translate(-50%,8px)}8%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+/* parked in a shop's bay, the "Go in" button takes the spot: the bar moves up */
+.dv-dlg:has(.dv-goin) .dv-look{bottom:calc(140px + env(safe-area-inset-bottom))}
+.dv-dlg:has(.dv-goin) .dv-look-hint{bottom:calc(196px + env(safe-area-inset-bottom))}
+/* a van serving: the panel sits bottom left on wide screens, so the bar goes bottom right (the horn is hidden then) */
+@media (min-width:1000px){
+  .dv-dlg:has(.vr-serve) .dv-look{left:auto;right:calc(20px + env(safe-area-inset-right));transform:none}
+}
+@media (max-width:640px){
+  /* above the touch pedals and steering buttons */
+  .dv-look{bottom:calc(174px + env(safe-area-inset-bottom));gap:4px}
+  .dv-dlg:has(.dv-horn-van) .dv-look{bottom:calc(198px + env(safe-area-inset-bottom))}
+  .dv-dlg:has(.dv-look) .dv-hint,.dv-dlg:has(.dv-look) .dv-goin{bottom:calc(244px + env(safe-area-inset-bottom))}
+  .dv-look-at{min-width:118px}
+  .dv-look-name{font-size:14px}
+  .dv-look-dial{width:32px;height:32px}
+  .dv-look-ahead,.dv-look-auto{padding:0 10px;font-size:13px}
+  .dv-look-hint{bottom:calc(300px + env(safe-area-inset-bottom));font-size:14px}
+  .dv-dlg:has(.dv-goin) .dv-look{bottom:calc(174px + env(safe-area-inset-bottom))}
+  /* serving from the van: the panel covers the bottom and the top is full, so the bar steps aside (swiping still works) */
+  .dv-dlg:has(.vr-serve) .dv-look{display:none}
+}
+@media (max-height:500px){
+  .dv-look{bottom:calc(12px + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion: reduce){
+  .dv-look-hint{animation:none}
+}
