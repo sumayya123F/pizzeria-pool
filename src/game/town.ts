@@ -2,7 +2,7 @@ import type { SupplyId } from './market';
 import type { Look } from './shop';
 
 // The rest of Slice Street. Park outside on a drive and go in: Bakery Bay has its own little website where you can
-// shop for things that help the pizzeria; the ice cream parlour and the salon are yours to run; and the town's
+// shop for things that help the pizzeria; the ice cream parlour, the salon and the café are yours to run; and the town's
 // buildings (hospital, bank, post office, town hall, office tower, garage, gas station) you visit as a customer.
 
 export type TownEffect =

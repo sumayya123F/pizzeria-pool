@@ -528,7 +528,7 @@ export function drawCarTop(ctx: Ctx, paint: string, o: { roofSign?: boolean; /**
   for (const y of [-hw * 0.55, hw * 0.55]) { ctx.beginPath(); ctx.arc(hl - 4, y, 2.6, 0, TAU); ctx.fill(); }
   ctx.fillStyle = o.brake ? '#FF3B2A' : '#FF8A7A';
   for (const y of [-hw * 0.55, hw * 0.55]) { ctx.beginPath(); ctx.arc(-hl + 3, y, 2.2, 0, TAU); ctx.fill(); }
-  const ROOF_BADGE: Record<string, [string, string]> = { icecream: ['#FFF6EC', '#FF9DB8'], bakery: ['#FFF6EC', '#C98236'], salon: ['#E4F5F2', '#1F9A94'] };
+  const ROOF_BADGE: Record<string, [string, string]> = { icecream: ['#FFF6EC', '#FF9DB8'], bakery: ['#FFF6EC', '#C98236'], salon: ['#E4F5F2', '#1F9A94'], cafe: ['#FFF4E6', '#6B4226'] };
   if (o.roofSign && o.work && ROOF_BADGE[o.work]) {
     // another shop's round sign, seen from above: its colours in rings
     const x = -hl * 0.2, [bg, fg] = ROOF_BADGE[o.work];

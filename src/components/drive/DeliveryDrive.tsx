@@ -34,7 +34,7 @@ export interface DriveResult {
 export interface DeliveryDriveProps {
   customerName: string;
   houseId: string;
-  car: { color: string; roofSign: boolean; fast: boolean; /** which car (the garage's id) */ model?: string; /** whose logo it carries */ work?: 'none' | 'pizza' | 'icecream' | 'bakery' | 'salon'; /** top speed after dents and an empty tank */ top?: number };
+  car: { color: string; roofSign: boolean; fast: boolean; /** which car (the garage's id) */ model?: string; /** whose logo it carries */ work?: 'none' | 'pizza' | 'icecream' | 'bakery' | 'salon' | 'cafe'; /** top speed after dents and an empty tank */ top?: number };
   weather?: 'clear' | 'rain' | 'night';
   reducedMotion?: boolean;
   sfx?: (name: DriveSfx) => void;

@@ -174,6 +174,8 @@ const SHOP_INFO: Record<string, { icon: string; what: string; words: string[]; i
     info: ['Scoops, sundaes and swirls by the sea', 'Run it yourself, or take the ice cream van round town'] },
   Salon: { icon: '💇', what: 'Hair salon', words: ['salon', 'hair salon', 'hair', 'haircut', 'hair cut', 'hairdresser', 'hairdressers', 'barber', 'barbers', 'nails', 'beauty'],
     info: ['Wash, cut, colour and style', 'A salon you can run yourself'] },
+  Cafe: { icon: '☕', what: 'Café', words: ['cafe', 'café', 'coffee', 'coffee shop', 'latte', 'cappuccino', 'espresso', 'tea', 'cup of tea', 'hot chocolate', 'smoothie', 'barista', 'coffee and cake', 'toastie', 'brunch'],
+    info: ['Coffee, tea and smoothies by the lagoon', 'A café you can run yourself: pull shots and pour latte art'] },
   Gas: { icon: '⛽', what: 'Gas station', words: ['gas', 'gas station', 'petrol', 'petrol station', 'fuel', 'filling station', 'service station', 'pump', 'fill up', 'tank', 'diesel', 'garage forecourt'],
     info: ['Fill up your tank', 'Snacks and drinks for the road'] },
   Garage: { icon: '🔧', what: 'Car garage', words: ['garage', 'cars', 'car', 'car shop', 'car dealer', 'new car', 'buy a car', 'mechanic', 'repair', 'repairs', 'fix my car', 'dents', 'tyres', 'tires', 'motors'],
