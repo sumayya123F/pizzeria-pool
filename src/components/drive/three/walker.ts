@@ -13,7 +13,7 @@ import { WalkIn, playerLook } from '../walkIn';
 const INK = '#3B3550', GLASS = '#AEE4FF', PANTS = '#4A5A9A';
 
 /** You, as a toy person (facing +Z, feet at 0): body and head in one mesh, arms and legs on pivots so they swing. */
-function buildYou(look: Look, mat: THREE.Material) {
+export function buildYou(look: Look, mat: THREE.Material) {
   const l: PersonLook = { skin: look.skin, shirt: look.shirt, hair: look.hair, pants: PANTS };
   const m = new Merge();
   m.add(blob(2, 2.2, 12, 8), 0, 0.85, 0, 0.27, 0.36, 0.22, l.shirt);

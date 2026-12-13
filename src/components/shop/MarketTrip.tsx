@@ -1,7 +1,11 @@
 import { levelOf } from '../../game/kitchen';
 import { lazy, Suspense, useState, type KeyboardEvent } from 'react';
+import { DEPTS, DEPT_BY, GROCERY_BY, deptKeys, lookOf, type DeptId } from '../../game/grocery';
+import { GrocIcon } from '../market/GrocIcon';
+import { webglAvailable } from '../drive/worldStyle';
+import { lsGet, lsSet } from '../../lib/storage';
 import { ICONS, ING, ING_BY } from '../../data/ingredients';
-import { AISLES, cartTotal, MARKET, MARKET_BY, PACK_SIZE, packPrice, type Cart } from '../../game/market';
+import { cartTotal, MARKET_BY, PACK_SIZE, packPrice, type Cart, type SupplyId } from '../../game/market';
 import { Shape } from '../art';
 import { Customer } from './Customer';
 import { fmt } from '../../lib/svg';
@@ -20,6 +24,10 @@ import { InTown, useTownStay } from '../drive/TownTogether';
 // Bakery Bay's website, and the town's buildings: only loaded when you go in.
 const ShopVisit = lazy(() => import('./ShopVisit'));
 const PlaceVisit = lazy(() => import('../places/Places'));
+// walking round the market in 3D (three.js): only loaded when you go in
+const MarketWalk = lazy(() => import('../market/MarketWalk'));
+/** 'walk' (3D, you walk the shop floor) or 'list' (the shelves as a list). */
+export const MARKET_VIEW_KEY = 'pp-market-view';
 
 /** Shown for a moment while a shop's site loads. */
 function ShopLoading() {
@@ -94,6 +102,8 @@ export function MarketTrip() {
   const home = s.tripFromRoom ? HOUSE_BY[houseId] : undefined;
   // in a shop (or the market) you're still out in town: your car waits in its bay for everyone to see
   useTownStay(s.trip === 'visit' ? s.tripAt || null : s.trip === 'market' ? 'market' : null, myCar(s.owned));
+  const [walk, setWalk] = useState(() => lsGet(MARKET_VIEW_KEY) !== 'list' && webglAvailable());
+  const pickView = (w: boolean) => { setWalk(w); lsSet(MARKET_VIEW_KEY, w ? 'walk' : 'list'); };
   if (!s.trip) return null;
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => trapFocus(e, () => s.trip === 'market' && store.driveBack());
 
@@ -118,6 +128,10 @@ export function MarketTrip() {
     );
   }
 
+  if (s.marketPhase === 'aisles' && walk) {
+    return <Suspense fallback={<div className="dlg-bd"><ShopLoading /></div>}><MarketWalk onList={() => pickView(false)} /></Suspense>;
+  }
+
   return (
     <div className="dlg-bd">
       <div className="dlg dlg-market" role="dialog" aria-modal="true" aria-labelledby="mk-h" onKeyDown={onKey}>
@@ -125,12 +139,12 @@ export function MarketTrip() {
         <div className="dlg-h">
           <div>
             <p className="eyebrow">{s.tripFromRoom ? 'A quick shopping trip' : 'Your day off'}</p>
-            <h2 id="mk-h">The market</h2>
+            <h2 id="mk-h">Green Basket Market</h2>
           </div>
           <HomeButton className="btn btn-ghost btn-sm" />
           <span className="mk-wallet" aria-label={`You have ${fmt(s.wallet)} to spend`}><CoinIcon size={22} /> {fmt(s.wallet)}</span>
         </div>
-        {s.marketPhase === 'aisles' && <Aisles />}
+        {s.marketPhase === 'aisles' && <Aisles onWalk={webglAvailable() ? () => pickView(true) : undefined} />}
         {s.marketPhase === 'cashier' && <Checkout />}
         {s.marketPhase === 'paid' && <Paid />}
       </div>
@@ -162,16 +176,40 @@ function Shopper({ cart }: { cart: Cart }) {
   );
 }
 
-function LineIcon({ k, size = 40 }: { k: string; size?: number }) {
+export function LineIcon({ k, size = 40 }: { k: string; size?: number }) {
   const [kind, id] = k.split(':');
   if (kind === 'item') return <span style={{ display: 'inline-flex', width: size, height: size }}><ItemIcon id={id} /></span>;
+  if (kind === 'groc' || !ICONS[id]) return <GrocIcon look={lookOf(k)} size={size} />;
   return <svg width={size} height={size} viewBox="-14 -14 28 28">{ICONS[id].map((v, i) => <Shape key={i} v={v} />)}</svg>;
 }
 
-const lineName = (k: string) => {
+export const lineName = (k: string) => {
   const [kind, id] = k.split(':');
-  return kind === 'ing' ? `${ING_BY[id].name} ×${PACK_SIZE}` : MARKET_BY[id].name;
+  return kind === 'ing' ? `${ING_BY[id].name} ×${PACK_SIZE}` : kind === 'groc' ? GROCERY_BY[id]?.name ?? id : MARKET_BY[id]?.name ?? id;
 };
+
+/** A product on the shelf: what it's called, what it costs, and where it goes when you've bought it. */
+export interface Product { key: string; name: string; price: number; note: string; own: boolean; desc?: string; locked?: number; goes: string }
+export function productOf(key: string, s: { stock: Record<string, number>; supplies: Record<SupplyId, number>; owned: string[]; pantry: Record<string, number> }, lvl: number, price: (k: string) => number): Product {
+  const [kind, id] = key.split(':');
+  if (kind === 'ing') return { key, name: ING_BY[id].name, price: packPrice(ING_BY[id].price), note: `${PACK_SIZE} portions · you have ${s.stock[id] ?? 0}`, own: false, goes: 'for your pizzeria' };
+  if (kind === 'groc') {
+    const g = GROCERY_BY[id];
+    const have = s.pantry[id] ?? 0;
+    return { key, name: g.name, price: g.price, note: [g.size, have ? `${have} at home` : ''].filter(Boolean).join(' · '), own: false, goes: 'for your house' };
+  }
+  const m = MARKET_BY[id];
+  return {
+    key, name: m.name, price: price(key), desc: m.desc, goes: m.candies ? 'treats for customers' : m.supply ? 'for your pizzeria' : m.cat === 'Your car' ? 'for your car' : 'for your pizzeria',
+    note: m.candies ? `${m.candies} ${m.candies === 1 ? 'candy' : 'candies'}` : m.supply ? `${m.supply.qty} portions · you have ${s.supplies[m.supply.id]}` : '',
+    own: !m.candies && !m.supply && s.owned.includes(m.id), locked: m.level && m.level > lvl ? m.level : undefined,
+  };
+}
+
+const TOPPING_IDS = ING.map((i) => i.id);
+/** The department you were last looking at (so the list opens there again). */
+const LAST_DEPT: { id: DeptId } = { id: 'fruit' };
+export const deptName = (id: DeptId) => DEPT_BY[id].name;
 
 const SHOPPERS = [
   { skin: '#F5D0B0', hair: '#B23A2A', hairStyle: 3 as const, shirt: '#8E4FA3' },
@@ -180,23 +218,20 @@ const SHOPPERS = [
 ];
 
 /** Walk the market aisle by aisle; tap anything on the shelves to put it in your trolley. */
-function Aisles() {
+function Aisles({ onWalk }: { onWalk?: () => void }) {
   const { s, store } = usePizzaBuilder();
-  const [ai, setAi] = useState(0);
-  const aisle = AISLES[ai];
+  const [ai, setAi] = useState(() => Math.max(0, DEPTS.findIndex((d) => d.id === LAST_DEPT.id)));
+  const aisle = { ...DEPTS[ai], sign: DEPTS[ai].sign };
+  LAST_DEPT.id = aisle.id;
   const total = cartTotal(s.cart, store.priceOf);
   const count = Object.values(s.cart).reduce((a, b) => a + b, 0);
   const over = total > s.wallet;
 
   // the products on this aisle's shelves
-  type P = { key: string; name: string; price: number; note: string; own: boolean; desc?: string; locked?: number };
   const lvl = levelOf(s.profile.rep).n;
-  const products: P[] = aisle.cats.flatMap((c): P[] =>
-    c === 'Toppings'
-      ? ING.map((i) => ({ key: 'ing:' + i.id, name: i.name, price: packPrice(i.price), note: `${PACK_SIZE} portions · you have ${s.stock[i.id] ?? 0}`, own: false }))
-      : MARKET.filter((m) => m.cat === c).map((m) => ({ key: 'item:' + m.id, name: m.name, price: m.price, note: m.candies ? `${m.candies} ${m.candies === 1 ? 'candy' : 'candies'}` : m.supply ? `${m.supply.qty} portions · you have ${s.supplies[m.supply.id]}` : '', own: !m.candies && !m.supply && s.owned.includes(m.id), desc: m.desc, locked: m.level && m.level > lvl ? m.level : undefined })),
-  );
-  const perShelf = aisle.id === 'fresh' ? 7 : 4;
+  const products = deptKeys(aisle.id, TOPPING_IDS).map((k) => productOf(k, s, lvl, store.priceOf));
+  const small = aisle.id === 'fruit' || aisle.id === 'veg';
+  const perShelf = small ? 6 : 5;
   const shelves = Array.from({ length: Math.ceil(products.length / perShelf) }, (_, r) => products.slice(r * perShelf, r * perShelf + perShelf));
   // where you stand: under the last thing you took on this aisle
   const idx = products.findIndex((p) => p.key === s.shopperAt);
@@ -204,8 +239,9 @@ function Aisles() {
 
   return (
     <div className="mk-body">
+      {onWalk && <button type="button" className="btn btn-soft btn-sm mk-walk-btn" onClick={onWalk}>🚶 Walk round the shop instead</button>}
       <nav className="aisle-nav" aria-label="Market aisles">
-        {AISLES.map((a, i) => (
+        {DEPTS.map((a, i) => (
           <button key={a.id} type="button" className={'aisle-tab' + (i === ai ? ' on' : '')} style={{ ['--ac' as string]: a.color }} aria-current={i === ai} onClick={() => setAi(i)}>{a.sign}</button>
         ))}
       </nav>
@@ -223,7 +259,7 @@ function Aisles() {
                 return (
                   <button key={p.key} type="button" className={'product' + (p.own ? ' own' : '') + (p.locked ? ' locked' : '')} onClick={() => store.addToCart(p.key)} title={p.desc}
                     aria-label={`${p.name}, ${fmt(p.price)}${p.note ? `, ${p.note}` : ''}${p.desc ? `. ${p.desc}` : ''}${p.own ? '. You own this.' : ''}${p.locked ? `. Locked until shop level ${p.locked}.` : '. Tap to put it in your trolley.'}`}>
-                    <span className="product-art"><LineIcon k={p.key} size={aisle.id === 'fresh' ? 44 : 60} /></span>
+                    <span className="product-art"><LineIcon k={p.key} size={small ? 44 : 56} /></span>
                     <span className="price-tag"><strong>{p.own ? 'Yours' : p.locked ? `🔒 Level ${p.locked}` : fmt(p.price)}</strong>{p.name}{p.note && <small>{p.note}</small>}</span>
                     {inCart > 0 && <span className="tile-badge" aria-hidden="true">×{inCart}</span>}
                   </button>
@@ -236,8 +272,8 @@ function Aisles() {
           <div className="mk-walk" style={{ left: `${x}%` }}><Shopper cart={s.cart} /></div>
         </div>
         <div className="aisle-arrows">
-          <button type="button" className="btn btn-soft btn-sm" disabled={ai === 0} onClick={() => setAi(ai - 1)}>← {ai > 0 ? AISLES[ai - 1].sign : 'Entrance'}</button>
-          <button type="button" className="btn btn-soft btn-sm" disabled={ai === AISLES.length - 1} onClick={() => setAi(ai + 1)}>{ai < AISLES.length - 1 ? AISLES[ai + 1].sign : 'End'} →</button>
+          <button type="button" className="btn btn-soft btn-sm" disabled={ai === 0} onClick={() => setAi(ai - 1)}>← {ai > 0 ? DEPTS[ai - 1].sign : 'Entrance'}</button>
+          <button type="button" className="btn btn-soft btn-sm" disabled={ai === DEPTS.length - 1} onClick={() => setAi(ai + 1)}>{ai < DEPTS.length - 1 ? DEPTS[ai + 1].sign : 'End'} →</button>
         </div>
       </section>
 
@@ -283,11 +319,11 @@ function Checkout() {
         <div className="till-me"><Shopper cart={Object.fromEntries(lines.slice(s.scanned))} /></div>
       </div>
       <div className="receipt" aria-label="Receipt">
-        <p className="receipt-h">PIZZERIA POOL · MARKET RUN</p>
+        <p className="receipt-h">GREEN BASKET MARKET</p>
         <ul>
           {lines.map(([k, n], i) => (
             <li key={k} className={i < s.scanned ? '' : 'wait'}>
-              <span>{lineName(k)}{n > 1 ? ` · ${n} packs` : ''}</span><span>{i < s.scanned ? fmt(store.priceOf(k) * n) : '…'}</span>
+              <span>{lineName(k)}{n > 1 ? ` · ${n}` : ''}</span><span>{i < s.scanned ? fmt(store.priceOf(k) * n) : '…'}</span>
             </li>
           ))}
         </ul>
@@ -322,7 +358,7 @@ function Paid() {
               const [kind] = k.split(':');
               const sweet = kind === 'item' ? MARKET_BY[k.slice(5)]?.candies : 0;
               const sup = kind === 'item' ? MARKET_BY[k.slice(5)]?.supply : undefined;
-              return <li key={k}><span>{kind === 'ing' ? `+${n * PACK_SIZE} ${ING_BY[k.slice(4)].name.toLowerCase()} for the kitchen` : sup ? `+${sup.qty * n} ${sup.id} for the kitchen` : sweet ? `+${sweet * n} candies (${lineName(k).toLowerCase()})` : `${lineName(k)}: yours now`}</span><span>{fmt(store.priceOf(k) * n)}</span></li>;
+              return <li key={k}><span>{kind === 'groc' ? `+${n} ${lineName(k).toLowerCase()} for your house` : kind === 'ing' ? `+${n * PACK_SIZE} ${ING_BY[k.slice(4)].name.toLowerCase()} for the kitchen` : sup ? `+${sup.qty * n} ${sup.id} for the kitchen` : sweet ? `+${sweet * n} candies (${lineName(k).toLowerCase()})` : `${lineName(k)}: yours now`}</span><span>{fmt(store.priceOf(k) * n)}</span></li>;
             })}
           </ul>
           <p className="receipt-w"><span>Left in your wallet</span><span>{fmt(s.wallet)}</span></p>
