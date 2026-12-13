@@ -187,6 +187,12 @@ export const useGarage = (): GarageSave => useSyncExternalStore(subscribe, getGa
 export type CarShapeId = CarId;
 /** Everything the drive needs to draw and move your car. */
 export interface MyCar { color: string; roofSign: boolean; fast: boolean; model: CarShapeId; top: number; empty: boolean; work: Exclude<Work, 'auto'> }
+/** Your car out working for one shop: its logo on the doors and its sign on the roof (Bakery Bay's deliveries, say). */
+export function carFor(work: Exclude<Work, 'auto'>): MyCar {
+  const g = getGarage();
+  const p = carPerformance(g);
+  return { color: paintOf(g), roofSign: work !== 'none', fast: g.active === 'sport', model: g.active, top: p.top, empty: p.empty, work };
+}
 export function myCar(owned: string[]): MyCar {
   if (!lsGet(GARAGE_KEY)) setLegacyOwned(owned);
   const g = getGarage();
