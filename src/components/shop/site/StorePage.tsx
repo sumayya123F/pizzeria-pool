@@ -68,7 +68,7 @@ export function StorePage({ kind, name, brand, onWork }: { kind: string; name: s
   if (phase !== 'browse') {
     const done = phase === 'paid' || scanned >= lines.length;
     const rl = phase === 'paid' && receipt ? Object.entries(receipt.basket).filter(([, n]) => n > 0).map(([id, n]) => ({ g: shop.goods.find((x) => x.id === id)!, n })) : lines;
-    const say = phase === 'paid' ? `Thank you! ${brand.thanks}` : !done ? 'Hello again! Let me ring those up…' : short ? `That’s ${fmt(total)}. Oh dear, you have ${fmt(s.wallet)}. Want to put something back, or work a shift first?` : total === 0 ? 'That one’s free! Just sign here.' : `That comes to ${fmt(total)}, please!`;
+    const say = phase === 'paid' ? `Thank you! ${brand.thanks}` : !done ? 'Hello again! Let me ring those up…' : short ? `That’s ${fmt(total)}. Oh dear, you have ${fmt(s.wallet)}. Want to put something back, or bake some more first?` : total === 0 ? 'That one’s free! Just sign here.' : `That comes to ${fmt(total)}, please!`;
     return (
       <section className="ss-sec st-till" data-page="shop">
         <div className="ss-wrap st-till-in">
@@ -100,12 +100,12 @@ export function StorePage({ kind, name, brand, onWork }: { kind: string; name: s
                 <>
                   <button type="button" className="ss-btn go" onClick={pay} disabled={!done || short}><CoinIcon size={20} /> Pay {fmt(total)}</button>
                   <button type="button" className="ss-btn alt" onClick={() => setPhase('browse')}>Back to the shelves</button>
-                  {short && done && <button type="button" className="ss-btn alt" onClick={onWork}>Work a shift first</button>}
+                  {short && done && <button type="button" className="ss-btn alt" onClick={onWork}>Bake to earn more</button>}
                 </>
               ) : (
                 <>
                   <button type="button" className="ss-btn" onClick={() => setPhase('browse')}>Keep shopping</button>
-                  <button type="button" className="ss-btn alt" onClick={onWork}>Work a shift</button>
+                  <button type="button" className="ss-btn alt" onClick={onWork}>Bake to earn more</button>
                 </>
               )}
             </div>
@@ -166,7 +166,7 @@ export function StorePage({ kind, name, brand, onWork }: { kind: string; name: s
             ) : <p className="st-empty">Nothing yet. Add something from the shelves.</p>}
             <p className="st-tot"><span>Total</span><strong>{fmt(total)}</strong></p>
             <p className="st-wal"><span>Your wallet</span><span>{fmt(s.wallet)}</span></p>
-            {short && <p className="st-short">That’s {fmt(r2(total - s.wallet))} more than you have. <button type="button" className="st-link" onClick={onWork}>Work a shift</button> to earn it!</p>}
+            {short && <p className="st-short">That’s {fmt(r2(total - s.wallet))} more than you have. <button type="button" className="st-link" onClick={onWork}>Bake to earn it!</button></p>}
             <button type="button" className="ss-btn go wide" onClick={toTill} disabled={!count}>Go to the till →</button>
           </aside>
         </div>

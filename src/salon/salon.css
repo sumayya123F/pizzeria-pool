@@ -1,4 +1,4 @@
-/* Curl Cove, the hair salon. Everything is scoped to .sl-root. */
+/* Snip Lagoon, the hair salon. Everything is scoped to .sl-root. */
 .sl-root{--sl-bg:#FFF6F2;--sl-card:#FFFFFF;--sl-card2:#FDE3EC;--sl-ink:#2F2433;--sl-muted:#6E5F72;--sl-line:rgba(47,36,51,.13);
   --sl-teal:#2E9E8A;--sl-teal-d:#1F7564;--sl-coral:#FF7F6E;--sl-coral-d:#D85A4A;--sl-shadow:0 8px 24px rgba(90,40,70,.12);
   position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;background:var(--sl-bg);color:var(--sl-ink);font-family:Nunito,system-ui,sans-serif;overflow:hidden;animation:sl-in .3s ease both}

@@ -1,4 +1,4 @@
-// Curl Cove, the hair salon: what a customer's hair looks like, what they ask for, and how well you did.
+// Snip Lagoon, the hair salon: what a customer's hair looks like, what they ask for, and how well you did.
 // Pure logic only (no React): looks, dye mixing, orders, grading, pay, the day plan and saved progress.
 import type { Look } from '../game/shop';
 import type { Rnd } from '../lib/svg';

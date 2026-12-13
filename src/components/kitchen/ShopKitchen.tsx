@@ -6,7 +6,7 @@ import { PrepGame } from './PrepGame';
 import { SliceGame } from './SliceGame';
 import { useEffect } from 'react';
 import { DeliveryDrive, preloadDrive3D } from '../drive/DeliveryDrive';
-import { perks } from '../../game/market';
+import { myCar } from '../../state/garage';
 
 /** The shop game's kitchen steps: the oven, the cutting board and side prep, shown over the shop. */
 export function ShopKitchen() {
@@ -26,7 +26,7 @@ export function ShopKitchen() {
   }
   if (sh.step === 'drive') {
     const t = sh.queue[0];
-    const car = { color: s.owned.includes('car-yellow') ? '#F2C230' : '#C42F20', roofSign: s.owned.includes('car-roof'), fast: perks(s.owned).fastCar };
+    const car = myCar(s.owned);
     return <DeliveryDrive key={t.id} customerName={t.name} houseId={t.houseId ?? ''} car={car} weather={eventPerks(sh.event).weather}
       reducedMotion={store.reduced()} sfx={sfx} onDone={store.finishDrive} />;
   }

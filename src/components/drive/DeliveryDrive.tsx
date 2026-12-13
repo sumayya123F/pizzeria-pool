@@ -4,6 +4,8 @@ import {
   kickCar, parFor, speedOf, startCar, stepCar, stepTraffic, type CarState, type House, type Npc,
 } from '../../game/drive';
 import { seeded } from '../../lib/svg';
+import { CAR_BY, CRAWL_SPEED, FUEL_PER_UNIT, drove, fuelOf, getGarage, updateGarage } from '../../state/garage';
+import { recordDrive } from '../../state/townlife';
 import { trapFocus } from '../checkout/ReviewDialog';
 import { drawMinimap, paintMiniTown } from './minimap';
 import type { CameraView, CreateRenderer, DriveEvent, DriveRenderer, VanView } from './driveView';
@@ -24,7 +26,7 @@ export interface DriveResult {
 export interface DeliveryDriveProps {
   customerName: string;
   houseId: string;
-  car: { color: string; roofSign: boolean; fast: boolean };
+  car: { color: string; roofSign: boolean; fast: boolean; /** which car (the garage's id) */ model?: string; /** top speed after dents and an empty tank */ top?: number };
   weather?: 'clear' | 'rain' | 'night';
   reducedMotion?: boolean;
   sfx?: (name: DriveSfx) => void;
@@ -147,6 +149,12 @@ interface Game {
   events: DriveEvent[];
   /** the side stop you pulled up at, if any */
   side: House | null;
+  /** distance driven (world units) and where the car was last frame, for the fuel gauge */
+  dist: number;
+  lx: number;
+  ly: number;
+  /** the tank ran dry on this drive */
+  out: boolean;
 }
 
 export function DeliveryDrive({ customerName, houseId, car: carLook, weather = 'clear', reducedMotion = false, sfx, onCar, onDone, stop, from, purpose = 'delivery', stops, van }: DeliveryDriveProps) {
@@ -160,7 +168,17 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   const start = from ?? TOWN.start;
   const sides = (isVan ? [] : stops ?? []).filter((x) => x.id !== house.id && Math.hypot(x.curb.x - start.x, x.curb.y - start.y) > ARRIVE_R);
   const [sideName, setSideName] = useState('');
-  const opts = carOpts(carLook.fast, weather);
+  const base = carOpts(carLook.fast, weather);
+  const opts = { ...base, topSpeed: carLook.top ?? base.topSpeed };
+  // fuel: the van round has its own; any other drive uses your car's tank
+  const fuel = useRef<{ start: number; use: number; tank: number } | null>(null);
+  if (!fuel.current) {
+    const gar = getGarage();
+    fuel.current = isVan ? { start: Infinity, use: 0, tank: 1 } : { start: fuelOf(gar), use: CAR_BY[gar.active].use, tank: CAR_BY[gar.active].tank };
+  }
+  /** Litres, as the gauge shows them: tenths when the tank is nearly dry. */
+  const litres = (l: number) => `${l < 10 ? Math.floor(l * 10) / 10 : Math.round(l)} L`;
+  const fuelLeft = (d: number) => Math.max(0, fuel.current!.start - d * FUEL_PER_UNIT * fuel.current!.use);
 
   const [mode, setMode] = useState<Mode>(() => (webglAvailable() ? 'loading' : '2d'));
   const [view, setView] = useState<CameraView>(() => (purpose === 'van' ? 'chase' : savedView()));
@@ -179,6 +197,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   const timeRef = useRef<HTMLSpanElement>(null);
   const bumpsRef = useRef<HTMLSpanElement>(null);
   const distRef = useRef<HTMLSpanElement>(null);
+  const fuelRef = useRef<HTMLSpanElement>(null);
   const guideRef = useRef<HTMLDivElement>(null);
   const guideArrowRef = useRef<HTMLSpanElement>(null);
   const guideDistRef = useRef<HTMLSpanElement>(null);
@@ -204,8 +223,17 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
       car, npcs: createTraffic(10, rnd), rnd, keys: { up: false, down: false, left: false, right: false }, touch: { up: false, down: false, left: false, right: false },
       time: 0, count: COUNT_STEP * 3, phase: 'count', arrivedAt: 0, shake: 0, horn: 0, bumpText: 0, boost: 0, emit: 0, hudTick: 0, clock: 0,
       paused: false, goHidden: false, view: isVan ? 'chase' : savedView(), events: [], side: null,
+      dist: 0, lx: car.x, ly: car.y, out: fuelLeft(0) <= 0,
     };
   }
+
+  // when the drive is over: fuel used and dents go on your car, and something may happen in town
+  useEffect(() => () => {
+    const G = g.current;
+    if (isVan || !G || G.dist < 30) return;
+    updateGarage((x) => drove(x, G.dist, G.car.bumps));
+    recordDrive();
+  }, [isVan]);
 
   // fetch three.js (once per app run); fall back to the 2D drive if it fails or takes too long
   useEffect(() => {
@@ -353,7 +381,10 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           G.boost = BOOST_SECONDS;
           G.events.push({ kind: 'boost' });
         }
-        stepCar(G.car, input, dt, { ...opts, topSpeed: boostTop(opts.topSpeed, G.boost), npcs: G.npcs });
+        stepCar(G.car, input, dt, { ...opts, topSpeed: G.out ? Math.min(CRAWL_SPEED, opts.topSpeed) : boostTop(opts.topSpeed, G.boost), npcs: G.npcs });
+        G.dist += Math.hypot(G.car.x - G.lx, G.car.y - G.ly);
+        G.lx = G.car.x; G.ly = G.car.y;
+        if (!G.out && fuelLeft(G.dist) <= 0) { G.out = true; G.boost = 0; cb.current.sfx?.('bump'); setLive('Out of fuel! The car can only crawl now.'); }
         if (G.car.bumped) {
           cb.current.sfx?.('bump');
           G.bumpText = 0.8;
@@ -374,7 +405,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         } else {
           const d = Math.hypot(G.car.x - house.curb.x, G.car.y - house.curb.y);
           const near = d < ARRIVE_R * 2.6 ? null : sides.find((x) => Math.hypot(G.car.x - x.curb.x, G.car.y - x.curb.y) < ARRIVE_R * 1.6);
-          setHintOnce(d < ARRIVE_R * 2.6 && speedOf(G.car) >= ARRIVE_SPEED ? 'Slow down and stop by the door!' : near ? `Stop here to visit ${placeName(near)}` : '');
+          setHintOnce(d < ARRIVE_R * 2.6 && speedOf(G.car) >= ARRIVE_SPEED ? 'Slow down and stop by the door!' : near ? `Stop here to visit ${placeName(near)}` : G.out ? '⛽ Out of fuel! You can only crawl. Fill up at Pump Stop.' : '');
         }
       } else if (G.phase === 'arrived') {
         if (G.side && G.clock - G.arrivedAt > 1.2) {
@@ -401,6 +432,11 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         if (timeRef.current) timeRef.current.textContent = fmtTime(G.time);
         if (bumpsRef.current) bumpsRef.current.textContent = String(G.car.bumps);
         if (distRef.current) distRef.current.textContent = m;
+        if (fuelRef.current && !isVan) {
+          const left = fuelLeft(G.dist);
+          fuelRef.current.textContent = litres(left);
+          fuelRef.current.parentElement?.parentElement?.classList.toggle('low', left / fuel.current!.tank < 0.2);
+        }
         if (guideDistRef.current) guideDistRef.current.textContent = m;
       }
       G.emit -= dt;
@@ -486,6 +522,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
               <div><dt>Par</dt><dd>{fmtTime(par)}</dd></div>
               <div><dt>Bumps</dt><dd><span ref={bumpsRef}>0</span></dd></div>
               <div className="dv-dist"><dt>To go</dt><dd><span ref={distRef}>–</span></dd></div>
+              <div className={'dv-fuel' + (fuel.current!.start / fuel.current!.tank < 0.2 ? ' low' : '')}><dt>⛽ Fuel</dt><dd><span ref={fuelRef}>{litres(fuel.current!.start)}</span></dd></div>
             </dl>
           )}
           <button type="button" className="btn btn-sm dv-skip" onClick={isVan ? askSkip : skip} disabled={phase === 'arrived' || phase === 'result'}>{isVan ? 'End round' : 'Skip drive'}</button>

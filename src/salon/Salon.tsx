@@ -1,4 +1,4 @@
-// Curl Cove, the hair salon you run. Customers come in and wait; you seat one in the chair, then wash, cut,
+// Snip Lagoon, the hair salon you run. Customers come in and wait; you seat one in the chair, then wash, cut,
 // colour, style, do their nails and add finishing touches, and show them the mirror. Pay goes in the shared wallet.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BusinessBridge } from '../businesses';
@@ -157,7 +157,7 @@ export default function Salon(b: BusinessBridge) {
   return (
     <div className="sl-root">
       <header className="sl-bar">
-        <span className="sl-logo"><span aria-hidden="true">💇</span> Curl Cove</span>
+        <span className="sl-logo"><span aria-hidden="true">💇</span> Snip Lagoon</span>
         <span className="sl-day">Day {phase === 'results' && paid ? save.day - 1 : save.day}</span>
         <span className="sl-wallet" aria-label={`Wallet ${fmt(b.wallet)}`}>🪙 {fmt(b.wallet)}</span>
         <button type="button" className="sl-btn sm" onClick={exit}><span aria-hidden="true">🏠</span> Home</button>
@@ -169,7 +169,7 @@ export default function Salon(b: BusinessBridge) {
             <SalonArt />
             <div className="sl-hero-txt">
               <p className="sl-eyebrow">Good morning! · Day {save.day}</p>
-              <h1>Curl Cove</h1>
+              <h1>Snip Lagoon</h1>
               <p>Wash, cut, colour and style. Listen carefully to what each customer asks for, then show them the mirror. {customersOn(save.day)} customers today.</p>
               {NEW_ON[save.day] && <p className="sl-new"><strong>New today:</strong> {NEW_ON[save.day]}</p>}
               <button type="button" className="sl-btn go big" onClick={open}>✂️ Open the salon</button>

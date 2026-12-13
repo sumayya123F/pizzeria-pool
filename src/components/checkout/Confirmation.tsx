@@ -8,7 +8,7 @@ import { GiftBag } from '../GiftBag';
 import { createPortal } from 'react-dom';
 import { DeliveryDrive, fmtTime as fmtClock } from '../drive/DeliveryDrive';
 import { HOUSE_BY } from '../../game/drive';
-import { perks } from '../../game/market';
+import { myCar } from '../../state/garage';
 
 export function Confirmation() {
   const { s, store } = usePizzaBuilder();
@@ -110,7 +110,7 @@ export function Confirmation() {
         {s.orderDrive && o.house && createPortal(
           // keys inside the drive stay in the drive (portals pass React events up to the order dialog)
           <div onKeyDown={(e) => e.stopPropagation()}><DeliveryDrive key={o.id} customerName={o.payload.customer.name.split(' ')[0] || 'your customer'} houseId={o.house}
-            car={{ color: s.owned.includes('car-yellow') ? '#F2C230' : '#C42F20', roofSign: true, fast: perks(s.owned).fastCar }}
+            car={{ ...myCar(s.owned), roofSign: true }}
             reducedMotion={store.reduced()} sfx={store.sfx.bind(store)} onDone={store.finishOrderDrive} /></div>,
           document.body,
         )}

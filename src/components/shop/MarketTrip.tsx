@@ -1,7 +1,7 @@
 import { levelOf } from '../../game/kitchen';
 import { lazy, Suspense, useState, type KeyboardEvent } from 'react';
 import { ICONS, ING, ING_BY } from '../../data/ingredients';
-import { AISLES, cartTotal, MARKET, MARKET_BY, PACK_SIZE, packPrice, perks, type Cart } from '../../game/market';
+import { AISLES, cartTotal, MARKET, MARKET_BY, PACK_SIZE, packPrice, type Cart } from '../../game/market';
 import { Shape } from '../art';
 import { Customer } from './Customer';
 import { fmt } from '../../lib/svg';
@@ -13,9 +13,12 @@ import { DeliveryDrive, type DriveResult } from '../drive/DeliveryDrive';
 import { MARKET_STOP, PIZZERIA_STOP, SHOP_STOPS, leaveFrom, stopById } from '../../game/drive';
 import { useMyHouse } from '../../state/house';
 import { HOUSE_BY } from '../../game/drive';
+import { myCar } from '../../state/garage';
+import { TOWN_SHOPS, kindOfStop } from '../../game/town';
 
-// Each shop in town is its own little website and game: only loaded when you go in.
+// Bakery Bay's website, and the town's buildings: only loaded when you go in.
 const ShopVisit = lazy(() => import('./ShopVisit'));
+const PlaceVisit = lazy(() => import('../places/Places'));
 
 /** Shown for a moment while a shop's site loads. */
 function ShopLoading() {
@@ -91,11 +94,14 @@ export function MarketTrip() {
   if (!s.trip) return null;
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => trapFocus(e, () => s.trip === 'market' && store.driveBack());
 
-  if (s.trip === 'visit') return <Suspense fallback={<ShopLoading />}><ShopVisit /></Suspense>;
+  if (s.trip === 'visit') {
+    const kind = kindOfStop(s.tripAt);
+    return <Suspense fallback={<ShopLoading />}>{TOWN_SHOPS[kind] ? <ShopVisit /> : <PlaceVisit key={kind} kind={kind} onLeave={store.leaveVisit} />}</Suspense>;
+  }
   if (s.trip !== 'market') {
     // you drive there and back yourself, the same as a delivery, and can pull up at any shop on the way
     const back = s.trip === 'back';
-    const car = { color: s.owned.includes('car-yellow') ? '#F2C230' : '#C42F20', roofSign: s.owned.includes('car-roof'), fast: perks(s.owned).fastCar };
+    const car = myCar(s.owned);
     const parked = stopById(s.tripAt || (back ? 'market' : '')) ?? (!back ? home : undefined);
     const done = (r: DriveResult) => (r.at ? store.pullUpAt(r.at) : back ? store.arriveBack() : store.arriveAtMarket());
     return (
