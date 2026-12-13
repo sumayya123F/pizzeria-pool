@@ -26,14 +26,18 @@ import { fmt } from './lib/svg';
 import { levelOf } from './game/kitchen';
 import { BuilderStore, DAY_KEY, SITE_NAME } from './state/store';
 import { StoreContext, usePizzaBuilder } from './state/usePizzaBuilder';
+import { businessById, lastBusiness, rememberBusiness } from './businesses';
+import { BusinessPicker } from './components/BusinessPicker';
 
 const MultiplayerHub = lazy(() => import('./components/mp/Multiplayer').then((m) => ({ default: m.MultiplayerHub })));
 
 export const WEBSITE_URL = 'https://pizzeria-pool.vercel.app';
 
 /** The title screen: play (or continue), and a link to order real pizza on the website. */
-function TitleScreen() {
+function TitleScreen({ onRun }: { onRun: (id: string) => void }) {
   const { s, store } = usePizzaBuilder();
+  const [biz, setBiz] = useState(lastBusiness);
+  const bizDay = biz.progress().day;
   const day = Math.max(1, Number(lsGet(DAY_KEY)) || 1);
   const returning = day > 1 || s.shopEarned > 0;
   const [challenges, setChallenges] = useState(false);
@@ -55,9 +59,10 @@ function TitleScreen() {
       <h1 className="title-h">Slice <span>Street</span></h1>
       <p className="title-tag">Shops, Snacks &amp; Smiles</p>
       <p className="title-sub">Run Pizzeria Pool: take orders, build pizzas and keep your customers happy. Then drive around town to the market, or work and shop at the other stores.</p>
-      <button type="button" className="btn btn-primary btn-lg title-play" onClick={() => store.startShift(day)}>
+      <BusinessPicker value={biz} onPick={(b) => { setBiz(b); rememberBusiness(b.id); }} />
+      <button type="button" className="btn btn-primary btn-lg title-play" onClick={() => (biz.Component ? onRun(biz.id) : store.startShift(day))}>
         <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>
-        {returning ? `Continue · Day ${day}` : 'Play'}
+        {biz.Component ? `${bizDay > 1 ? 'Continue' : 'Open'} ${biz.name}${bizDay > 1 ? ` · Day ${bizDay}` : ''}` : returning ? `Continue · Day ${day}` : 'Play'}
       </button>
       <div className="title-duo">
         <RoomButton size="lg" />
@@ -93,6 +98,9 @@ function TitleScreen() {
 
 function Game() {
   const { s } = usePizzaBuilder();
+  // another business you run (Bakery Bay…): its own lazy-loaded game, full screen
+  const [running, setRunning] = useState<string | null>(null);
+  const Biz = running ? businessById(running).Component : undefined;
   // a quick market run from the back room on the title screen isn't "playing"
   const playing = !!s.shop || (!!s.trip && !s.tripFromRoom);
   return (
@@ -103,7 +111,8 @@ function Game() {
           {playing && <HomeButton />}
         </div>
       </header>
-      {playing ? <main><PizzaBuilder /></main> : <TitleScreen />}
+      {Biz ? <Suspense fallback={<p className="biz-loading" role="status">Opening the shop…</p>}><Biz onExit={() => setRunning(null)} /></Suspense>
+        : playing ? <main><PizzaBuilder /></main> : <TitleScreen onRun={setRunning} />}
       <Overlays />
       <DrinksPicker />
       <SidesPicker />

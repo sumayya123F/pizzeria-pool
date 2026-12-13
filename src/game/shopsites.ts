@@ -32,11 +32,11 @@ const B = (x: SiteBrand) => x;
 
 export const SITES: Record<string, SiteBrand> = {
   Bakery: B({
-    kind: 'Bakery', domain: 'rosas-bakery.crust', tagline: 'Baked at dawn, gone by lunch', font: 'caveat', pattern: 'dots', header: 'paper',
+    kind: 'Bakery', domain: 'bakery-bay.crust', tagline: 'Baked at dawn, by the sea', font: 'caveat', pattern: 'dots', header: 'paper',
     colors: { brand: '#9C4A1A', accent: '#F6C98B', tint: '#FFF4E6', deep: '#24160D' },
-    hero: { title: 'Cakes made to order, with love and too many sprinkles', sub: 'Birthday? Tuesday? Every day is a cake day at Rosa’s.' },
-    role: 'Head baker', workPitch: 'Decorate birthday cakes for the queue: the right sponge, frosting, toppings and candles.', shopPitch: 'Treats for your customers and brownies for your gift bags.',
-    about: { story: 'Rosa opened the bakery with one oven and her grandma’s recipe book. Now the smell of cinnamon reaches all the way to the park.', hours: 'Every day, 6am to 2pm', address: '4 Crumb Lane', fact: 'Rosa once baked a cake shaped like the town hall. The mayor ate the clock tower.' },
+    hero: { title: 'Warm bread, flaky croissants and birthday cakes, right by the sea', sub: 'Smell that? Rosa has been baking since five.' },
+    role: 'Head baker', workPitch: 'Bakery Bay is a whole bakery you run yourself: knead, bake, decorate and serve the morning rush. Pick it on the title screen.', shopPitch: 'Treats for your customers and brownies for your gift bags.',
+    about: { story: 'Rosa opened Bakery Bay with one oven and her grandma’s recipe book, in the old boathouse on the seafront. Now the smell of cinnamon reaches all the way to the pier, and she’s teaching a new baker: you.', hours: 'Every day, 7am to 2pm', address: '4 Crumb Lane', fact: 'Rosa once baked a cake shaped like the lighthouse. The seagulls ate the top.' },
     thanks: 'Enjoy them while they’re warm!',
   }),
   Books: B({

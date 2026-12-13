@@ -1,66 +1,5 @@
 import { ST, thin, INK, col, dark, light, mix, ghost, first, heart, star, spots, type ShopArt } from './common';
 
-/* ---------- bakery: a cake ---------- */
-
-function Topping({ id, x, y, s = 1, k = 0 }: { id: string; x: number; y: number; s?: number; k?: number }) {
-  return (
-    <g transform={`translate(${x} ${y}) scale(${s})`}>
-      {id === 'cherry' && (<><path d="M0-4q2-10 8-12" fill="none" stroke="#3E7A2A" strokeWidth="2" strokeLinecap="round" /><circle r="6.5" fill="#D7263D" {...thin} /><circle cx="-2" cy="-2" r="1.8" fill="#fff" opacity=".7" /></>)}
-      {id === 'berry' && (<><path d="M-7-3q7-5 14 0q-2 10-7 13q-5-3-7-13z" fill="#E8414E" {...thin} /><path d="M-5-4l3-4 2 3 2-3 3 4z" fill="#3E9B3A" /><circle cx="-2" cy="2" r=".9" fill="#FFE07A" /><circle cx="2" cy="4" r=".9" fill="#FFE07A" /></>)}
-      {id === 'blue' && (<><circle r="5" fill="#4357B0" {...thin} /><path d="M-1.5-1.5l3 3M1.5-1.5l-3 3" stroke="#2A3880" strokeWidth="1" /></>)}
-      {id === 'sprinkle' && [0, 1, 2, 3].map((i) => <rect key={i} x="-4" y="-1.3" width="8" height="2.6" rx="1.3" fill={['#FF6FA8', '#5BC0EB', '#FFD24A', '#7BD394'][(i + k) % 4]} transform={`translate(${[-5, 4, -1, 6][i]} ${[-2, -4, 4, 3][i]}) rotate(${[30, -40, 80, 10][i] + k * 20})`} />)}
-      {id === 'chip' && <path d="M0-6q3 4 5 7a5 4 0 0 1-10 0q2-3 5-7z" fill="#3E2416" {...thin} />}
-    </g>
-  );
-}
-
-const TOP_SPOTS: [number, number][] = [[72, 100], [128, 100], [100, 108], [86, 92], [114, 92], [60, 92], [140, 92], [100, 96]];
-
-const Bakery: ShopArt = {
-  item: (b) => {
-    const sp = first(b, 'sponge');
-    const fr = first(b, 'frosting');
-    const c = sp ? col('Bakery', 'sponge', sp) : '';
-    const f = fr ? col('Bakery', 'frosting', fr) : '';
-    const candles = b.candles?.length ?? 0;
-    return (
-      <g>
-        <ellipse cx="100" cy="172" rx="86" ry="14" fill="#E9EEF3" {...ST} />
-        <ellipse cx="100" cy="169" rx="70" ry="9" fill="#fff" opacity=".7" />
-        {!sp ? <path d="M40 98v66q60 16 120 0V98" {...ghost} /> : (
-          <g>
-            <path d="M40 98v64q60 18 120 0V98z" fill={c} {...ST} />
-            <path d="M41 122q59 16 118 0M41 144q59 16 118 0" stroke={f || light(c, 0.55)} strokeWidth="6" fill="none" />
-            <path d="M41 122q59 16 118 0M41 144q59 16 118 0" stroke={INK} strokeWidth="1" fill="none" opacity=".25" />
-          </g>
-        )}
-        {sp && <ellipse cx="100" cy="98" rx="60" ry="14" fill={f || light(c, 0.2)} {...ST} />}
-        {sp && f && <path d="M40 98q0 14 6 14t6-8q2 14 8 14t6-10q4 10 10 10t6-8q4 14 10 14t8-10q4 8 10 8t6-12q4 10 10 10t6-8v-8" fill={f} {...ST} />}
-        {sp && f && <ellipse cx="100" cy="98" rx="58" ry="12.5" fill={f} />}
-        {(b.tops ?? []).map((id, i) => <Topping key={i} id={id} x={TOP_SPOTS[i % 8][0]} y={TOP_SPOTS[i % 8][1] - (i >= 8 ? 4 : 0)} k={i} />)}
-        {Array.from({ length: candles }, (_, i) => {
-          const x = 100 + (i - (candles - 1) / 2) * Math.min(14, 96 / Math.max(1, candles));
-          const y = sp ? 92 - Math.abs(i - (candles - 1) / 2) * 1.2 : 150;
-          return (
-            <g key={i} transform={`translate(${x} ${y})`}>
-              <rect x="-3" y="-24" width="6" height="24" rx="2" fill={['#7FB8F0', '#FF9EC4', '#FFD24A', '#9FE0C3'][i % 4]} {...thin} />
-              <path d="M-3-18l6-3M-3-10l6-3" stroke="#fff" strokeWidth="1.5" />
-              <path className="sg-flame" d="M0-38q5 6 4 10a4 4 0 0 1-8 0q-1-4 4-10z" fill="#FFB52E" />
-              <path d="M0-33q2 3 1.5 5a1.5 1.5 0 0 1-3 0q0-2 1.5-5z" fill="#FFF3B0" />
-            </g>
-          );
-        })}
-      </g>
-    );
-  },
-  icon: (slot, o) => {
-    if (slot === 'sponge') return <g><path d="M-15-6v16q15 6 30 0V-6z" fill={o.color} {...ST} /><ellipse cy="-6" rx="15" ry="5" fill={light(o.color, 0.25)} {...ST} /><path d="M-14 2q14 5 28 0" stroke="#FFF6E0" strokeWidth="3" fill="none" /></g>;
-    if (slot === 'frosting') return <g><path d="M-14 6q-4-14 6-18q6-6 12 0q10 2 8 18z" fill={o.color} {...ST} /><path d="M-9 0q9 4 18 0" stroke={o.color2} strokeWidth="2" fill="none" /></g>;
-    if (slot === 'candles') return <g transform="translate(0 12)"><rect x="-4" y="-26" width="8" height="26" rx="2" fill="#7FB8F0" {...thin} /><path d="M-4-18l8-3M-4-9l8-3" stroke="#fff" strokeWidth="1.6" /><path d="M0-40q6 7 5 11a5 5 0 0 1-10 0q-1-4 5-11z" fill="#FFB52E" /></g>;
-    return <Topping id={o.id} x={0} y={0} s={2} />;
-  },
-};
-
 /* ---------- café: a cup seen from above ---------- */
 
 const CUP_R: Record<string, number> = { S: 44, M: 54, L: 64 };
@@ -296,4 +235,4 @@ const Cinema: ShopArt = {
   },
 };
 
-export const FOOD_ART: Record<string, ShopArt> = { Bakery, Café, Sweets, Deli, Cinema };
+export const FOOD_ART: Record<string, ShopArt> = { Café, Sweets, Deli, Cinema };

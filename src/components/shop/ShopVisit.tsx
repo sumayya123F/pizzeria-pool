@@ -3,6 +3,7 @@ import { SHOP_NAMES } from '../../game/drive';
 import { TOWN_SHOPS, kindOfStop } from '../../game/town';
 import { GAMES } from '../../game/shopgames';
 import { SITES, TOWN_NAME, type SiteBrand } from '../../game/shopsites';
+import type { Look } from '../../game/shop';
 import { fmt } from '../../lib/svg';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { trapFocus } from '../checkout/ReviewDialog';
@@ -10,6 +11,7 @@ import { Customer } from './Customer';
 import { CoinIcon } from './ShopCounter';
 import { ItemArt } from './site/art';
 import { WorkGame } from './site/WorkGame';
+import { BakeryMark } from '../../bakery/Mark';
 import { StorePage } from './site/StorePage';
 import './site/site.css';
 
@@ -20,7 +22,7 @@ const PAGES: { id: Exclude<Page, 'home'>; label: string }[] = [{ id: 'work', lab
 export function LogoMark({ kind, size = 56 }: { kind: string; size?: number }) {
   return (
     <span className="ss-logo" style={{ width: size, height: size }} aria-hidden="true">
-      <ItemArt kind={kind} b={GAMES[kind].sample} />
+      {GAMES[kind] ? <ItemArt kind={kind} b={GAMES[kind].sample} /> : <BakeryMark />}
     </span>
   );
 }
@@ -58,7 +60,7 @@ export default function ShopVisit() {
   }, [kind]);
   useEffect(() => { if (leave) stay.current?.focus(); }, [leave]);
 
-  if (!shop || !brand || !def) return null;
+  if (!shop || !brand) return null;
   const name = SHOP_NAMES[kind] ?? kind;
   const worked = s.tripDone.includes('work:' + kind);
   const drive = (where: 'home' | 'market') => {
@@ -111,7 +113,8 @@ export default function ShopVisit() {
           {page === 'home' && <Home kind={kind} name={name} brand={brand} worked={worked} go={go} />}
           {workOpen && (
             <div data-page="work" hidden={page !== 'work'}>
-              <WorkGame kind={kind} name={name} active={page === 'work'} worked={worked} onPlaying={setPlaying} onShop={() => go('shop')} onHome={() => go('home')} />
+              {def ? <WorkGame kind={kind} name={name} active={page === 'work'} worked={worked} onPlaying={setPlaying} onShop={() => go('shop')} onHome={() => go('home')} />
+                : <RunIt name={name} brand={brand} keeper={shop.keeper} go={go} />}
             </div>
           )}
           {page === 'shop' && <div data-page="shop"><StorePage kind={kind} name={name} brand={brand} onWork={() => go('work')} /></div>}
@@ -162,14 +165,14 @@ function Home({ kind, name, brand, worked, go }: { kind: string; name: string; b
             <h1 className="ss-h1" tabIndex={-1}>{brand.hero.title}</h1>
             <p className="ss-lead">{brand.hero.sub}</p>
             <div className="ss-row">
-              <button type="button" className="ss-btn" onClick={() => go('work')}>{worked ? 'Play the shop game' : 'Work a shift'}</button>
+              <button type="button" className="ss-btn" onClick={() => go('work')}>{!def ? 'Run this bakery' : worked ? 'Play the shop game' : 'Work a shift'}</button>
               <button type="button" className="ss-btn alt" onClick={() => go('shop')}>Browse the shop</button>
             </div>
           </div>
           <div className="ss-hero-art">
             <div className="ss-keeper"><Customer look={shop.keeper.look} mood="happy" size={150} /></div>
             <div className="ss-desk" aria-hidden="true" />
-            <div className="ss-stand"><ItemArt kind={kind} b={def.sample} label={`A ${def.thing} from ${name}`} /></div>
+            <div className="ss-stand">{def ? <ItemArt kind={kind} b={def.sample} label={`A ${def.thing} from ${name}`} /> : <BakeryMark label={`A croissant from ${name}`} />}</div>
             <p className="ss-say"><strong>{shop.keeper.name}, {brand.role.toLowerCase()}</strong>“{shop.hello}”</p>
           </div>
         </div>
@@ -181,9 +184,9 @@ function Home({ kind, name, brand, worked, go }: { kind: string; name: string; b
           <div className="ss-cards">
             <button type="button" className="ss-card" onClick={() => go('work')}>
               <span className="ss-card-k">Work here</span>
-              <strong>{def.title}</strong>
-              <span>{brand.workPitch} {worked ? 'You already worked here this trip, so another shift is just for fun.' : 'Earn real money for your wallet.'}</span>
-              <span className="ss-card-go" aria-hidden="true">Start →</span>
+              <strong>{def ? def.title : `Run ${name}`}</strong>
+              <span>{brand.workPitch} {!def ? '' : worked ? 'You already worked here this trip, so another shift is just for fun.' : 'Earn real money for your wallet.'}</span>
+              <span className="ss-card-go" aria-hidden="true">{def ? 'Start →' : 'How →'}</span>
             </button>
             <button type="button" className="ss-card" onClick={() => go('shop')}>
               <span className="ss-card-k">Shop</span>
@@ -201,6 +204,31 @@ function Home({ kind, name, brand, worked, go }: { kind: string; name: string; b
         </div>
       </section>
     </div>
+  );
+}
+
+/* ---------- a shop you run yourself (Bakery Bay): no shift here, it's on the title screen ---------- */
+
+function RunIt({ name, brand, keeper, go }: { name: string; brand: SiteBrand; keeper: { name: string; look: Look }; go: (p: Page) => void }) {
+  return (
+    <section className="ss-sec ss-about">
+      <div className="ss-wrap ss-about-in">
+        <div>
+          <p className="ss-eyebrow">Work here</p>
+          <h1 className="ss-h1" tabIndex={-1}>Run {name} yourself</h1>
+          <p className="ss-lead">{brand.workPitch}</p>
+          <p className="ss-fact"><strong>How?</strong> Drive back, go to the title screen and pick <strong>{name}</strong> in the shop picker. {keeper.name} will meet you at the ovens at dawn. Your money is shared, so what you earn there you can spend here.</p>
+          <div className="ss-row">
+            <button type="button" className="ss-btn" onClick={() => go('shop')}>Browse the shop</button>
+            <button type="button" className="ss-btn alt" onClick={() => go('about')}>Meet {keeper.name}</button>
+          </div>
+        </div>
+        <aside className="ss-info" aria-label={`${keeper.name}, ${brand.role.toLowerCase()}`}>
+          <div className="ss-info-keeper"><Customer look={keeper.look} mood="happy" size={90} /><p><strong>{keeper.name}</strong><span>{brand.role}</span></p></div>
+          <p>“Come and bake with me! I’ll show you everything: kneading, the ovens, and birthday cakes.”</p>
+        </aside>
+      </div>
+    </section>
   );
 }
 
