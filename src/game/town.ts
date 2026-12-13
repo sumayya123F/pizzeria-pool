@@ -51,7 +51,7 @@ export const PLACE_KINDS: PlaceKind[] = ['Hospital', 'Bank', 'PostOffice', 'Town
 export const isPlace = (kind: string): kind is PlaceKind => (PLACE_KINDS as string[]).includes(kind);
 
 /** Shops on the high street that are businesses you run yourself: their kind → the business id (src/businesses.ts). */
-export const OWN_SHOPS: Record<string, string> = { Bakery: 'bakery', IceCream: 'icecream', Salon: 'salon' };
+export const OWN_SHOPS: Record<string, string> = { Bakery: 'bakery', IceCream: 'icecream', Salon: 'salon', Cafe: 'cafe' };
 
 /** Can you park outside this kind of building and go in? */
 export const canVisit = (kind: string) => !!TOWN_SHOPS[kind] || isPlace(kind) || kind in OWN_SHOPS;
