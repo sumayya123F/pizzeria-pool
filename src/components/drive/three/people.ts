@@ -1,15 +1,17 @@
-// Little low-poly people: the customer waiting (and waving) at their door, and people strolling on the pavements
-// who jump when you honk.
+// Little round toy people (big heads, bean bodies): the customer waiting (and waving) at their door, and people
+// strolling along the pavements who jump when you honk.
 
 import * as THREE from 'three';
 import { TOWN, type House } from '../../../game/drive';
+import { trimmed, offset } from '../paint2d';
 import { LAWN, PAVE } from './town';
-import { Merge, S, SHAPES, hashStr, rng, textSprite, vertexLambert } from './kit';
+import { Merge, S, SHAPES, blob, hashStr, rng, textSprite, toon } from './kit';
 
+const HEAD = new THREE.SphereGeometry(1, 10, 8), BIT = new THREE.SphereGeometry(1, 6, 4);
 const SKIN = ['#F1C9A5', '#E3B48F', '#C68B62', '#8D5A3B', '#F5D7BE'];
-const SHIRTS = ['#9A3B33', '#2F4A6E', '#3E5E44', '#C9A86A', '#5A4A6E', '#D8D4CC', '#2E6A66', '#A8684A', '#3A3C40', '#7E8C9A'];
-const HAIR = ['#2B2118', '#6B3F22', '#E8C06A', '#A33A1F', '#3A3A3A'];
-const PANTS = ['#2C3B4E', '#4A3B30', '#3E5D78', '#5C6672', '#2A2B2E', '#8A7A62'];
+const SHIRTS = ['#FF7A6B', '#5B9BE8', '#3FC7A8', '#FFC23A', '#A07BE0', '#FF8FB1', '#7ED66C', '#FF9F5A', '#6FD3F0', '#FFFFFF'];
+const HAIR = ['#3B2A20', '#7A4B2A', '#F2C45A', '#C2552E', '#4A3A5A'];
+const PANTS = ['#4A5A9A', '#6E5E92', '#3E7DB8', '#5C6E8A', '#8A6AB0', '#4F8F7A'];
 
 interface PersonLook { skin: string; shirt: string; hair: string; pants: string }
 function lookFrom(seed: number): PersonLook {
@@ -18,20 +20,25 @@ function lookFrom(seed: number): PersonLook {
   return { skin: pick(SKIN), shirt: pick(SHIRTS), hair: pick(HAIR), pants: pick(PANTS) };
 }
 
-/** A person ~1.6 m tall facing +Z; arms are separate (they wave) unless `merged`. */
+/** A person ~1.6 m tall facing +Z, all round shapes; arms are separate (they wave) unless `withArms`. */
 function personGeometry(l: PersonLook, withArms: boolean) {
   const m = new Merge();
-  for (const x of [-0.1, 0.1]) m.box(x, 0, 0, 0.14, 0.78, 0.18, l.pants);
-  m.box(0, 0.74, 0, 0.42, 0.56, 0.26, l.shirt);
-  m.add(SHAPES.ico, 0, 1.44, 0, 0.17, 0.19, 0.17, l.skin);
-  m.add(SHAPES.ico, 0, 1.53, -0.02, 0.18, 0.12, 0.18, l.hair);
-  if (withArms) for (const x of [-0.27, 0.27]) m.box(x, 0.76, 0, 0.11, 0.54, 0.13, l.shirt);
+  for (const x of [-0.11, 0.11]) {
+    m.add(SHAPES.cyl6, x, 0.08, 0, 0.16, 0.5, 0.16, l.pants);
+    m.add(BIT, x, 0.08, 0.04, 0.1, 0.08, 0.13, '#3B3550');
+  }
+  m.add(blob(2, 2.2, 12, 8), 0, 0.85, 0, 0.27, 0.36, 0.22, l.shirt);
+  m.add(HEAD, 0, 1.43, 0, 0.25, 0.24, 0.24, l.skin);
+  m.add(HEAD, 0, 1.52, -0.03, 0.26, 0.19, 0.25, l.hair);
+  for (const x of [-0.08, 0.08]) m.add(BIT, x, 1.44, 0.22, 0.035, 0.045, 0.02, '#3B3550');
+  m.add(BIT, 0, 1.36, 0.225, 0.05, 0.025, 0.02, '#E0607A');
+  if (withArms) for (const x of [-0.3, 0.3]) m.add(blob(2, 2, 8, 6), x, 0.86, 0, 0.07, 0.24, 0.08, l.shirt);
   return m.build();
 }
 function armGeometry(l: PersonLook) {
   const m = new Merge();
-  m.box(0, -0.5, 0, 0.11, 0.5, 0.13, l.shirt);
-  m.add(SHAPES.ico, 0, -0.55, 0, 0.07, 0.07, 0.07, l.skin);
+  m.add(blob(2, 2, 8, 6), 0, -0.25, 0, 0.07, 0.25, 0.08, l.shirt);
+  m.add(BIT, 0, -0.52, 0, 0.075, 0.075, 0.075, l.skin);
   return m.build();
 }
 
@@ -45,21 +52,21 @@ export interface Customer {
 export function buildCustomer(house: House, name: string): Customer {
   const look = lookFrom(hashStr(name));
   const g = new THREE.Group();
-  const mat = vertexLambert();
+  const mat = toon();
   const body = new THREE.Mesh(personGeometry(look, false), mat);
   g.add(body);
   const armGeo = armGeometry(look);
-  const arms = [-0.27, 0.27].map((x) => {
+  const arms = [-0.3, 0.3].map((x) => {
     const a = new THREE.Group();
-    a.position.set(x, 1.28, 0);
+    a.position.set(x, 1.1, 0);
     a.add(new THREE.Mesh(armGeo, mat));
     g.add(a);
     return a;
   });
   const tag = textSprite(name, { bg: '#FFFDF6', height: 0.42, depthTest: true });
-  tag.position.set(0, 2.15, 0);
+  tag.position.set(0, 2.1, 0);
   g.add(tag);
-  const f = house.facing === 'n' ? { x: 0, z: -1 } : house.facing === 's' ? { x: 0, z: 1 } : house.facing === 'w' ? { x: -1, z: 0 } : { x: 1, z: 0 };
+  const f = { x: Math.cos(house.facing), z: Math.sin(house.facing) };
   const home = new THREE.Vector3(house.door.x * S + f.x * 1.25, LAWN, house.door.y * S + f.z * 1.25);
   g.position.copy(home);
   g.rotation.y = Math.atan2(f.x, f.z);
@@ -97,7 +104,7 @@ export function buildCustomer(house: House, name: string): Customer {
   };
 }
 
-interface Walker { mesh: THREE.Mesh; path: THREE.Vector3[]; len: number; s: number; speed: number; dir: number; jump: number; jumpV: number; startle: number; bang: THREE.Sprite }
+interface Walker { mesh: THREE.Mesh; path: THREE.Vector3[]; cum: number[]; len: number; s: number; speed: number; dir: number; jump: number; jumpV: number; startle: number; bang: THREE.Sprite }
 
 export interface Walkers {
   group: THREE.Group;
@@ -107,41 +114,44 @@ export interface Walkers {
   dispose(): void;
 }
 
-/** People walking round the pavements of the shop blocks and a few house blocks. */
+/** People walking up and down the pavements: most on the shopping streets, a few on the others. */
 export function buildWalkers(count: number): Walkers {
   const g = new THREE.Group();
-  const mat = vertexLambert();
+  const mat = toon();
   const r = rng(TOWN.seed + 99);
-  const blocks = TOWN.blocks.filter((b) => b.kind === 'shops' || b.kind === 'houses' || b.kind === 'pizzeria' || b.kind === 'school');
-  blocks.sort((a, b) => (a.kind === 'shops' ? -1 : 0) - (b.kind === 'shops' ? -1 : 0));
+  const shopStreets = new Set(TOWN.shops.map((s) => s.edge));
+  const edges = TOWN.edges.filter((e) => (e.kind === 'street' || e.kind === 'ring') && e.len > 260);
+  edges.sort((a, b) => Number(shopStreets.has(b.id)) - Number(shopStreets.has(a.id)) || b.len - a.len);
   const walkers: Walker[] = [];
   const geos: THREE.BufferGeometry[] = [];
   for (let i = 0; i < count; i++) {
-    const b = blocks[i % blocks.length];
-    const inset = 0.55;
-    const x0 = b.x * S + inset, z0 = b.y * S + inset, x1 = (b.x + b.w) * S - inset, z1 = (b.y + b.h) * S - inset;
-    const path = [new THREE.Vector3(x0, PAVE, z0), new THREE.Vector3(x1, PAVE, z0), new THREE.Vector3(x1, PAVE, z1), new THREE.Vector3(x0, PAVE, z1)];
-    const len = 2 * (x1 - x0 + z1 - z0);
+    const e = edges[i % Math.min(edges.length, Math.max(4, Math.ceil(count * 0.6)))];
+    const side = (i >> 1) % 2 ? 1 : -1;
+    const line = trimmed(offset(e.pts, side * (e.hw + TOWN.walk * 0.5)), 70);
+    if (line.length < 2) continue;
+    const path = line.map((p) => new THREE.Vector3(p.x * S, PAVE, p.y * S));
+    const cum = [0];
+    for (let k = 1; k < path.length; k++) cum.push(cum[k - 1] + path[k].distanceTo(path[k - 1]));
+    const len = cum[cum.length - 1];
     const geo = personGeometry(lookFrom(i * 31 + 5), true);
     geos.push(geo);
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.scale.setScalar(0.92 + r() * 0.16);
+    mesh.scale.setScalar(0.9 + r() * 0.2);
     g.add(mesh);
     const bang = textSprite('!', { fg: '#E63B2E', height: 0.6 });
     bang.visible = false;
     bang.position.y = 2.2;
     mesh.add(bang);
-    walkers.push({ mesh, path, len, s: r() * len, speed: 1.1 + r() * 0.5, dir: r() < 0.5 ? 1 : -1, jump: 0, jumpV: 0, startle: 0, bang });
+    walkers.push({ mesh, path, cum, len, s: r() * len, speed: 1.1 + r() * 0.5, dir: r() < 0.5 ? 1 : -1, jump: 0, jumpV: 0, startle: 0, bang });
   }
+  /** Where a walker is: up and down the path (it turns round at each end). */
   const at = (w: Walker, s: number) => {
-    let d = ((s % w.len) + w.len) % w.len;
-    for (let k = 0; k < 4; k++) {
-      const a = w.path[k], b = w.path[(k + 1) % 4];
-      const l = a.distanceTo(b);
-      if (d <= l) return { x: a.x + ((b.x - a.x) * d) / l, z: a.z + ((b.z - a.z) * d) / l, hx: (b.x - a.x) / l, hz: (b.z - a.z) / l };
-      d -= l;
-    }
-    return { x: w.path[0].x, z: w.path[0].z, hx: 1, hz: 0 };
+    const L = w.len, m = ((s % (2 * L)) + 2 * L) % (2 * L), back = m > L, d = back ? 2 * L - m : m;
+    let k = 1;
+    while (k < w.cum.length - 1 && w.cum[k] < d) k++;
+    const a = w.path[k - 1], b = w.path[k], l = w.cum[k] - w.cum[k - 1] || 1, t = (d - w.cum[k - 1]) / l;
+    const sgn = back ? -1 : 1;
+    return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, hx: ((b.x - a.x) / l) * sgn, hz: ((b.z - a.z) / l) * sgn };
   };
   return {
     group: g,

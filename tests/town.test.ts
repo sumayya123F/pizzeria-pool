@@ -31,7 +31,7 @@ describe('the shops of Slice Street', () => {
     expect(stopById('market')).toBe(MARKET_STOP);
     expect(stopById('pizzeria')).toBe(PIZZERIA_STOP);
     expect(stopById('')).toBeUndefined();
-    expect(KINDS).toHaveLength(17);
+    expect(KINDS).toHaveLength(16);
     for (const kind of KINDS) {
       expect(TOWN_SHOPS[kind], kind).toBeTruthy();
       expect(SHOP_NAMES[kind]).toBe(TOWN.shops.find((s) => s.kind === kind)!.name);
@@ -188,11 +188,11 @@ describe('the build-to-order game', () => {
     // nothing at all
     expect(gradeBuild(cake, o, emptyBuild(cake)).stars).toBe(0);
 
-    // order matters for scoops
-    const ice = GAMES.Gelato;
-    const io: Build = { holder: ['cone'], scoops: ['straw', 'mint'], tops: [] };
-    expect(gradeBuild(ice, io, tapIn(ice, io)).stars).toBe(3);
-    const swapped = gradeBuild(ice, io, { holder: ['cone'], scoops: ['mint', 'straw'], tops: [] });
+    // order matters for sandwich layers
+    const deli = GAMES.Deli;
+    const io: Build = { bread: ['rye'], fill: ['ham', 'cheese'], sauce: [] };
+    expect(gradeBuild(deli, io, tapIn(deli, io)).stars).toBe(3);
+    const swapped = gradeBuild(deli, io, { bread: ['rye'], fill: ['cheese', 'ham'], sauce: [] });
     expect(swapped.stars).toBeLessThan(3);
     expect(swapped.mistake).toMatch(/order/);
     // a ribbon nobody asked for is an extra
@@ -202,17 +202,18 @@ describe('the build-to-order game', () => {
   });
 
   it('the tray stops at the limits', () => {
-    const def = GAMES.Gelato;
+    const def = GAMES.Deli;
     let b = emptyBuild(def);
-    for (let i = 0; i < 6; i++) b = addPart(def, b, 'scoops', 'mint');
-    expect(b.scoops).toHaveLength(4);
-    expect(whyFull(def, b, 'scoops', 'mint')).toMatch(/4/);
-    b = addPart(def, b, 'tops', 'cherry');
-    expect(addPart(def, b, 'tops', 'cherry')).toBe(b);
+    for (let i = 0; i < 9; i++) b = addPart(def, b, 'fill', 'ham');
+    expect(b.fill).toHaveLength(6);
+    expect(whyFull(def, b, 'fill', 'ham')).toMatch(/6/);
+    const bike = GAMES.Bikes;
+    const bb = addPart(bike, emptyBuild(bike), 'extras', 'lamp');
+    expect(addPart(bike, bb, 'extras', 'lamp')).toBe(bb);
     // picking another option in a one-slot swaps it
-    b = addPart(def, b, 'holder', 'cone');
-    b = addPart(def, b, 'holder', 'cup');
-    expect(b.holder).toEqual(['cup']);
+    b = addPart(def, b, 'bread', 'white');
+    b = addPart(def, b, 'bread', 'rye');
+    expect(b.bread).toEqual(['rye']);
     // books: each one once
     const bk = GAMES.Books;
     let s = addPart(bk, emptyBuild(bk), 'books', 'cook');

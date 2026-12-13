@@ -19,7 +19,7 @@
 .dv-skip:hover{background:color-mix(in srgb,var(--surface-2) 80%,var(--cheese));color:var(--text)}
 
 /* minimap, top right under the bar */
-.dv-mini{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(100px + env(safe-area-inset-top));width:210px;aspect-ratio:2204/1540;border-radius:14px;border:3px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,.3);background:#93C764}
+.dv-mini{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(100px + env(safe-area-inset-top));width:220px;aspect-ratio:3300/2300;border-radius:14px;border:3px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,.3);background:#8FD86B}
 
 /* countdown, hints, "Delivered!" */
 .dv-count,.dv-delivered{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);font:700 clamp(72px,16vw,150px)/1 Fredoka,sans-serif;color:#fff;-webkit-text-stroke:4px var(--charcoal);paint-order:stroke;text-shadow:0 8px 0 rgba(0,0,0,.25);pointer-events:none;white-space:nowrap}
@@ -106,7 +106,7 @@
 }
 
 /* DriveMap: a read-only (or pick-a-house) map of the same town */
-.dv-map{display:block;max-width:100%;height:auto;overflow:hidden;border-radius:16px;background:#93C764;box-shadow:inset 0 0 0 2px var(--line)}
+.dv-map{display:block;max-width:100%;height:auto;overflow:hidden;border-radius:16px;background:#8FD86B;box-shadow:inset 0 0 0 2px var(--line)}
 .dv-map .dv-lot{cursor:pointer;outline:none}
 .dv-map .dv-lot-hit{fill:transparent;transition:fill .12s}
 .dv-map .dv-lot:hover .dv-lot-hit{fill:rgba(255,201,74,.35)}

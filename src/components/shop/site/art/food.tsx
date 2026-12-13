@@ -61,65 +61,6 @@ const Bakery: ShopArt = {
   },
 };
 
-/* ---------- gelato: cone or cup, scoops, toppings ---------- */
-
-function Scoop({ c, x, y, r = 28 }: { c: string; x: number; y: number; r?: number }) {
-  const k = r / 28;
-  return (
-    <g transform={`translate(${x} ${y}) scale(${k})`}>
-      <path d="M-28 4a28 26 0 0 1 56 0q-4 8-9 4q-5 9-10 3q-5 9-10 2q-5 8-10 1q-6 7-9-2q-6 4-8-8z" fill={c} {...ST} />
-      <path d="M-16-14q8-8 18-8" stroke="#fff" strokeWidth="3.5" fill="none" strokeLinecap="round" opacity=".55" />
-    </g>
-  );
-}
-
-const Gelato: ShopArt = {
-  item: (b) => {
-    const h = first(b, 'holder');
-    const cup = h === 'cup';
-    const scoops = b.scoops ?? [];
-    const baseY = cup ? 126 : 104;
-    const topY = baseY - Math.max(0, scoops.length - 1) * 30 - 14;
-    const tops = b.tops ?? [];
-    return (
-      <g>
-        <ellipse cx="100" cy="188" rx="40" ry="6" fill="rgba(0,0,0,.08)" />
-        {!h && <path d="M66 110h68l-34 76z" {...ghost} />}
-        {h && !cup && (
-          <g>
-            <path d="M66 108h68l-34 78z" fill={col('Gelato', 'holder', h)} {...ST} />
-            <path d="M74 120l40 28M86 112l38 26M70 134l32 22M126 120l-40 28M114 112l-38 26M130 134l-32 22" stroke={col('Gelato', 'holder', h, 'color2')} strokeWidth="2" />
-            <path d="M64 104h72v8H64z" fill={dark(col('Gelato', 'holder', h), 0.08)} {...ST} />
-          </g>
-        )}
-        {cup && (
-          <g>
-            <path d="M62 132h76l-10 52H72z" fill="#fff" {...ST} />
-            <path d="M70 132l3 52M84 132l1 52M100 132v52M116 132l-1 52M130 132l-3 52" stroke="#F28DB2" strokeWidth="5" opacity=".8" />
-            <path d="M58 126h84v8H58z" fill="#FCE3EC" {...ST} />
-            <path d="M122 120l14-34" stroke="#F28DB2" strokeWidth="5" strokeLinecap="round" />
-          </g>
-        )}
-        {scoops.map((id, i) => <Scoop key={i} c={col('Gelato', 'scoops', id)} x={100 + (i % 2 ? 3 : -2)} y={baseY - i * 30} r={cup ? 32 : 30} />)}
-        {tops.includes('sauce') && scoops.length > 0 && <path d={`M76 ${topY + 2}q8-8 24-10q16 2 24 10q-2 10-6 6q-3 10-6 2q-4 8-8 0q-5 9-8-1q-6 6-8-3q-6 4-12-4z`} fill="#4A2610" opacity=".92" />}
-        {tops.includes('sprinkles') && scoops.length > 0 && [0, 1, 2, 3, 4, 5].map((i) => <rect key={i} x="-3.5" y="-1.2" width="7" height="2.4" rx="1.2" fill={['#FF6FA8', '#5BC0EB', '#FFD24A', '#7BD394'][i % 4]} transform={`translate(${82 + i * 7} ${topY + 2 + (i % 2) * 6}) rotate(${i * 50})`} />)}
-        {tops.includes('wafer') && scoops.length > 0 && <g transform={`translate(116 ${topY - 2}) rotate(25)`}><rect x="-5" y="-26" width="10" height="30" rx="2" fill="#E8C48A" {...thin} /><path d="M-5-18h10M-5-10h10M-5-2h10" stroke="#C99B55" /></g>}
-        {tops.includes('cherry') && <g transform={`translate(100 ${scoops.length ? topY - 10 : baseY - 6})`}><path d="M0-4q2-10 8-12" fill="none" stroke="#3E7A2A" strokeWidth="2.4" strokeLinecap="round" /><circle r="8" fill="#D7263D" {...ST} /><circle cx="-2.5" cy="-2.5" r="2" fill="#fff" opacity=".7" /></g>}
-      </g>
-    );
-  },
-  icon: (slot, o) => {
-    if (slot === 'holder') return o.id === 'cup'
-      ? <g><path d="M-14-6h28l-4 20h-20z" fill="#fff" {...ST} /><path d="M-8-6l1 20M0-6v20M8-6l-1 20" stroke="#F28DB2" strokeWidth="3" /></g>
-      : <g><path d="M-13-8h26l-13 24z" fill={o.color} {...ST} /><path d="M-8-4l12 10M2-8l7 6M8-4l-12 10" stroke={o.color2} strokeWidth="1.6" /></g>;
-    if (slot === 'scoops') return <Scoop c={o.color} x={0} y={2} r={17} />;
-    if (o.id === 'cherry') return <g><path d="M0-4q2-10 8-12" fill="none" stroke="#3E7A2A" strokeWidth="2.4" strokeLinecap="round" /><circle r="10" cy="4" fill="#D7263D" {...ST} /></g>;
-    if (o.id === 'wafer') return <g transform="rotate(25)"><rect x="-6" y="-16" width="12" height="32" rx="2" fill="#E8C48A" {...ST} /><path d="M-6-8h12M-6 0h12M-6 8h12" stroke="#C99B55" /></g>;
-    if (o.id === 'sauce') return <path d="M-14-4q14-10 28 0q-2 10-6 5q-3 10-7 2q-4 8-7-1q-5 6-8-6z" fill="#4A2610" {...ST} />;
-    return <g>{[0, 1, 2, 3, 4, 5].map((i) => <rect key={i} x="-5" y="-1.6" width="10" height="3.2" rx="1.6" fill={['#FF6FA8', '#5BC0EB', '#FFD24A', '#7BD394'][i % 4]} transform={`translate(${[-8, 6, -2, 9, -9, 2][i]} ${[-8, -7, 0, 6, 8, 10][i]}) rotate(${i * 55})`} />)}</g>;
-  },
-};
-
 /* ---------- café: a cup seen from above ---------- */
 
 const CUP_R: Record<string, number> = { S: 44, M: 54, L: 64 };
@@ -355,4 +296,4 @@ const Cinema: ShopArt = {
   },
 };
 
-export const FOOD_ART: Record<string, ShopArt> = { Bakery, Gelato, Café, Sweets, Deli, Cinema };
+export const FOOD_ART: Record<string, ShopArt> = { Bakery, Café, Sweets, Deli, Cinema };

@@ -47,14 +47,6 @@ export const SITES: Record<string, SiteBrand> = {
     about: { story: 'Mr. Okafor has read every book in the shop. Twice. Ask him anything, but be ready for a long answer.', hours: 'Mon to Sat, 9am to 7pm', address: '11 Ink Street', fact: 'The shop dog, Page, sleeps in the poetry corner. He prefers short poems.' },
     thanks: 'Happy reading, chef!',
   }),
-  Gelato: B({
-    kind: 'Gelato', domain: 'gelato-lido.crust', tagline: 'Seaside scoops, since forever', font: 'bagel', pattern: 'stripes', header: 'solid',
-    colors: { brand: '#0E7C86', accent: '#F7B7CF', tint: '#EFFAF9', deep: '#0C1E20' },
-    hero: { title: 'Scoops piled high, the way you like them', sub: 'Seven flavours, three cones, endless happy faces.' },
-    role: 'Gelato maker', workPitch: 'Scoop cones and cups in the order customers ask, then add the toppings.', shopPitch: 'Little cups of gelato to keep waiting customers sweet.',
-    about: { story: 'Lia churns every flavour in the back room each morning. The pistachio takes longest, so it tastes best.', hours: 'Every day, 11am to 9pm', address: '2 Lido Parade', fact: 'The striped umbrellas outside came from Lia’s grandad’s beach hut.' },
-    thanks: 'Eat it before it melts!',
-  }),
   Flowers: B({
     kind: 'Flowers', domain: 'petal-and-stem.crust', tagline: 'Little bunches, big smiles', font: 'caveat', pattern: 'dots', header: 'paper',
     colors: { brand: '#8E3B6E', accent: '#B9E2A8', tint: '#FBF1F6', deep: '#22121C' },
