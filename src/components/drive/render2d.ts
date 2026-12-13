@@ -1,9 +1,11 @@
 // The top-down 2D drive: the town drawn on a canvas, the camera following the car from above.
-// Used when WebGL or three.js isn't available (the 3D driver's view is in three/scene.ts).
+// This is the "satellite" world style (the town painted like an aerial photo, in satellite.ts); it is also what you
+// get when WebGL or three.js isn't available (the cartoon town is in three/scene.ts).
 
 import { ARRIVE_R, BOOST_PADS, CAR_HL, CAR_HW, NPC_HL, NPC_HW, TOWN, type Rect } from '../../game/drive';
 import type { CreateRenderer, DriveEvent, DriveFrame, DriveRenderer, DriveSetup, MapView } from './driveView';
-import { FONT, LAMPS, drawCarTop, footPath, inView, paintTown, rr } from './paint2d';
+import { FONT, LAMPS, drawCarTop, footPath, inView, rr } from './paint2d';
+import { carShadow, createSatellite, drawPondLife, makeVignette } from './satellite';
 import { drawOtherCars, drawOtherTags } from './others2d';
 import { drawJingle, drawVanCalls, drawVanPeople, drawVanSpots, drawVanTop } from './van2d';
 import { WalkIn, playerLook, type WalkPose } from './walkIn';
@@ -76,6 +78,9 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   let drops: Drop[] = [];
   let cam: { x: number; y: number } | null = null;
   let view: Rect = { x: 0, y: 0, w: 1, h: 1 };
+  // the town is painted once into tiles; only what moves is drawn each frame
+  const sat = createSatellite();
+  const vignette = makeVignette();
   // getting out and walking into a shop
   let walk: WalkIn | null = null, walkK = 0;
   const look = playerLook();
@@ -108,7 +113,8 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     cam.y += (C.y + ly - cam.y) * k;
     if (weather === 'rain') for (const d of drops) { d.y += d.s * dt * (reducedMotion ? 0.35 : 1); d.x -= d.s * 0.18 * dt * (reducedMotion ? 0.35 : 1); if (d.y > H) { d.y = -d.l; d.x = Math.random() * (W + 100); } }
 
-    const zoom = Math.max(0.9, Math.min(1.45, Math.min(W, H) / 410, Math.sqrt(W * H) / 640)) * (1 + 0.4 * walkK * walkK * (3 - 2 * walkK));
+    const baseZoom = Math.max(0.9, Math.min(1.45, Math.min(W, H) / 410, Math.sqrt(W * H) / 640));
+    const zoom = baseZoom * (1 + 0.4 * walkK * walkK * (3 - 2 * walkK));
     const vw = W / zoom, vh = H / zoom;
     let cx = cam.x, cy = cam.y;
     const M = 140;
@@ -119,8 +125,10 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     const world = (c: Ctx) => c.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (W / 2 - cx * zoom), dpr * (H / 2 - cy * zoom));
     const t = f.clock;
 
+    // (the tiles keep their sharpness from the usual zoom, so zooming in to walk doesn't repaint them)
+    sat.draw(ctx, view, dpr * zoom, dpr * (W / 2 - cx * zoom), dpr * (H / 2 - cy * zoom), dpr * baseZoom);
     world(ctx);
-    paintTown(ctx, view, { detail: true, t, reduced: reducedMotion });
+    drawPondLife(ctx, t, reducedMotion);
     drawPads(ctx, t, reducedMotion);
     if (!isVan) {
       // the target: a glowing outline round the house and the place to stop
@@ -137,9 +145,14 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     // NPC cars, then yours
     for (const n of f.npcs) {
       if (n.x < view.x - 40 || n.x > view.x + view.w + 40 || n.y < view.y - 40 || n.y > view.y + view.h + 40) continue;
+      carShadow(ctx, n.x, n.y, n.a, NPC_HL, NPC_HW);
       ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(n.a); drawCarTop(ctx, n.color, { hl: NPC_HL, hw: NPC_HW, brake: n.v < 20, npc: n.model }); ctx.restore();
     }
-    if (f.others?.length) drawOtherCars(ctx, f.others, view);
+    if (f.others?.length) {
+      for (const o of f.others) if (inView({ x: o.x - 30, y: o.y - 30, w: 60, h: 60 }, view)) carShadow(ctx, o.x, o.y, o.a, CAR_HL, CAR_HW);
+      drawOtherCars(ctx, f.others, view);
+    }
+    carShadow(ctx, C.x, C.y, C.a, CAR_HL, CAR_HW);
     // you, under the car while you're still getting out
     if (wp && walk) { drawShopDoor2D(ctx, walk, wp, reducedMotion); drawWalker2D(ctx, wp, look, reducedMotion); }
     ctx.save(); ctx.translate(C.x, C.y); ctx.rotate(C.a);
@@ -195,6 +208,10 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       for (const l of LAMPS) { ctx.fillStyle = '#FFF1B8'; ctx.beginPath(); ctx.arc(l.x, l.y, 4, 0, TAU); ctx.fill(); }
     }
 
+    // a soft dark edge, like a photo taken from high up
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(vignette, 0, 0, canvas.width, canvas.height);
+
     // the pin and the arrow stay bright, whatever the weather
     world(ctx);
     const bob = reducedMotion ? 0 : Math.abs(Math.sin(t * 3)) * -8;
@@ -245,7 +262,7 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     resize,
     render,
     mapView: (): MapView => ({ kind: 'rect', ...view }),
-    dispose: () => { /* nothing held */ },
+    dispose: () => { sat.dispose(); },
   };
 };
 

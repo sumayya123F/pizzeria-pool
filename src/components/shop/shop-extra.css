@@ -66,6 +66,7 @@
 .product.locked{opacity:.55;filter:grayscale(.6)}
 @media (prefers-reduced-motion: reduce){.thought,.cust-anim,.disco-spin,.sparkle,.sun,.drop,.fall,.bat,.candle .flame{animation:none !important}}
 .title-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.title-why{flex-basis:100%;text-align:center;font-size:13px;font-weight:700;color:var(--muted)}
 
 /* delivery address on the ticket */
 .ticket-map { display: grid; justify-items: center; gap: 4px; margin: 6px 0 8px; font-weight: 700; font-size: 0.9rem; }
