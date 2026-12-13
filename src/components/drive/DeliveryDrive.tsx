@@ -658,7 +658,9 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           const d = Math.hypot(G.car.x - house.curb.x, G.car.y - house.curb.y);
           const toDoor = !house.bay && d < ARRIVE_R * 2.6;
           // near a shop's bay (the place you're heading for first)
-          const nearBay = toDoor ? null : [house, ...sides].find((x) => x.bay && inBay(G.car, x.bay, 60));
+          // the nearest bay you're by (Snug Harbour Homes and Lighthouse Tower are neighbours on Cliff Road)
+          const bayD = (x: House) => Math.hypot(G.car.x - x.bay!.x, G.car.y - x.bay!.y);
+          const nearBay = toDoor ? null : [house, ...sides].filter((x) => x.bay && inBay(G.car, x.bay, 60)).sort((p, q) => bayD(p) - bayD(q))[0];
           const near = toDoor || nearBay ? null : sides.find((x) => !x.bay && Math.hypot(G.car.x - x.curb.x, G.car.y - x.curb.y) < ARRIVE_R * 1.6);
           setHintOnce(toDoor && speedOf(G.car) >= ARRIVE_SPEED ? 'Slow down and stop by the door!'
             : nearBay ? (nearBay.bay!.free ? `Park in the car park to go into ${placeName(nearBay)}` : `Park in the bay to visit ${placeName(nearBay)}`)

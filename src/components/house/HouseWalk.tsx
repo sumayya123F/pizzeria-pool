@@ -8,6 +8,8 @@ import { HOUSE_BY } from '../../game/drive';
 import { houseStyle } from '../../game/houseStyle';
 import { planFor, spotLabel, type Furn, type Room, type SpotId } from '../../game/home';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
+import { getHome } from '../../state/myHome';
+import { decorOf } from '../../game/furniture';
 import { myCar } from '../../state/garage';
 import { fmt } from '../../lib/svg';
 import { town } from '../../mp/town';
@@ -37,9 +39,13 @@ export interface HouseWalkProps {
   onSpot(spot: SpotId): void;
   /** show the old list of tiles instead */
   onList?(): void;
+  /** looking round a house that's for sale (from the Homes app on your phone) */
+  viewing?: { price: string; onBuy(): void; onClose(): void };
 }
 
-export default function HouseWalk({ houseId, visitor, onSpot, onList }: HouseWalkProps) {
+export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, viewing }: HouseWalkProps) {
+  // on a viewing you're a guest too: you can look but not use things
+  const visitor = viewing ? 'the seller' : guest;
   const { s, store } = usePizzaBuilder();
   const house = HOUSE_BY[houseId];
   const plan = planFor(houseId);
@@ -53,7 +59,7 @@ export default function HouseWalk({ houseId, visitor, onSpot, onList }: HouseWal
   const floorRef = useRef(0);
   const sceneId = (fl: number) => `house:${houseId}:${fl}`;
   // visiting: your car waits outside their house (at home, the room says you're home: RoomHub)
-  useTownStay(visitor ? 'house:' + houseId : null, myCar(s.owned));
+  useTownStay(guest && !viewing ? 'house:' + houseId : null, myCar(s.owned));
 
   useEffect(() => {
     const cv = canvas.current;
@@ -61,14 +67,14 @@ export default function HouseWalk({ houseId, visitor, onSpot, onList }: HouseWal
     let sc: HouseScene;
     try {
       const lowPower = (navigator.hardwareConcurrency || 8) <= 4 || matchMedia('(max-width: 560px)').matches;
-      const back = saved && saved.house === houseId ? saved : null;
+      const back = !viewing && saved && saved.house === houseId ? saved : null;
       sc = createHouse(cv, {
-        plan, style: houseStyle(houseId), wall: house.wall, roof: house.color, label: house.label.split(',')[0], car: myCar(s.owned).color,
+        plan, style: houseStyle(houseId), decor: visitor ? undefined : decorOf(getHome()), wall: house.wall, roof: house.color, label: house.label.split(',')[0], car: myCar(s.owned).color,
         look: playerLook(), reduced: store.reduced(), lowPower,
         start: back ? { floor: back.floor, x: back.x, z: back.z } : 'outside',
         onNear: (n) => { floorRef.current = n.floor; setNear(n); },
         onArrive: () => {},
-        link: {
+        link: viewing ? undefined : {
           report: (fl, p) => presence.report(sceneId(fl), p),
           people: (fl) => presence.people(sceneId(fl)),
           said: () => recentSaid(),
@@ -83,7 +89,7 @@ export default function HouseWalk({ houseId, visitor, onSpot, onList }: HouseWal
     ro.observe(cv);
     return () => {
       const w = sc.where();
-      saved = w.outside ? null : { house: houseId, floor: w.floor, x: w.x, z: w.z };
+      if (!viewing) saved = w.outside ? null : { house: houseId, floor: w.floor, x: w.x, z: w.z };
       ro.disconnect(); sc.dispose(); scene.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -93,6 +99,8 @@ export default function HouseWalk({ houseId, visitor, onSpot, onList }: HouseWal
 
   const standUp = () => { if (pose) { scene.current?.pose(null); setPose(null); } };
   const use = (spot: SpotId) => {
+    if (viewing && (OWNER_ONLY.has(spot) || spot === 'recipes')) { setNote('Buy the house and it’s all yours!'); return; }
+    if (viewing && spot === 'out') { viewing.onClose(); return; }
     if (visitor && OWNER_ONLY.has(spot)) { setNote(`That's ${visitor}'s. Ask them!`); return; }
     switch (spot) {
       case 'up': case 'down': standUp(); scene.current?.climb(); return;
@@ -109,11 +117,11 @@ export default function HouseWalk({ houseId, visitor, onSpot, onList }: HouseWal
   const spot: Furn | null = near.spot;
   let act: { label: string; run: () => void } | null = null;
   if (near.busy) act = null;
-  else if (near.outside) act = { label: visitor ? `🔔 Ring the bell and go in` : '🚪 Open the door', run: () => scene.current?.goIn() };
+  else if (near.outside) act = { label: viewing ? '🔑 Let yourself in' : visitor ? `🔔 Ring the bell and go in` : '🚪 Open the door', run: () => scene.current?.goIn() };
   else if (pose) act = { label: pose === 'lie' ? '🛏️ Get up' : '🧍 Stand up', run: () => { standUp(); setPanel(null); } };
   else if (spot?.spot) {
     const sp = spot.spot;
-    act = { label: sp === 'out' && visitor ? `🚪 Leave ${visitor}'s house` : spotLabel(sp), run: () => use(sp) };
+    act = { label: sp === 'out' && viewing ? '🚪 End the tour' : sp === 'out' && visitor ? `🚪 Leave ${visitor}'s house` : spotLabel(sp), run: () => use(sp) };
   }
   const actRef = useRef<() => void>(() => {});
   actRef.current = act?.run ?? (() => {});
@@ -141,7 +149,7 @@ export default function HouseWalk({ houseId, visitor, onSpot, onList }: HouseWal
     if (scene.current?.walkToSpot(v as SpotId) === false) setNote('Can’t get there from here.');
   };
   const here = town().walkers(sceneId(near.floor)).length + 1;
-  const owner = visitor ? `${visitor}’s house` : 'Your house';
+  const owner = viewing ? `For sale · ${viewing.price}` : visitor ? `${visitor}’s house` : 'Your house';
   const where = near.outside ? `Outside ${owner.toLowerCase()}, at the front door.` : `${near.room?.name ?? 'Inside'}${plan.floors > 1 ? (near.floor ? ', upstairs' : ', downstairs') : ''}.${spot?.spot ? ` ${spotLabel(spot.spot)} here.` : ''}`;
 
   if (!house) return null;
@@ -154,7 +162,7 @@ export default function HouseWalk({ houseId, visitor, onSpot, onList }: HouseWal
           <p className="eyebrow">🏠 {house.label.split(',')[0]} · {plan.name}</p>
           <h2 id="hw-h">{owner}</h2>
         </div>
-        <span className="mk-wallet" aria-label={`You have ${fmt(s.wallet)}`}>🪙 {fmt(s.wallet)}</span>
+        {!viewing && <span className="mk-wallet" aria-label={`You have ${fmt(s.wallet)}`}>🪙 {fmt(s.wallet)}</span>}
         <label className="mw-find">
           <span className="vh">Walk to a room</span>
           <select value="" onChange={(e) => { walkTo(e.target.value); (e.target as HTMLSelectElement).blur(); }}>
@@ -167,11 +175,16 @@ export default function HouseWalk({ houseId, visitor, onSpot, onList }: HouseWal
           </select>
         </label>
         {onList && <button type="button" className="btn btn-ghost btn-sm" onClick={onList} aria-label="Show the rooms as a list"><span aria-hidden="true">📋</span><span className="mw-long"> Rooms list</span><span className="mw-short"> List</span></button>}
-        <HomeButton className="btn btn-ghost btn-sm mw-home" label="Home" />
+        {viewing ? (
+          <>
+            <button type="button" className="btn btn-sm hw-buy" onClick={viewing.onBuy}><span aria-hidden="true">🏡</span><span className="mw-long"> Buy this house</span><span className="mw-short"> Buy</span></button>
+            <button type="button" className="btn btn-ghost btn-sm mw-home" onClick={viewing.onClose} aria-label="End the tour">✕<span className="mw-long"> End the tour</span><span className="mw-short"> End</span></button>
+          </>
+        ) : <HomeButton className="btn btn-ghost btn-sm mw-home" label="Home" />}
       </header>
 
       <p className="mw-hint" aria-hidden={!!panel}>
-        {near.outside ? <span>{visitor ? `You’re at ${visitor}’s front door.` : 'Home sweet home!'} Open the door to go in.</span> : (
+        {near.outside ? <span>{viewing ? 'Have a look round. Could this be your new home?' : visitor ? `You’re at ${visitor}’s front door.` : 'Home sweet home!'} Open the door to go in.</span> : (
           <>
             <span className="mw-hint-keys">Walk with the arrow keys or WASD, or click where to go. Click something to use it.</span>
             <span className="mw-hint-touch">Tap where to walk, or tap something to use it.</span>
@@ -200,7 +213,7 @@ export default function HouseWalk({ houseId, visitor, onSpot, onList }: HouseWal
         <div className="mw-act">
           {act && !panel && <button type="button" className="btn btn-primary btn-lg" onClick={act.run}>{act.label}</button>}
         </div>
-        <TownChat here={near.outside ? undefined : here} className="mw-chat" />
+        {!viewing && <TownChat here={near.outside ? undefined : here} className="mw-chat" />}
       </div>
     </div>
   );

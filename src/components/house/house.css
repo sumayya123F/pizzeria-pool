@@ -56,3 +56,7 @@
   .ck-tabs button{padding:0 6px;font-size:12px}
 }
 @media (prefers-reduced-motion: reduce){.ck-big{animation:none!important}}
+
+/* looking round a house for sale */
+.mw-top .btn.hw-buy{background:#2F8F46;border-color:#1F6A32;color:#fff}
+.mw-top .btn.hw-buy:hover{background:#26783A}

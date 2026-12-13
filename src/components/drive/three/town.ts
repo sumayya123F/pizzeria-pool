@@ -190,6 +190,13 @@ function rooftop(m: Merge, F: Frame, kind: string, y: number, color: string) {
       }
       at(roundBox(0.2, 1.1, 0.05, 0.02), 0, -0.55, z + 0.62, 1, 1, 1, '#E2412F'); break;
     }
+    case 'Homes': { // a big comfy armchair
+      at(roundBox(2.6, 0.9, 1.8, 0.3), 0, 0, z, 1, 1, 1, color);
+      at(roundBox(2.6, 1.7, 0.5, 0.25), 0, 0.5, z - 0.65, 1, 1, 1, color);
+      for (const sd of [-1, 1]) at(roundBox(0.5, 1.2, 1.8, 0.22), sd * 1.15, 0.5, z, 1, 1, 1, mix(color, '#FFFFFF', 0.15));
+      at(roundBox(1.6, 0.3, 1.1, 0.14), 0, 0.9, z + 0.15, 1, 1, 1, '#FFF1E6');
+      at(roundBox(0.7, 0.6, 0.25, 0.12), -0.3, 1.25, z - 0.2, 1, 1, 1, '#FFD45C', 0.2); break;
+    }
     case 'Gas': // a green fuel drop
       at(ball, 0, 1.3, z, 1.05, 1.1, 0.8, '#2F8F46'); at(new THREE.ConeGeometry(0.8, 1.3, 14), 0, 2.6, z, 1, 0.9, 0.62, '#2F8F46');
       at(ball, -0.35, 1.5, z + 0.55, 0.22, 0.3, 0.1, '#FFFFFF'); break;

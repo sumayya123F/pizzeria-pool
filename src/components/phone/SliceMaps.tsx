@@ -4,7 +4,7 @@
 // arrow and minimap follow (DeliveryDrive's `onNavigate`); anywhere else it shows the route on the map.
 // The search itself is game/places.ts; the roads are game/directions.ts.
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { HOUSE_BY, PAR_SPEED, TOWN, type Pt } from '../../game/drive';
 import { distancesFrom, fmtDistance, fmtDriveTime, routeBetween, type Route, type Waypoint } from '../../game/directions';
@@ -14,6 +14,10 @@ import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { useMyHouse } from '../../state/house';
 import { trapFocus } from '../checkout/ReviewDialog';
 import { PhoneMap, type PhoneMapHandle } from './PhoneMap';
+import { HomesApp } from './HomesApp';
+import { moveCost } from '../../game/realestate';
+import { getHome } from '../../state/myHome';
+import { fmt } from '../../lib/svg';
 import './phone.css';
 
 export const APP_NAME = 'Slice Maps';
@@ -30,7 +34,12 @@ export interface SliceMapsProps {
   navigating?: Waypoint | null;
   onStopNav?: () => void;
   reducedMotion?: boolean;
+  /** open on this app (the Homes app, from Snug Harbour Homes) */
+  app?: PhoneApp;
 }
+
+export type PhoneApp = 'maps' | 'homes';
+const HouseWalk = lazy(() => import('../house/HouseWalk'));
 
 /** Quick searches under the search bar before you type. */
 const QUICK: [string, string][] = [['⛽', 'Gas'], ['🥐', 'Bakery Bay'], ['🏥', 'Hospital'], ['🏦', 'Bank'], ['🍕', 'Pizzeria'], ['🏡', 'My house'], ['🌳', 'Park'], ['🏫', 'School']];
@@ -52,7 +61,11 @@ const TOP = 66;
 
 const clockNow = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
 
-export function SliceMaps({ onClose, car, destination, onNavigate, navigating, onStopNav, reducedMotion = false }: SliceMapsProps) {
+export function SliceMaps({ onClose, car, destination, onNavigate, navigating, onStopNav, reducedMotion = false, app: firstApp = 'maps' }: SliceMapsProps) {
+  const [app, setApp] = useState<PhoneApp>(firstApp);
+  const [homesSel, setHomesSel] = useState<string | null>(null);
+  const [tour, setTour] = useState<string | null>(null);
+  const [askBuy, setAskBuy] = useState(false);
   const uid = useId().replace(/:/g, '');
   const homeId = useMyHouse();
   const home = HOUSE_BY[homeId] ?? null;
@@ -85,7 +98,7 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
   const recRef = useRef<InstanceType<SpeechCtor> | null>(null);
   const Speech = useMemo(speechCtor, []);
 
-  useEffect(() => { inputRef.current?.focus(); }, []);
+  useEffect(() => { if (app === 'maps') inputRef.current?.focus(); }, [app]);
   useEffect(() => { const t = window.setInterval(() => setTime(clockNow()), 20000); return () => window.clearInterval(t); }, []);
   useEffect(() => () => recRef.current?.abort(), []);
   // the page behind doesn't scroll while the phone is out
@@ -185,6 +198,19 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
   const visitable = !!sel && sel.kind === 'player' && !onNavigate && !game.trip && !game.shop && !!sel.ref;
   const status = sel ? `${sel.name}. ${sel.what}, ${sel.address}. ${fmtDistance(dist)} ${fromWhat}, about ${fmtDriveTime(secs)} by car.` : miss ? `${miss.note ?? 'Nothing found.'}${miss.didYouMean.length ? ' Did you mean ' + miss.didYouMean.map((h) => h.place.name).join(', or ') + '?' : ''}` : '';
 
+  // looking round a house for sale: the phone's put away while you do
+  if (tour) {
+    const end = (buy: boolean) => { setTour(null); setAskBuy(buy); };
+    return createPortal(
+      <div className="hm-tour">
+        <Suspense fallback={<div className="hm-tour-wait">Opening the front door…</div>}>
+          <HouseWalk houseId={tour} onSpot={() => end(false)} viewing={{ price: fmt(moveCost(tour, getHome().paid).price), onBuy: () => end(true), onClose: () => end(false) }} />
+        </Suspense>
+      </div>,
+      document.body,
+    );
+  }
+
   return createPortal(
     <div className="sm-bd" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="sm-phone" role="dialog" aria-modal="true" aria-labelledby={`${uid}-h`} onKeyDown={onKey}>
@@ -193,6 +219,9 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
           <span className="sm-notch" />
           <span className="sm-icons"><Signal /><Battery /></span>
         </div>
+        {app === 'homes' ? (
+          <HomesApp onClose={onClose} sel={homesSel} setSel={(id) => { setHomesSel(id); setAskBuy(false); }} onTour={setTour} driving={!!car} askBuy={askBuy} />
+        ) : (
         <div className="sm-app">
           <h2 id={`${uid}-h`} className="vh">{APP_NAME}</h2>
           <div className="sm-search-row">
@@ -342,6 +371,11 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
           )}
           <p className="vh" role="status" aria-live="polite">{status}</p>
         </div>
+        )}
+        <nav className="sm-dock" aria-label="Apps">
+          <button type="button" className={app === 'maps' ? 'on' : ''} aria-pressed={app === 'maps'} onClick={() => setApp('maps')}><span aria-hidden="true">🗺️</span> Maps</button>
+          <button type="button" className={app === 'homes' ? 'on' : ''} aria-pressed={app === 'homes'} onClick={() => setApp('homes')}><span aria-hidden="true">🏡</span> Homes</button>
+        </nav>
         <span className="sm-homebar" aria-hidden="true" />
       </div>
     </div>,

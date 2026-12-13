@@ -291,6 +291,11 @@ export function drawShop(ctx: Ctx, s: Shop, label = true) {
       ctx.beginPath(); ctx.rect(x, s.hd - 10, w, 10); ctx.arc(x + w / 2, s.hd, w / 2, 0, Math.PI); ctx.fill();
     }
     if (s.kind === 'Library') openBook(ctx, 0, -s.hd + 17, s.color);
+    if (s.kind === 'Homes') { // a little sofa
+      ctx.fillStyle = s.color; rr(ctx, -14, -s.hd + 10, 28, 12, 4); ctx.fill();
+      rr(ctx, -16, -s.hd + 16, 32, 9, 4); ctx.fill();
+      ctx.fillStyle = '#FFF1E6'; rr(ctx, -10, -s.hd + 15, 20, 5, 2); ctx.fill();
+    }
     if (label) {
       ctx.fillStyle = '#3A2A1C'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       fitName(ctx, s.name, 0, -4, s.hw * 2 - 12);

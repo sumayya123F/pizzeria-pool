@@ -194,6 +194,8 @@ const SHOP_INFO: Record<string, { icon: string; what: string; words: string[]; i
     info: ['Offices with a view of the whole town', 'Meetings and work for the town’s businesses'] },
   Library: { icon: '📚', what: 'Library', words: ['library', 'libary', 'books', 'book', 'book shop', 'bookshop', 'bookstore', 'read', 'reading', 'stories', 'story', 'comics', 'librarian'],
     info: ['Books to buy and read at home', 'Your library card comes with a free book'] },
+  Homes: { icon: '🛋️', what: 'Home store', words: ['home store', 'homes', 'furniture', 'furniture shop', 'furniture store', 'bed', 'beds', 'sofa', 'sofas', 'couch', 'rug', 'lamp', 'tv', 'wallpaper', 'houses for sale', 'house for sale', 'buy a house', 'new house', 'move house', 'estate agent', 'home shop', 'snug harbour'],
+    info: ['Beds, sofas, rugs, lamps and wallpaper for your house', 'Houses for sale: look round, then move in', 'Work here: help customers find what they need'] },
 };
 
 /** Words for each kind of road (so "highway" finds the Coast Road, "roundabout" every circle). */

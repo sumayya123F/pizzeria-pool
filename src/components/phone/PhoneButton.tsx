@@ -2,7 +2,7 @@
 // fetched the first time it opens.
 
 import { lazy, Suspense, useRef, useState } from 'react';
-import type { SliceMapsProps } from './SliceMaps';
+import type { PhoneApp, SliceMapsProps } from './SliceMaps';
 import './hud.css';
 
 /** Slice Maps, fetched on first use. */
@@ -15,7 +15,7 @@ export function SliceMapsLayer(p: SliceMapsProps) {
   return <Suspense fallback={null}><LazySliceMaps reducedMotion={reducedMotion()} {...p} /></Suspense>;
 }
 
-export function PhoneButton({ className = 'btn btn-soft btn-sm', label = 'Maps' }: { className?: string; label?: string }) {
+export function PhoneButton({ className = 'btn btn-soft btn-sm', label = 'Maps', app }: { className?: string; label?: string; app?: PhoneApp }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   return (
@@ -23,7 +23,7 @@ export function PhoneButton({ className = 'btn btn-soft btn-sm', label = 'Maps' 
       <button ref={btn} type="button" className={className + ' sm-open'} onClick={() => setOpen(true)} aria-haspopup="dialog">
         <span className="sm-open-i" aria-hidden="true">📱</span> {label}
       </button>
-      {open && <SliceMapsLayer onClose={() => { setOpen(false); requestAnimationFrame(() => btn.current?.focus()); }} />}
+      {open && <SliceMapsLayer app={app} onClose={() => { setOpen(false); requestAnimationFrame(() => btn.current?.focus()); }} />}
     </>
   );
 }
