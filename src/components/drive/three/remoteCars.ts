@@ -15,7 +15,7 @@ interface Remote {
 
 const WORKS = new Set(['none', 'pizza', 'icecream', 'bakery', 'salon', 'cafe']);
 /** What floats over a car: their name, or where they went in. */
-export const tagText = (c: OtherCar) => (c.police ? '🚨 Police' : c.place ? `${c.name} is in ${c.place}` : c.pizza ? `🍕 ${c.name}` : c.name);
+export const tagText = (c: OtherCar) => (c.police ? '🚨 Police' : c.home ? `🏠 ${c.name} is home` : c.place ? `${c.name} is in ${c.place}` : c.pizza ? `🍕 ${c.name}` : c.name);
 const disposeSprite = (s: THREE.Sprite) => { (s.material as THREE.SpriteMaterial).map?.dispose(); s.material.dispose(); };
 
 export interface RemoteCars {

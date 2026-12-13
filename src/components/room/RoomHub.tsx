@@ -15,6 +15,9 @@ import { HomeButton } from './RoomButton';
 import { HousePickerDialog } from './HousePicker';
 import { HOUSE_BY } from '../../game/drive';
 import { useMyHouse } from '../../state/house';
+import { homeAt } from '../../mp/homes';
+import { useTownStay } from '../drive/TownTogether';
+import { myCar } from '../../state/garage';
 import { RoomScene, type Spot } from './RoomScene';
 import { getGallery } from './gallery';
 import { SliceMapsLayer } from '../phone/PhoneButton';
@@ -79,6 +82,8 @@ export function RoomHub() {
   const [moving, setMoving] = useState(false);
   const [maps, setMaps] = useState(false);
   const house = HOUSE_BY[useMyHouse()];
+  // in your house: you're at home in town (your car outside), so friends see it on the map and can visit
+  useTownStay(open && house && !s.trip ? homeAt(house.id) : null, myCar(s.owned));
   const box = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<Element | null>(null);

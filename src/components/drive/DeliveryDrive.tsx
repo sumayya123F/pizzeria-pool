@@ -13,7 +13,7 @@ import { recordDrive } from '../../state/townlife';
 import { trapFocus } from '../checkout/ReviewDialog';
 import { drawMinimap, paintMiniTown } from './minimap';
 import { WALK_IN_SECONDS, type CameraView, type CreateRenderer, type DriveEvent, type DriveRenderer, type OtherCar, type VanView } from './driveView';
-import { drawOthersMini } from './others2d';
+import { drawHomesMini, drawOthersMini } from './others2d';
 import { bumpOthers, type DriveTogether } from './together';
 import { NO_WEBGL_REASON, WORLD_STYLE_LABEL, loadWorldStyle, otherWorldStyle, saveWorldStyle, webglAvailable, type WorldStyle } from './worldStyle';
 import { aheadOnRoute, fmtDistance, reachedWaypoint, routeBetween, type Waypoint } from '../../game/directions';
@@ -60,7 +60,7 @@ export interface DeliveryDriveProps {
    * to your house, an ice cream van round (needs `van`), or a free drive round town with friends (`roam`: give
    * `stop={ROAM_STOP}` from together.ts and `together`).
    */
-  purpose?: 'delivery' | 'market' | 'home' | 'house' | 'van' | 'roam';
+  purpose?: 'delivery' | 'market' | 'home' | 'house' | 'friend' | 'van' | 'roam';
   /** Other places you may pull up at on the way (shops in town). Stopping at one ends the drive there. */
   stops?: House[];
   /** A van round: you drive the ice cream van, with no house to reach. The round (components/van/VanRound.tsx) runs the logic. */
@@ -95,6 +95,7 @@ const WORDS = {
   market: { title: () => 'Drive to the market', there: 'At the market!', live: () => 'You’re at the market!', skip: () => 'You still get to the market.', help: 'Drive to', stop: 'to park' },
   house: { title: () => 'Drive home', there: 'Home!', live: () => 'You’re home!', skip: () => 'You still get home.', help: 'Drive home to', stop: 'to park' },
   home: { title: () => 'Drive back to the pizzeria', there: 'Home!', live: () => 'You’re back at Pizzeria Pool!', skip: () => 'You still get back to the pizzeria.', help: 'Drive back to', stop: 'to park' },
+  friend: { title: (n: string) => `Drive to ${n}’s house`, there: 'You’re here!', live: (n: string) => `You’re at ${n}’s house!`, skip: (n: string) => `You still get to ${n}’s house.`, help: 'Drive to', stop: 'to visit' },
   roam: { title: () => 'Driving around town', there: 'Done!', live: () => 'Done driving.', skip: () => 'You can drive around town together again any time.', help: 'Drive anywhere you like with your friends. There is no house to reach', stop: 'to park' },
   van: { title: () => 'Ice cream van', there: 'Round over!', live: () => 'Round over!', skip: () => 'You keep what you’ve earned so far.', help: 'Drive the ice cream van round town. Start near', stop: 'to park' },
 };
@@ -202,6 +203,9 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   // the shop you set off from doesn't count until you drive somewhere else
   const start = from ?? TOWN.start;
   const sides = (isVan ? [] : stops ?? []).filter((x) => x.id !== house.id && Math.hypot(x.curb.x - start.x, x.curb.y - start.y) > ARRIVE_R);
+  // the drive reads them every frame: friends who get home while you drive become stops too
+  const sidesRef = useRef(sides);
+  sidesRef.current = sides;
   const [sideName, setSideName] = useState('');
   /** walking into this shop (a small label instead of the big arrival banner, so you can watch the walk) */
   const [walkingInto, setWalkingInto] = useState('');
@@ -539,6 +543,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     const setHintOnce = (h: string) => { if (h !== lastHint) { lastHint = h; setHint(h); } };
 
     const update = (dt: number) => {
+      const sides = sidesRef.current;
       G.clock += dt;
       if (import.meta.env.DEV) { const w = window as unknown as { __car?: CarState; __ppDrive?: Game }; w.__car = G.car; w.__ppDrive = G; } // browser checks only
       const input = {
@@ -620,6 +625,8 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           if (vm.tick(G.car, dt, !!input.up)) { G.phase = 'result'; setPhase('result'); setHintOnce(''); }
         } else if (side || atHouse) {
           if (G.chase) giveTicket(true);
+          // visiting a friend: no score, straight in (like a stop on the way)
+          if (atHouse && purpose === 'friend') { G.side = house; setSideName(placeName(house)); }
           G.phase = 'arrived'; G.arrivedAt = G.clock; G.car.vx = 0; G.car.vy = 0; G.boost = 0;
           setPhase('arrived'); setHintOnce('');
           if (side) { G.side = side; setSideName(placeName(side)); setLive(`You pulled up at ${placeName(side)}.`); } else setLive(words.live(customerName));
@@ -722,7 +729,10 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         dpr, ms, view: mv, npcs: G.npcs, car: G.car, house, color: carLook.color, t: G.clock, reduced: reducedMotion, van: vv,
         under: N ? (c) => drawNavMini(c, N.pts, N.wp.pin, ms, G.clock, reducedMotion) : undefined,
       });
-      if (G.others.length) { mctx.setTransform(dpr * ms, 0, 0, dpr * ms, 0, 0); drawOthersMini(mctx, G.others, ms, fol?.id); }
+      const hm = tg?.homes?.() ?? [];
+      if (hm.length || G.others.length) mctx.setTransform(dpr * ms, 0, 0, dpr * ms, 0, 0);
+      if (hm.length) drawHomesMini(mctx, hm, ms);
+      if (G.others.length) drawOthersMini(mctx, G.others, ms, fol?.id);
       // the HUD guide arrow (3D, or following directions): which way the house is from where the camera looks
       const gEl = guideRef.current, aEl = guideArrowRef.current;
       // following a friend on the flat map, the map draws its own arrow to them: don't show a second one up top

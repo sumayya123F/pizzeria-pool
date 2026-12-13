@@ -8,7 +8,9 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Keyboard
 import { createPortal } from 'react-dom';
 import { HOUSE_BY, PAR_SPEED, TOWN, type Pt } from '../../game/drive';
 import { distancesFrom, fmtDistance, fmtDriveTime, routeBetween, type Route, type Waypoint } from '../../game/directions';
-import { PLACES, goalFor, searchPlaces, type Hit, type Place, type SearchResult } from '../../game/places';
+import { PLACES, goalFor, playerPlace, searchPlaces, type Hit, type Place, type SearchResult } from '../../game/places';
+import { useHomes } from '../../mp/homes';
+import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { useMyHouse } from '../../state/house';
 import { trapFocus } from '../checkout/ReviewDialog';
 import { PhoneMap, type PhoneMapHandle } from './PhoneMap';
@@ -60,7 +62,11 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
   const ox = Math.round(origin.x), oy = Math.round(origin.y);
   const roadDist = useMemo(() => distancesFrom({ x: ox, y: oy }), [ox, oy]);
   const distOf = useCallback((p: Place) => roadDist(goalFor(p, { x: ox, y: oy }, TOWN, roadDist)), [roadDist, ox, oy]);
-  const opts = useMemo(() => ({ from: { x: ox, y: oy }, distance: distOf, home }), [ox, oy, distOf, home]);
+  // players at home right now: on the map with their names, and found by name (the map looks into town while open)
+  const homes = useHomes(homeId, true);
+  const players = useMemo(() => homes.map((h) => playerPlace(h.name, h.house)), [homes]);
+  const opts = useMemo(() => ({ from: { x: ox, y: oy }, distance: distOf, home, players }), [ox, oy, distOf, home, players]);
+  const { s: game, store } = usePizzaBuilder();
 
   const [text, setText] = useState('');
   const [listOpen, setListOpen] = useState(false);
@@ -175,6 +181,8 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
   const dist = sel ? (route ? route.length : distOf(sel)) : 0;
   const secs = sel ? (route ? route.seconds : dist / PAR_SPEED + 3) : 0;
   const navHere = !!navigating && !!sel && navigating.id === sel.id;
+  // a player at home, and you're not driving: drive there from your house to visit
+  const visitable = !!sel && sel.kind === 'player' && !onNavigate && !game.trip && !game.shop && !!sel.ref;
   const status = sel ? `${sel.name}. ${sel.what}, ${sel.address}. ${fmtDistance(dist)} ${fromWhat}, about ${fmtDriveTime(secs)} by car.` : miss ? `${miss.note ?? 'Nothing found.'}${miss.didYouMean.length ? ' Did you mean ' + miss.didYouMean.map((h) => h.place.name).join(', or ') + '?' : ''}` : '';
 
   return createPortal(
@@ -236,6 +244,12 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
               {QUICK.map(([i, q]) => <button key={q} type="button" className="sm-chip" onClick={() => { setText(q); run(q); }}><span aria-hidden="true">{i}</span> {q}</button>)}
             </div>
           )}
+          {!text && !sel && !miss && !showList && players.length > 0 && (
+            <div className="sm-quick sm-friends" role="group" aria-label="Players at home now">
+              <span className="sm-friends-h">At home now</span>
+              {players.map((p) => <button key={p.id} type="button" className="sm-chip sm-chip-home" onClick={() => select(p)}><span aria-hidden="true">🏠</span> {p.name}</button>)}
+            </div>
+          )}
 
           {navigating && !navHere && (
             <div className="sm-nav">
@@ -246,7 +260,7 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
           )}
 
           <div className="sm-map-wrap">
-            <PhoneMap ref={mapRef} car={car} center={{ x: ox, y: oy }} pin={sel} destination={destination} route={route?.pts} reducedMotion={reducedMotion} label={`Town map${sel ? ', showing ' + sel.name : ''}. Drag or use the arrow keys to move it, plus and minus to zoom.`}
+            <PhoneMap ref={mapRef} car={car} center={{ x: ox, y: oy }} pin={sel} destination={destination} players={players} route={route?.pts} reducedMotion={reducedMotion} label={`Town map${sel ? ', showing ' + sel.name : ''}. Drag or use the arrow keys to move it, plus and minus to zoom.`}
               onPick={(p) => select(p)} />
             <div className="sm-zoom">
               <button type="button" onClick={() => mapRef.current?.zoomBy(1.6)} aria-label="Zoom in">+</button>
@@ -280,6 +294,11 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
                   <button type="button" className="sm-btn sm-btn-go" onClick={() => directions(sel)} aria-pressed={!!route}>
                     <Turn /> {onNavigate ? 'Directions' : route ? 'Route shown' : 'Directions'}
                   </button>
+                  {visitable && (
+                    <button type="button" className="sm-btn sm-btn-visit" onClick={() => { const h = homes.find((x) => x.house.id === sel.ref); onClose(); store.driveToFriend(sel.ref!, h?.name ?? sel.name); }}>
+                      <span aria-hidden="true">🚗</span> Go visit
+                    </button>
+                  )}
                   {sel.info && (
                     <button type="button" className="sm-btn" onClick={() => setWhats((w) => !w)} aria-expanded={whats} aria-controls={`${uid}-whats`}>
                       <span aria-hidden="true">ℹ️</span> What’s here
@@ -315,6 +334,9 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
                     </button>
                   ))}
                 </div>
+              )}
+              {!miss.wantsNearest && miss.query.split(' ').length <= 2 && (
+                <p className="sm-card-hint">Looking for a player? Their house shows on the map, with their name, while they’re at home.</p>
               )}
             </div>
           )}

@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { CAR_HL, HOUSE_BY, leaveFrom, stopById, type CarState, type House } from '../../game/drive';
 import { HONK_MOD } from '../../mp/drivers';
+import { homeOf, homesOf } from '../../mp/homes';
 import { town, type TownCar, type TownLook } from '../../mp/town';
 import type { DriveSfx } from './DeliveryDrive';
 import { DrivePanel } from './DrivePanel';
@@ -14,14 +15,17 @@ import type { DriveTogether } from './together';
 type CarLook = { color: string; roofSign: boolean; model?: string; work?: string };
 const lookOf = (c: CarLook): TownLook => ({ model: c.model ?? 'hatch', color: c.color, roof: c.roofSign, ...(c.work ? { work: c.work } : {}) });
 
+/**
+ * A place you can be parked at: a shop stop, a house you're visiting ('house:<id>'), or your own house while you're
+ * in it ('home:<id>').
+ */
+export const placeStop = (id: string): House | undefined => (id.startsWith('house:') ? HOUSE_BY[id.slice(6)] : homeOf(id) ? HOUSE_BY[homeOf(id)] : stopById(id));
 /** "Rosa’s Bakery" for 'shop:Bakery'. */
-/** A place you can be parked at: a shop stop, or a house ('house:<id>'). */
-export const placeStop = (id: string): House | undefined => (id.startsWith('house:') ? HOUSE_BY[id.slice(6)] : stopById(id));
-export const placeLabel = (id: string) => (id.startsWith('house:') ? (HOUSE_BY[id.slice(6)] ? `${HOUSE_BY[id.slice(6)].label}` : 'a house') : stopById(id)?.label.split(',')[0] ?? 'a shop');
+export const placeLabel = (id: string) => (id.startsWith('house:') ? (HOUSE_BY[id.slice(6)] ? `${HOUSE_BY[id.slice(6)].label}` : 'a house') : homeOf(id) ? 'their house' : stopById(id)?.label.split(',')[0] ?? 'a shop');
 
 const toOther = (c: TownCar): OtherCar => ({
   id: c.id, name: c.name, x: c.x, y: c.y, a: c.a, v: c.v, color: c.color, model: c.model, roofSign: c.roof, horn: c.horn,
-  ...(c.work ? { work: c.work } : {}), ...(c.place ? { place: placeLabel(c.place) } : {}),
+  ...(c.work ? { work: c.work } : {}), ...(c.place ? { place: placeLabel(c.place) } : {}), ...(homeOf(c.place) ? { home: true } : {}),
 });
 /**
  * Several people in the same shop all report its parking bay, so their cars would sit on top of each other. Line
@@ -88,6 +92,9 @@ export function useTownDrive(car: CarLook, o: { sfx?: (n: DriveSfx) => void } = 
       town().report({ x: c.x, y: c.y, a: c.a, v: c.vx * Math.cos(c.a) + c.vy * Math.sin(c.a), look, honk: honks.current });
     },
     honk() { honks.current = (honks.current + 1) % HONK_MOD; },
+    homes() {
+      return homesOf(town().cars()).map((h) => ({ name: h.name, x: h.house.cx, y: h.house.cy }));
+    },
     follow() {
       const id = followRef.current;
       const c = id ? frame.current.find((x) => x.id === id) : undefined;

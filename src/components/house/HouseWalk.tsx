@@ -51,7 +51,8 @@ export default function HouseWalk({ houseId, visitor, onSpot, onList }: HouseWal
   const presence = useWalkPresence();
   const floorRef = useRef(0);
   const sceneId = (fl: number) => `house:${houseId}:${fl}`;
-  useTownStay('house:' + houseId, myCar(s.owned));
+  // visiting: your car waits outside their house (at home, the room says you're home: RoomHub)
+  useTownStay(visitor ? 'house:' + houseId : null, myCar(s.owned));
 
   useEffect(() => {
     const cv = canvas.current;

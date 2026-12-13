@@ -27,6 +27,7 @@ import {
 } from '../lib/storage';
 import { fmt, r2, rnd3, seeded } from '../lib/svg';
 import { onPolice, type PoliceNews } from '../game/police';
+import { myHouse } from './house';
 import type { CheckoutForm, OrderPayload, Pizza, PlacedPiece } from '../lib/types';
 
 export const SITE_NAME = 'Pizzeria Pool';
@@ -189,6 +190,8 @@ export interface BuilderState {
   trip: null | 'there' | 'market' | 'back' | 'visit';
   /** where your car is parked on this trip: '' (the pizzeria), 'market' or 'shop:<kind>' */
   tripAt: string;
+  /** a drive to visit a player at home ('house:<id>'): their house is where the drive goes ('' otherwise) */
+  tripTo: string;
   /** stopped at a building in town: whether you were on the way to the market or back, to carry on after */
   tripWas: 'there' | 'back';
   /** a business to open on top of everything (one of your own shops, from a drive past it): see GameApp */
@@ -288,7 +291,7 @@ export class BuilderStore {
       pizza, past: [], future: [], drag: null, pdrag: null, poofs: [], confetti: [], badge: '', toast: '', announce: '',
       spread: false, bump: false, bumped: false, shownTotal: this.lastTotal, hintSeen: lsGet(HINT_KEY) === '1',
       soundOn: profile.sound ?? IS_APP, menuOpen: false, sheetOpen: false, confirmClear: false, drinksOpen: false, sidesOpen: false, online: navigator.onLine, shop: null, shopBest: Number(lsGet(SHOP_BEST_KEY)) || 0, shopEarned: Number(lsGet(SHOP_EARNED_KEY)) || 0, registerOpen: false, firstOrder: !lsGet(FIRST_ORDER_KEY),
-      wallet: Number(lsGet(WALLET_KEY) ?? lsGet(SHOP_EARNED_KEY)) || 0, owned: loadOwned(), trip: null, tripAt: '', tripWas: 'there', openBiz: null, tripDone: [],
+      wallet: Number(lsGet(WALLET_KEY) ?? lsGet(SHOP_EARNED_KEY)) || 0, owned: loadOwned(), trip: null, tripAt: '', tripTo: '', tripWas: 'there', openBiz: null, tripDone: [],
       marketPhase: 'aisles', cart: {}, shopperAt: '', scanned: 0, lastReceipt: null, stock: loadStock(), supplies: loadSupplies(), pantry: loadPantry(), candies: Number(lsGet(CANDY_KEY)) || 0, checkout: null, form: defaultForm(),
       touched: {}, submitted: false, submitting: false, submitError: '', slots: [], order: null, orderDrive: false,
       profile, prep: null, book: null, decorOpen: false, photoOpen: false, stickers: [], levelUp: null, room: null, tripFromRoom: false,
@@ -909,12 +912,12 @@ export class BuilderStore {
   arriveBack = () => {
     if (this.state.trip !== 'back') return;
     if (this.state.tripFromRoom) {
-      this.setState((s) => ({ trip: null, tripFromRoom: false, room: s.room ?? 'hub' }));
+      this.setState((s) => ({ trip: null, tripTo: '', tripFromRoom: false, room: s.room ?? 'hub' }));
       this.say('Back in the room.');
       return;
     }
     document.body.style.overflow = '';
-    this.setState({ trip: null });
+    this.setState({ trip: null, tripTo: '' });
     this.startShift(this.tripDay);
   };
   /** Price of one trolley line (a topping pack or a market item). */
@@ -1037,7 +1040,7 @@ export class BuilderStore {
     if (id.startsWith('house:')) {
       // a friend's house: MarketTrip shows it (components/house/HouseWalk)
       if (!HOUSE_BY[id.slice(6)]) return;
-      this.setState({ trip: 'visit', tripAt: id, tripWas: was });
+      this.setState({ trip: 'visit', tripAt: id, tripWas: was, tripTo: '' });
       this.sfx('bell');
       this.say(`You’re at ${HOUSE_BY[id.slice(6)].label}. Ring the bell and go in!`);
       return;
@@ -1050,13 +1053,24 @@ export class BuilderStore {
     const name = SHOP_NAMES[kind] ?? kind;
     this.say(shop ? `You’re at ${name}. ${shop.keeper.name} says: ${shop.hello}` : OWN_SHOPS[kind] ? `You’re at ${name}, your own shop.` : `You’re at ${name}.`);
   };
+  /**
+   * Go and see a player who's at home (Slice Maps: their house, "Drive there"): from your house (or the pizzeria)
+   * to theirs. After the visit you drive back home.
+   */
+  driveToFriend = (houseId: string, name: string) => {
+    if (this.state.trip || !HOUSE_BY[houseId]) return;
+    const mine = myHouse();
+    document.body.style.overflow = 'hidden';
+    this.setState({ trip: 'back', tripAt: mine ? 'home:' + mine.id : '', tripTo: 'house:' + houseId, tripDone: [], tripFromRoom: true, registerOpen: false });
+    this.say(`Drive to ${name}’s house: follow the yellow arrow, and stop by their door.`);
+  };
   /** You parked at Pizzeria Pool on a drive and went in: the trip's over, and the shop opens for the day. */
   enterPizzeria = () => {
     const was = this.state.trip;
     if (!was || was === 'market' || was === 'visit') return;
     const day = this.state.tripFromRoom ? Math.max(1, Number(lsGet(DAY_KEY)) || 1) : this.tripDay;
     document.body.style.overflow = '';
-    this.setState({ trip: null, tripAt: '', tripFromRoom: false, room: null });
+    this.setState({ trip: null, tripAt: '', tripTo: '', tripFromRoom: false, room: null });
     this.startShift(day);
   };
   /** Out of a building in town and back in the car: carry on to the market, or home. */
@@ -1291,7 +1305,7 @@ export class BuilderStore {
     else if (sh?.over) lsSet(DAY_KEY, String(sh.day + 1));
     document.body.style.overflow = '';
     this.setState((s) => ({
-      shop: null, trip: null, tripAt: '', tripFromRoom: false, room: null, registerOpen: false, drinksOpen: false, sidesOpen: false, prep: null, book: null, decorOpen: false, photoOpen: false,
+      shop: null, trip: null, tripAt: '', tripTo: '', tripFromRoom: false, room: null, registerOpen: false, drinksOpen: false, sidesOpen: false, prep: null, book: null, decorOpen: false, photoOpen: false,
       ...(sh ? { pizza: defaultPizza(), past: [], future: [] } : { pizza: s.pizza }),
     }));
     try { window.scrollTo({ top: 0 }); } catch { /* no window */ }

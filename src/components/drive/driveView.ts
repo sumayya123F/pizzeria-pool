@@ -82,6 +82,8 @@ export interface OtherCar {
   place?: string;
   /** a police car (lights flashing): it's coming for you */
   police?: boolean;
+  /** parked outside their own house: they're at home (come and visit) */
+  home?: boolean;
 }
 
 export interface DriveFrame {
