@@ -1262,6 +1262,12 @@ export class BuilderStore {
     tops = tops.slice(0, 5);
     this.loadTops(null, tops, '', `Surprise! Added ${tops.map((id) => ING_BY[id].name.toLowerCase()).join(', ')}.`);
   };
+  /** Puts one of your own menu pizzas on the board. */
+  loadMenuPizza = (m: MenuPizza) => {
+    if (this.locked()) return;
+    const tops = Object.entries(m.toppings).flatMap(([id, n]) => (ING_BY[id] ? Array.from({ length: n }, () => id) : []));
+    this.loadTops({ size: m.size, crust: m.crust, sauce: m.sauce, cheese: m.cheese }, tops, m.name, `Loaded ${m.name} from your menu.`);
+  };
   loadPreset(i: number) {
     const pr = PRESETS[i];
     this.scrollToId('build');
