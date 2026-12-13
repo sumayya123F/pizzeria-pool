@@ -13,6 +13,7 @@ import { skyTexture } from './textures';
 import { buildCustomer, buildWalkers } from './people';
 import { buildTown, disposeTree } from './town';
 import { VAN, buildIceVan, buildVanPeople, createVanFx, type VanModel } from './van';
+import { createWalkInFx, type WalkInFx } from './walker';
 
 interface Look {
   sky: string; horizon: string; fog: string; fogNear: number; fogFar: number;
@@ -186,6 +187,9 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   // phone orders: a beacon over each house that rang
   const calls = new Map<string, ReturnType<typeof createBeacon>>();
 
+  // getting out and walking into a shop (built the first time it's needed)
+  let walkIn: WalkInFx | null = null;
+
   // ----- effects -----
   const beacon = isVan ? null : createBeacon(house);
   if (beacon) scene.add(beacon.group);
@@ -266,6 +270,12 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
           look: new THREE.Vector3(house.door.x * S * 0.6 + cx * 0.4, 1.3, house.door.y * S * 0.6 + cz * 0.4),
         };
         if (!reduced) confetti.burst(house.door.x * S, 3.2, house.door.y * S);
+      } else if (ev.kind === 'walkIn') {
+        if (!walkIn) {
+          walkIn = createWalkInFx({ shape, paint: isVan ? '#8FE3CF' : setup.car.color, chassis: player.chassis, castShadows });
+          scene.add(walkIn.group);
+        }
+        walkIn.start(ev, C, camera.position, W / H);
       }
     }
     sinceBump += dt;
@@ -360,7 +370,9 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     }
 
     // ----- camera -----
-    rig.view = f.view;
+    // while you walk into a shop the camera steps out of the car to watch
+    rig.walk = walkIn ? walkIn.update(dt, C, reduced) : null;
+    rig.view = rig.walk ? 'chase' : f.view;
     rig.update(dt > 0 ? dt : 1 / 60, { x: C.x * S, z: C.y * S, heading: yawOf(C.a), yawRate, speed: vF * S, top: (TOP_SPEED * S) * (fast ? 1.28 : 1) },
       { reduced, aspect: W / H, boost: f.boost > 0 ? Math.min(1, f.boost) * Math.max(0, 1 - (t - lastBoost) * 0.4) : 0 });
     const inside = rig.inside;
@@ -403,7 +415,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       canvas.removeEventListener('webglcontextlost', lost);
       customer?.dispose(); walkers.dispose(); beacon?.dispose(); vanPeople?.dispose(); vanFx?.dispose();
       for (const b of calls.values()) b.dispose(); skids.dispose(); puffs.dispose(); confetti.dispose(); rainFx?.dispose();
-      cockpit.dispose(); player.dispose();
+      walkIn?.dispose(); cockpit.dispose(); player.dispose();
       for (const o of npcModels.values()) o.model.dispose();
       for (const s of [beep, bump]) { (s.material as THREE.SpriteMaterial).map?.dispose(); s.material.dispose(); }
       disposeTree(town.group); disposeTree(sky);
