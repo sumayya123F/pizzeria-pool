@@ -1,4 +1,4 @@
-// The camera rig, after Sunday Driver's camera.js: a damped chase camera behind the car that swings a little
+// The camera rig: a damped chase camera behind the car that swings a little
 // wider in turns and pulls in when a building gets between it and the car, and the driver's seat view,
 // with a half-second glide between them. Plus a crane shot during the countdown, a FOV kick with speed and
 // a shake on bumps (both off with reduced motion).
@@ -82,7 +82,11 @@ export class CameraRig {
     for (let i = 1; i <= 10; i++) {
       const t = i / 10;
       const x = P.x + D.x * t, y = P.y + D.y * t, z = P.z + D.z * t;
-      if (this.walls.some((w) => x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1 && y < w.h)) { hit = Math.max(0.25, (i - 1) / 10); break; }
+      if (this.walls.some((w) => {
+        if (y >= w.h) return false;
+        const dx = x - w.cx, dz = z - w.cz;
+        return Math.abs(dx * w.ux + dz * w.uz) < w.hw && Math.abs(-dx * w.uz + dz * w.ux) < w.hd;
+      })) { hit = Math.max(0.25, (i - 1) / 10); break; }
     }
     this.reach = hit < this.reach ? this.reach + (hit - this.reach) * (1 - Math.exp(-20 * dt)) : this.reach + (hit - this.reach) * (1 - Math.exp(-2.5 * dt));
     this.out.copy(P).addScaledVector(D, this.reach);

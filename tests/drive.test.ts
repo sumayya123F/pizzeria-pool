@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARRIVE_SPEED, BOOST_MULT, BOOST_PADS, CAR_HL, CAR_HW, HOUSES, HOUSE_BY, TOWN, arrived, buildTown, carCorners, carOpts, createTraffic, driveScore,
-  boostPadAt, boostTop, edgeAt, kickCar, parFor, pickHouse, routeDistance, startCar, stepCar, stepTraffic, type CarState, type Rect,
+  ARRIVE_SPEED, BOOST_MULT, BOOST_PADS, CAR_HL, DRIVE_HOUSES, HIGHWAY_MULT, HOUSES, HOUSE_BY, PIZZERIA_STOP, SHOP_STOPS, TOP_SPEED, TOWN,
+  arrived, boostPadAt, boostTop, buildTown, carCorners, carOpts, collide, createTraffic, driveScore, edgeAt, footCorners, inFoot, kickCar,
+  laneOf, leaveFrom, parFor, pickHouse, pointAt, projectOn, roadSD, routeDistance, startCar, stepCar, stepTraffic, type CarState, type Footprint,
 } from '../src/game/drive';
 import { seeded } from '../src/lib/svg';
 
-const inside = (p: { x: number; y: number }, r: Rect) => p.x > r.x + 0.5 && p.x < r.x + r.w - 0.5 && p.y > r.y + 0.5 && p.y < r.y + r.h - 0.5;
 const opts = carOpts(false);
+const buildings: Footprint[] = TOWN.solids;
+/** How far a point is off the drivable area (0 when on it). */
+const off = (p: { x: number; y: number }) => Math.max(0, roadSD(TOWN, p.x, p.y).d);
+const insideBuilding = (p: { x: number; y: number }) => buildings.some((f) => inFoot(p, f, -0.5));
 
 /** Junctions you can reach from the pizzeria's road by driving along roads. */
 function reachableNodes() {
@@ -17,15 +21,67 @@ function reachableNodes() {
   return seen;
 }
 
-describe('the town', () => {
+/** Steering to follow a lane, looking a little way ahead along it. */
+function steerAlong(car: CarState, lane: { x: number; y: number }[]) {
+  const s = projectOn(lane, car).s;
+  const t = pointAt(lane, s + 45 + Math.hypot(car.vx, car.vy) * 0.3);
+  const want = Math.atan2(t.y - car.y, t.x - car.x);
+  const d = Math.atan2(Math.sin(want - car.a), Math.cos(want - car.a));
+  return { right: Math.max(0, Math.min(1, d * 4)), left: Math.max(0, Math.min(1, -d * 4)) };
+}
+
+/** A car parked on the highway's slow lane, pointing along it. */
+function onHighway(): CarState {
+  const e = TOWN.edges.find((x) => x.kind === 'highway' && x.len > 1500)!;
+  const p = pointAt(e.pts, e.len / 2);
+  return { ...startCar(), x: p.x - p.dy * 48, y: p.y + p.dx * 48, a: Math.atan2(p.dy, p.dx) };
+}
+
+describe('the town of Slice Street', () => {
   it('is the same every time', () => {
     expect(JSON.stringify(buildTown())).toBe(JSON.stringify(TOWN));
-    expect(JSON.stringify(buildTown(123))).not.toBe(JSON.stringify(TOWN));
+    expect(JSON.stringify(buildTown(123))).toBe(JSON.stringify(buildTown(123)));
   });
 
-  it('has 16 to 24 houses with unique ids and addresses', () => {
-    expect(HOUSES.length).toBeGreaterThanOrEqual(16);
-    expect(HOUSES.length).toBeLessThanOrEqual(24);
+  it('is about twice the old town, with a ring-road highway, slip roads, roundabouts, curves and T-junctions', () => {
+    expect(TOWN.w * TOWN.h).toBeGreaterThan(2 * 2204 * 1540);
+    const kinds = (k: string) => TOWN.edges.filter((e) => e.kind === k);
+    // the Crust Loop is one closed ring of highway
+    const hwy = kinds('highway');
+    expect(hwy.length).toBeGreaterThanOrEqual(3);
+    for (const e of hwy) expect(hwy.filter((f) => f.a === e.b).length).toBe(1);
+    expect(kinds('ramp').length).toBeGreaterThanOrEqual(3);
+    expect(TOWN.barriers.length).toBe(hwy.length);
+    // roundabouts: one-way rings round a solid island
+    expect(TOWN.roundabouts.length).toBeGreaterThanOrEqual(2);
+    for (const R of TOWN.roundabouts) {
+      expect(R.nodes.length).toBeGreaterThanOrEqual(3);
+      expect(TOWN.circles.some((c) => c.x === R.x && c.y === R.y && c.r === R.island)).toBe(true);
+      for (const n of R.nodes) expect(TOWN.nodes[n].adj.filter(({ edge }) => TOWN.edges[edge].kind === 'ring').length).toBe(2);
+    }
+    expect(kinds('ring').every((e) => e.oneway)).toBe(true);
+    // curved streets: the middle of the road strays well off the straight line between its ends
+    const bow = (pts: { x: number; y: number }[]) => Math.max(...pts.map((p) => Math.abs((pts[pts.length - 1].x - pts[0].x) * (p.y - pts[0].y) - (pts[pts.length - 1].y - pts[0].y) * (p.x - pts[0].x)) / Math.hypot(pts[pts.length - 1].x - pts[0].x, pts[pts.length - 1].y - pts[0].y)));
+    expect(kinds('street').filter((e) => bow(e.pts) > 25).length).toBeGreaterThanOrEqual(5);
+    // T-junctions and bends (not on a roundabout)
+    const deg = (n: number) => TOWN.nodes[n].adj.length;
+    expect(TOWN.nodes.filter((n) => n.ring === undefined && deg(n.id) === 3).length).toBeGreaterThanOrEqual(4);
+    expect(TOWN.nodes.filter((n) => n.ring === undefined && deg(n.id) === 2).length).toBeGreaterThanOrEqual(2);
+    // rounded kerb corners
+    expect(TOWN.fillets.length).toBeGreaterThan(20);
+  });
+
+  it('keeps roads apart except where they meet at a junction', () => {
+    for (const e of TOWN.edges) for (const f of TOWN.edges) {
+      if (f.id <= e.id || e.a === f.a || e.a === f.b || e.b === f.a || e.b === f.b) continue;
+      const gap = Math.min(...e.pts.map((p) => projectOn(f.pts, p).d), ...f.pts.map((p) => projectOn(e.pts, p).d)) - e.hw - f.hw;
+      expect(gap, `${e.name} and ${f.name}`).toBeGreaterThan(20);
+    }
+  });
+
+  it('has 30 to 90 houses with unique ids and addresses', () => {
+    expect(HOUSES.length).toBeGreaterThanOrEqual(30);
+    expect(HOUSES.length).toBeLessThanOrEqual(90);
     expect(new Set(HOUSES.map((h) => h.id)).size).toBe(HOUSES.length);
     expect(new Set(HOUSES.map((h) => h.label)).size).toBe(HOUSES.length);
     for (const h of HOUSES) {
@@ -34,41 +90,50 @@ describe('the town', () => {
     }
   });
 
-  it('keeps houses apart from each other and from the roads', () => {
+  it('keeps buildings apart from each other and off the roads and pavements', () => {
+    for (const [i, b] of buildings.entries()) {
+      for (const p of footCorners(b)) expect(roadSD(TOWN, p.x, p.y).d).toBeGreaterThan(TOWN.walk);
+      for (const [j, o] of buildings.entries()) if (j !== i) for (const p of footCorners(o)) expect(inFoot(p, b)).toBe(false);
+    }
+    // houses face their street: the door is on the front wall, the kerb straight out in front of it
     for (const h of HOUSES) {
-      const block = TOWN.blocks.find((b) => inside({ x: h.x + h.w / 2, y: h.y + h.h / 2 }, b))!;
-      expect(block.kind).toBe('houses');
-      expect(h.x).toBeGreaterThanOrEqual(block.x);
-      expect(h.x + h.w).toBeLessThanOrEqual(block.x + block.w);
-      expect(h.y).toBeGreaterThanOrEqual(block.y);
-      expect(h.y + h.h).toBeLessThanOrEqual(block.y + block.h);
-      for (const o of HOUSES) if (o !== h) expect(h.x < o.x + o.w && o.x < h.x + h.w && h.y < o.y + o.h && o.y < h.y + h.h).toBe(false);
+      const fx = Math.cos(h.facing), fy = Math.sin(h.facing);
+      expect(Math.abs((h.door.x - h.cx) * fx + (h.door.y - h.cy) * fy - h.hd)).toBeLessThan(1);
+      expect((h.curb.x - h.door.x) * fx + (h.curb.y - h.door.y) * fy).toBeGreaterThan(30);
     }
   });
 
-  it('can reach every house door from the pizzeria by road', () => {
+  it('can reach every house door and shop from the pizzeria by road', () => {
     const nodes = reachableNodes();
-    for (const h of HOUSES) {
+    for (const h of [...HOUSES, ...SHOP_STOPS, PIZZERIA_STOP]) {
       const e = edgeAt(h.curb);
-      expect(e).toBe(h.edge);
+      expect(e, h.id).toBe(h.edge);
       expect(nodes.has(TOWN.edges[e].a) && nodes.has(TOWN.edges[e].b)).toBe(true);
-      // the stopping spot is on open road, right next to the door
-      for (const s of TOWN.solids) expect(inside(h.curb, s)).toBe(false);
+      // the stopping spot is in a lane, right next to the door
+      expect(roadSD(TOWN, h.curb.x, h.curb.y).d).toBeLessThan(-CAR_HL / 2);
       expect(Math.hypot(h.curb.x - h.door.x, h.curb.y - h.door.y)).toBeLessThan(80);
       expect(Number.isFinite(routeDistance(h))).toBe(true);
+      // pulling away: on the road, in the right-hand lane (the kerb on your right)
+      const car = startCar(TOWN, leaveFrom(h));
+      expect(collide(car), h.id).toBe(0);
+      const rx = -Math.sin(car.a), ry = Math.cos(car.a);
+      expect((h.door.x - car.x) * rx + (h.door.y - car.y) * ry).toBeGreaterThan(20);
     }
   });
 
-  it('starts the car on the road outside the pizzeria', () => {
+  it('starts the car on the road outside the pizzeria, in the right-hand lane', () => {
     expect(edgeAt(TOWN.start)).toBeGreaterThanOrEqual(0);
     const car = startCar();
-    for (const p of carCorners(car)) for (const s of TOWN.solids) expect(inside(p, s)).toBe(false);
+    expect(collide(car)).toBe(0);
+    for (const p of carCorners(car)) { expect(off(p)).toBe(0); expect(insideBuilding(p)).toBe(false); }
   });
 
-  it('gives longer routes longer par times', () => {
+  it('gives longer routes longer par times, and keeps drives under two minutes', () => {
     const sorted = [...HOUSES].sort((a, b) => routeDistance(a) - routeDistance(b));
     expect(parFor(sorted[0])).toBeLessThan(parFor(sorted[sorted.length - 1]));
     for (const h of HOUSES) expect(parFor(h)).toBeGreaterThan(4);
+    for (const h of [...DRIVE_HOUSES, ...SHOP_STOPS]) expect(parFor(h)).toBeLessThanOrEqual(100);
+    expect(DRIVE_HOUSES.length).toBeGreaterThanOrEqual(HOUSES.length / 2);
   });
 });
 
@@ -88,12 +153,14 @@ describe('pickHouse', () => {
 describe('driving', () => {
   it('speeds up, steers and stops', () => {
     const car = startCar();
+    const a = car.a;
     for (let i = 0; i < 60; i++) stepCar(car, { up: true }, 1 / 60, opts);
-    expect(car.y).toBeLessThan(TOWN.start.y - 20);   // heading north: up the screen
+    // it went forwards, the way it was pointing
+    expect((car.x - TOWN.start.x) * Math.cos(a) + (car.y - TOWN.start.y) * Math.sin(a)).toBeGreaterThan(20);
     expect(Math.hypot(car.vx, car.vy)).toBeGreaterThan(80);
     const a0 = car.a;
     for (let i = 0; i < 20; i++) stepCar(car, { up: true, right: true }, 1 / 60, opts);
-    expect(car.a).toBeGreaterThan(a0);
+    expect(Math.sin(car.a - a0)).toBeGreaterThan(0);
     for (let i = 0; i < 30; i++) stepCar(car, { down: true }, 1 / 60, { ...opts });
     expect(Math.hypot(car.vx, car.vy)).toBeLessThan(ARRIVE_SPEED);
   });
@@ -104,27 +171,88 @@ describe('driving', () => {
     expect(Math.hypot(fast.vx, fast.vy)).toBeGreaterThan(Math.hypot(slow.vx, slow.vy) + 20);
   });
 
-  it('never lets the car into a building, and counts the bump', () => {
-    const solid = TOWN.blocks.filter((b) => b.solid);
-    for (const [k, b] of solid.entries()) {
-      // drive full speed at the block's side, from the road beside it, at an angle
-      const car: CarState = { ...startCar(), x: b.x - 40, y: b.y + b.h / 2, a: (k % 3 - 1) * 0.5, vx: 0, vy: 0 };
-      for (let i = 0; i < 180; i++) {
-        stepCar(car, { up: true, left: i > 90 }, 1 / 60, opts);
-        for (const p of carCorners(car)) for (const s of TOWN.solids) expect(inside(p, s)).toBe(false);
-        for (const h of HOUSES) expect(inside(car, h)).toBe(false);
+  it('goes faster on the highway, and eases back down off it', () => {
+    const car = onHighway();
+    const e = TOWN.edges[edgeAt(car)];
+    const lane = laneOf(TOWN, e, projectOn(e.pts, car).s < e.len / 2 ? e.a : e.b);
+    for (let i = 0; i < 6 * 60; i++) stepCar(car, { up: true, ...steerAlong(car, lane) }, 1 / 60, opts);
+    expect(car.bumps).toBe(0);
+    expect(car.highway).toBe(true);
+    expect(Math.hypot(car.vx, car.vy)).toBeGreaterThan(TOP_SPEED * 1.3);
+    expect(Math.hypot(car.vx, car.vy)).toBeLessThanOrEqual(TOP_SPEED * HIGHWAY_MULT + 0.01);
+    const street = startCar();
+    for (let i = 0; i < 4 * 60; i++) stepCar(street, { up: true }, 1 / 60, opts);
+    expect(street.highway).toBe(false);
+    expect(Math.hypot(street.vx, street.vy)).toBeLessThanOrEqual(TOP_SPEED + 0.01);
+  });
+
+  it('never lets the car into a building or off the road, and counts the bump', () => {
+    for (const [k, b] of buildings.entries()) {
+      // from the road in front, drive full speed at the building, at an angle
+      const fx = Math.cos(b.facing), fy = Math.sin(b.facing);
+      // the middle of the road in front of it
+      let front = { x: b.cx, y: b.cy }, deepest = Infinity;
+      for (let d = b.hd; d < b.hd + 160; d += 2) {
+        const p = { x: b.cx + fx * d, y: b.cy + fy * d }, sd = roadSD(TOWN, p.x, p.y).d;
+        if (sd < deepest) { deepest = sd; front = p; }
+      }
+      const car: CarState = { ...startCar(), x: front.x, y: front.y, a: b.facing + Math.PI + (k % 3 - 1) * 0.5 };
+      collide(car);
+      for (let i = 0; i < 150; i++) {
+        stepCar(car, { up: true, left: i > 80 }, 1 / 60, opts);
+        for (const p of carCorners(car)) { expect(off(p)).toBeLessThan(1); expect(insideBuilding(p)).toBe(false); }
       }
       expect(car.bumps).toBeGreaterThanOrEqual(1);
     }
   });
 
-  it('keeps the car out of park trees and the pond', () => {
-    const t = TOWN.circles[1];  // the middle of the pond
+  it('follows a curved road without leaving it', () => {
+    const e = TOWN.edges.find((x) => x.name === 'Parmesan Crescent')!;
+    const lane = laneOf(TOWN, e, e.a);
+    const car: CarState = { ...startCar(), x: lane[0].x, y: lane[0].y, a: Math.atan2(lane[1].y - lane[0].y, lane[1].x - lane[0].x) };
+    // steer towards a point a little way along the lane, like a careful driver
+    for (let i = 0; i < 8 * 60; i++) {
+      stepCar(car, { up: Math.hypot(car.vx, car.vy) < 80, ...steerAlong(car, lane) }, 1 / 60, opts);
+      for (const p of carCorners(car)) expect(off(p)).toBe(0);
+      if (projectOn(lane, car).s > lane.length * 18) break;
+    }
+    expect(car.bumps).toBe(0);
+    expect(Math.hypot(car.x - lane[0].x, car.y - lane[0].y)).toBeGreaterThan(300);
+  });
+
+  it('keeps the car out of a roundabout island', () => {
+    for (const R of TOWN.roundabouts) {
+      const arm = TOWN.nodes[R.nodes[0]];
+      const ux = (arm.x - R.x) / R.r, uy = (arm.y - R.y) / R.r;
+      const car: CarState = { ...startCar(), x: R.x + ux * (R.r + 120), y: R.y + uy * (R.r + 120), a: Math.atan2(-uy, -ux) };
+      for (let i = 0; i < 150; i++) {
+        stepCar(car, { up: true }, 1 / 60, opts);
+        for (const p of carCorners(car)) expect(Math.hypot(p.x - R.x, p.y - R.y)).toBeGreaterThan(R.island - 1);
+      }
+      expect(car.bumps).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('keeps the car on its side of the highway barrier', () => {
+    const car = onHighway();
+    const e = TOWN.edges[edgeAt(car)];
+    const side = () => { const s = projectOn(e.pts, car).s, p = pointAt(e.pts, s); return (car.x - p.x) * -p.dy + (car.y - p.y) * p.dx; };
+    const before = side();
+    for (let i = 0; i < 240; i++) {
+      stepCar(car, { up: true, left: i < 50 }, 1 / 60, carOpts(true));
+      expect(Math.sign(side())).toBe(Math.sign(before));
+    }
+    expect(car.bumps).toBeGreaterThanOrEqual(1);
+  });
+
+  it('keeps the car out of the park pond', () => {
+    const t = TOWN.circles.find((c) => c.x === TOWN.pond.x && c.y === TOWN.pond.y)!;
     const car: CarState = { ...startCar(), x: t.x - t.r - 80, y: t.y, a: 0 };
     for (let i = 0; i < 120; i++) {
       stepCar(car, { up: true }, 1 / 60, opts);
       expect(Math.hypot(car.x - t.x, car.y - t.y)).toBeGreaterThan(t.r);
     }
+    expect(car.offroad).toBe(true);
     expect(car.bumps).toBe(1);
   });
 
@@ -138,17 +266,43 @@ describe('driving', () => {
 });
 
 describe('traffic', () => {
-  it('drives along the roads and never through blocks', () => {
+  it('drives in lanes along the roads, never off them or through anything', () => {
     const rnd = seeded(3);
-    const npcs = createTraffic(6, rnd);
-    expect(npcs.length).toBe(6);
+    const npcs = createTraffic(10, rnd);
+    expect(npcs.length).toBe(10);
+    expect(npcs.filter((n) => TOWN.edges[edgeAt(n)]?.kind === 'highway').length).toBeGreaterThanOrEqual(2);
     const start = npcs.map((n) => ({ x: n.x, y: n.y }));
-    for (let i = 0; i < 1200; i++) {
+    for (let i = 0; i < 1800; i++) {
       stepTraffic(npcs, 1 / 30, null, rnd);
-      for (const n of npcs) for (const s of TOWN.solids) expect(inside(n, s)).toBe(false);
+      for (const n of npcs) {
+        expect(roadSD(TOWN, n.x, n.y).d).toBeLessThan(-8);
+        expect(insideBuilding(n)).toBe(false);
+        for (const c of TOWN.circles) expect(Math.hypot(n.x - c.x, n.y - c.y)).toBeGreaterThan(c.r + 5);
+      }
     }
-    npcs.forEach((n, i) => expect(Math.hypot(n.x - start[i].x, n.y - start[i].y) + n.v).toBeGreaterThan(0));
-    expect(npcs.some((n, i) => Math.hypot(n.x - start[i].x, n.y - start[i].y) > 100)).toBe(true);
+    expect(npcs.filter((n, i) => Math.hypot(n.x - start[i].x, n.y - start[i].y) > 100).length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('goes round roundabouts anticlockwise on the map, keeping right, and takes the highway', () => {
+    const rnd = seeded(11);
+    const npcs = createTraffic(12, rnd);
+    let round = 0, wrong = 0, fastest = 0;
+    for (let i = 0; i < 3000; i++) {
+      stepTraffic(npcs, 1 / 30, null, rnd);
+      for (const n of npcs) {
+        fastest = Math.max(fastest, n.v);
+        for (const R of TOWN.roundabouts) {
+          const dx = n.x - R.x, dy = n.y - R.y, d = Math.hypot(dx, dy);
+          if (Math.abs(d - R.r) > 20) continue;
+          // moving with the island on the left: the heading turns from the outward direction by -90 degrees
+          const cr = dx * Math.sin(n.a) - dy * Math.cos(n.a);
+          if (cr < 0) round++; else wrong++;
+        }
+      }
+    }
+    expect(round).toBeGreaterThan(100);
+    expect(wrong).toBe(0);
+    expect(fastest).toBeGreaterThan(110);
   });
 
   it('stops for the player and counts hitting one as a bump', () => {
@@ -162,7 +316,7 @@ describe('traffic', () => {
     const car: CarState = { ...startCar(), x: npc.x - fx * 120, y: npc.y - fy * 120, a: npc.a };
     for (let i = 0; i < 90; i++) stepCar(car, { up: true }, 1 / 60, { ...opts, npcs: [npc] });
     expect(car.bumps).toBeGreaterThanOrEqual(1);
-    expect(Math.hypot(car.x - npc.x, car.y - npc.y)).toBeGreaterThan(CAR_HL + CAR_HW);
+    expect(Math.hypot(car.x - npc.x, car.y - npc.y)).toBeGreaterThan(CAR_HL + 9);
   });
 });
 
@@ -201,10 +355,16 @@ describe('boost pads', () => {
   it('sit on open road, away from every stopping spot', () => {
     expect(BOOST_PADS.length).toBeGreaterThanOrEqual(3);
     for (const p of BOOST_PADS) {
-      const c = { x: p.x + p.w / 2, y: p.y + p.h / 2 };
+      const c = { x: p.cx, y: p.cy };
       expect(edgeAt(c)).toBeGreaterThanOrEqual(0);
-      for (const s of TOWN.solids) expect(p.x < s.x + s.w && s.x < p.x + p.w && p.y < s.y + s.h && s.y < p.y + p.h).toBe(false);
-      for (const h of HOUSES) expect(Math.hypot(h.curb.x - c.x, h.curb.y - c.y)).toBeGreaterThan(100);
+      expect(TOWN.edges[edgeAt(c)].kind).toBe('street');
+      // the whole pad is on the road
+      for (const s of [-1, 1]) for (const t of [-1, 1]) {
+        const q = { x: p.cx + Math.cos(p.a) * s * p.len / 2 - Math.sin(p.a) * t * p.wide / 2, y: p.cy + Math.sin(p.a) * s * p.len / 2 + Math.cos(p.a) * t * p.wide / 2 };
+        expect(roadSD(TOWN, q.x, q.y).d).toBeLessThan(0);
+        expect(boostPadAt({ x: (q.x + c.x) / 2, y: (q.y + c.y) / 2 })).toBe(p);
+      }
+      for (const h of [...HOUSES, ...SHOP_STOPS]) expect(Math.hypot(h.curb.x - c.x, h.curb.y - c.y)).toBeGreaterThan(100);
       expect(boostPadAt(c)).toBe(p);
     }
     expect(boostPadAt(TOWN.start)).toBeNull();

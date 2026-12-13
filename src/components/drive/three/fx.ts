@@ -13,7 +13,7 @@ const _s = new THREE.Vector3();
 const _c = new THREE.Color();
 
 // ---------------------------------------------------------------------------------------------------------------
-// Rain: streaks in a box that travels with the camera (Sunday Driver's particles.js)
+// Rain: streaks in a box that travels with the camera
 
 export function createRain(count: number) {
   const BOX = 22, TOP = 18;
@@ -176,8 +176,8 @@ export function createBeacon(house: House) {
   const yellow = new THREE.MeshBasicMaterial({ color: '#FFC94A', fog: false });
   const outline = new THREE.MeshBasicMaterial({ color: '#3A2600', side: THREE.BackSide, fog: false });
   const arrow = new THREE.Group();
-  const head = new THREE.ConeGeometry(1.5, 2.2, 4).rotateX(Math.PI).translate(0, 1.1, 0);
-  const shaft = new THREE.BoxGeometry(1.0, 2.2, 1.0).translate(0, 3.2, 0);
+  const head = new THREE.ConeGeometry(1.5, 2.2, 20).rotateX(Math.PI).translate(0, 1.1, 0);
+  const shaft = new THREE.CylinderGeometry(0.55, 0.55, 2.2, 16).translate(0, 3.2, 0);
   for (const geo of [head, shaft]) {
     arrow.add(new THREE.Mesh(geo, yellow));
     const o = new THREE.Mesh(geo, outline);
@@ -186,7 +186,7 @@ export function createBeacon(house: House) {
     arrow.add(o);
   }
   const door = new THREE.Vector3(house.door.x * S, 0, house.door.y * S);
-  const mid = new THREE.Vector3((house.x + house.w / 2) * S, 0, (house.y + house.h / 2) * S);
+  const mid = new THREE.Vector3(house.cx * S, 0, house.cy * S);
   arrow.position.set(mid.x, 11, mid.z);
   g.add(arrow);
 
@@ -216,10 +216,10 @@ export function createBeacon(house: House) {
   g.add(ring, fill);
 
   // a little red pin floating over the door, so you know which door
-  const pinMat = new THREE.MeshLambertMaterial({ color: '#E63B2E', emissive: '#7A1A10' });
+  const pinMat = new THREE.MeshToonMaterial({ color: '#FF4A3D', emissive: '#7A1A10' });
   const pin = new THREE.Group();
-  pin.add(new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), pinMat));
-  pin.add(new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.8, 10).rotateX(Math.PI).translate(0, -0.55, 0), pinMat));
+  pin.add(new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 12), pinMat));
+  pin.add(new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.8, 16).rotateX(Math.PI).translate(0, -0.55, 0), pinMat));
   pin.position.set(door.x, LAWN + 3.4, door.z);
   g.add(pin);
 

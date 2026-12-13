@@ -1,78 +1,100 @@
-// Low-poly cars in the Sunday Driver style: two tapered blocks, octagonal wheels and flat decals.
-// The car faces +Z, +Y is up and the driver (left-hand drive) sits on the +X side.
+// The cars, in the toy-town style: soft jelly-bean bodies with a glass bubble on top, chunky round tyres,
+// round "eye" headlights and a little smile. The delivery car is the Pizza Pod: a pizza on each door and,
+// if you've bought it, a pizza sign on the roof; the fast car is the low Zoom Pod with stripes and a wing.
+// The traffic is three friendly shapes (pod, loaf van, round bean), each only a few draw calls.
+// A car faces +Z, +Y is up, and the driver sits on the +X side.
 
 import * as THREE from 'three';
-import { FONT, Merge, SHAPES, V, canvasTexture, mix, roundRect, softRect, vertexLambert } from './kit';
+import { FONT, Merge, SHAPES, V, blob, blobAngles, canvasTexture, mix, roundBox, roundRect, softRect, toon, type TriColor } from './kit';
 
-interface Blk { b: { x: number; y: number; zb: number; zf: number }; t: { x: number; yb: number; yf: number; zb: number; zf: number } }
+/** A superellipsoid part of a car: centre (y, z), half sizes, how square its plan and side are. */
+interface Part { y: number; z: number; hx: number; hy: number; hz: number; plan: number; side: number }
+
 export interface CarShape {
-  body: Blk;
-  cabin: Blk;
+  body: Part;
+  /** The glass bubble (absent on the van, whose windows are painted on its body). */
+  bubble: Part | null;
   wheel: { r: number; w: number; x: number; zf: number; zr: number };
-  mirror: { x: number; y: number; z: number };
   /** Driver's eye and where it looks (car-local). */
   eye: [number, number, number];
   look: [number, number, number];
-  dash: { w: number; h: number; d: number; y: number; z: number };
+  dash: { w: number; y: number; z: number };
   steering: { x: number; y: number; z: number; r: number; tilt: number };
-  floorY: number;
-  roofY: number;
-  sill: number;
 }
 
-/** The delivery hatchback (Sunday Driver's hatchback). */
+/** The Pizza Pod: the delivery car. */
 export const HATCH: CarShape = {
-  body: { b: { x: 0.86, y: 0.26, zb: -1.95, zf: 2.0 }, t: { x: 0.86, yb: 1.0, yf: 0.86, zb: -1.93, zf: 1.92 } },
-  cabin: { b: { x: 0.82, y: 0.99, zb: -1.9, zf: 0.7 }, t: { x: 0.7, yb: 1.66, yf: 1.66, zb: -1.76, zf: -0.12 } },
-  wheel: { r: 0.33, w: 0.22, x: 0.81, zf: 1.28, zr: -1.28 },
-  mirror: { x: 0.95, y: 1.11, z: 0.66 },
-  eye: [0.36, 1.3, -0.42], look: [-0.9, 1.22, 10],
-  dash: { w: 1.66, h: 0.24, d: 0.5, y: 0.9, z: 0.62 },
-  steering: { x: 0.36, y: 0.95, z: 0.24, r: 0.18, tilt: -0.45 },
-  floorY: 1.012, roofY: 1.625, sill: 1.12,
+  body: { y: 0.66, z: 0, hx: 0.95, hy: 0.4, hz: 1.95, plan: 2.8, side: 2.4 },
+  bubble: { y: 1.0, z: -0.35, hx: 0.8, hy: 0.7, hz: 1.12, plan: 2.4, side: 2.2 },
+  wheel: { r: 0.39, w: 0.26, x: 0.78, zf: 1.2, zr: -1.2 },
+  eye: [0.34, 1.44, -0.55], look: [-0.5, 1.25, 10],
+  dash: { w: 1.4, y: 1.1, z: 0.36 },
+  steering: { x: 0.34, y: 1.16, z: 0.06, r: 0.15, tilt: -0.5 },
 };
 
-/** The fast car (Sunday Driver's sports car), squeezed to the same length. */
+/** The Zoom Pod: the fast car, lower and longer in the nose. */
 export const SPORT: CarShape = {
-  body: { b: { x: 0.9, y: 0.22, zb: -1.98, zf: 2.06 }, t: { x: 0.88, yb: 0.82, yf: 0.6, zb: -1.96, zf: 1.9 } },
-  cabin: { b: { x: 0.82, y: 0.77, zb: -1.25, zf: 0.5 }, t: { x: 0.66, yb: 1.22, yf: 1.22, zb: -0.9, zf: -0.18 } },
-  wheel: { r: 0.34, w: 0.27, x: 0.82, zf: 1.3, zr: -1.26 },
-  mirror: { x: 0.96, y: 0.9, z: 0.46 },
-  eye: [0.38, 1.07, -0.55], look: [-0.9, 1.0, 10],
-  dash: { w: 1.72, h: 0.16, d: 0.36, y: 0.68, z: 0.24 },
-  steering: { x: 0.38, y: 0.74, z: 0.02, r: 0.17, tilt: -0.6 },
-  floorY: 0.83, roofY: 1.19, sill: 0.9,
+  body: { y: 0.58, z: 0.05, hx: 0.98, hy: 0.33, hz: 2.02, plan: 3.2, side: 2.6 },
+  bubble: { y: 0.86, z: -0.5, hx: 0.74, hy: 0.56, hz: 0.98, plan: 2.4, side: 2.2 },
+  wheel: { r: 0.4, w: 0.3, x: 0.8, zf: 1.3, zr: -1.22 },
+  eye: [0.32, 1.2, -0.72], look: [-0.5, 1.05, 10],
+  dash: { w: 1.3, y: 0.94, z: 0.12 },
+  steering: { x: 0.32, y: 0.95, z: -0.12, r: 0.15, tilt: -0.7 },
 };
 
-type Quad = [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
+/** Traffic shapes: 0 a pod, 1 a loaf-shaped van, 2 a round bean. */
+const NPC_SHAPES: CarShape[] = [
+  { ...HATCH, body: { ...HATCH.body, hz: 1.85 }, bubble: { ...HATCH.bubble!, z: -0.3, hz: 1.05 } },
+  { ...HATCH, body: { y: 0.98, z: 0, hx: 0.95, hy: 0.72, hz: 1.9, plan: 3.6, side: 3.2 }, bubble: null },
+  { ...HATCH, body: { y: 0.62, z: 0, hx: 0.94, hy: 0.36, hz: 1.8, plan: 2.4, side: 2.2 }, bubble: { y: 0.92, z: -0.15, hx: 0.84, hy: 0.78, hz: 1.2, plan: 2.1, side: 2.0 } },
+];
 
-/** The 8 corners and named faces of a tapered block. */
-function block(k: Blk) {
-  const { b, t } = k;
-  const v = [
-    V(-b.x, b.y, b.zb), V(-b.x, b.y, b.zf), V(b.x, b.y, b.zf), V(b.x, b.y, b.zb),
-    V(-t.x, t.yb, t.zb), V(-t.x, t.yf, t.zf), V(t.x, t.yf, t.zf), V(t.x, t.yb, t.zb),
-  ];
-  const c = v.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(1 / 8);
-  const faces = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]].map((ix) => ix.map((i) => v[i]));
-  return {
-    c, faces,
-    front: [v[1], v[2], v[6], v[5]] as Quad, back: [v[3], v[0], v[4], v[7]] as Quad,
-    left: [v[3], v[2], v[6], v[7]] as Quad, right: [v[0], v[1], v[5], v[4]] as Quad,
-    top: [v[4], v[7], v[6], v[5]] as Quad,
+/** Where a part's surface is: the z of its front (or, with sign -1, its back) at (x, y). */
+function surfZ(p: Part, x: number, y: number, sign = 1) {
+  const ax = Math.min(0.999, Math.abs(x) / p.hx), ay = Math.min(0.999, Math.abs(y - p.y) / p.hy);
+  const A = Math.max(0, (1 - ay ** p.side) ** (p.plan / p.side) - ax ** p.plan);
+  return p.z + sign * p.hz * A ** (1 / p.plan);
+}
+/** The x of a part's side at (y, z). */
+function surfX(p: Part, y: number, z: number) {
+  const az = Math.min(0.999, Math.abs(z - p.z) / p.hz), ay = Math.min(0.999, Math.abs(y - p.y) / p.hy);
+  const A = Math.max(0, (1 - ay ** p.side) ** (p.plan / p.side) - az ** p.plan);
+  return p.hx * A ** (1 / p.plan);
+}
+const top = (p: Part) => p.y + p.hy;
+
+const GLASS = '#AEE4FF', CREAM = '#FFF4DF', UNDER = '#4A4366', SMILE = '#3B2E4A';
+
+/** Colours of the bubble: windscreen, pillars, roof cap, side and back windows. `null` paint means leave the paint out. */
+function bubbleColor(paint: string | null, glass: string | null, roofStripe: boolean): TriColor {
+  return (x, y, z) => {
+    const { fwd, round } = blobAngles(x, y, z);
+    const r = Math.abs(round);
+    if (r >= 110) return paint;
+    if (fwd < 65) return glass;
+    if (fwd < 75 || (fwd >= 100 && fwd < 110) || (fwd >= 135 && fwd < 145)) return paint;
+    if (r < 40) return roofStripe && r >= 10 && r < 20 ? (paint ? '#FFFFFF' : null) : paint;
+    return glass;
   };
 }
-const bil = (q: Quad, u: number, w: number) => new THREE.Vector3()
-  .addScaledVector(q[0], (1 - u) * (1 - w)).addScaledVector(q[1], u * (1 - w)).addScaledVector(q[2], u * w).addScaledVector(q[3], (1 - u) * w);
 
-/** A flat decal on a block face, lifted a few mm off it. */
-function decal(m: Merge, q: Quad, u0: number, u1: number, v0: number, v1: number, inside: THREE.Vector3, color: string) {
-  const pts = [bil(q, u0, v0), bil(q, u1, v0), bil(q, u1, v1), bil(q, u0, v1)];
-  const n = new THREE.Vector3().subVectors(pts[1], pts[0]).cross(new THREE.Vector3().subVectors(pts[2], pts[0])).normalize();
-  const fc = pts.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(0.25);
-  if (n.dot(fc.clone().sub(inside)) < 0) n.negate();
-  pts.forEach((p) => p.addScaledVector(n, 0.008));
-  m.poly(pts, color, fc.clone().addScaledVector(n, -1));
+/** Colours of a body: cream bumpers front and back, a cream rub strip round the middle, dark underneath, optional stripes. */
+function bodyColor(paint: string, stripes: boolean, van: boolean): TriColor {
+  return (x, y, z) => {
+    const { fwd, round } = blobAngles(x, y, z);
+    const r = Math.abs(round);
+    if (r >= 130) return UNDER;
+    if (r >= 95 && r < 105 && fwd >= 35 && fwd < 145) return CREAM;
+    if (fwd < 10 || fwd >= 170) return CREAM;
+    if (stripes && r >= 10 && r < 20) return '#FFFFFF';
+    if (van) {
+      // the van's windows: a band round the top, a big windscreen
+      if (r < 30) return mix(paint, '#FFFFFF', 0.55);
+      if (fwd < 45 && r < 70 && fwd >= 15) return GLASS;
+      if (r < 70 && fwd >= 60 && fwd < 160 && !(fwd >= 95 && fwd < 105)) return GLASS;
+    }
+    return paint;
+  };
 }
 
 export interface CarModel {
@@ -86,12 +108,54 @@ export interface CarModel {
   lights(head: boolean, brake: boolean, hazard: boolean): void;
   /** A quick hop of the body (bumps, honk reactions). */
   hop(h: number): void;
+  /** The camera is in the driver's seat: hide what would be in the way (the roof sign, the outline). */
+  setInside(inside: boolean): void;
   dispose(): void;
 }
 
-export interface CarLook { paint: string; roofSign?: boolean; stripes?: boolean; wing?: boolean; scale?: number; shadow?: boolean }
+export interface CarLook { paint: string; roofSign?: boolean; stripes?: boolean; wing?: boolean; scale?: number; shadow?: boolean; outline?: boolean; detail?: 'full' | 'low' | 'tiny'; model?: number }
 
-const blobTex = (() => { let t: THREE.Texture | null = null; return () => (t ??= softRect(64, 0.3)); })();
+const blobTex = (() => { let t: THREE.Texture | null = null; return () => (t ??= softRect(64, 0.36)); })();
+
+/** The pizza logo on each door: crust, sauce, cheese and pepperoni, as thin discs on the body's side. */
+function pizzaLogo(m: Merge, shape: CarShape, r: number) {
+  const b = shape.body, y = b.y + 0.02, z = b.z + 0.28;
+  for (const s of [-1, 1]) {
+    const x = surfX(b, y, z) - 0.02;
+    const disc = (rad: number, out: number, c: string, dy = 0, dz = 0) => m.add(SHAPES.cyl24, s * (x + out), y + dy, z + dz, rad * 2, 0.02, rad * 2, c, 0, 0, s * -Math.PI / 2);
+    disc(r, 0, '#E8A45C');
+    disc(r * 0.82, 0.012, '#E0452F');
+    disc(r * 0.7, 0.022, '#FFE08A');
+    for (const [dy, dz] of [[0.07, -0.06], [-0.05, 0.08], [0.06, 0.09], [-0.08, -0.07]]) disc(r * 0.16, 0.03, '#C8321F', dy * r * 3.3, dz * r * 3.3);
+  }
+}
+
+/** One car body (shell + details) into `m`; returns the lamp positions. */
+function bodyInto(m: Merge, shape: CarShape, look: CarLook, segs: [number, number]) {
+  const paint = look.paint;
+  const b = shape.body, B = shape.bubble;
+  const van = !B;
+  m.add(blob(b.plan, b.side, segs[0], segs[1]), 0, b.y, b.z, b.hx, b.hy, b.hz, bodyColor(paint, !!look.stripes, van));
+  if (B) m.add(blob(B.plan, B.side, segs[0], segs[1]), 0, B.y, B.z, B.hx, B.hy, B.hz, bubbleColor(paint, GLASS, !!look.stripes));
+  // the smile under the lights
+  const sy = b.y - b.hy * 0.25, sz = surfZ(b, 0, sy) - 0.01;
+  m.geo(new THREE.TorusGeometry(0.26, 0.035, 6, 14, Math.PI).rotateZ(Math.PI), new THREE.Matrix4().makeTranslation(0, sy + 0.12, sz - 0.02), SMILE);
+  // mirrors on little stalks
+  const my = van ? b.y + b.hy * 0.25 : b.y + b.hy * 0.95, mz = (B ? B.z + B.hz * 0.55 : b.z + b.hz * 0.6);
+  const mx = (B ? surfX(B, my, mz) : surfX(b, my, mz)) + 0.08;
+  for (const s of [-1, 1]) m.add(blob(2.4, 2.2, 12, 8), s * mx, my + 0.04, mz, 0.12, 0.08, 0.07, paint);
+  if (!look.detail || look.detail === 'full') pizzaLogo(m, shape, van ? 0.36 : 0.27);
+  if (look.wing) {
+    const y = top(b) + 0.26, z = b.z - b.hz + 0.28;
+    m.add(blob(3.4, 2.6, 18, 10), 0, y, z, 0.86, 0.05, 0.2, '#FFFFFF');
+    for (const s of [-0.55, 0.55]) m.add(SHAPES.cyl12, s, top(b) - 0.12, z + 0.05, 0.08, 0.36, 0.12, '#3B3550');
+  }
+  const hy = b.y + b.hy * 0.22;
+  return {
+    head: [-1, 1].map((s) => V(s * b.hx * 0.56, hy, surfZ(b, s * b.hx * 0.56, hy) - 0.06)),
+    tail: [-1, 1].map((s) => V(s * b.hx * 0.6, hy + 0.04, surfZ(b, s * b.hx * 0.6, hy + 0.04, -1) + 0.05)),
+  };
+}
 
 export function buildCar(shape: CarShape, look: CarLook): CarModel {
   const root = new THREE.Group();
@@ -99,89 +163,91 @@ export function buildCar(shape: CarShape, look: CarLook): CarModel {
   root.add(chassis);
   const sc = look.scale ?? 1;
   chassis.scale.setScalar(sc);
-  const paint = look.paint, trim = mix(paint, '#000000', 0.38);
-  const body = block(shape.body), cabin = block(shape.cabin);
+  const low = look.detail === 'low' || look.detail === 'tiny';
+  const segs: [number, number] = look.detail === 'tiny' ? [14, 10] : low ? [20, 16] : [36, 36];
 
   const m = new Merge();
-  for (const f of body.faces) m.poly(f, paint, body.c);
-  for (const f of cabin.faces) m.poly(f, paint, cabin.c);
-  const D = (q: Quad, u0: number, u1: number, v0: number, v1: number, c: THREE.Vector3, col: string, into = m) => decal(into, q, u0, u1, v0, v1, c, col);
-  const glass = '#2C3B4E', plate = '#F4F1E8', dark = '#2A2F37';
-  D(body.front, 0.34, 0.66, 0.5, 0.78, body.c, dark); D(body.front, 0, 1, 0, 0.26, body.c, trim);
-  D(body.back, 0.38, 0.62, 0.32, 0.55, body.c, plate); D(body.back, 0, 1, 0, 0.24, body.c, trim);
-  D(body.left, 0, 1, 0, 0.16, body.c, trim); D(body.right, 0, 1, 0, 0.16, body.c, trim);
-  for (const side of [cabin.left, cabin.right]) for (const [u0, u1] of [[0.06, 0.46], [0.54, 0.92]]) D(side, u0, u1, 0.12, 0.88, cabin.c, glass);
-  D(cabin.front, 0.05, 0.95, 0.08, 0.9, cabin.c, glass);
-  D(cabin.back, 0.08, 0.92, 0.1, 0.88, cabin.c, glass);
-  if (look.stripes) {
-    for (const [u0, u1] of [[0.36, 0.45], [0.55, 0.64]]) {
-      D(body.top, u0, u1, 0, 1, body.c, '#FFFFFF');
-      D(cabin.top, u0, u1, 0, 1, cabin.c, '#FFFFFF');
-      D(body.front, u0, u1, 0.3, 1, body.c, '#FFFFFF');
-    }
-  }
-  for (const s of [-1, 1]) m.box(s * shape.mirror.x, shape.mirror.y - 0.07, shape.mirror.z, 0.18, 0.14, 0.16, paint);
-  if (look.wing) {
-    const zb = shape.body.t.zb + 0.15, y = shape.body.t.yb;
-    m.box(0, y + 0.18, zb, 1.7, 0.05, 0.34, dark);
-    for (const s of [-0.6, 0.6]) m.box(s, y, zb, 0.06, 0.2, 0.12, dark);
-  }
-  const bodyMesh = new THREE.Mesh(m.build(), vertexLambert());
+  const lamps = bodyInto(m, shape, look, segs);
+  const W = shape.wheel;
+  const wheelGeo = (() => {
+    const wm = new Merge();
+    wm.geo(new THREE.TorusGeometry(W.r * 0.66, W.r * 0.34, look.detail === 'tiny' ? 5 : 8, low ? 10 : 18).rotateY(Math.PI / 2), new THREE.Matrix4(), '#3B3550');
+    wm.geo(new THREE.CylinderGeometry(W.r * 0.48, W.r * 0.48, W.w * 0.7, low ? 10 : 16).rotateZ(Math.PI / 2), new THREE.Matrix4(), CREAM);
+    wm.geo(new THREE.CylinderGeometry(W.r * 0.2, W.r * 0.2, W.w * 0.76, 10).rotateZ(Math.PI / 2), new THREE.Matrix4(), look.paint);
+    return wm.build();
+  })();
+  // traffic: the wheels are part of the body (one draw call); yours turn and steer
+  if (low) for (const z of [W.zf, W.zr]) for (const s of [-1, 1]) m.copy(wheelGeo, new THREE.Matrix4().makeTranslation(s * W.x, W.r, z));
+  const bodyGeo = m.build();
+  const bodyMat = toon();
+  const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
   chassis.add(bodyMesh);
 
   // lamps: their own meshes so they can light up
   const headM = new Merge(), tailM = new Merge();
-  D(body.front, 0.05, 0.27, 0.56, 0.86, body.c, '#FFF3C4', headM); D(body.front, 0.73, 0.95, 0.56, 0.86, body.c, '#FFF3C4', headM);
-  D(body.back, 0.04, 0.24, 0.58, 0.86, body.c, '#D9343A', tailM); D(body.back, 0.76, 0.96, 0.58, 0.86, body.c, '#D9343A', tailM);
-  const headMat = new THREE.MeshLambertMaterial({ color: '#FFF3C4', emissive: '#FFF3C4', emissiveIntensity: 0, flatShading: true });
-  const tailMat = new THREE.MeshLambertMaterial({ color: '#D9343A', emissive: '#FF2A2A', emissiveIntensity: 0, flatShading: true });
+  for (const p of lamps.head) {
+    headM.add(SHAPES.ball, p.x, p.y, p.z, 0.2, 0.2, 0.12, '#FFFBEA');
+    headM.add(SHAPES.ball, p.x - Math.sign(p.x) * 0.05, p.y + 0.06, p.z + 0.1, 0.05, 0.05, 0.03, '#FFFFFF');
+  }
+  for (const p of lamps.tail) tailM.add(SHAPES.ball, p.x, p.y, p.z, 0.13, 0.13, 0.08, '#FF5C6C');
+  const headMat = toon({ emissive: '#FFF3C4', emissiveIntensity: 0 });
+  const tailMat = toon({ emissive: '#FF2A3A', emissiveIntensity: 0 });
   chassis.add(new THREE.Mesh(headM.build(), headMat), new THREE.Mesh(tailM.build(), tailMat));
 
+  // a soft dark outline round the shell (inverted hull), for the cartoon look
+  let outline: THREE.Mesh | null = null;
+  if (look.outline) {
+    const om = new Merge();
+    const b = shape.body, B = shape.bubble;
+    om.add(blob(b.plan, b.side, 24, 18), 0, b.y, b.z, b.hx + 0.035, b.hy + 0.035, b.hz + 0.035, '#000000');
+    if (B) om.add(blob(B.plan, B.side, 24, 18), 0, B.y, B.z, B.hx + 0.035, B.hy + 0.035, B.hz + 0.035, '#000000');
+    outline = new THREE.Mesh(om.build(), new THREE.MeshBasicMaterial({ color: mix(look.paint, '#2A1E3A', 0.78), side: THREE.BackSide }));
+    chassis.add(outline);
+  }
+
   // the pizza sign on the roof
-  let signMat: THREE.MeshLambertMaterial | null = null, signLit: THREE.MeshBasicMaterial | null = null, signMesh: THREE.Mesh | null = null;
+  let signMat: THREE.MeshToonMaterial | null = null, signLit: THREE.MeshBasicMaterial | null = null, signMesh: THREE.Mesh | null = null;
   if (look.roofSign) {
-    const roofY = shape.cabin.t.yb, z = (shape.cabin.t.zb + shape.cabin.t.zf) / 2;
+    const P = shape.bubble ?? shape.body;
+    const roofY = top(P) - 0.03, z = P.z - (shape.bubble ? 0.12 : 0);
     const sm = new Merge();
-    sm.box(0, roofY, z, 0.5, 0.06, 0.3, '#2A2F37');
-    sm.box(0, roofY + 0.05, z, 0.08, 0.16, 0.08, '#2A2F37');
+    sm.add(SHAPES.cyl12, 0, roofY, z, 0.1, 0.2, 0.1, '#3B3550');
+    sm.add(blob(2.4, 2.2, 14, 8), 0, roofY, z, 0.22, 0.05, 0.16, '#3B3550');
     // discs facing forwards and backwards: crust, sauce, cheese, pepperoni (each centred on the sign)
     const disc = (r: number, t: number, c: string, x = 0, y = 0) =>
-      sm.add(SHAPES.cyl12, x, roofY + 0.48 + y, z - t / 2, r * 2, t, r * 2, c, 0, Math.PI / 2);
-    disc(0.34, 0.12, '#D9A066');
-    disc(0.28, 0.13, '#C8321F');
-    disc(0.24, 0.14, '#FFE29A');
-    for (const [x, y] of [[-0.1, 0.08], [0.11, 0.06], [0, -0.12], [-0.12, -0.08], [0.12, -0.1]]) disc(0.05, 0.15, '#B3302A', x, y);
-    signMat = vertexLambert();
+      sm.add(SHAPES.cyl24, x, roofY + 0.52 + y, z - t / 2, r * 2, t, r * 2, c, 0, Math.PI / 2);
+    disc(0.36, 0.12, '#E8A45C');
+    disc(0.3, 0.13, '#E0452F');
+    disc(0.26, 0.14, '#FFE08A');
+    for (const [x, y] of [[-0.1, 0.08], [0.11, 0.06], [0, -0.12], [-0.12, -0.08], [0.12, -0.1]]) disc(0.05, 0.15, '#C8321F', x, y);
+    signMat = toon();
     signLit = new THREE.MeshBasicMaterial({ vertexColors: true });
     signMesh = new THREE.Mesh(sm.build(), signMat);
     chassis.add(signMesh);
   }
 
-  // wheels: front pair on steering pivots
-  const W = shape.wheel;
-  const wm = new Merge();
-  wm.add(SHAPES.cyl8, 0, -W.w / 2, 0, W.r * 2, W.w, W.r * 2, '#1D2026');
-  wm.add(SHAPES.cyl8, 0, -W.w / 2 - 0.005, 0, W.r * 1.1, W.w + 0.01, W.r * 1.1, '#C9CED6');
-  const wheelGeo = wm.build().rotateZ(Math.PI / 2);
-  const wheelMat = vertexLambert();
+  // wheels: front pair on steering pivots (your car only)
   const pivots: THREE.Group[] = [], spins: THREE.Mesh[] = [];
-  for (const z of [W.zf, W.zr]) for (const s of [-1, 1]) {
-    const pivot = new THREE.Group();
-    pivot.position.set(s * W.x * sc, W.r * sc, z * sc);
-    const w = new THREE.Mesh(wheelGeo, wheelMat);
-    w.scale.setScalar(sc);
-    pivot.add(w);
-    root.add(pivot);
-    spins.push(w);
-    if (z > 0) pivots.push(pivot);
+  const wheelMat = low ? null : toon();
+  if (wheelMat) {
+    for (const z of [W.zf, W.zr]) for (const s of [-1, 1]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(s * W.x * sc, W.r * sc, z * sc);
+      const w = new THREE.Mesh(wheelGeo, wheelMat);
+      w.scale.setScalar(sc);
+      pivot.add(w);
+      root.add(pivot);
+      spins.push(w);
+      if (z > 0) pivots.push(pivot);
+    }
   }
 
   if (look.shadow !== false) {
-    const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.3 * sc, 4.5 * sc).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: blobTex(), color: '#000000', transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-    blob.position.y = 0.025;
-    blob.renderOrder = 1;
-    root.add(blob);
+    const blobMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.5 * sc, 4.6 * sc).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: blobTex(), color: '#2A2050', transparent: true, opacity: 0.38, depthWrite: false }));
+    blobMesh.position.y = 0.02;
+    blobMesh.renderOrder = 1;
+    root.add(blobMesh);
   }
 
   let roll = 0, pit = 0, hopV = 0, hopY = 0, spin = 0;
@@ -200,29 +266,53 @@ export function buildCar(shape: CarShape, look: CarLook): CarModel {
       chassis.position.y = Math.max(-0.05, hopY);
     },
     lights(head, brake, hazard) {
-      headMat.emissiveIntensity = head || hazard ? 1.4 : 0;
-      tailMat.emissiveIntensity = brake || hazard ? 1.8 : head ? 0.7 : 0;
+      headMat.emissiveIntensity = head || hazard ? 1.2 : 0;
+      tailMat.emissiveIntensity = brake || hazard ? 1.6 : head ? 0.6 : 0;
       if (signMesh && signMat && signLit) signMesh.material = head ? signLit : signMat;
     },
     hop(h) { hopV = Math.max(hopV, h); },
+    setInside(inside) {
+      if (outline) outline.visible = !inside;
+      if (signMesh) signMesh.visible = !inside;
+    },
     dispose() {
       root.traverse((o) => { const mm = o as THREE.Mesh; if (mm.geometry) mm.geometry.dispose(); });
-      headMat.dispose(); tailMat.dispose(); signMat?.dispose(); signLit?.dispose(); wheelMat.dispose();
-      (bodyMesh.material as THREE.Material).dispose();
+      wheelGeo.dispose();
+      headMat.dispose(); tailMat.dispose(); signMat?.dispose(); signLit?.dispose(); wheelMat?.dispose(); bodyMat.dispose();
+      if (outline) (outline.material as THREE.Material).dispose();
     },
   };
+}
+
+/** A traffic car: model 0 a pod, 1 a loaf van, 2 a round bean. Three draw calls and a shadow. */
+export function buildNpcCar(model: number, paint: string, scale: number, lowPower = false): CarModel {
+  return buildCar(NPC_SHAPES[((model % 3) + 3) % 3], { paint, scale, detail: lowPower ? 'tiny' : 'low' });
+}
+
+/** A parked car's geometry (no lights, wheels as part of the body), to copy into the town's merged meshes. */
+export function parkedCarGeometry(model: number, paint: string): THREE.BufferGeometry {
+  const shape = NPC_SHAPES[((model % 3) + 3) % 3];
+  const local = new Merge();
+  bodyInto(local, shape, { paint, detail: 'low' }, [16, 12]);
+  const W = shape.wheel;
+  for (const z of [W.zf, W.zr]) for (const s of [-1, 1]) local.add(SHAPES.ballLo, s * W.x, W.r, z, W.w * 0.6, W.r, W.r, '#3B3550');
+  for (const p of [-1, 1]) {
+    const x = p * shape.body.hx * 0.56, y = shape.body.y + shape.body.hy * 0.22;
+    local.add(SHAPES.ballLo, x, y, surfZ(shape.body, x, y) - 0.06, 0.18, 0.18, 0.1, '#FFFBEA');
+  }
+  return local.build();
 }
 
 /** The pizza box's lid: a red pizza logo on kraft card. */
 function lidTexture() {
   return canvasTexture(128, 128, (c) => {
-    c.fillStyle = '#D9B382'; c.fillRect(0, 0, 128, 128);
-    c.strokeStyle = '#B8915E'; c.lineWidth = 4; c.strokeRect(4, 4, 120, 120);
-    c.fillStyle = '#E63B2E'; c.beginPath(); c.arc(64, 56, 30, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#FFE29A'; c.beginPath(); c.arc(64, 56, 22, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#B3302A';
+    c.fillStyle = '#E9C28E'; c.fillRect(0, 0, 128, 128);
+    c.strokeStyle = '#C99B62'; c.lineWidth = 4; c.strokeRect(4, 4, 120, 120);
+    c.fillStyle = '#FF5A4E'; c.beginPath(); c.arc(64, 56, 30, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#FFE08A'; c.beginPath(); c.arc(64, 56, 22, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#D8402F';
     for (const [x, y] of [[56, 48], [72, 50], [64, 66], [54, 62], [74, 63]]) { c.beginPath(); c.arc(x, y, 4, 0, Math.PI * 2); c.fill(); }
-    c.fillStyle = '#C8321F'; c.font = `700 20px ${FONT}`; c.textAlign = 'center'; c.fillText('HOT!', 64, 112);
+    c.fillStyle = '#D8402F'; c.font = `700 20px ${FONT}`; c.textAlign = 'center'; c.fillText('HOT!', 64, 112);
   });
 }
 
@@ -233,65 +323,63 @@ export interface Cockpit {
   dispose(): void;
 }
 
-/** The inside of the car for the driver's seat view: dashboard, speedo, steering wheel, the pizza on the passenger seat. */
-/** `pizza`: a pizza box rides on the passenger seat (not on trips to the market). */
-export function buildCockpit(shape: CarShape, pizza = true): Cockpit {
+/**
+ * The inside of the car for the driver's seat view: the bubble's painted frame from inside, a soft round
+ * dashboard with a round speedometer, the steering wheel, and the pizza box on the passenger seat.
+ * `pizza`: a pizza box rides on the passenger seat (not on trips to the market).
+ */
+export function buildCockpit(shape: CarShape, paint: string, pizza = true): Cockpit {
   const g = new THREE.Group();
   g.visible = false;
   const m = new Merge();
-  const d = shape.dash, dashTop = d.y + d.h / 2;
-  // dashboard
-  m.box(0, d.y - d.h / 2, d.z, d.w, d.h, d.d, '#2D323B');
-  m.box(0, dashTop, d.z + d.d / 2 - 0.04, d.w, 0.02, 0.08, '#3A404A');
-  m.box(shape.steering.x, dashTop - 0.01, d.z - d.d / 2 + 0.12, 0.42, 0.08, 0.22, '#24282F');   // binnacle
-  m.box(-0.06, d.y - 0.06, d.z - d.d / 2 - 0.01, 0.26, 0.14, 0.03, '#1C2633');                 // centre screen
-  for (const x of [-0.62, 0.66]) m.box(x, d.y + 0.02, d.z - d.d / 2 - 0.01, 0.16, 0.06, 0.03, '#1C1F24');
-  // floor, door panels, roof lining, pillars, sills
-  const zb = shape.cabin.b.zb + 0.1, zf = d.z;
-  m.box(0, shape.floorY - 0.02, (zb + zf) / 2, 1.7, 0.02, zf - zb, '#262A31');
-  for (const s of [1, -1]) {
-    m.box(s * (shape.cabin.b.x + 0.01), shape.floorY, (zb + zf) / 2, 0.04, shape.sill - shape.floorY, zf - zb, '#30353E');
-    m.box(s * (shape.cabin.b.x - 0.05), shape.sill - 0.03, (zb + zf) / 2, 0.12, 0.06, zf - zb, '#3A404A');
-    const pb = V(s * 0.8, shape.cabin.b.y, shape.cabin.b.zf - 0.02), pt = V(s * (shape.cabin.t.x - 0.02), shape.roofY, shape.cabin.t.zf + 0.02);
-    const dir = new THREE.Vector3().subVectors(pt, pb);
-    const beam = new THREE.Matrix4().compose(pb.clone().add(pt).multiplyScalar(0.5),
-      new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize()), new THREE.Vector3(0.06, dir.length(), 0.06));
-    m.geo(new THREE.BoxGeometry(1, 1, 1), beam, '#2A2F37');
-  }
-  m.box(0, shape.roofY - 0.01, (shape.cabin.t.zb + shape.cabin.t.zf) / 2, shape.cabin.t.x * 2 - 0.02, 0.02, shape.cabin.t.zf - shape.cabin.t.zb, '#363C46');
-  m.box(0, shape.roofY - 0.04, shape.cabin.t.zf, shape.cabin.t.x * 2 - 0.04, 0.04, 0.06, '#2A2F37');
-  // the rear-view mirror
-  m.box(0, shape.roofY - 0.13, shape.cabin.t.zf + 0.06, 0.2, 0.055, 0.025, '#2A2F37');
-  m.box(0, shape.roofY - 0.08, shape.cabin.t.zf + 0.05, 0.02, 0.08, 0.02, '#2A2F37');
-  // seats: the passenger's is slid forward with its back folded flat, so the pizza on it is in view
-  const cush = Math.max(0.05, (shape.eye[1] - shape.floorY) * 0.25);
-  const seatY = shape.floorY + cush, seatZ = shape.eye[2] + 0.05;
-  m.box(0.36, shape.floorY, seatZ + 0.05, 0.52, cush, 0.52, '#6B4E3A');
-  m.add(SHAPES.box, 0.36, seatY, seatZ - 0.24, 0.52, 0.62, 0.14, '#6B4E3A', 0, -0.2);
-  m.box(-0.36, shape.floorY, seatZ + 0.45, 0.52, cush, 0.52, '#6B4E3A');
-  m.box(-0.36, shape.floorY, seatZ - 0.1, 0.52, cush + 0.06, 0.6, '#5E4433');
-  m.box(0.04, dashTop - 0.01, d.z - d.d / 2 + 0.12, 0.34, 0.19, 0.05, '#24282F');   // speedo pod
-  g.add(new THREE.Mesh(m.build(), vertexLambert({ emissive: '#16181C' })));
+  const B = shape.bubble!, b = shape.body;
+  const lining = '#FFF1DC', trim = mix(paint, '#FFFFFF', 0.25);
+  // the bubble's roof and pillars, seen from inside (the glass is left out, so you see through it)
+  m.add(blob(B.plan, B.side, 36, 36), 0, B.y, B.z, B.hx - 0.02, B.hy - 0.02, B.hz - 0.02, bubbleColor(lining, null, false));
+  const shell = m.build();
+  const lineMat = toon({ side: THREE.BackSide, emissive: '#2A2340', emissiveIntensity: 0.6 });
+  g.add(new THREE.Mesh(shell, lineMat));
 
-  // speedometer: a little canvas, redrawn when the number changes
+  const d = shape.dash, inner = new Merge();
+  // the dashboard: a soft pillow across the front, cream on top, paint below
+  inner.add(blob(3.2, 2.4, 28, 16), 0, d.y, d.z, d.w / 2, 0.13, 0.22, (_x, y) => (y > 0.35 ? '#FFE9C8' : trim));
+  // a round pod for the speedometer, in the middle where the wheel can't hide it
+  inner.add(SHAPES.cyl24, 0.02, d.y + 0.08, d.z - 0.12, 0.27, 0.08, 0.27, '#3B3550', 0, -Math.PI / 2 + 0.35);
+  // seats: soft cushions on the body's floor
+  const floor = top(b) - 0.02;
+  for (const x of [shape.eye[0], -shape.eye[0]]) {
+    inner.add(blob(3, 2.4, 18, 12), x, floor + 0.06, shape.eye[2] + 0.12, 0.26, 0.08, 0.26, '#FF8A73');
+    inner.add(blob(3, 2.4, 18, 12), x, floor + 0.32, shape.eye[2] - 0.2, 0.25, 0.26, 0.07, '#FF8A73');
+  }
+  g.add(new THREE.Mesh(inner.build(), toon({ emissive: '#2A2340', emissiveIntensity: 0.35 })));
+
+  // speedometer: a round dial, redrawn when the number changes
   const cv = document.createElement('canvas');
-  cv.width = 128; cv.height = 64;
+  cv.width = cv.height = 128;
   const sctx = cv.getContext('2d')!;
   const speedTex = new THREE.CanvasTexture(cv);
   speedTex.colorSpace = THREE.SRGBColorSpace;
-  const speedo = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), new THREE.MeshBasicMaterial({ map: speedTex }));
-  // it sits in a pod in the middle of the dash, where the steering wheel can't hide it
-  const podZ = d.z - d.d / 2 + 0.08;
-  speedo.position.set(0.04, dashTop + 0.09, podZ);
-  speedo.rotation.set(-0.15, Math.PI, 0);
+  const speedo = new THREE.Mesh(new THREE.CircleGeometry(0.115, 28), new THREE.MeshBasicMaterial({ map: speedTex }));
+  speedo.position.set(0.02, d.y + 0.08 + Math.sin(0.35) * 0.085, d.z - 0.12 - Math.cos(0.35) * 0.085);
   speedo.rotation.order = 'YXZ';
+  speedo.rotation.set(-0.35, Math.PI, 0);
   g.add(speedo);
   let shown = -1;
   const drawSpeed = (kmh: number) => {
-    sctx.fillStyle = '#10161F'; sctx.fillRect(0, 0, 128, 64);
-    sctx.fillStyle = '#7FE0FF'; sctx.font = `700 34px ${FONT}`; sctx.textAlign = 'center'; sctx.textBaseline = 'middle';
-    sctx.fillText(String(kmh), 64, 28);
-    sctx.fillStyle = '#9AA6B4'; sctx.font = `700 13px ${FONT}`; sctx.fillText('km/h', 64, 52);
+    const c = sctx;
+    c.clearRect(0, 0, 128, 128);
+    c.fillStyle = '#FFFDF6'; c.beginPath(); c.arc(64, 64, 62, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#FFC94A'; c.lineWidth = 8; c.beginPath(); c.arc(64, 64, 52, Math.PI * 0.75, Math.PI * 2.25); c.stroke();
+    const f = Math.min(1, kmh / 90);
+    c.strokeStyle = '#FF5A4E'; c.lineWidth = 8; c.lineCap = 'round';
+    c.beginPath(); c.arc(64, 64, 52, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * f)); c.stroke();
+    const a = Math.PI * (0.75 + 1.5 * f);
+    c.strokeStyle = '#3B3550'; c.lineWidth = 5;
+    c.beginPath(); c.moveTo(64, 64); c.lineTo(64 + Math.cos(a) * 40, 64 + Math.sin(a) * 40); c.stroke();
+    c.fillStyle = '#3B3550'; c.beginPath(); c.arc(64, 64, 7, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#3B3550'; c.font = `700 26px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(String(kmh), 64, 96);
+    c.font = `700 12px ${FONT}`; c.fillStyle = '#7A6E8A'; c.fillText('km/h', 64, 116);
     speedTex.needsUpdate = true;
   };
 
@@ -302,48 +390,53 @@ export function buildCockpit(shape: CarShape, pizza = true): Cockpit {
   column.rotation.x = st.tilt;
   const wheel = new THREE.Group();
   column.add(wheel);
-  const rimMat = new THREE.MeshLambertMaterial({ color: '#1F232A', flatShading: true });
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(st.r, 0.022, 6, 18), rimMat);
-  wheel.add(rim);
-  const spokeM = new Merge();
-  for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI]) spokeM.add(SHAPES.box, 0, 0, 0, 0.035, st.r, 0.02, '#2A2F37', 0, 0, -a);
-  wheel.add(new THREE.Mesh(spokeM.build(), vertexLambert()));
-  const hornMat = new THREE.MeshLambertMaterial({ color: '#C8321F', emissive: '#FF6A3D', emissiveIntensity: 0 });
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 10).rotateX(Math.PI / 2), hornMat);
+  const wm = new Merge();
+  wm.geo(new THREE.TorusGeometry(st.r, 0.03, 10, 28), new THREE.Matrix4(), '#3B3550');
+  for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI]) wm.add(SHAPES.cyl8, 0, 0, 0, 0.04, st.r, 0.03, '#5A4E78', 0, 0, -a);
+  wm.add(SHAPES.cyl12, 0, 0, -0.3, 0.07, 0.3, 0.07, '#3B3550', 0, Math.PI / 2);
+  const wheelMat = toon({ emissive: '#2A2340', emissiveIntensity: 0.4 });
+  wheel.add(new THREE.Mesh(wm.build(), wheelMat));
+  const hornMat = toon({ color: '#FF5A4E', vertexColors: false, emissive: '#FF6A3D', emissiveIntensity: 0 });
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.045, 18).rotateX(Math.PI / 2), hornMat);
   wheel.add(hub);
   g.add(column);
 
   // the pizza box on the passenger seat, a little forward so you can see it
   const lid = lidTexture();
-  const kraft = new THREE.MeshLambertMaterial({ color: '#D9B382' });
-  const box = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.07, 0.4), [kraft, kraft, new THREE.MeshLambertMaterial({ map: lid }), kraft, kraft, kraft]);
-  const boxHome = new THREE.Vector3(-0.24, seatY + 0.04, seatZ + 0.6);
+  const kraftMat = toon({ color: '#E9C28E', vertexColors: false });
+  const box = new THREE.Group();
+  box.add(new THREE.Mesh(roundBox(0.4, 0.07, 0.4, 0.015, 2), kraftMat));
+  const lidMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.38).rotateX(-Math.PI / 2), new THREE.MeshToonMaterial({ map: lid }));
+  lidMesh.position.y = 0.0705;
+  box.add(lidMesh);
+  const boxHome = new THREE.Vector3(-0.26, floor + 0.14, shape.eye[2] + 0.62);
   box.position.copy(boxHome);
-  box.rotation.y = Math.PI + 0.15;   // the lid's top edge away from you, so HOT! reads the right way up
+  box.rotation.y = Math.PI + 0.25;   // the lid's top edge away from you, so HOT! reads the right way up
   box.visible = pizza;
   g.add(box);
 
-  // a pizza-slice air freshener swinging from the mirror
+  // a pizza-slice air freshener swinging under the roof
   const fresh = new THREE.Group();
-  fresh.position.set(0.02, shape.roofY - 0.16, shape.cabin.t.zf + 0.06);
+  const roofIn = top(B) - 0.06;
+  fresh.position.set(0.02, roofIn - 0.06, B.z + B.hz * 0.45);
   fresh.scale.setScalar(0.6);
   const fm = new Merge();
-  fm.box(0, -0.12, 0, 0.004, 0.12, 0.004, '#EEEEEE');
-  fm.poly([V(-0.045, -0.12, 0), V(0.045, -0.12, 0), V(0, -0.22, 0)], '#FFC94A', V(0, -0.15, -1));
-  fm.poly([V(-0.045, -0.12, 0.001), V(0.045, -0.12, 0.001), V(0, -0.22, 0.001)], '#FFC94A', V(0, -0.15, 1));
-  fm.box(0, -0.125, 0, 0.1, 0.02, 0.006, '#D9A066');
-  fresh.add(new THREE.Mesh(fm.build(), vertexLambert()));
+  fm.add(SHAPES.cyl8, 0, -0.12, 0, 0.006, 0.12, 0.006, '#FFFFFF');
+  fm.poly([V(-0.05, -0.12, 0), V(0.05, -0.12, 0), V(0, -0.24, 0)], '#FFD45C', V(0, -0.15, -1));
+  fm.poly([V(-0.05, -0.12, 0.001), V(0.05, -0.12, 0.001), V(0, -0.24, 0.001)], '#FFD45C', V(0, -0.15, 1));
+  fm.add(SHAPES.cyl12, -0.055, -0.125, 0, 0.03, 0.11, 0.03, '#E8A45C', 0, 0, -Math.PI / 2);
+  fm.add(SHAPES.ballLo, -0.01, -0.16, 0.004, 0.015, 0.015, 0.006, '#E0452F');
+  fresh.add(new THREE.Mesh(fm.build(), toon()));
   g.add(fresh);
 
-  // wipers (shown in the rain)
+  // wipers (shown in the rain): sweeping arcs low on the windscreen
   const wipers: THREE.Group[] = [];
-  for (const x of [0.42, -0.2]) {
+  const wz = surfZ(B, 0, B.y + 0.05) - 0.06;
+  for (const x of [0.4, -0.2]) {
     const w = new THREE.Group();
-    const fz = shape.cabin.b.zf - 0.02;
-    w.position.set(x, shape.cabin.b.y + 0.04, fz);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.6, 0.015).translate(0, 0.3, 0), new THREE.MeshLambertMaterial({ color: '#15181D' }));
-    // the pivot leans back with the windscreen; the arm sweeps across it
-    w.rotation.x = Math.atan2(shape.cabin.t.zf - shape.cabin.b.zf, shape.roofY - shape.cabin.b.y);
+    w.position.set(x, B.y + 0.06, wz);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.6, 6).translate(0, 0.3, 0), toon({ color: '#3B3550', vertexColors: false }));
+    w.rotation.x = 0.7;
     w.add(arm);
     w.visible = false;
     g.add(w);
@@ -371,12 +464,16 @@ export function buildCockpit(shape: CarShape, pizza = true): Cockpit {
       }
       for (const [i, w] of wipers.entries()) {
         w.visible = o.wipers;
-        if (o.wipers) w.children[0].rotation.z = 1.3 - Math.abs(Math.sin(o.t * 1.8 + i * 0.1)) * 1.4;
+        if (o.wipers) w.rotation.z = 1.2 - Math.abs(Math.sin(o.t * 1.8 + i * 0.1)) * 1.3;
       }
     },
     dispose() {
-      g.traverse((c) => { const mm = c as THREE.Mesh; if (mm.geometry) mm.geometry.dispose(); });
-      speedTex.dispose(); lid.dispose(); rimMat.dispose(); hornMat.dispose(); kraft.dispose();
+      g.traverse((c) => {
+        const mm = c as THREE.Mesh;
+        if (mm.geometry) mm.geometry.dispose();
+        if (mm.material) (Array.isArray(mm.material) ? mm.material : [mm.material]).forEach((x) => x.dispose());
+      });
+      speedTex.dispose(); lid.dispose();
     },
   };
 }

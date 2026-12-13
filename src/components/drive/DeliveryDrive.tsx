@@ -173,7 +173,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     const rnd = seeded(Math.floor(Math.random() * 1e9));
     const car = startCar(TOWN, from);
     g.current = {
-      car, npcs: createTraffic(7, rnd), rnd, keys: { up: false, down: false, left: false, right: false }, touch: { up: false, down: false, left: false, right: false },
+      car, npcs: createTraffic(10, rnd), rnd, keys: { up: false, down: false, left: false, right: false }, touch: { up: false, down: false, left: false, right: false },
       time: 0, count: COUNT_STEP * 3, phase: 'count', arrivedAt: 0, shake: 0, horn: 0, bumpText: 0, boost: 0, emit: 0, hudTick: 0, clock: 0,
       paused: false, goHidden: false, view: savedView(), events: [], side: null,
     };
