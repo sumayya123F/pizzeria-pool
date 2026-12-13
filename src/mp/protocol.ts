@@ -1,6 +1,6 @@
 // Wire types for online rooms. Customers and chefs send requests to the elected host; the host owns the
 // authoritative RoomState and broadcasts it (ticket meta snapshots plus packed pizzas only for tickets whose
-// pizza changed). `car` and `emote` go straight from peer to peer.
+// pizza changed). `car`, `drv` and `emote` go straight from peer to peer.
 import type { CheeseId, CrustId, SauceId, SizeId } from '../data/ingredients';
 import type { Look, OrderKind } from '../game/shop';
 import type { Pizza } from '../lib/types';
@@ -145,6 +145,13 @@ export interface SyncMsg { k: 'sync'; need?: boolean; none?: boolean }
 
 /** Delivery car position (~5 Hz): x, y in map units, a = heading in radians. */
 export interface CarMsg { k: 'car'; tid: string; x: number; y: number; a: number }
+/**
+ * A player driving round town (src/mp/drivers.ts packs and reads it), about 8 times a second.
+ * `p` = [x, y, heading, speed]: whole map units, heading in 1/1024 turns, forward speed in units/s.
+ * `c` = "<car model>:<paint rrggbb>[:r]" (r: a pizza sign on the roof). `h` counts honks (mod 64): a new
+ * value is a honk. `t`: the ticket a chef is delivering. `off`: stopped driving (the car goes away).
+ */
+export interface DriveMsg { k: 'drv'; p?: number[]; c?: string; h?: number; t?: string; off?: 1 }
 export interface EmoteMsg { k: 'emote'; e: string }
 /** Something a player says out loud in the shop (everyone in the room hears it). */
 export interface SayMsg { k: 'say'; text: string }
@@ -165,7 +172,7 @@ export interface MetaSnapshot {
 export interface StateMsg { k: 'st'; v: number; hostId: string; pz?: PizzaUpdate[]; meta?: MetaSnapshot; full?: boolean }
 
 /** Anything the UI may send through a session. */
-export type ClientMsg = RequestMsg | SyncMsg | CarMsg | EmoteMsg | SayMsg;
+export type ClientMsg = RequestMsg | SyncMsg | CarMsg | DriveMsg | EmoteMsg | SayMsg;
 /**
  * Chef Challenges with friends (their own rooms, never mixed with kitchen rooms): the room's leader starts a
  * challenge for everyone (`go`, the same seed so everyone gets the same quiz, road or basket), and each
@@ -191,7 +198,7 @@ export type WireMsg = ClientMsg | StateMsg | CxMsg;
 
 export type TransportStatus = 'connecting' | 'online' | 'offline' | 'full';
 
-const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'bots', 'sync', 'car', 'emote', 'say', 'st', 'cx']);
+const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'bots', 'sync', 'car', 'drv', 'emote', 'say', 'st', 'cx']);
 const NEEDS_TID = new Set<WireMsg['k']>(['cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'car']);
 
 /** Cheap shape check for anything received; deep validation happens in the reducer. */
@@ -201,6 +208,7 @@ export function parseWire(x: unknown): WireMsg | null {
   if (typeof m.k !== 'string' || !KINDS.has(m.k as WireMsg['k'])) return null;
   if (NEEDS_TID.has(m.k as WireMsg['k']) && (typeof m.tid !== 'string' || m.tid.length > 40)) return null;
   if (m.k === 'st' && (typeof m.v !== 'number' || typeof m.hostId !== 'string')) return null;
+  if (m.k === 'drv' && m.off !== 1 && (!Array.isArray(m.p) || m.p.length !== 4)) return null;
   if (m.k === 'say' && (typeof m.text !== 'string' || m.text.length > 400)) return null;
   if (m.k === 'cx' && ((m.t !== 'go' && m.t !== 'done') || typeof m.r !== 'number')) return null;
   return m as unknown as WireMsg;

@@ -4,6 +4,7 @@
 import { ARRIVE_R, BOOST_PADS, CAR_HL, CAR_HW, NPC_HL, NPC_HW, TOWN, type Rect } from '../../game/drive';
 import type { CreateRenderer, DriveEvent, DriveFrame, DriveRenderer, DriveSetup, MapView } from './driveView';
 import { FONT, LAMPS, drawCarTop, footPath, inView, paintTown, rr } from './paint2d';
+import { drawOtherCars, drawOtherTags } from './others2d';
 import { drawJingle, drawVanCalls, drawVanPeople, drawVanSpots, drawVanTop } from './van2d';
 
 const TAU = Math.PI * 2;
@@ -127,6 +128,7 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       if (n.x < view.x - 40 || n.x > view.x + view.w + 40 || n.y < view.y - 40 || n.y > view.y + view.h + 40) continue;
       ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(n.a); drawCarTop(ctx, n.color, { hl: NPC_HL, hw: NPC_HW, brake: n.v < 20, npc: n.model }); ctx.restore();
     }
+    if (f.others?.length) drawOtherCars(ctx, f.others, view);
     ctx.save(); ctx.translate(C.x, C.y); ctx.rotate(C.a);
     if (isVan) drawVanTop(ctx, { hl: CAR_HL, hw: CAR_HW, brake: f.braking, hatch: f.van?.hatch });
     else drawCarTop(ctx, carLook.color, { roofSign: carLook.roofSign, stripes: carLook.fast, brake: f.braking, hl: CAR_HL, hw: CAR_HW });
@@ -185,7 +187,8 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     if (!isVan) drawPin(ctx, pinX, pinY + bob, 1.25 / Math.max(0.9, zoom), house.num ? String(house.num) : house.id === 'market' ? 'M' : 'P');
     if (isVan && f.van) drawJingle(ctx, f.van, C.x, C.y, t, reducedMotion);
     // on a van round the arrow points to a phone order, if there is one
-    const goal = isVan ? f.van?.calls[0]?.curb : house.curb;
+    if (f.others?.length) drawOtherTags(ctx, f.others, view, zoom);
+    const goal = f.guide !== undefined ? f.guide : isVan ? f.van?.calls[0]?.curb : house.curb;
     const dx = (goal?.x ?? C.x) - C.x, dy = (goal?.y ?? C.y) - C.y, dist = Math.hypot(dx, dy);
     if (goal && dist > 170 && f.phase === 'drive') {
       const a = Math.atan2(dy, dx);

@@ -8,6 +8,8 @@ export interface DriveMapProps {
   houseId?: string;
   /** The delivery car, as DeliveryDrive's onCar reports it. */
   car?: { x: number; y: number; a: number } | null;
+  /** Players driving round town (multiplayer): a coloured dot each, with their name. */
+  others?: readonly { id: string; name: string; x: number; y: number; color: string }[];
   /** When given, every house is a button: click, tap, Enter or Space picks it. */
   onPickHouse?: (id: string) => void;
   /** Width in CSS px (height follows the town's shape). At least 400 is comfortable for picking a house by touch. */
@@ -42,7 +44,7 @@ const STATIC = (() => {
 })();
 
 /** A small top-down map of the delivery town, for spectators and for choosing a house. */
-export function DriveMap({ houseId, car, onPickHouse, size = 320 }: DriveMapProps) {
+export function DriveMap({ houseId, car, others, onPickHouse, size = 320 }: DriveMapProps) {
   const T = TOWN;
   const target = houseId ? HOUSE_BY[houseId] : undefined;
   const pick = onPickHouse;
@@ -51,7 +53,7 @@ export function DriveMap({ houseId, car, onPickHouse, size = 320 }: DriveMapProp
   const height = Math.round((size * (T.h + 2 * PAD)) / (T.w + 2 * PAD));
   const label = pick
     ? 'Town map. Pick your house.'
-    : `Town map${target ? `: delivering to ${target.label}` : ''}${car ? ', the delivery car is on its way' : ''}.`;
+    : `Town map${target ? `: delivering to ${target.label}` : ''}${car ? ', the delivery car is on its way' : ''}${others?.length ? `${target || car ? ';' : ':'} driving now: ${others.map((o) => o.name).join(', ')}` : ''}.`;
 
   const onKey = (id: string) => (e: KeyboardEvent<SVGGElement>) => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick?.(id); }
@@ -129,6 +131,12 @@ export function DriveMap({ houseId, car, onPickHouse, size = 320 }: DriveMapProp
           <circle cy={-15} r={4} fill="#fff" />
         </g>
       )}
+      {others?.map((o) => (
+        <g key={o.id} aria-hidden="true" transform={`translate(${r1(o.x)} ${r1(o.y)})`} pointerEvents="none">
+          <circle r={38} fill={o.color} stroke="#fff" strokeWidth={10} />
+          <text y={-58} textAnchor="middle" fontFamily="Fredoka, sans-serif" fontWeight={700} fontSize={64} fill="#fff" stroke="#2B2118" strokeWidth={12} paintOrder="stroke">{o.name}</text>
+        </g>
+      ))}
       {car && (
         <g aria-hidden="true" transform={`translate(${car.x} ${car.y}) rotate(${(car.a * 180) / Math.PI})`} pointerEvents="none">
           <circle r={46} fill="rgba(255,255,255,.55)" />

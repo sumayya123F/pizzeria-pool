@@ -37,6 +37,7 @@ import { canPlayNearby, inviteFromHash, nearbyHub } from '../../mp/nearby';
 import { InviteNearby, JoinNearby, useNearbyCount } from './Nearby';
 import './mp.css';
 import { myCar } from '../../state/garage';
+import { DriveCard, RoamDrive, WithTogether, useDriving, type DriveRoom } from './DriveTogether';
 
 interface Joined { code: string; role: Role; name: string; at: number }
 
@@ -113,19 +114,25 @@ function useRoom(j: Joined | null) {
   const [links, setLinks] = useState<LinkStatus>(['connecting', 'connecting']);
   const session = useRef<RoomSession | null>(null);
   const me = useMemo<Player | null>(() => (j ? { id: myId(), name: j.name, role: j.role, look: myLook(j.role), joinedAt: j.at } : null), [j]);
+  // driving together: other players' cars round town
+  const namesRef = useRef(new Map<string, string>());
+  const driving = useDriving(() => namesRef.current, myId());
+  const { reset: resetDriving, onDriver } = driving;
 
   useEffect(() => {
     if (!j || !me) return;
-    setState(null); setRoster([]); setStatus('connecting'); setCars({}); setSays([]); setLinks(['connecting', 'connecting']);
+    setState(null); setRoster([]); setStatus('connecting'); setCars({}); setSays([]); setLinks(['connecting', 'connecting']); resetDriving();
     // online (friends on other devices) and this browser's other tabs, both at once
     const transport = createRoomTransport(j.code, setLinks);
     const names = new Map<string, string>();
+    namesRef.current = names;
     const s = createRoomSession({
       code: j.code, me, transport,
       onState: setState,
       onRoster: (r) => { r.forEach((p) => names.set(p.id, p.shown)); setRoster(r); },
       onStatus: setStatus,
       onCar: (c) => setCars((m) => ({ ...m, [c.tid]: c })),
+      onDriver,
       onEmote: (e) => {
         const key = Math.random();
         setEmotes((xs) => [...xs.slice(-5), { key, who: names.get(e.from) ?? '', emoji: e.emoji }]);
@@ -137,7 +144,7 @@ function useRoom(j: Joined | null) {
     });
     session.current = s;
     return () => { s.leave(); session.current = null; };
-  }, [j, me]);
+  }, [j, me, onDriver, resetDriving]);
 
   // AI customers the host plays: in the player list, and what they say pops up like anyone's chat
   const bots = state?.bots;
@@ -151,7 +158,12 @@ function useRoom(j: Joined | null) {
     setSays((xs) => [...xs, ...fresh.map((l) => ({ key: Math.random(), from: l.id, text: l.text, at: Date.now() }))].slice(-20));
   }, [botSays]);
 
-  return { state, roster: allRoster, status, links, cars, emotes, says, me, say: (text: string) => session.current?.send({ k: 'say', text }) ?? false, send: (m: Parameters<RoomSession['send']>[0]) => session.current?.send(m) ?? false };
+  const { book, drivers, onHonk } = driving;
+  const drive = useMemo<DriveRoom>(() => ({
+    meId: myId(), book, drivers, onHonk, names: () => namesRef.current, send: (m) => session.current?.send(m) ?? false,
+  }), [book, drivers, onHonk]);
+
+  return { state, roster: allRoster, status, links, cars, emotes, says, me, drive, say: (text: string) => session.current?.send({ k: 'say', text }) ?? false, send: (m: Parameters<RoomSession['send']>[0]) => session.current?.send(m) ?? false };
 }
 type Room = ReturnType<typeof useRoom>;
 
@@ -308,7 +320,8 @@ function LookPicker({ looks, role, onChange }: { looks: MyLooks; role: Role; onC
 /* ---------- in a room ---------- */
 
 function RoomScreen({ j, room, onLeave }: { j: Joined; room: Room; onLeave: () => void }) {
-  const { store } = usePizzaBuilder();
+  const { s, store } = usePizzaBuilder();
+  const [roaming, setRoaming] = useState(false);
   const { state, roster, status, links, emotes, me } = room;
   const net = links[0] === 'online';
   const tabs = links[1] === 'online';
@@ -361,6 +374,7 @@ function RoomScreen({ j, room, onLeave }: { j: Joined; room: Room; onLeave: () =
               : <ChefView room={room} state={state} />}
         </main>
         <aside className="mp-side">
+          <DriveCard drivers={room.drive.drivers} onDrive={() => setRoaming(true)} />
           <section className="mp-card">
             <h3>Team score</h3>
             <div className="mp-score">
@@ -394,6 +408,7 @@ function RoomScreen({ j, room, onLeave }: { j: Joined; room: Room; onLeave: () =
           </section>
         </aside>
       </div>
+      {roaming && <RoamDrive room={room.drive} car={myCar(s.owned)} sfx={store.sfx.bind(store)} reduced={store.reduced()} onClose={() => setRoaming(false)} />}
       <div className="mp-floaters" aria-live="polite">
         {emotes.map((e) => <div key={e.key} className="mp-floater"><span>{e.emoji}</span><small>{e.who}</small></div>)}
       </div>
@@ -737,13 +752,16 @@ function ChefView({ room, state }: { room: Room; state: RoomState }) {
           }} />
       )}
       {st && t && st.kind === 'drive' && (
-        <DeliveryDrive key={t.id} customerName={t.customerName} houseId={t.spec.houseId ?? ''} car={car} weather={eventPerks('none').weather}
-          reducedMotion={store.reduced()} sfx={sfx}
-          onCar={(p) => room.send({ k: 'car', tid: t.id, ...p })}
-          onDone={(r) => {
-            room.send({ k: 'stage', tid: t.id, stage: 'delivering', drive: { seconds: r.seconds, bumps: r.bumps, stars: r.stars }, busy: false });
-            setStation(null);
-          }} />
+        <WithTogether key={t.id} room={room.drive} car={car} tid={t.id} sfx={sfx}>
+          {(together) => (
+            <DeliveryDrive customerName={t.customerName} houseId={t.spec.houseId ?? ''} car={car} weather={eventPerks('none').weather}
+              reducedMotion={store.reduced()} sfx={sfx} together={together}
+              onDone={(r) => {
+                room.send({ k: 'stage', tid: t.id, stage: 'delivering', drive: { seconds: r.seconds, bumps: r.bumps, stars: r.stars }, busy: false });
+                setStation(null);
+              }} />
+          )}
+        </WithTogether>
       )}
     </div>
   );
