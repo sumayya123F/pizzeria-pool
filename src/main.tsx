@@ -4,19 +4,28 @@ import App from './App';
 import GameApp from './GameApp';
 import { IS_APP } from './lib/env';
 import { SITE_URL } from './lib/site';
+import { PIZZERIA_PATH, isPizzeriaPath } from './lib/nav';
 import './styles/fonts';
 import './styles/app.css';
 
-/** The full game (every shop, your house, your car, the town): always in the App Store app; on the website at /play (or #play). */
-const wantsGame = () => IS_APP || window.location.hash.startsWith('#play') || /^\/play\/?$/.test(window.location.pathname);
+/**
+ * The full game (every shop, your house, your car, the town) is the home page, and all of the App Store app.
+ * Pizzeria Pool's pizza-ordering site is at /pizzeria (and opens for a shared pizza link, #pizza=…).
+ */
+const wantsGame = () => {
+  if (IS_APP) return true;
+  const { pathname, hash } = window.location;
+  if (hash.startsWith('#play')) return true;
+  return !isPizzeriaPath(pathname) && !hash.startsWith('#pizza=');
+};
 
 /** What search engines and shared links show for the page you're on (the game has its own title and address). */
 const PAGE = {
-  site: { title: document.title, desc: document.querySelector('meta[name="description"]')?.getAttribute('content') ?? '', path: '/' },
-  game: {
-    title: 'Play Slice Street – a free cosy town game: run shops, drive and play with friends',
-    desc: 'Play Slice Street free in your browser: pick a shop, bake pizzas, scoop ice cream, make lattes, drive through town with traffic lights and night drives, and play with friends. No download needed.',
-    path: '/play',
+  game: { title: document.title, desc: document.querySelector('meta[name="description"]')?.getAttribute('content') ?? '', path: '/' },
+  site: {
+    title: 'Pizzeria Pool – build your own wood-fired pizza · Slice Street',
+    desc: 'Pizzeria Pool on Slice Street: drag on your toppings, see the price as you go, and get your pizza delivered hot.',
+    path: PIZZERIA_PATH,
   },
 };
 function describePage(game: boolean) {

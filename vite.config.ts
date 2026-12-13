@@ -40,12 +40,12 @@ function offlineList(): Plugin {
  * (a custom domain, once there is one), else the project's vercel.app address.
  */
 const SITE_URL = (() => {
-  const raw = process.env.SITE_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL || 'pizzeria-pool-tau.vercel.app';
+  const raw = process.env.SITE_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL || 'slice-street.vercel.app';
   return (/^https?:\/\//.test(raw) ? raw : 'https://' + raw).replace(/\/+$/, '');
 })();
 
-/** Pages search engines should list (the game itself is at /play). Add the privacy and help pages once they have a real contact email. */
-const PAGES = ['/', '/play'];
+/** Pages search engines should list: the game (the home page) and Pizzeria Pool's site. Add the privacy and help pages once they have a real contact email. */
+const PAGES = ['/', '/pizzeria'];
 
 /** For search engines: the site's address in index.html, and robots.txt and sitemap.xml next to it. */
 function seo(): Plugin {
@@ -56,7 +56,7 @@ function seo(): Plugin {
     generateBundle() {
       const day = new Date().toISOString().slice(0, 10);
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n` });
-      const urls = PAGES.map((p) => `  <url><loc>${SITE_URL}${p === '/' ? '/' : p}</loc><lastmod>${day}</lastmod><priority>${p === '/' || p === '/play' ? '1.0' : '0.3'}</priority></url>`).join('\n');
+      const urls = PAGES.map((p) => `  <url><loc>${SITE_URL}${p === '/' ? '/' : p}</loc><lastmod>${day}</lastmod><priority>${p === '/' ? '1.0' : '0.6'}</priority></url>`).join('\n');
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n` });
     },
   };
