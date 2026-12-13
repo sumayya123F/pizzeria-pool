@@ -1,2 +1,3 @@
 # Netlify / Cloudflare Pages: the game's own address serves the same page
 /play  /index.html  200
+/pizzeria  /index.html  200

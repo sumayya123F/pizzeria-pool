@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
+import { linkTo } from '../lib/nav';
 import { inviteFromHash } from '../mp/nearby';
 import { ChallengesHub } from '../challenges/Challenges';
 import { BLOBS_REG, shapeVM } from '../data/ingredients';
@@ -26,14 +27,6 @@ const HERO = (() => {
   };
 })();
 
-/** The Play button is a real link to /play (search engines follow it); here it opens the game without reloading. */
-function openGame(e: { preventDefault(): void; metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean }) {
-  if (e.metaKey || e.ctrlKey || e.shiftKey) return; // a new tab: let the browser open /play
-  e.preventDefault();
-  window.history.pushState(null, '', '/play');
-  window.dispatchEvent(new PopStateEvent('popstate'));
-}
-
 export function Hero() {
   const { store } = usePizzaBuilder();
   const [challenges, setChallenges] = useState(false);
@@ -49,7 +42,7 @@ export function Hero() {
           </p>
           <div className="hero-ctas">
             <button type="button" className="btn btn-primary btn-lg" onClick={() => store.scrollToId('build')}>Start Building 🍕</button>
-            <a className="btn btn-ghost btn-lg" href="/play" onClick={openGame}>🎮 Play Slice Street</a>
+            <a className="btn btn-ghost btn-lg" href="/" onClick={linkTo('/')}>🎮 Play Slice Street</a>
             <button type="button" className="btn btn-ghost btn-lg" onClick={() => setParty(true)}>👥 Play with friends</button>
           </div>
           <div className="hero-ctas hero-play">

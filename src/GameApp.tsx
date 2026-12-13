@@ -29,6 +29,7 @@ import { levelOf } from './game/kitchen';
 import { BuilderStore, SITE_NAME } from './state/store';
 import { StoreContext, usePizzaBuilder } from './state/usePizzaBuilder';
 import { SITE_URL } from './lib/site';
+import { PIZZERIA_PATH, linkTo } from './lib/nav';
 import { IS_APP } from './lib/env';
 import { BUSINESSES, BUSINESS_BY, lastBusiness, rememberBusiness } from './businesses';
 import { NO_WEBGL_REASON, WORLD_STYLE_LABEL, effectiveWorldStyle, loadWorldStyle, otherWorldStyle, saveWorldStyle, webglAvailable } from './components/drive/worldStyle';
@@ -115,8 +116,8 @@ function TitleScreen({ onRun }: { onRun: (id: string) => void }) {
         </p>
       )}
       <MenuBoard className="title-board" />
-      <a className="btn btn-ghost btn-lg title-order" {...(IS_APP ? { href: WEBSITE_URL, target: '_blank', rel: 'noopener' } : { href: '#' })}>
-        Order a real pizza on our website
+      <a className="btn btn-ghost btn-lg title-order" {...(IS_APP ? { href: WEBSITE_URL + PIZZERIA_PATH, target: '_blank', rel: 'noopener' } : { href: PIZZERIA_PATH, onClick: linkTo(PIZZERIA_PATH) })}>
+        🍕 Order a real pizza from Pizzeria Pool
       </a>
       <p className="title-foot">
         <a href={`${WEBSITE_URL}/privacy.html`} target="_blank" rel="noopener">Privacy</a> · <a href={`${WEBSITE_URL}/support.html`} target="_blank" rel="noopener">Help</a>
