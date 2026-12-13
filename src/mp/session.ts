@@ -473,6 +473,8 @@ export function createRoomSession(o: RoomSessionOptions): RoomSession {
         handleState(msg, from);
         return;
       case 'cx': // Chef Challenges: not for kitchen rooms
+      case 'wlk': // the public town's: not for kitchen rooms
+      case 'tsay':
         return;
       default:
         handleRequest(msg, from);

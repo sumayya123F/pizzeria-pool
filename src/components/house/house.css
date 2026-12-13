@@ -1,0 +1,58 @@
+/* Your house (HouseWalk) and cooking at home. Builds on the market's .mw layout. */
+.hw{background:#BFE3F2}
+.hw .mw-top{border-bottom-color:#C8321F}
+.hw .mw-title h2{color:#B3291B}
+.hw-note{position:absolute;left:50%;top:132px;transform:translateX(-50%);margin:0;padding:10px 18px;border-radius:16px;background:#FFFDF7;border:2px solid #FFC94A;box-shadow:0 8px 22px rgba(0,0,0,.2);font-weight:800;z-index:3;text-align:center;max-width:calc(100% - 24px)}
+.hw-room{position:absolute;left:14px;top:86px;margin:0;padding:4px 12px;border-radius:10px;background:rgba(255,253,247,.9);font:700 16px Fredoka,sans-serif;color:#2B2118;z-index:1;pointer-events:none}
+.hw-room small{font:700 12px Nunito,sans-serif;color:#6A5341}
+.hw-read .hw-read-body{overflow:auto;padding:12px}
+
+.ck .ck-body{overflow:auto;padding:12px 14px 16px}
+.ck-tabs{display:flex;gap:4px;background:rgba(255,255,255,.2);border-radius:12px;padding:3px}
+.ck-tabs button{min-height:36px;border:0;border-radius:9px;background:transparent;color:#fff;font:800 13px Nunito,sans-serif;padding:0 10px;cursor:pointer}
+.ck-tabs button[aria-pressed="true"]{background:#fff;color:#B3291B}
+.ck-intro{margin:0 0 10px;font-weight:700;color:#6A5341}
+.ck-book{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.ck-card{position:relative;width:100%;min-height:150px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 8px;border-radius:14px;border:2px solid #EFE4D2;background:#FFF8EA;font:inherit;color:#2B2118;cursor:pointer;text-align:center}
+.ck-card:hover{border-color:#FFC94A}
+.ck-card:focus-visible,.ck-tabs button:focus-visible{outline:3px solid #2F7A3C;outline-offset:2px}
+.ck-e{font-size:40px;line-height:1}
+.ck-n{font-weight:800;font-size:14px;line-height:1.15}
+.ck-card small{font-size:11px;color:#6A5341;font-weight:700}
+.ck-have{margin-top:auto;font-size:12px;font-weight:800;color:#B3291B}
+.ck-have.ok{color:#2F7A3C}
+.ck-star{position:absolute;top:6px;right:8px;font-size:11px;font-weight:800}
+.ck-recipe h4{margin:8px 0 2px;font:700 22px Fredoka,sans-serif}
+.ck-recipe h5{margin:12px 0 6px;font:700 15px Fredoka,sans-serif;color:#B3291B}
+.ck-needs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ck-needs li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:4px 8px;border-radius:10px;background:#F4FBF2}
+.ck-needs li.no{background:#FFF0EC}
+.ck-needs li.ok strong{color:#2F7A3C}
+.ck-needs li.no strong{color:#B3291B}
+.ck-list{margin:0 0 14px;padding-left:22px;display:flex;flex-direction:column;gap:3px;font-weight:600}
+.ck-miss p{font-weight:700}
+.ck-cook{display:flex;flex-direction:column;align-items:center;gap:12px}
+.ck-steps{list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:0;padding:0}
+.ck-steps li{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#F3E9D6;font-size:20px;opacity:.6}
+.ck-steps li.did{background:#C9F2D0;opacity:1;font-weight:900;color:#2F7A3C}
+.ck-steps li.now{background:#FFC94A;opacity:1;transform:scale(1.15)}
+.ck-stage{text-align:center;padding:10px 16px;border-radius:18px;background:#FFF8EA;width:min(460px,100%)}
+.ck-big{display:inline-block;font-size:72px;line-height:1.1}
+.ck-stage.busy .ck-big{animation:ckBob .5s ease-in-out infinite alternate}
+.k-chop .ck-big,.k-mix .ck-big,.k-knead .ck-big{animation:ckBob .35s ease-in-out 2 alternate}
+.ck-text{font-size:17px;margin:6px 0}
+.ck-timer{height:14px;border-radius:7px;background:#EFE4D2;overflow:hidden;margin-top:6px}
+.ck-timer span{display:block;height:100%;background:linear-gradient(90deg,#F2A33A,#E0302B);transition:width .1s linear}
+.ck-done{text-align:center}
+.ck-done h4{margin:4px 0;font:700 24px Fredoka,sans-serif}
+.ck-pantry{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.ck-pantry li{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px;border-radius:12px;background:#F4FBFF;border:2px solid #D9ECF5;font-size:13px;font-weight:700;text-align:center}
+.ck-empty{text-align:center;font-weight:700}
+@keyframes ckBob{from{transform:translateY(0) rotate(-6deg)}to{transform:translateY(-6px) rotate(6deg)}}
+@media (max-width:560px){
+  .hw-room{top:auto;bottom:auto;top:146px;font-size:14px}
+  .hw-note{top:160px}
+  .ck-book{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ck-tabs button{padding:0 6px;font-size:12px}
+}
+@media (prefers-reduced-motion: reduce){.ck-big{animation:none!important}}

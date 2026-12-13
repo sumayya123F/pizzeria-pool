@@ -13,6 +13,8 @@ import { Merge, SHAPES, canvasTexture, rng, softDot, textSprite, toon } from '..
 import { BIT, lookFrom, personGeometry } from '../drive/three/people';
 import { buildYou } from '../drive/three/walker';
 import type { Look as PersonLook } from '../../game/shop';
+import type { TownWalker } from '../../mp/town';
+import { bubble, createOthers } from '../walk/others3d';
 
 const TOPPINGS = ING.map((i) => i.id);
 const WOOD = '#B07A45', WOOD_DK = '#7A5230', SHELF = '#F4F1EA', SHELF_DK = '#C9C4B8', METAL = '#A9B0B8', FLOOR_A = '#EDE6D8', FLOOR_B = '#DCD3C2';
@@ -414,7 +416,16 @@ function personMesh(seed: number, mat: THREE.Material, geos: THREE.BufferGeometr
 
 /* ---------- the scene ---------- */
 
-export function createMarket(canvas: HTMLCanvasElement, o: { look: PersonLook; reduced: boolean; lowPower: boolean; from?: P2; onNear: (n: Near) => void; onArrive: (face: Face | null) => void }): MarketScene {
+export interface WalkLink {
+  /** where you are, every frame (it's sent on now and then) */
+  report(p: { x: number; z: number; yaw: number; moving: boolean }): void;
+  /** everyone else walking here */
+  people(): readonly TownWalker[];
+  /** what people said just now (id → text, yours under 'me') */
+  said(): ReadonlyMap<string, string>;
+}
+
+export function createMarket(canvas: HTMLCanvasElement, o: { look: PersonLook; reduced: boolean; lowPower: boolean; from?: P2; onNear: (n: Near) => void; onArrive: (face: Face | null) => void; link?: WalkLink }): MarketScene {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !o.lowPower, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, o.lowPower ? 1.25 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -470,6 +481,10 @@ export function createMarket(canvas: HTMLCanvasElement, o: { look: PersonLook; r
   geos.push(...me.geos);
   me.group.add(shadow(0.8, 0.8));
   scene.add(me.group);
+  // other players shopping here too
+  const others = createOthers(mat);
+  scene.add(others.group);
+  let myBubble: THREE.Sprite | null = null, mySaid = '';
   const trolley = new THREE.Group();
   const tm = new Merge();
   trolleyInto(tm, 0, 0, 0);
@@ -626,6 +641,19 @@ export function createMarket(canvas: HTMLCanvasElement, o: { look: PersonLook; r
       n.mesh.rotation.y = n.yaw;
     }
 
+    // everyone else here, and you, for them
+    if (o.link) {
+      o.link.report({ x: pos.x, z: pos.z, yaw, moving });
+      const said = o.link.said();
+      others.update(o.link.people(), said, dt, o.reduced);
+      const text = said.get('me') ?? '';
+      if (text !== mySaid) {
+        if (myBubble) { me.group.remove(myBubble); (myBubble.material as THREE.SpriteMaterial).map?.dispose(); myBubble.material.dispose(); myBubble = null; }
+        if (text) { myBubble = bubble(text); myBubble.position.y = 2.45; me.group.add(myBubble); }
+        mySaid = text;
+      }
+    }
+
     // the camera: behind and above you, always looking into the shop
     const k = o.reduced ? 1 : Math.min(1, dt * 5);
     cam.x += (pos.x - cam.x) * k;
@@ -693,6 +721,8 @@ export function createMarket(canvas: HTMLCanvasElement, o: { look: PersonLook; r
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', onVis);
       basket.geometry.dispose();
+      others.dispose();
+      if (myBubble) { (myBubble.material as THREE.SpriteMaterial).map?.dispose(); myBubble.material.dispose(); }
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();
       for (const tx of texs) tx.dispose();

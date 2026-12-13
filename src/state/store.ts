@@ -2,6 +2,7 @@ import { submitOrder } from '../api/order';
 import { DRINK_BY, MAX_PER_DRINK } from '../data/drinks';
 import { MAX_PER_SIDE, SIDE_BY } from '../data/sides';
 import { GROCERY_BY, addToPantry, isGrocery, type Pantry } from '../game/grocery';
+import { COOK_AGAIN, COOK_FIRST, RECIPE_BY, cookFrom } from '../game/recipes';
 import { CANDY_PATIENCE, CANDY_TIP, GIFT_TIP, cartTotal, MARKET_BY, PACK_SIZE, packPrice, perks, START_STOCK, START_SUPPLY, SUPPLY_IDS, sideSupply, supplyUse, type Cart, type SupplyId } from '../game/market';
 import { applyEffects, arrivalGap, arrivalGroup, calledNumber, coinsFor, customersToday, nextOrderNo, effectNote, generateTicket, gradeOrder, regularTicket, replyTo, type OrderKind, type Question, type Ticket } from '../game/shop';
 import {
@@ -114,6 +115,8 @@ const ORDER_NO_KEY = 'pp-order-no';
 const SUPPLY_KEY = 'pp-shop-supplies';
 const FIRST_ORDER_KEY = 'pp-ordered-before';
 export const PANTRY_KEY = 'pp-pantry';
+/** recipe id → how many times you've cooked it at home */
+export const COOKED_KEY = 'pp-home-cooked';
 const pickReply = (xs: string[]) => xs[Math.floor(Math.random() * xs.length)];
 function loadStock(): Record<string, number> {
   let saved: Record<string, number> = {};
@@ -1006,6 +1009,14 @@ export class BuilderStore {
     const was = this.state.trip;
     if (!was || was === 'market' || was === 'visit') return;
     if (id === 'market') { this.arriveAtMarket(); return; }
+    if (id.startsWith('house:')) {
+      // a friend's house: MarketTrip shows it (components/house/HouseWalk)
+      if (!HOUSE_BY[id.slice(6)]) return;
+      this.setState({ trip: 'visit', tripAt: id, tripWas: was });
+      this.sfx('bell');
+      this.say(`You’re at ${HOUSE_BY[id.slice(6)].label}. Ring the bell and go in!`);
+      return;
+    }
     const kind = kindOfStop(id);
     if (!canVisit(kind)) return;
     this.setState({ trip: 'visit', tripAt: id, tripWas: was });
@@ -1033,6 +1044,23 @@ export class BuilderStore {
       lsSet(CANDY_KEY, String(candies));
       this.setState({ candies });
     } else this.updateProfile((p) => ({ ...p, rep: p.rep + Math.floor(g.n) }));
+  };
+  /** Cook a recipe at home from the pantry: uses up the groceries and gives chef points (lots the first time).
+   *  False if something's missing. */
+  cookAtHome = (id: string): boolean => {
+    const r = RECIPE_BY[id];
+    if (!r) return false;
+    const pantry = cookFrom(r, this.state.pantry);
+    if (!pantry) return false;
+    lsSet(PANTRY_KEY, JSON.stringify(pantry));
+    let cooked: Record<string, number> = {};
+    try { cooked = JSON.parse(lsGet(COOKED_KEY) || '{}') ?? {}; } catch { /* start fresh */ }
+    const first = !(cooked[id] > 0);
+    cooked[id] = (Number(cooked[id]) || 0) + 1;
+    lsSet(COOKED_KEY, JSON.stringify(cooked));
+    this.setState({ pantry });
+    this.townGift({ kind: 'rep', n: first ? COOK_FIRST : COOK_AGAIN });
+    return true;
   };
   /** Money earned running another business (Sundae Shore): straight into the shared wallet. */
   earnWallet = (amount: number) => {

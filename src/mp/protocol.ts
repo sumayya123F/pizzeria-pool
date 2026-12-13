@@ -156,6 +156,14 @@ export interface DriveMsg { k: 'drv'; p?: number[]; c?: string; h?: number; t?: 
 export interface EmoteMsg { k: 'emote'; e: string }
 /** Something a player says out loud in the shop (everyone in the room hears it). */
 export interface SayMsg { k: 'say'; text: string }
+/**
+ * Someone walking about inside a place in town (src/mp/town.ts): `s` the place ('market', 'house:<id>'),
+ * `p` = [x, z in centimetres, heading in 1/1024 turns, 1 if walking], `l` their look ("skin.hair.style.shirt",
+ * hex colours without #). `off`: they left the place.
+ */
+export interface WalkMsg { k: 'wlk'; s?: string; p?: number[]; l?: string; off?: 1 }
+/** A line in the town chat (everyone out in town hears it). */
+export interface TownSayMsg { k: 'tsay'; text: string }
 
 /* ---------- host → all ---------- */
 
@@ -195,11 +203,11 @@ export interface CxMsg {
 }
 
 /** Anything on the wire. */
-export type WireMsg = ClientMsg | StateMsg | CxMsg;
+export type WireMsg = ClientMsg | StateMsg | CxMsg | WalkMsg | TownSayMsg;
 
 export type TransportStatus = 'connecting' | 'online' | 'offline' | 'full';
 
-const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'bots', 'sync', 'car', 'drv', 'emote', 'say', 'st', 'cx']);
+const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'bots', 'sync', 'car', 'drv', 'emote', 'say', 'st', 'cx', 'wlk', 'tsay']);
 const NEEDS_TID = new Set<WireMsg['k']>(['cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'car']);
 
 /** Cheap shape check for anything received; deep validation happens in the reducer. */
@@ -211,6 +219,8 @@ export function parseWire(x: unknown): WireMsg | null {
   if (m.k === 'st' && (typeof m.v !== 'number' || typeof m.hostId !== 'string')) return null;
   if (m.k === 'drv' && m.off !== 1 && (!Array.isArray(m.p) || m.p.length !== 4)) return null;
   if (m.k === 'say' && (typeof m.text !== 'string' || m.text.length > 400)) return null;
+  if (m.k === 'tsay' && (typeof m.text !== 'string' || !m.text.trim() || m.text.length > 200)) return null;
+  if (m.k === 'wlk' && m.off !== 1 && (typeof m.s !== 'string' || m.s.length > 40 || !Array.isArray(m.p) || m.p.length !== 4 || !m.p.every((v) => typeof v === 'number' && Number.isFinite(v)))) return null;
   if (m.k === 'cx' && ((m.t !== 'go' && m.t !== 'done') || typeof m.r !== 'number')) return null;
   return m as unknown as WireMsg;
 }
