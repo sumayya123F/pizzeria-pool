@@ -1,0 +1,45 @@
+// The businesses you can run, for the shop picker on the title screen. Pizzeria Pool is built in; the others
+// load only when you open them (React.lazy), so the first download stays small. Add a business here.
+import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
+import type { Sfx } from './lib/sound';
+import { lsGet, lsSet } from './lib/storage';
+import { DAY_KEY } from './state/store';
+
+/** What a business gets from the game: the shared wallet, sounds and a way back to the title screen. */
+export interface BusinessBridge {
+  wallet: number;
+  /** money earned goes into the shared wallet */
+  earn: (amount: number) => void;
+  /** pay from the shared wallet; false if there isn't enough */
+  spend: (amount: number, what: string) => boolean;
+  sfx: (s: Sfx) => void;
+  soundOn: boolean;
+  reduced: boolean;
+  onExit: () => void;
+}
+
+export interface Business {
+  id: string;
+  name: string;
+  tagline: string;
+  icon: string;
+  /** the day you're on in this business */
+  day: () => number;
+  /** the business itself; none for the built-in pizzeria */
+  component?: LazyExoticComponent<ComponentType<BusinessBridge>>;
+}
+
+const savedDay = (key: string) => {
+  try { return Math.max(1, Number(JSON.parse(lsGet(key) || '{}')?.day) || 1); } catch { return 1; }
+};
+
+export const BUSINESSES: Business[] = [
+  { id: 'pizzeria', name: 'Pizzeria Pool', tagline: 'Build pizzas to order', icon: '🍕', day: () => Math.max(1, Number(lsGet(DAY_KEY)) || 1) },
+  { id: 'icecream', name: 'Sundae Shore', tagline: 'Churn, scoop & swirl by the sea', icon: '🍦', day: () => savedDay('ss-sundae-shore-v1'), component: lazy(() => import('./icecream/SundaeShore')) },
+];
+export const BUSINESS_BY = Object.fromEntries(BUSINESSES.map((b) => [b.id, b])) as Record<string, Business>;
+
+const PICK_KEY = 'slice-street-business';
+/** The business picked last time (Pizzeria Pool for returning players who never picked). */
+export const lastBusiness = (): string => { const v = lsGet(PICK_KEY); return v && BUSINESS_BY[v] ? v : 'pizzeria'; };
+export const rememberBusiness = (id: string) => lsSet(PICK_KEY, id);
