@@ -1,12 +1,27 @@
 // Optional accounts. You never need one to play: signing in only keeps a copy of your game in the cloud so
 // you can carry on on another device. Talks to Supabase Auth over plain fetch (no extra library). The save
 // lives in the account's user metadata, so it needs no database table.
+//
+// Accounts are made in the game with a username and a password you make up: no real name, and an email
+// only if you want one (it's the only way to reset a forgotten password). Supabase Auth logs in by email,
+// so an account without one gets a stand-in login address built from the username, on LOGIN_DOMAIN,
+// a domain that receives no mail. (Supabase's "Confirm email" setting must be off for those.)
 import { SUPABASE_KEY, SUPABASE_URL } from '../mp/config';
 import { lsDel, lsGet, lsSet } from './storage';
 
 const AUTH = SUPABASE_URL + '/auth/v1';
 const SESSION_KEY = 'pp-account';
 const SYNCED_KEY = 'pp-account-synced';
+/** Usernames this device knows sign in with a real email (so typing the username works here too). */
+const LOGINS_KEY = 'pp-account-logins';
+/** The stand-in login addresses of accounts without an email. Never receives mail. */
+export const LOGIN_DOMAIN = 'players.pizzeria-pool.vercel.app';
+/** 3 to 20 letters, numbers, dots or underscores, like a game username. */
+export const USERNAME_RE = /^[a-z0-9_.]{3,20}$/;
+export const cleanUsername = (u: string) => u.trim().replace(/^@/, '').toLowerCase();
+/** The login address behind a username. */
+export const loginFor = (username: string) => `${cleanUsername(username)}@${LOGIN_DOMAIN}`;
+const isStandIn = (email: string) => email.toLowerCase().endsWith('@' + LOGIN_DOMAIN);
 
 /** Everything that makes up your game on this device. */
 export const SAVE_KEYS = [
@@ -18,7 +33,13 @@ export const SAVE_KEYS = [
 const SAVE_MAX = 14_000;
 
 export interface GameSave { v: 1; at: number; data: Record<string, string> }
-export interface AccountUser { id: string; email: string; name: string }
+export interface AccountUser {
+  id: string;
+  /** the real email, or '' for an account without one */
+  email: string;
+  name: string;
+  username: string;
+}
 export interface Session { access: string; refresh: string; expiresAt: number; user: AccountUser }
 
 /* ---------- the save ---------- */
@@ -96,8 +117,8 @@ export class AccountError extends Error {
 }
 
 const FRIENDLY: Record<string, string> = {
-  invalid_credentials: 'That email and password don’t match. Check them and try again.',
-  invalid_grant: 'That email and password don’t match. Check them and try again.',
+  invalid_credentials: 'That username and password don’t match. Check them and try again.',
+  invalid_grant: 'That username and password don’t match. Check them and try again.',
   email_not_confirmed: 'Confirm your email first: open the link we sent you, then sign in.',
   user_already_exists: 'There’s already an account with that email. Sign in instead.',
   email_exists: 'There’s already an account with that email. Sign in instead.',
@@ -137,22 +158,60 @@ async function call<T>(path: string, init: { method?: string; body?: unknown; to
 interface RawUser { id: string; email?: string; user_metadata?: Record<string, unknown> }
 interface RawSession { access_token: string; refresh_token: string; expires_in?: number; expires_at?: number; user: RawUser }
 
-const toUser = (u: RawUser): AccountUser => ({
-  id: u.id, email: u.email ?? '', name: typeof u.user_metadata?.name === 'string' ? (u.user_metadata.name as string).slice(0, 24) : '',
-});
+const toUser = (u: RawUser): AccountUser => {
+  const meta = u.user_metadata ?? {};
+  const email = u.email ?? '';
+  const username = typeof meta.username === 'string' ? meta.username : isStandIn(email) ? email.split('@')[0] : '';
+  return { id: u.id, email: isStandIn(email) ? '' : email, name: typeof meta.name === 'string' ? meta.name.slice(0, 24) : '', username };
+};
+function rememberLogin(username: string, email: string) {
+  try {
+    const m = JSON.parse(lsGet(LOGINS_KEY) || '{}') as Record<string, string>;
+    m[cleanUsername(username)] = email.trim();
+    lsSet(LOGINS_KEY, JSON.stringify(m));
+  } catch { /* fine */ }
+}
+function knownLogin(username: string): string | null {
+  try { return (JSON.parse(lsGet(LOGINS_KEY) || '{}') as Record<string, string>)[cleanUsername(username)] ?? null; } catch { return null; }
+}
 const toSession = (s: RawSession, now = Date.now()): Session => ({
   access: s.access_token, refresh: s.refresh_token, user: toUser(s.user),
   expiresAt: s.expires_at ? s.expires_at * 1000 : now + (s.expires_in ?? 3600) * 1000,
 });
 
-/** Make an account. Returns a session, or null when the email has to be confirmed first. */
-export async function signUp(email: string, password: string, name: string): Promise<Session | null> {
-  const r = await call<RawSession & Partial<RawUser>>('/signup', { body: { email: email.trim(), password, data: { name: name.trim().slice(0, 24) } } });
+/**
+ * Make an account with a username and password you choose, and a chef name (anything you like). The email is
+ * optional. Returns a session, or null when an email has to be confirmed first.
+ */
+export async function signUp(username: string, password: string, name: string, email = ''): Promise<Session | null> {
+  const u = cleanUsername(username);
+  if (!USERNAME_RE.test(u)) throw new AccountError('Pick a username of 3 to 20 letters or numbers (dots and _ are OK too).', 'username');
+  const real = email.trim();
+  let r: RawSession & Partial<RawUser>;
+  try {
+    r = await call<RawSession & Partial<RawUser>>('/signup', { body: { email: real || loginFor(u), password, data: { name: (name.trim() || u).slice(0, 24), username: u } } });
+  } catch (e) {
+    if (e instanceof AccountError && (e.code === 'user_already_exists' || e.code === 'email_exists')) {
+      throw new AccountError(real ? 'There’s already an account with that email. Sign in instead.' : `The username “${u}” is taken. Try another one.`, e.code);
+    }
+    throw e;
+  }
+  if (real) rememberLogin(u, real);
   return r.access_token ? toSession(r) : null;
 }
 
-export async function signIn(email: string, password: string): Promise<Session> {
-  return toSession(await call<RawSession>('/token?grant_type=password', { body: { email: email.trim(), password } }));
+/** Sign in with your username (or the email you added) and password. */
+export async function signIn(who: string, password: string): Promise<Session> {
+  const id = who.trim();
+  const tryWith = async (email: string) => toSession(await call<RawSession>('/token?grant_type=password', { body: { email, password } }));
+  if (id.includes('@')) return tryWith(id);
+  try {
+    return await tryWith(loginFor(id));
+  } catch (e) {
+    const known = knownLogin(id); // an account with an email, made on this device
+    if (known && e instanceof AccountError && e.code !== 'network') return tryWith(known);
+    throw e;
+  }
 }
 
 export async function refreshSession(s: Session): Promise<Session> {
@@ -170,8 +229,11 @@ export async function pushSave(s: Session, save: GameSave | null, keepalive = fa
   await call('/user', { method: 'PUT', token: s.access, body: { data: { pp_save: save } }, keepalive });
 }
 
-export async function sendReset(email: string): Promise<void> {
-  await call('/recover', { body: { email: email.trim() } });
+/** Emails a link to pick a new password: only for accounts that added an email. */
+export async function sendReset(who: string): Promise<void> {
+  const email = who.includes('@') ? who.trim() : knownLogin(who);
+  if (!email) throw new AccountError('Type the email you added to your account. Accounts without an email can’t reset a password, so make a new one if you’ve forgotten it.', 'no_email');
+  await call('/recover', { body: { email } });
 }
 
 export async function signOutRemote(s: Session): Promise<void> {

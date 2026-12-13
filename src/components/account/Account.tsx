@@ -1,7 +1,7 @@
 // The optional account: a button on the title screen, the sign-in dialog, and the "which game do you want to
 // keep?" question when this device and the account both have one. Nothing here ever stops you playing.
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { describeSave, type GameSave } from '../../lib/account';
+import { cleanUsername, describeSave, USERNAME_RE, type GameSave } from '../../lib/account';
 import { fmt } from '../../lib/svg';
 import { levelOf } from '../../game/kitchen';
 import { account, useAccount } from '../../state/account';
@@ -20,7 +20,7 @@ export function AccountButton({ className = 'btn btn-soft btn-sm' }: { className
   const a = useAccount();
   const [open, setOpen] = useState(false);
   useEffect(() => { account.start(); }, []);
-  const label = a.session ? `👤 ${a.session.user.name || a.session.user.email.split('@')[0]}${a.sync === 'saving' ? ' · saving…' : a.sync === 'saved' ? ' · ☁️ saved' : a.sync === 'offline' ? ' · 📴 offline' : ''}` : '👤 Sign in';
+  const label = a.session ? `👤 ${a.session.user.name || a.session.user.username || a.session.user.email.split('@')[0]}${a.sync === 'saving' ? ' · saving…' : a.sync === 'saved' ? ' · ☁️ saved' : a.sync === 'offline' ? ' · 📴 offline' : ''}` : '👤 Sign in';
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)} aria-haspopup="dialog">{label}</button>
@@ -52,9 +52,12 @@ function Dialog({ title, onClose, children, label }: { title: string; onClose?: 
 export function AccountDialog({ onClose }: { onClose: () => void }) {
   const a = useAccount();
   const [mode, setMode] = useState<'in' | 'up' | 'reset'>('in');
+  const [who, setWho] = useState(''); // username (or email) to sign in with
+  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [uErr, setUErr] = useState('');
   const [sure, setSure] = useState(false);
   useEffect(() => () => account.clearMessages(), []);
   const pick = (m: typeof mode) => { setMode(m); account.clearMessages(); };
@@ -63,13 +66,13 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
     const u = a.session.user;
     return (
       <Dialog title={u.name ? `Hi, ${u.name}!` : 'You’re signed in'} label="Your account" onClose={onClose}>
-        <p className="acc-who">Signed in as <strong>{u.email}</strong></p>
+        <p className="acc-who">Signed in as <strong>{u.username ? '@' + u.username : u.email}</strong>{u.username && u.email ? <> · {u.email}</> : null}</p>
         <p className={'acc-sync st-' + a.sync} role="status">
           {a.sync === 'saving' ? '☁️ Saving your game…' : a.sync === 'saved' ? `☁️ Your game is saved to your account (${ago(a.savedAt)}).`
             : a.sync === 'offline' ? '📴 You’re offline. Keep playing: your game is safe on this device and saves to your account when you’re back online.'
             : a.sync === 'error' ? '⚠️ Couldn’t save just now. We’ll try again soon. Your game is safe on this device.' : '☁️ Your game saves to your account by itself as you play.'}
         </p>
-        <p className="muted">Sign in with the same email on another phone or computer to carry on from where you are.</p>
+        <p className="muted">Sign in with the same username and password on another phone or computer to carry on from where you are.</p>
         {a.error && <p className="acc-err" role="alert">{a.error}</p>}
         <div className="acc-actions">
           <button type="button" className="btn btn-primary" onClick={() => void account.save(true)} disabled={a.sync === 'saving'}>☁️ Save now</button>
@@ -77,7 +80,7 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
         </div>
         <details className="acc-danger" open={sure} onToggle={(e) => setSure((e.target as HTMLDetailsElement).open)}>
           <summary>Delete my account</summary>
-          <p>This deletes the game saved in your account and signs you out. Your game on this device stays. To have your email and login removed too, contact us from the <a href={`${WEBSITE_URL}/support.html`} target="_blank" rel="noopener">Help page</a>.</p>
+          <p>This deletes the game saved in your account and signs you out. Your game on this device stays. To have your username and login removed too, contact us from the <a href={`${WEBSITE_URL}/support.html`} target="_blank" rel="noopener">Help page</a>.</p>
           <button type="button" className="btn btn-ghost acc-del" onClick={() => void account.deleteAccount()} disabled={a.busy}>Delete my saved game and sign out</button>
         </details>
       </Dialog>
@@ -86,14 +89,16 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (mode === 'in') void account.signIn(email, password);
-    else if (mode === 'up') void account.signUp(email, password, name);
-    else void account.resetPassword(email);
+    if (mode === 'in') void account.signIn(who, password);
+    else if (mode === 'up') {
+      if (!USERNAME_RE.test(cleanUsername(username))) { setUErr('Use 3 to 20 letters or numbers (dots and _ are OK too).'); return; }
+      void account.signUp(username, password, name, email);
+    } else void account.resetPassword(email);
   };
   return (
     <Dialog title={mode === 'up' ? 'Make an account' : mode === 'reset' ? 'New password' : 'Sign in'} label="Optional" onClose={onClose}>
       <p className="acc-why">
-        You don’t need an account to play. Signing in keeps your shop, money and progress safe in the cloud, so you can carry on on another device.
+        You don’t need an account to play. An account keeps your shop, money and progress safe, so you can carry on on another device. Just make up a username and a password: no real name or email needed.
       </p>
       {mode !== 'reset' && (
         <div className="acc-tabs" role="tablist" aria-label="Sign in or make an account">
@@ -104,19 +109,43 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
       <form className="acc-form" onSubmit={submit}>
         {mode === 'up' && (
           <label className="acc-field">
-            <span>Your chef name</span>
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="nickname" placeholder="e.g. Sam" />
+            <span>Pick a username</span>
+            <input className="input" required value={username} onChange={(e) => { setUsername(e.target.value); setUErr(''); }} maxLength={21} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="e.g. pizzawizard7" aria-describedby="acc-u-hint" />
+            <small id="acc-u-hint" className={uErr ? 'acc-bad' : 'muted'}>{uErr || 'Anything you like, it doesn’t have to be your real name.'}</small>
           </label>
         )}
-        <label className="acc-field">
-          <span>Email</span>
-          <input className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" placeholder="you@example.com" />
-        </label>
+        {mode === 'in' && (
+          <label className="acc-field">
+            <span>Username</span>
+            <input className="input" required value={who} onChange={(e) => setWho(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Your username (or the email you added)" />
+          </label>
+        )}
         {mode !== 'reset' && (
           <label className="acc-field">
-            <span>Password</span>
+            <span>{mode === 'up' ? 'Make up a password' : 'Password'}</span>
             <input className="input" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'up' ? 'new-password' : 'current-password'} placeholder="At least 6 characters" />
           </label>
+        )}
+        {mode === 'up' && (
+          <>
+            <label className="acc-field">
+              <span>Chef name <small className="muted">(optional)</small></span>
+              <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="off" placeholder="What friends see, e.g. Chef Pepper" />
+            </label>
+            <label className="acc-field">
+              <span>Email <small className="muted">(optional)</small></span>
+              <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" placeholder="Only to reset a forgotten password" />
+            </label>
+          </>
+        )}
+        {mode === 'reset' && (
+          <>
+            <p className="muted">If you added an email to your account, we’ll send it a link to pick a new password. Accounts without an email can’t be reset.</p>
+            <label className="acc-field">
+              <span>The email you added</span>
+              <input className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" placeholder="you@example.com" />
+            </label>
+          </>
         )}
         {a.error && <p className="acc-err" role="alert">{a.error}</p>}
         {a.note && <p className="acc-note" role="status">{a.note}</p>}

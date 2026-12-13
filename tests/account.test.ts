@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SAVE_KEYS, isFresh, readSave, setFetch, snapshot, type GameSave } from '../src/lib/account';
+import { SAVE_KEYS, isFresh, loginFor, readSave, setFetch, snapshot, type GameSave } from '../src/lib/account';
 import { AccountStore } from '../src/state/account';
 
 /** A fake browser storage, and a fake sign-in server keeping one account's metadata. */
@@ -73,9 +73,9 @@ describe('accounts', () => {
   it('starting offline never overwrites a newer game saved from another device', async () => {
     play(5, 300);
     const first = newStore();
-    await first.a.signUp('kim@example.com', 'pizza123', 'Kim');
+    await first.a.signUp('kim', 'pizza123', 'Kim');
     // meanwhile another phone plays on and saves day 9 to the account
-    const meta = srv.users['kim@example.com'].meta;
+    const meta = srv.users[loginFor('kim')].meta;
     meta.pp_save = { ...(meta.pp_save as GameSave), at: Date.now() + 1000, data: { ...(meta.pp_save as GameSave).data, 'pp-shop-day': '9' } };
 
     // this device opens the game with no connection and keeps playing
@@ -83,7 +83,7 @@ describe('accounts', () => {
     const { a } = newStore();
     a.start();
     await new Promise((r) => setTimeout(r, 0));
-    expect(a.state.session?.user.email).toBe('kim@example.com');
+    expect(a.state.session?.user.username).toBe('kim');
     play(6, 340);
     await a.save(true);
     expect((meta.pp_save as GameSave).data['pp-shop-day']).toBe('9');
@@ -100,16 +100,16 @@ describe('accounts', () => {
   it('a new account takes this device’s game, and another device picks it up', async () => {
     play(5, 300);
     const { a } = newStore();
-    await a.signUp('sam@example.com', 'pizza123', 'Sam');
+    await a.signUp('sam', 'pizza123', 'Sam');
     expect(a.state.session?.user.name).toBe('Sam');
     expect(a.state.sync).toBe('saved');
-    const cloud = srv.users['sam@example.com'].meta.pp_save as GameSave;
+    const cloud = srv.users[loginFor('sam')].meta.pp_save as GameSave;
     expect(cloud.data['pp-shop-day']).toBe('5');
 
     // a second, brand-new device: signs in and carries on from the account
     ls = {};
     const b = newStore();
-    await b.a.signIn('sam@example.com', 'pizza123');
+    await b.a.signIn('Sam', 'pizza123');
     expect(b.reloads()).toBe(1);
     expect(ls['pp-shop-day']).toBe('5');
     expect(ls['pp-shop-wallet']).toBe('300');
@@ -118,22 +118,22 @@ describe('accounts', () => {
   it('asks which game to keep when both have one', async () => {
     play(5, 300);
     const { a } = newStore();
-    await a.signUp('sam@example.com', 'pizza123', 'Sam');
+    await a.signUp('sam', 'pizza123', 'Sam');
     ls = {};
     play(2, 40); // another device with its own game
     const b = newStore();
-    await b.a.signIn('sam@example.com', 'pizza123');
+    await b.a.signIn('Sam', 'pizza123');
     expect(b.a.state.choose?.cloud.data['pp-shop-day']).toBe('5');
     expect(b.a.state.choose?.local.data['pp-shop-day']).toBe('2');
     b.a.keepLocal();
     await new Promise((r) => setTimeout(r, 0));
-    expect((srv.users['sam@example.com'].meta.pp_save as GameSave).data['pp-shop-day']).toBe('2');
+    expect((srv.users[loginFor('sam')].meta.pp_save as GameSave).data['pp-shop-day']).toBe('2');
   });
 
   it('saves only when something changed', async () => {
     play(3, 50);
     const { a } = newStore();
-    await a.signUp('sam@example.com', 'pizza123', '');
+    await a.signUp('sam', 'pizza123', '');
     const puts = () => srv.calls.filter((c) => c.startsWith('PUT')).length;
     const before = puts();
     await a.save();
@@ -145,11 +145,11 @@ describe('accounts', () => {
 
   it('explains what went wrong, in plain words', async () => {
     const { a } = newStore();
-    await a.signIn('nobody@example.com', 'x');
+    await a.signIn('nobody', 'x');
     expect(a.state.error).toMatch(/don’t match/);
     expect(a.state.session).toBeNull();
     srv.confirm = true;
-    await a.signUp('new@example.com', 'pizza123', 'Neo');
+    await a.signUp('neo', 'pizza123', 'Neo', 'new@example.com');
     expect(a.state.note).toMatch(/confirm your email/);
     await a.signIn('new@example.com', 'pizza123');
     expect(a.state.error).toMatch(/Confirm your email/);
@@ -158,12 +158,50 @@ describe('accounts', () => {
     expect(a.state.error).toMatch(/keep playing/);
   });
 
+  it('makes accounts with just a username (no real name or email needed)', async () => {
+    const { a } = newStore();
+    await a.signUp('@Pizza_Wizard7', 'secret1', '');
+    expect(a.state.error).toBe('');
+    expect(a.state.session?.user.username).toBe('pizza_wizard7');
+    expect(a.state.session?.user.email).toBe(''); // the stand-in login address is never shown as an email
+    expect(a.state.session?.user.name).toBe('pizza_wizard7');
+    expect(Object.keys(srv.users)).toEqual(['pizza_wizard7@players.pizzeria-pool.vercel.app']);
+    await a.signOut();
+    // the same username can't be taken twice
+    const b = newStore();
+    await b.a.signUp('pizza_wizard7', 'other99', 'Copycat');
+    expect(b.a.state.error).toMatch(/username “pizza_wizard7” is taken/);
+    // usernames must look like usernames
+    await b.a.signUp('no spaces!', 'other99', '');
+    expect(b.a.state.error).toMatch(/3 to 20 letters/);
+    // signing in again with the username
+    await b.a.signIn('Pizza_Wizard7', 'secret1');
+    expect(b.a.state.session?.user.username).toBe('pizza_wizard7');
+  });
+
+  it('an account with an email signs in with the email, or the username on the device that made it', async () => {
+    const { a } = newStore();
+    await a.signUp('chefmo', 'secret1', 'Mo', 'mo@example.com');
+    expect(srv.users['mo@example.com'].meta.username).toBe('chefmo');
+    expect(a.state.session?.user.email).toBe('mo@example.com');
+    await a.signOut();
+    await a.signIn('chefmo', 'secret1'); // this device remembers which email goes with the username
+    expect(a.state.session?.user.username).toBe('chefmo');
+    await a.signOut();
+    await a.signIn('mo@example.com', 'secret1');
+    expect(a.state.session?.user.username).toBe('chefmo');
+    // password reset only for accounts with an email
+    await a.signOut();
+    await a.resetPassword('nobody-here');
+    expect(a.state.error).toMatch(/can’t reset a password/);
+  });
+
   it('signs out and deletes the saved game, keeping the game on this device', async () => {
     play(5, 300);
     const { a } = newStore();
-    await a.signUp('sam@example.com', 'pizza123', 'Sam');
+    await a.signUp('sam', 'pizza123', 'Sam');
     await a.deleteAccount();
-    expect(srv.users['sam@example.com'].meta.pp_save).toBeNull();
+    expect(srv.users[loginFor('sam')].meta.pp_save).toBeNull();
     expect(a.state.session).toBeNull();
     expect(ls['pp-account']).toBeUndefined();
     expect(ls['pp-shop-day']).toBe('5');
