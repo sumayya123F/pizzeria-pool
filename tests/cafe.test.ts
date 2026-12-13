@@ -16,6 +16,8 @@ import { CAFE_KEY, START_SUPPLIES, cafeDay, freshCafe, loadCafe } from '../src/c
 import { SAVE_KEYS } from '../src/lib/account';
 import { BUSINESS_BY } from '../src/businesses';
 import { OWN_SHOPS } from '../src/game/town';
+import { SHOP_NAMES, TOWN } from '../src/game/drive';
+import { searchPlaces } from '../src/game/places';
 
 const ctx = (level: number, o: Partial<OrderCtx> = {}): OrderCtx => ({ level, upgrades: [], season: 'summer', special: null, event: null, progress: 0.5, day: 3, ...o });
 
@@ -45,6 +47,8 @@ describe('Latte Lagoon is a shop like the others', () => {
     expect(OWN_SHOPS.Cafe).toBe('cafe');
     expect(SAVE_KEYS).toContain(CAFE_KEY);
     expect(cafeDay(JSON.stringify({ v: 2, day: 6 }))).toBe(6);
+    expect(SHOP_NAMES.Cafe).toBe('Latte Lagoon');
+    for (const q of ['coffee', 'latte lagoon', 'cappuccino', 'cafe', 'barista']) expect(searchPlaces(q, { from: TOWN.start }).hits[0]?.place.id, q).toBe('shop:Cafe');
   });
 });
 
@@ -64,7 +68,7 @@ describe('Latte Lagoon orders', () => {
         expect(o.says.length).toBeGreaterThan(10);
         expect(orderBits(o).length).toBeGreaterThan(1);
         expect(stepsFor(o)[0]).toBe('cup');
-        expect(stepsFor(o).at(-1)).toBe('finish');
+        expect(stepsFor(o)[stepsFor(o).length - 1]).toBe('finish');
       }
     }
     expect(openFor({ level: 1, upgrades: [], season: 'summer' }).drinks.sort()).toEqual(['espresso', 'latte', 'tea']);
@@ -305,8 +309,8 @@ describe('Latte Lagoon challenges', () => {
     expect(starsFor('rush', 0)).toBe(0);
     expect(starsFor('rush', 4)).toBe(2);
     expect(starsFor('rush', 99)).toBe(3);
-    expect(starsFor('speed', 60)).toBe(3);
-    expect(starsFor('speed', 150)).toBe(1);
+    expect(starsFor('speed', 45)).toBe(3);
+    expect(starsFor('speed', 100)).toBe(1);
   });
   it('the daily challenge is the same for everyone on a day', () => {
     const d = new Date(2026, 11, 13, 9), e = new Date(2026, 11, 13, 22);

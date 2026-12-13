@@ -10,7 +10,11 @@ const SPOT: Record<ChoreId, { emoji: string; label: string }> = {
 };
 
 export function ChoreGame({ kind, seed, sfx, onDone, onClose }: { kind: ChoreId; seed: number; sfx: (s: Sfx) => void; onDone: () => void; onClose: () => void }) {
-  const spots = useMemo(() => { const r = seeded(seed); return Array.from({ length: 5 }, (_, i) => ({ i, x: 8 + r() * 78, y: 12 + r() * 64 })); }, [seed]);
+  // one spot in each of 5 of the 6 squares of a 3×2 grid, nudged about a bit, so they never overlap
+  const spots = useMemo(() => {
+    const r = seeded(seed), skip = Math.floor(r() * 6);
+    return [0, 1, 2, 3, 4, 5].filter((c) => c !== skip).map((c, i) => ({ i, x: 17 + (c % 3) * 33 + (r() - 0.5) * 14, y: 27 + Math.floor(c / 3) * 46 + (r() - 0.5) * 16 }));
+  }, [seed]);
   const [left, setLeft] = useState(spots.map((s) => s.i));
   const c = CHORES[kind];
   return (

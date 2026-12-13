@@ -95,7 +95,9 @@ export function startDay(save: CafeSave, season: Season, r: Rnd): Session {
     at += Math.max(8, 18 - Math.min(6, save.day * 0.5) - ctx.level * 0.6 + r() * 8);
   }
   // regulars: Captain Marlow on day 1, then a couple of the ones you've unlocked
-  const regs = REGULARS.filter((x) => x.level <= ctx.level).filter((x) => (save.day === 1 ? x.id === 'marlow' : r() < 0.55)).slice(0, 2);
+  const open = REGULARS.filter((x) => x.level <= ctx.level);
+  const first = save.day === 1 ? open[0] : open[Math.floor(r() * open.length) % open.length];
+  const regs = [first, ...open.filter((x) => x !== first && save.day > 1 && r() < 0.35)].filter(Boolean).slice(0, 2);
   for (const reg of regs) {
     const visits = save.regulars[reg.id]?.visits ?? 0;
     const k = Math.min(arrivals.length, 1 + Math.floor(r() * Math.max(1, arrivals.length - 1)));
@@ -236,8 +238,8 @@ export const CHALLENGES: Challenge[] = [
   { id: 'perfect', name: 'No mistakes', emoji: '🎯', blurb: 'Three-star orders only. One slip and it’s over.', limit: null, unit: 'perfect', stars: [2, 4, 6] },
   { id: 'combo', name: 'Combo streak', emoji: '🔥', blurb: 'Your longest run of three-star orders in 4 minutes.', limit: 240, unit: 'in a row', stars: [2, 3, 5] },
   { id: 'chain', name: 'Tricky chain', emoji: '🧩', blurb: 'Four fussy orders in a row, full of extras. Score every star.', limit: null, unit: 'stars', stars: [6, 9, 11] },
-  { id: 'speed', name: 'Speed run', emoji: '⚡', blurb: 'Three drinks, as fast as you can (2 stars or more each, or +20 s).', limit: null, unit: 'seconds', stars: [180, 120, 80], lower: true },
-  { id: 'regatta', name: 'Regatta crew', emoji: '⛵', blurb: 'A whole boat crew walks in at once. Earn as much as you can in 4 minutes.', limit: 240, unit: 'dollars', stars: [10, 18, 26] },
+  { id: 'speed', name: 'Speed run', emoji: '⚡', blurb: 'Three drinks, as fast as you can (2 stars or more each, or +20 s).', limit: null, unit: 'seconds', stars: [120, 75, 50], lower: true },
+  { id: 'regatta', name: 'Regatta crew', emoji: '⛵', blurb: 'A whole boat crew walks in at once. Earn as much as you can in 4 minutes.', limit: 240, unit: 'dollars', stars: [10, 17, 23] },
   { id: 'gallery', name: 'Art gallery', emoji: '🖼️', blurb: 'A heart, a leaf and a tulip. Your average latte art score.', limit: null, unit: '% art', stars: [50, 70, 85] },
 ];
 export const CHALLENGE_BY = Object.fromEntries(CHALLENGES.map((c) => [c.id, c])) as Record<string, Challenge>;

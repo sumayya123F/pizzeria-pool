@@ -9,6 +9,7 @@
 .cf-root p{margin:0}
 .cf-root :focus-visible{outline:3px solid #1E5FD8;outline-offset:2px}
 @media (prefers-color-scheme: dark){.cf-root :focus-visible{outline-color:#8DB6FF}}
+.cf-root button{-webkit-tap-highlight-color:transparent}
 .cf-root .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
 /* bar */
@@ -16,7 +17,8 @@
 .cf-logo{font:700 21px Fredoka,sans-serif;white-space:nowrap}
 .cf-lvl,.cf-day{font-weight:800;background:rgba(255,255,255,.2);padding:4px 9px;border-radius:999px;font-size:13px;white-space:nowrap}
 .cf-wallet{margin-left:auto;background:var(--cf-cream);color:#2A1D14;padding:6px 11px;border-radius:999px;font-weight:900;white-space:nowrap}
-@media (max-width:480px){.cf-logo{font-size:16px}.cf-day,.cf-long{display:none}.cf-bar{gap:6px;padding-left:8px;padding-right:8px}}
+@media (max-width:480px){.cf-logo{font-size:16px}.cf-day,.cf-long{display:none}.cf-bar{gap:5px;padding-left:8px;padding-right:8px}.cf-wallet{padding:5px 8px;font-size:14px}.cf-lvl{padding:3px 7px}.cf-bar .cf-btn.sm{padding:0 9px;min-width:40px}}
+@media (max-width:360px){.cf-logo .cf-name{display:none}}
 .cf-main{flex:1;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 12px 48px;display:flex;flex-direction:column;gap:12px;max-width:1120px;width:100%;margin:0 auto;box-sizing:border-box}
 
 /* buttons */

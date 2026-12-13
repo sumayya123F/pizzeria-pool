@@ -57,10 +57,8 @@ describe('the shops of Slice Street', () => {
     expect(isPlace('Bakery')).toBe(false);
     // each of your own shops opens a business you can run
     for (const [kind, id] of Object.entries(OWN_SHOPS)) {
-      if (id === 'cafe' && !BUSINESS_BY[id]) continue; // TEMPORARY: Latte Lagoon's inside is still being built
       expect(BUSINESS_BY[id], kind).toBeTruthy();
-      // (the café's building is added to the town separately; once it's there its sign must match too)
-      if (kind in SHOP_NAMES) expect(BUSINESS_BY[id].name).toBe(SHOP_NAMES[kind]);
+      expect(BUSINESS_BY[id].name).toBe(SHOP_NAMES[kind]);
     }
     expect(SHOP_NAMES.Salon).toBe('Snip Lagoon');
     // the big buildings get a big plot

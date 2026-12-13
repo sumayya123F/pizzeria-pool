@@ -203,12 +203,12 @@ export default function Cafe(b: BusinessBridge) {
   return (
     <div className={'cf-root' + (b.reduced ? ' reduced' : '')} data-theme={save.theme}>
       <header className="cf-bar">
-        <span className="cf-logo"><span aria-hidden="true">☕</span> Latte Lagoon</span>
+        <span className="cf-logo"><span aria-hidden="true">☕</span> <span className="cf-name">Latte Lagoon</span></span>
         <span className="cf-lvl" title={lv.name}>Lv {lv.n}</span>
         <span className="cf-day">Day {phase === 'results' ? save.day - 1 : save.day}</span>
         <span className="cf-wallet" aria-label={`Wallet ${fmt(b.wallet)}`}>🪙 {fmt(b.wallet)}</span>
         <button type="button" className="cf-btn sm dark" onClick={() => setBook(true)} aria-label="Barista’s book">📖<span className="cf-long"> Book</span></button>
-        <button type="button" className="cf-btn sm dark" onClick={exit}><span aria-hidden="true">🏠</span><span className="cf-long"> Home</span></button>
+        <button type="button" className="cf-btn sm dark" onClick={exit} aria-label="Home"><span aria-hidden="true">🏠</span><span className="cf-long"> Home</span></button>
       </header>
 
       <main className="cf-main">

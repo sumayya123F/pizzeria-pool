@@ -24,7 +24,7 @@ export const PLACE_INFO: Record<PlaceKind, { name: string; emoji: string; colour
 export const OWN_INFO: Record<string, { name: string; emoji: string; colour: string; tagline: string }> = {
   IceCream: { name: SHOP_NAMES.IceCream, emoji: '🍨', colour: '#E0557F', tagline: 'Your ice cream parlour' },
   Salon: { name: SHOP_NAMES.Salon, emoji: '💇', colour: '#1F9A94', tagline: 'Your hair salon' },
-  Cafe: { name: SHOP_NAMES.Cafe ?? 'Latte Lagoon', emoji: '☕', colour: '#1F8A8A', tagline: 'Your seaside café' },
+  Cafe: { name: SHOP_NAMES.Cafe, emoji: '☕', colour: '#1F8A8A', tagline: 'Your seaside café' },
 };
 
 export const L = (skin: string, hair: string, hairStyle: 0 | 1 | 2 | 3, shirt: string): Look => ({ skin, hair, hairStyle, shirt });
