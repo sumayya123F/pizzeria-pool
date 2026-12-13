@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { HOUSE_BY } from '../../game/drive';
+import { houseStyle } from '../../game/houseStyle';
 import { planFor, spotLabel, type Furn, type Room, type SpotId } from '../../game/home';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { myCar } from '../../state/garage';
@@ -62,7 +63,7 @@ export default function HouseWalk({ houseId, visitor, onSpot, onList }: HouseWal
       const lowPower = (navigator.hardwareConcurrency || 8) <= 4 || matchMedia('(max-width: 560px)').matches;
       const back = saved && saved.house === houseId ? saved : null;
       sc = createHouse(cv, {
-        plan, wall: house.wall, roof: house.color, label: house.label.split(',')[0], car: myCar(s.owned).color,
+        plan, style: houseStyle(houseId), wall: house.wall, roof: house.color, label: house.label.split(',')[0], car: myCar(s.owned).color,
         look: playerLook(), reduced: store.reduced(), lowPower,
         start: back ? { floor: back.floor, x: back.x, z: back.z } : 'outside',
         onNear: (n) => { floorRef.current = n.floor; setNear(n); },

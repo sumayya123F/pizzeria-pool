@@ -15,6 +15,7 @@ import type { DriveWeather } from '../driveView';
 import { LAMPS, PAL, bayBox, bayOutline, bayPt, guardRails, offset, trimmed } from '../paint2d';
 import { parkedCarGeometry } from './car';
 import { signalsOf } from '../../../game/lights';
+import { houseStyle } from '../../../game/houseStyle';
 import { FONT, LabelAtlas, Merge, S, SHAPES, V, blob, fitText, hashStr, mix, rng, roundBox, softDot, sweep, toon } from './kit';
 
 /** Ground heights (m): the whole town is flat (pavements and grass at road level, round kerbs between them). */
@@ -127,7 +128,7 @@ function flipped(g: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 // ----- colours -----
-const KERB = '#E2DED4', DOORS = ['#8E3B2E', '#3F5F7F', '#2F6B5A', '#6B4A3A', '#B9852E', '#4E5560'];
+const KERB = '#E2DED4';
 const LEAF = ['#4C9748', '#539B4C', '#448C45', '#5AA251'], LEAF_LIGHT = '#69AD58';
 const GLASS_DAY = '#9EC6D8', GLASS_NIGHT = '#FFD98A';
 const POST = '#3F4448';
@@ -502,7 +503,7 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     const W = F.hw * 2 * 0.96, D = F.hd * 2 * 0.96;
     const two = r() < 0.45, H = two ? 5.4 : 3.3;
     const style = Math.min(W, D) > 7.4 && Math.abs(W - D) < 2.4 && r() < 0.3 ? 2 : r() < 0.55 ? 0 : 1;
-    const door = F.local(h.door).lx, doorC = DOORS[Math.floor(r() * DOORS.length)];
+    const door = F.local(h.door).lx, doorC = (r(), mix(houseStyle(h.id).door, '#3A2E2A', 0.2));   // the same door as when you walk up to it
     let roofTop = H;
     let front = D / 2;
     if (style === 2) {
