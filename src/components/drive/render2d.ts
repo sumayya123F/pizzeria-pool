@@ -5,6 +5,8 @@ import { ARRIVE_R, BOOST_PADS, CAR_HL, CAR_HW, NPC_HL, NPC_HW, TOWN, type Rect }
 import type { CreateRenderer, DriveEvent, DriveFrame, DriveRenderer, DriveSetup, MapView } from './driveView';
 import { FONT, LAMPS, drawCarTop, footPath, inView, paintTown, rr } from './paint2d';
 import { drawJingle, drawVanCalls, drawVanPeople, drawVanSpots, drawVanTop } from './van2d';
+import { WalkIn, playerLook, type WalkPose } from './walkIn';
+import { drawCarDoor2D, drawShopDoor2D, drawWalker2D } from './walk2d';
 
 const TAU = Math.PI * 2;
 
@@ -73,6 +75,9 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   let drops: Drop[] = [];
   let cam: { x: number; y: number } | null = null;
   let view: Rect = { x: 0, y: 0, w: 1, h: 1 };
+  // getting out and walking into a shop
+  let walk: WalkIn | null = null, walkK = 0;
+  const look = playerLook();
 
   const resize = (w: number, h: number) => {
     dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -82,21 +87,27 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     drops = Array.from({ length: reducedMotion ? 50 : Math.round((W * H) / 7000) }, () => ({ x: Math.random() * W, y: Math.random() * H, l: 10 + Math.random() * 14, s: 500 + Math.random() * 300 }));
   };
 
-  const render = (f: DriveFrame, _events: readonly DriveEvent[]) => {
+  const render = (f: DriveFrame, events: readonly DriveEvent[]) => {
     const dt = f.dt;
     const C = f.car;
+    for (const ev of events) if (ev.kind === 'walkIn') walk = new WalkIn(ev.from, ev.door, C);
+    if (walk && walk.carMoved(C)) walk = null;
+    if (walk) walk.elapsed += dt;
+    const wp: WalkPose | null = walk ? walk.pose() : null;
+    walkK = reducedMotion ? (walk ? 1 : 0) : Math.max(0, Math.min(1, walkK + (walk ? dt : -dt) * 2));
     if (!cam) cam = { x: C.x, y: C.y - 60 };
-    // camera: follow the car, looking a little ahead
+    // camera: follow the car, looking a little ahead (or, walking in, between the car and the shop door)
     const lead = reducedMotion ? 0.25 : 0.45;
     let lx = C.vx * lead, ly = C.vy * lead;
     const ll = Math.hypot(lx, ly);
     if (ll > 130) { lx *= 130 / ll; ly *= 130 / ll; }
-    const k = Math.min(1, dt * 3.5);
+    if (walk) { lx = (walk.door.x - C.x) * 0.5; ly = (walk.door.y - C.y) * 0.5; }
+    const k = walk && reducedMotion ? 1 : Math.min(1, dt * 3.5);
     cam.x += (C.x + lx - cam.x) * k;
     cam.y += (C.y + ly - cam.y) * k;
     if (weather === 'rain') for (const d of drops) { d.y += d.s * dt * (reducedMotion ? 0.35 : 1); d.x -= d.s * 0.18 * dt * (reducedMotion ? 0.35 : 1); if (d.y > H) { d.y = -d.l; d.x = Math.random() * (W + 100); } }
 
-    const zoom = Math.max(0.9, Math.min(1.45, Math.min(W, H) / 410, Math.sqrt(W * H) / 640));
+    const zoom = Math.max(0.9, Math.min(1.45, Math.min(W, H) / 410, Math.sqrt(W * H) / 640)) * (1 + 0.4 * walkK * walkK * (3 - 2 * walkK));
     const vw = W / zoom, vh = H / zoom;
     let cx = cam.x, cy = cam.y;
     const M = 140;
@@ -127,10 +138,13 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       if (n.x < view.x - 40 || n.x > view.x + view.w + 40 || n.y < view.y - 40 || n.y > view.y + view.h + 40) continue;
       ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(n.a); drawCarTop(ctx, n.color, { hl: NPC_HL, hw: NPC_HW, brake: n.v < 20, npc: n.model }); ctx.restore();
     }
+    // you, under the car while you're still getting out
+    if (wp && walk) { drawShopDoor2D(ctx, walk, wp, reducedMotion); drawWalker2D(ctx, wp, look, reducedMotion); }
     ctx.save(); ctx.translate(C.x, C.y); ctx.rotate(C.a);
     if (isVan) drawVanTop(ctx, { hl: CAR_HL, hw: CAR_HW, brake: f.braking, hatch: f.van?.hatch });
     else drawCarTop(ctx, carLook.color, { roofSign: carLook.roofSign, stripes: carLook.fast, brake: f.braking, hl: CAR_HL, hw: CAR_HW });
     ctx.restore();
+    if (wp && walk) drawCarDoor2D(ctx, walk, wp, isVan ? '#8FE3CF' : carLook.color);
     if (isVan && f.van) drawVanPeople(ctx, f.van, t, reducedMotion);
 
     if (weather === 'night') {
@@ -161,6 +175,7 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       glow(C.x, C.y, 48, 0.75);
       cone(C.x, C.y, C.a, 300, 0.95);
       if (!isVan) glow(house.curb.x, house.curb.y, 90, 0.8);
+      if (wp && walk) { glow(wp.x, wp.y, 40, 0.8); glow(walk.door.x, walk.door.y, 80, 0.9 * wp.shopDoor); }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(mask, 0, 0);
       // lit windows and lamp heads glow through the dark
@@ -181,7 +196,9 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     // the pin and the arrow stay bright, whatever the weather
     world(ctx);
     const bob = reducedMotion ? 0 : Math.abs(Math.sin(t * 3)) * -8;
-    const pinX = house.door.x - Math.cos(house.facing) * 22, pinY = house.door.y - Math.sin(house.facing) * 22;
+    // over a shop the pin stands on its roof, so it doesn't hide the car parked in its bay
+    const pinIn = house.bay ? house.hd : 22;
+    const pinX = house.door.x - Math.cos(house.facing) * pinIn, pinY = house.door.y - Math.sin(house.facing) * pinIn;
     if (!isVan) drawPin(ctx, pinX, pinY + bob, 1.25 / Math.max(0.9, zoom), house.num ? String(house.num) : house.id === 'market' ? 'M' : 'P');
     if (isVan && f.van) drawJingle(ctx, f.van, C.x, C.y, t, reducedMotion);
     // on a van round the arrow points to a phone order, if there is one

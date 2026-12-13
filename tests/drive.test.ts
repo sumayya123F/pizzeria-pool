@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARRIVE_SPEED, BOOST_MULT, BOOST_PADS, CAR_HL, DRIVE_HOUSES, HIGHWAY_MULT, HOUSES, HOUSE_BY, PIZZERIA_STOP, SHOP_STOPS, TOP_SPEED, TOWN,
-  arrived, boostPadAt, boostTop, buildTown, carCorners, carOpts, collide, createTraffic, driveScore, edgeAt, footCorners, inFoot, kickCar,
+  arrived, boostPadAt, boostTop, buildTown, carCorners, carOpts, collide, createTraffic, driveScore, edgeAt, footCorners, inBay, inFoot, kickCar,
   laneOf, leaveFrom, parFor, pickHouse, pointAt, projectOn, roadSD, routeDistance, startCar, stepCar, stepTraffic, type CarState, type Footprint,
 } from '../src/game/drive';
 import { seeded } from '../src/lib/svg';
@@ -91,8 +91,11 @@ describe('the town of Slice Street', () => {
   });
 
   it('keeps buildings apart from each other and off the roads and pavements', () => {
+    // a shop's parking bay is cut into the pavement right in front of it: there, the shop only has to keep off the street
+    const offStreets = (p: { x: number; y: number }) => Math.min(...TOWN.edges.map((e) => projectOn(e.pts, p).d - e.hw));
+    const byBay = (p: { x: number; y: number }) => TOWN.shops.some((s) => inBay(p, s.bay, TOWN.walk + 4));
     for (const [i, b] of buildings.entries()) {
-      for (const p of footCorners(b)) expect(roadSD(TOWN, p.x, p.y).d).toBeGreaterThan(TOWN.walk);
+      for (const p of footCorners(b)) expect(byBay(p) ? offStreets(p) : roadSD(TOWN, p.x, p.y).d).toBeGreaterThan(TOWN.walk);
       for (const [j, o] of buildings.entries()) if (j !== i) for (const p of footCorners(o)) expect(inFoot(p, b)).toBe(false);
     }
     // houses face their street: the door is on the front wall, the kerb straight out in front of it

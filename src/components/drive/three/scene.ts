@@ -13,6 +13,7 @@ import { skyTexture } from './textures';
 import { buildCustomer, buildWalkers } from './people';
 import { buildTown, disposeTree } from './town';
 import { VAN, buildIceVan, buildVanPeople, createVanFx, type VanModel } from './van';
+import { createWalkInFx, type WalkInFx } from './walker';
 
 interface Look {
   sky: string; horizon: string; fog: string; fogNear: number; fogFar: number;
@@ -24,16 +25,16 @@ interface Look {
 // a deep blue-violet night with a big moon.
 const LOOKS: Record<DriveSetup['weather'], Look> = {
   clear: {
-    sky: '#4FB3FF', horizon: '#D8F1FF', fog: '#D2ECFF', fogNear: 90, fogFar: 460,
-    sun: '#FFF4E0', sunI: 2.2, sunDir: [-0.5, 0.75, 0.45], hemiSky: '#DDF0FF', hemiGround: '#B8E39A', hemiI: 1.25, exposure: 1.0,
+    sky: '#5FA8DC', horizon: '#D6E7F2', fog: '#D0E2EE', fogNear: 90, fogFar: 460,
+    sun: '#FFF4E0', sunI: 2.2, sunDir: [-0.5, 0.75, 0.45], hemiSky: '#DDF0FF', hemiGround: '#A8C68E', hemiI: 1.25, exposure: 1.0,
   },
   rain: {
-    sky: '#9C9AC8', horizon: '#D9D6EE', fog: '#C9C6E2', fogNear: 35, fogFar: 230,
-    sun: '#F2F0FF', sunI: 1.0, sunDir: [-0.3, 0.8, 0.5], hemiSky: '#E6E4F6', hemiGround: '#A9C99A', hemiI: 1.6, exposure: 1.0,
+    sky: '#9AA6B2', horizon: '#D3D9DE', fog: '#C3CBD2', fogNear: 35, fogFar: 230,
+    sun: '#F2F0FF', sunI: 1.0, sunDir: [-0.3, 0.8, 0.5], hemiSky: '#E1E5E9', hemiGround: '#A9C99A', hemiI: 1.6, exposure: 1.0,
   },
   night: {
-    sky: '#1B1850', horizon: '#4A4192', fog: '#2E2A6A', fogNear: 50, fogFar: 300,
-    sun: '#B9C4FF', sunI: 0.75, sunDir: [0.35, 0.8, -0.45], hemiSky: '#6E6AC0', hemiGround: '#2E3A5A', hemiI: 0.9, exposure: 1.0,
+    sky: '#0F1A2C', horizon: '#2E3E58', fog: '#1C2840', fogNear: 50, fogFar: 300,
+    sun: '#B9C4FF', sunI: 0.75, sunDir: [0.35, 0.8, -0.45], hemiSky: '#5A6A86', hemiGround: '#2E3A5A', hemiI: 0.9, exposure: 1.0,
   },
 };
 
@@ -186,6 +187,9 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   // phone orders: a beacon over each house that rang
   const calls = new Map<string, ReturnType<typeof createBeacon>>();
 
+  // getting out and walking into a shop (built the first time it's needed)
+  let walkIn: WalkInFx | null = null;
+
   // ----- effects -----
   const beacon = isVan ? null : createBeacon(house);
   if (beacon) scene.add(beacon.group);
@@ -266,6 +270,12 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
           look: new THREE.Vector3(house.door.x * S * 0.6 + cx * 0.4, 1.3, house.door.y * S * 0.6 + cz * 0.4),
         };
         if (!reduced) confetti.burst(house.door.x * S, 3.2, house.door.y * S);
+      } else if (ev.kind === 'walkIn') {
+        if (!walkIn) {
+          walkIn = createWalkInFx({ shape, paint: isVan ? '#8FE3CF' : setup.car.color, chassis: player.chassis, castShadows });
+          scene.add(walkIn.group);
+        }
+        walkIn.start(ev, C, camera.position, W / H);
       }
     }
     sinceBump += dt;
@@ -360,7 +370,9 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     }
 
     // ----- camera -----
-    rig.view = f.view;
+    // while you walk into a shop the camera steps out of the car to watch
+    rig.walk = walkIn ? walkIn.update(dt, C, reduced) : null;
+    rig.view = rig.walk ? 'chase' : f.view;
     rig.update(dt > 0 ? dt : 1 / 60, { x: C.x * S, z: C.y * S, heading: yawOf(C.a), yawRate, speed: vF * S, top: (TOP_SPEED * S) * (fast ? 1.28 : 1) },
       { reduced, aspect: W / H, boost: f.boost > 0 ? Math.min(1, f.boost) * Math.max(0, 1 - (t - lastBoost) * 0.4) : 0 });
     const inside = rig.inside;
@@ -403,7 +415,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       canvas.removeEventListener('webglcontextlost', lost);
       customer?.dispose(); walkers.dispose(); beacon?.dispose(); vanPeople?.dispose(); vanFx?.dispose();
       for (const b of calls.values()) b.dispose(); skids.dispose(); puffs.dispose(); confetti.dispose(); rainFx?.dispose();
-      cockpit.dispose(); player.dispose();
+      walkIn?.dispose(); cockpit.dispose(); player.dispose();
       for (const o of npcModels.values()) o.model.dispose();
       for (const s of [beep, bump]) { (s.material as THREE.SpriteMaterial).map?.dispose(); s.material.dispose(); }
       disposeTree(town.group); disposeTree(sky);
