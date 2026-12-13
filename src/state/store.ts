@@ -1002,6 +1002,23 @@ export class BuilderStore {
     this.say(pay > 0 ? `Shift done! You earned ${fmt(pay)}. You have ${fmt(wallet)}.` : 'Shift over. No pay this time: it gets easier with practice!');
     return pay;
   };
+  /** Money earned running another business (Sundae Shore): straight into the shared wallet. */
+  earnWallet = (amount: number) => {
+    if (!(amount > 0)) return;
+    const wallet = r2(this.state.wallet + amount);
+    lsSet(WALLET_KEY, String(wallet));
+    this.setState({ wallet });
+  };
+  /** Pay for something from the shared wallet. False (and nothing paid) if there isn't enough. */
+  spendWallet = (amount: number, what: string): boolean => {
+    const { wallet } = this.state;
+    if (!(amount > 0) || amount > wallet) return false;
+    const next = r2(wallet - amount);
+    lsSet(WALLET_KEY, String(next));
+    this.setState({ wallet: next });
+    this.say(`Paid ${fmt(amount)} for ${what}. ${fmt(next)} left in your wallet.`);
+    return true;
+  };
   /** Can this good go in a basket now? '' if yes, otherwise why not. */
   townGoodBlock = (good: TownGood, n = 1): string => {
     const e = good.effect;
