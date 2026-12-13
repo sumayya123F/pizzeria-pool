@@ -55,6 +55,32 @@ export type DriveEvent =
 /** How long the walk from the car to a shop's door lasts (both renderers play it in this time). */
 export const WALK_IN_SECONDS = 1.8;
 
+/**
+ * Another player's car on a multiplayer drive (driving together), already smoothed for this frame. Drawn like
+ * your own car in their model and paint, with their name over it; `horn` > 0 shows "BEEP!".
+ */
+export interface OtherCar {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  a: number;
+  /** forward speed (units/s) */
+  v: number;
+  color: string;
+  /** the garage's car id (three/car.ts PLAYER_SHAPES) */
+  model: string;
+  roofSign: boolean;
+  /** seconds of "BEEP!" left */
+  horn: number;
+  /** out delivering a pizza */
+  pizza?: boolean;
+  /** whose logo the car carries (three/car.ts CarWork) */
+  work?: string;
+  /** parked outside a place they went into: its name ("Rosa’s Bakery"); the car stands in its bay */
+  place?: string;
+}
+
 export interface DriveFrame {
   car: CarState;
   npcs: readonly Npc[];
@@ -74,6 +100,10 @@ export interface DriveFrame {
   view: CameraView;
   /** A van round's people, spots and phone orders. */
   van?: VanView;
+  /** Other players driving in the same town (multiplayer). */
+  others?: readonly OtherCar[];
+  /** Where the guide arrow points instead of the house (a friend you follow); null: nowhere. Absent: the house. */
+  guide?: { x: number; y: number } | null;
 }
 
 /** What the minimap shows of the camera: the 2D view's rectangle, or where the 3D camera stands and looks. */

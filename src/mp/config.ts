@@ -59,6 +59,14 @@ export const SYNC_RETRY_MS = 2000;
 export const HANDOVER_MS = 1500;
 /** Delivery car updates are sent at most this often (~5 Hz). */
 export const CAR_MS = 200;
+/** Driving together: a car update at most this often (8 Hz); a honk goes out at once. */
+export const DRIVE_MS = 125;
+/** Other players' cars are shown this far in the past, so there are two updates to glide between. */
+export const DRIVE_DELAY_MS = 220;
+/** After the last update, a car keeps rolling on its own for at most this long. */
+export const DRIVE_EXTRAP_MS = 450;
+/** A car nobody has heard from for this long has driven off. */
+export const DRIVE_TIMEOUT_MS = 4000;
 /** One emote per player per this long. */
 export const EMOTE_COOLDOWN_MS = 1500;
 /** Longest chat line between players, and one line per player per this long. */

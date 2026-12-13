@@ -88,6 +88,8 @@ export interface SupabaseTransportOptions {
   client?: () => Promise<RealtimeLike>;
   settleMs?: number;
   reconnectMs?: number;
+  /** more players than this and the newest is told 'full' (default MAX_PLAYERS; the public town allows more) */
+  maxPlayers?: number;
 }
 
 let sharedClient: Promise<RealtimeLike> | null = null;
@@ -184,7 +186,7 @@ export function createSupabaseTransport(code: string, opts: SupabaseTransportOpt
             settle = setTimeout(() => { // give Presence a moment to deliver who was here first
               if (my !== token || channel !== ch) { finish(); return; }
               const roster = readRoster();
-              if (rankIn(roster, self.id) > MAX_PLAYERS) {
+              if (rankIn(roster, self.id) > (opts.maxPlayers ?? MAX_PLAYERS)) {
                 h.status('full');
                 me = null;
                 void drop();
@@ -246,6 +248,7 @@ export interface LocalTransportOptions {
   timeoutMs?: number;
   /** time to hear from tabs already in the room before going online */
   settleMs?: number;
+  maxPlayers?: number;
 }
 
 /**
@@ -323,7 +326,7 @@ export function createLocalTransport(code: string, opts: LocalTransportOptions =
       return new Promise((resolve) => {
         setTimeout(() => {
           if (!me) { resolve(); return; }
-          if (rankIn(roster(), me.id) > MAX_PLAYERS) {
+          if (rankIn(roster(), me.id) > (opts.maxPlayers ?? MAX_PLAYERS)) {
             h.status('full');
             leave();
           } else {
@@ -617,6 +620,8 @@ export interface MemoryHub {
 export interface MemoryHubOptions {
   /** delivery delay in ms (default 0: next macrotask, in send order) */
   latencyMs?: number;
+  /** room size (default MAX_PLAYERS) */
+  maxPlayers?: number;
 }
 
 /**
@@ -664,7 +669,7 @@ export function createMemoryHub(opts: MemoryHubOptions = {}): MemoryHub {
         join(me) {
           h.status('connecting');
           return new Promise<void>((resolve) => later(() => {
-            if (inRoom(code).length >= MAX_PLAYERS) { h.status('full'); resolve(); return; }
+            if (inRoom(code).length >= (opts.maxPlayers ?? MAX_PLAYERS)) { h.status('full'); resolve(); return; }
             self = { code, me: { ...me }, h };
             members.set(me.id, self);
             h.status('online');

@@ -11,6 +11,7 @@ import { createBeacon, createConfetti, createPuffs, createRain, createSkids } fr
 import { S, softDot, textSprite, yawOf } from './kit';
 import { skyTexture } from './textures';
 import { buildCustomer, buildWalkers } from './people';
+import { createRemoteCars } from './remoteCars';
 import { buildTown, disposeTree } from './town';
 import { VAN, buildIceVan, buildVanPeople, createVanFx, type VanModel } from './van';
 import { createWalkInFx, type WalkInFx } from './walker';
@@ -174,6 +175,9 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     return o;
   };
 
+  // ----- other players driving round town (multiplayer) -----
+  const remotes = createRemoteCars(scene, { lowPower, castShadows });
+
   // ----- people -----
   // (a van round has no customer at a door: its people come from the round itself)
   const customer = isVan ? null : buildCustomer(house, setup.customerName);
@@ -332,6 +336,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       o.bang.visible = o.react > 0;
     }
     for (const [id, o] of npcModels) if (!seen.has(id)) { scene.remove(o.model.root); o.model.dispose(); npcModels.delete(id); }
+    remotes.update(f.others ?? [], dt, { camera, lights: night || rain, reduced });
 
     // ----- people, the beacon, the town -----
     customer?.update(dt, t, { carX: C.x * S, carZ: C.y * S, arrived: celebrate, reduced });
@@ -416,7 +421,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       canvas.removeEventListener('webglcontextlost', lost);
       customer?.dispose(); walkers.dispose(); beacon?.dispose(); vanPeople?.dispose(); vanFx?.dispose();
       for (const b of calls.values()) b.dispose(); skids.dispose(); puffs.dispose(); confetti.dispose(); rainFx?.dispose();
-      walkIn?.dispose(); cockpit.dispose(); player.dispose();
+      walkIn?.dispose(); cockpit.dispose(); player.dispose(); remotes.dispose();
       for (const o of npcModels.values()) o.model.dispose();
       for (const s of [beep, bump]) { (s.material as THREE.SpriteMaterial).map?.dispose(); s.material.dispose(); }
       disposeTree(town.group); disposeTree(sky);

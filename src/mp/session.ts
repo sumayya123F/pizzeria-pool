@@ -5,7 +5,7 @@
 import { defaultPizza } from '../lib/storage';
 import type { Pizza } from '../lib/types';
 import {
-  CAR_MS, EDIT_FLUSH_MS, EMOTES, EMOTE_COOLDOWN_MS, SAY_COOLDOWN_MS, SAY_MAX, FULL_SYNC_MIN_MS, HANDOVER_MS, HOST_BURST, HOST_RATE, MSG_BUDGET,
+  CAR_MS, DRIVE_MS, EDIT_FLUSH_MS, EMOTES, EMOTE_COOLDOWN_MS, SAY_COOLDOWN_MS, SAY_MAX, FULL_SYNC_MIN_MS, HANDOVER_MS, HOST_BURST, HOST_RATE, MSG_BUDGET,
   SYNC_RETRY_MS, TICK_MS,
 } from './config';
 import { starRude } from '../lib/rude';
@@ -15,10 +15,13 @@ import {
   type RoomTicket, type RosterPlayer, type StateMsg, type TicketMeta, type TransportStatus, type WireMsg,
 } from './protocol';
 import { readBotSays, readBots, runBots } from './bots';
+import { unpackDrive, type DriveState } from './drivers';
 import { dropPlayers, electHost, joinOrder, newRoomState, reduceRoom, sanitizePlayer, uniqueNames } from './room';
 import type { Transport } from './transport';
 
 export interface CarEvent { from: string; tid: string; x: number; y: number; a: number; at: number }
+/** Another player driving round town (`state` null: they stopped driving). */
+export interface DriverEvent { from: string; state: DriveState | null; at: number }
 export interface EmoteEvent { from: string; emoji: string; at: number }
 export interface SayEvent { from: string; text: string; at: number }
 
@@ -31,6 +34,8 @@ export interface RoomSessionOptions {
   onRoster?: (players: RosterPlayer[]) => void;
   /** Another player's delivery car moved. */
   onCar?: (car: CarEvent) => void;
+  /** Another player's car (driving together, or a chef out delivering). */
+  onDriver?: (d: DriverEvent) => void;
   /** Someone (you included) sent an emote. */
   onEmote?: (e: EmoteEvent) => void;
   /** Someone (you included) said something. */
@@ -181,6 +186,8 @@ export function createRoomSession(o: RoomSessionOptions): RoomSession {
   let lastFull = -Infinity;
 
   let lastCar = -Infinity;
+  let lastDrive = -Infinity;
+  let lastHonk = -1;
   let lastEmote = -Infinity;
   const emoteSeen = new Map<string, number>();
   const saySeen = new Map<string, number>();
@@ -418,6 +425,11 @@ export function createRoomSession(o: RoomSessionOptions): RoomSession {
       if (next !== auth) { auth = next; emit(); flush(); }
     }
     o.onRoster?.(rosterView());
+    // anyone who left the room stops driving
+    if (o.onDriver) {
+      const here = new Set(roster.map((p) => p.id));
+      for (const id of before) if (!here.has(id)) o.onDriver({ from: id, state: null, at: now() });
+    }
   }
 
   function onMessage(raw: WireMsg, from: string) {
@@ -428,6 +440,15 @@ export function createRoomSession(o: RoomSessionOptions): RoomSession {
       case 'car': {
         const ok = [msg.x, msg.y, msg.a].every((v) => typeof v === 'number' && Number.isFinite(v));
         if (ok) o.onCar?.({ from, tid: msg.tid, x: msg.x, y: msg.y, a: msg.a, at: now() });
+        return;
+      }
+      case 'drv': {
+        const d = unpackDrive(msg);
+        if (!d) return;
+        const t = now();
+        o.onDriver?.({ from, state: d === 'off' ? null : d, at: t });
+        // a chef out delivering: customers watch the car on their map
+        if (d !== 'off' && d.tid) o.onCar?.({ from, tid: d.tid, x: d.x, y: d.y, a: d.a, at: t });
         return;
       }
       case 'emote': {
@@ -532,6 +553,15 @@ export function createRoomSession(o: RoomSessionOptions): RoomSession {
           lastCar = t;
           const r = (v: number) => Math.round(v * 100) / 100;
           tr.send({ k: 'car', tid: msg.tid, x: r(msg.x), y: r(msg.y), a: r(msg.a) });
+          return true;
+        }
+        case 'drv': {
+          // stopping, and honks, go out at once; positions at most every DRIVE_MS
+          if (msg.off) { lastHonk = -1; tr.send({ k: 'drv', off: 1 }); return true; }
+          if (msg.h === lastHonk && t - lastDrive < DRIVE_MS) return false;
+          lastDrive = t;
+          lastHonk = msg.h ?? 0;
+          tr.send(msg);
           return true;
         }
         case 'emote': {
