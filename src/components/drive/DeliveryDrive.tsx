@@ -206,7 +206,10 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   const words = WORDS[purpose];
   // the shop you set off from doesn't count until you drive somewhere else
   const start = from ?? TOWN.start;
-  const sides = (isVan ? [] : stops ?? []).filter((x) => x.id !== house.id && Math.hypot(x.curb.x - start.x, x.curb.y - start.y) > ARRIVE_R);
+  const sides = (isVan ? [] : stops ?? []).filter((x) => x.id !== house.id);
+  // the place you set off from (your house, a friend's) only counts once you've driven away from it
+  const leftFrom = useRef<Set<string> | null>(null);
+  leftFrom.current ??= new Set(sides.filter((x) => Math.hypot(x.curb.x - start.x, x.curb.y - start.y) <= ARRIVE_R).map((x) => x.id));
   // the drive reads them every frame: friends who get home while you drive become stops too
   const sidesRef = useRef(sides);
   sidesRef.current = sides;
@@ -559,7 +562,12 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     const setHintOnce = (h: string) => { if (h !== lastHint) { lastHint = h; setHint(h); } };
 
     const update = (dt: number) => {
-      const sides = sidesRef.current;
+      const here = leftFrom.current!;
+      for (const id of here) {
+        const x = sidesRef.current.find((y) => y.id === id);
+        if (!x || Math.hypot(G.car.x - x.curb.x, G.car.y - x.curb.y) > ARRIVE_R * 3) here.delete(id);
+      }
+      const sides = here.size ? sidesRef.current.filter((x) => !here.has(x.id)) : sidesRef.current;
       G.clock += dt;
       if (import.meta.env.DEV) { const w = window as unknown as { __car?: CarState; __ppDrive?: Game }; w.__car = G.car; w.__ppDrive = G; } // browser checks only
       const input = {

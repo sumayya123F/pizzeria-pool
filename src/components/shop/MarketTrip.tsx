@@ -14,7 +14,7 @@ import { trapFocus } from '../checkout/ReviewDialog';
 import { CoinIcon } from './ShopCounter';
 import { HomeButton } from '../room/RoomButton';
 import { DeliveryDrive, type DriveResult } from '../drive/DeliveryDrive';
-import { MARKET_STOP, PIZZERIA_PARK, SHOP_STOPS, leaveFrom } from '../../game/drive';
+import { MARKET_STOP, PIZZERIA_PARK, SHOP_STOPS, leaveFrom, myHomeStop } from '../../game/drive';
 import { useMyHouse } from '../../state/house';
 import { HOUSE_BY } from '../../game/drive';
 import { town } from '../../mp/town';
@@ -143,11 +143,14 @@ export function MarketTrip() {
     const friendName = friend?.name ?? goName(goHid);
     const goal = goHid && HOUSE_BY[goHid] ? { ...HOUSE_BY[goHid], id: s.tripTo, label: `${friendName}’s house, ${HOUSE_BY[goHid].label}` } : null;
     const done = (r: DriveResult) => (r.at ? store.pullUpAt(r.at) : goal ? store.pullUpAt(s.tripTo) : back ? store.arriveBack() : store.arriveAtMarket());
+    // your own house is always on the way: stop by its door to go home (unless home is where this drive goes)
+    const mine = HOUSE_BY[houseId];
+    const homeStops = mine && !(back && home && !goal) ? [myHomeStop(mine)] : [];
     return (
       <InTown key={s.trip + s.tripAt} car={car} sfx={store.sfx.bind(store)}>
         {(together) => (
           <DeliveryDrive purpose={goal ? 'friend' : back ? (home ? 'house' : 'home') : 'market'} customerName={goal ? friendName : back ? (home ? 'Home' : 'Your team') : 'The shopkeeper'} houseId=""
-            stop={goal ?? (back ? home ?? PIZZERIA_PARK : MARKET_STOP)} from={parked ? leaveFrom(parked) : undefined} car={car} stops={[PIZZERIA_PARK, ...SHOP_STOPS, ...friends]}
+            stop={goal ?? (back ? home ?? PIZZERIA_PARK : MARKET_STOP)} from={parked ? leaveFrom(parked) : undefined} car={car} stops={[PIZZERIA_PARK, ...SHOP_STOPS, ...friends, ...homeStops]}
             reducedMotion={store.reduced()} sfx={store.sfx.bind(store)} onDone={done} together={together} />
         )}
       </InTown>

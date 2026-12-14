@@ -13,7 +13,7 @@ import { loadProfile, saveProfile, type Profile } from '../game/profile';
 import { MENU_MAX, sanitizeMenu, type MenuPizza } from '../game/menu';
 import { addReview, makeReview, WALKOUT_REVIEW } from '../game/reviews';
 import { SoundBoard, type Sfx } from '../lib/sound';
-import { HOUSE_BY, SHOP_NAMES, pickHouse } from '../game/drive';
+import { HOUSE_BY, MY_HOME_STOP, SHOP_NAMES, pickHouse } from '../game/drive';
 import { OWN_SHOPS, TOWN_SHOPS, canVisit, kindOfStop, oncePerTrip, type TownGood } from '../game/town';
 import type { Gift } from './townlife';
 import { vanTotal } from '../game/vanServe';
@@ -1037,6 +1037,7 @@ export class BuilderStore {
     if (!was || was === 'market' || was === 'visit') return;
     if (id === 'market') { this.arriveAtMarket(); return; }
     if (id === 'pizzeria') { this.enterPizzeria(); return; }
+    if (id === MY_HOME_STOP) { this.comeHome(); return; }
     if (id.startsWith('house:')) {
       // a friend's house: MarketTrip shows it (components/house/HouseWalk)
       if (!HOUSE_BY[id.slice(6)]) return;
@@ -1073,11 +1074,21 @@ export class BuilderStore {
     this.setState({ trip: null, tripAt: '', tripTo: '', tripFromRoom: false, room: null });
     this.startShift(day);
   };
+  /** You stopped by your own front door on a drive and went in: the trip's over, and you're in your house. */
+  comeHome = () => {
+    const was = this.state.trip;
+    if (!was || was === 'market' || was === 'visit') return;
+    // closed the pizzeria for a trip: the next shift is still waiting for you
+    if (!this.state.tripFromRoom) lsSet(DAY_KEY, String(this.tripDay));
+    document.body.style.overflow = '';
+    this.setState({ trip: null, tripAt: '', tripTo: '', tripFromRoom: false, room: 'hub', registerOpen: false });
+    this.say('Home! Your front door’s open.');
+  };
   /** Out of a building in town and back in the car: carry on to the market, or home. */
   leaveVisit = () => {
     if (this.state.trip !== 'visit') return;
     this.setState({ trip: this.state.tripWas });
-    this.say(this.state.tripWas === 'there' ? 'Back in the car. Follow the yellow arrow to the market.' : 'Back in the car. Follow the yellow arrow home.');
+    this.say(this.state.tripWas === 'there' ? `Back in the car. Follow the yellow arrow to the market${myHouse() ? ', or stop by your front door to go home' : ''}.` : 'Back in the car. Follow the yellow arrow home.');
   };
   /** Open one of your own businesses on top of the drive (you parked outside it). Closing it brings you back. */
   runBusiness = (id: string) => this.setState({ openBiz: id });
