@@ -196,6 +196,8 @@ export interface BuilderState {
   tripWas: 'there' | 'back';
   /** a business to open on top of everything (one of your own shops, from a drive past it): see GameApp */
   openBiz: string | null;
+  /** open the business on this screen (its challenges, from the trophy shelf at home) */
+  openBizAt: 'challenges' | null;
   /** shops you've worked a shift at and once-only things you bought on this trip (`work:<kind>`, `good:<id>`) */
   tripDone: string[];
   /** at the market: walking the aisles, at the checkout, or paid */
@@ -245,7 +247,7 @@ export interface BuilderState {
 }
 
 /** Pages of the back room. */
-export type RoomTab = 'hub' | 'reviews' | 'photos' | 'menu' | 'books';
+export type RoomTab = 'hub' | 'reviews' | 'photos' | 'menu' | 'books' | 'challenges';
 
 type Patch = Partial<BuilderState> | null;
 
@@ -291,7 +293,7 @@ export class BuilderStore {
       pizza, past: [], future: [], drag: null, pdrag: null, poofs: [], confetti: [], badge: '', toast: '', announce: '',
       spread: false, bump: false, bumped: false, shownTotal: this.lastTotal, hintSeen: lsGet(HINT_KEY) === '1',
       soundOn: profile.sound ?? IS_APP, menuOpen: false, sheetOpen: false, confirmClear: false, drinksOpen: false, sidesOpen: false, online: navigator.onLine, shop: null, shopBest: Number(lsGet(SHOP_BEST_KEY)) || 0, shopEarned: Number(lsGet(SHOP_EARNED_KEY)) || 0, registerOpen: false, firstOrder: !lsGet(FIRST_ORDER_KEY),
-      wallet: Number(lsGet(WALLET_KEY) ?? lsGet(SHOP_EARNED_KEY)) || 0, owned: loadOwned(), trip: null, tripAt: '', tripTo: '', tripWas: 'there', openBiz: null, tripDone: [],
+      wallet: Number(lsGet(WALLET_KEY) ?? lsGet(SHOP_EARNED_KEY)) || 0, owned: loadOwned(), trip: null, tripAt: '', tripTo: '', tripWas: 'there', openBiz: null, openBizAt: null, tripDone: [],
       marketPhase: 'aisles', cart: {}, shopperAt: '', scanned: 0, lastReceipt: null, stock: loadStock(), supplies: loadSupplies(), pantry: loadPantry(), candies: Number(lsGet(CANDY_KEY)) || 0, checkout: null, form: defaultForm(),
       touched: {}, submitted: false, submitting: false, submitError: '', slots: [], order: null, orderDrive: false,
       profile, prep: null, book: null, decorOpen: false, photoOpen: false, stickers: [], levelUp: null, room: null, tripFromRoom: false,
@@ -1091,9 +1093,9 @@ export class BuilderStore {
     this.say(this.state.tripWas === 'there' ? `Back in the car. Follow the yellow arrow to the market${myHouse() ? ', or stop by your front door to go home' : ''}.` : 'Back in the car. Follow the yellow arrow home.');
   };
   /** Open one of your own businesses on top of the drive (you parked outside it). Closing it brings you back. */
-  runBusiness = (id: string) => this.setState({ openBiz: id });
+  runBusiness = (id: string, at: 'challenges' | null = null) => this.setState({ openBiz: id, openBizAt: at });
   /** GameApp has opened it. */
-  businessOpened = () => this.setState({ openBiz: null });
+  businessOpened = () => this.setState({ openBiz: null, openBizAt: null });
   /** Something from the town (a parcel, a bank gift, a snack): money, candies for customers, or chef points. */
   townGift = (g: Gift) => {
     if (!(g.n > 0)) return;

@@ -54,7 +54,7 @@ const shown = (s: IceSave) => s.decor.filter((d) => !s.hidden.includes(d));
 
 export default function SundaeShore(b: Bridge) {
   const [save, setSave] = useState<IceSave>(() => loadSave(lsGet(SAVE_KEY)));
-  const [phase, setPhase] = useState<Phase>('morning');
+  const [phase, setPhase] = useState<Phase>(b.start === 'challenges' ? 'challenges' : 'morning');
   const [tab, setTab] = useState<MorningTab>('freezer');
   const [day, setDay] = useState<DayState | null>(null);
   const [work, setWork] = useState<Work>(null);

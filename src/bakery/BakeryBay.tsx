@@ -44,12 +44,12 @@ const moodOf = (f: number): 'happy' | 'waiting' | 'ok' | 'upset' => (f > 0.7 ? '
 type Screen = 'intro' | 'day' | 'results' | 'book' | 'challenges' | 'cend';
 interface Run { id: ChallengeId; seed: number; daily?: string }
 
-export default function BakeryBay({ onExit, wallet, earn, spend, sfx: bridgeSfx, reduced }: BusinessBridge) {
+export default function BakeryBay({ onExit, wallet, earn, spend, sfx: bridgeSfx, reduced, start }: BusinessBridge) {
   const [save, setSave] = useState<BakerySave>(loadSave);
   const saveRef = useRef(save);
   const [day, setDay] = useState<DayState | null>(null);
   const dayRef = useRef<DayState | null>(null);
-  const [screen, setScreen] = useState<Screen>('intro');
+  const [screen, setScreen] = useState<Screen>(start === 'challenges' ? 'challenges' : 'intro');
   const [tab, setTab] = useState<'counter' | 'kitchen'>('counter');
   const [station, setStation] = useState<{ id: string; kind: HandStation } | null>(null);
   const [chore, setChore] = useState<Chore | null>(null);
@@ -466,7 +466,7 @@ export default function BakeryBay({ onExit, wallet, earn, spend, sfx: bridgeSfx,
       {chore && <ChoreModal kind={chore} sfx={sfx} reduced={reduced} onDone={choreDone} onClose={() => setChore(null)} />}
 
       {drivingSp && (
-        <DeliveryDrive key={drivingSp.id} customerName={drivingSp.name} houseId={drivingSp.houseId ?? ''} car={carFor('bakery')} reducedMotion={reduced} sfx={sfx}
+        <DeliveryDrive key={drivingSp.id} goods="bakes" customerName={drivingSp.name} houseId={drivingSp.houseId ?? ''} car={carFor('bakery')} reducedMotion={reduced} sfx={sfx}
           from={from ? leaveFrom(from) : undefined} onDone={(r) => doDeliver(drivingSp.id, r)} />
       )}
 

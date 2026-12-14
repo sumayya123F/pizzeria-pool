@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import {
-  ARRIVE_R, ARRIVE_SPEED, BOOST_SECONDS, BUMP_MIN, HOUSES, HOUSE_BY, TOWN, arrived, boostPadAt, boostTop, carOpts, createTraffic, driveScore,
+  ARRIVE_R, ARRIVE_SPEED, BOOST_SECONDS, type Goods, BUMP_MIN, HOUSES, HOUSE_BY, TOWN, arrived, boostPadAt, boostTop, carOpts, createTraffic, driveScore,
   NPC_HL, PRISON_STOP, inBay, kickCar, leaveFrom, parFor, parkedIn, speedOf, startCar, stepCar, stepTraffic, walkFrom, asksFirst, doorAsk, type CarState, type House, type Npc,
 } from '../../game/drive';
 import { FINE, chaseOffence, policeNews, policeOut, startChase, stepChase, type Chase } from '../../game/police';
@@ -61,6 +61,8 @@ export interface DeliveryDriveProps {
    * `stop={ROAM_STOP}` from together.ts and `together`).
    */
   purpose?: 'delivery' | 'market' | 'home' | 'house' | 'friend' | 'van' | 'roam';
+  /** what's in the car on a delivery (the words at the end: "Hot and perfect!" for a pizza) */
+  goods?: Goods;
   /** Other places you may pull up at on the way (shops in town). Stopping at one ends the drive there. */
   stops?: House[];
   /** A van round: you drive the ice cream van, with no house to reach. The round (components/van/VanRound.tsx) runs the logic. */
@@ -91,7 +93,7 @@ export interface VanDriveMode {
 }
 
 const WORDS = {
-  delivery: { title: (n: string) => `Deliver to ${n}`, there: 'Delivered!', live: (n: string) => `Delivered to ${n}!`, skip: (n: string) => `The pizza still gets to ${n}, but the tip is smaller.`, help: 'Drive the pizza to', stop: 'to deliver' },
+  delivery: { title: (n: string) => `Deliver to ${n}`, there: 'Delivered!', live: (n: string) => `Delivered to ${n}!`, skip: (n: string) => `It still gets to ${n}, but the tip is smaller.`, help: 'Drive the delivery to', stop: 'to deliver' },
   market: { title: () => 'Drive to the market', there: 'At the market!', live: () => 'You’re at the market!', skip: () => 'You still get to the market.', help: 'Drive to', stop: 'to park' },
   house: { title: () => 'Drive home', there: 'Home!', live: () => 'You’re home!', skip: () => 'You still get home.', help: 'Drive home to', stop: 'to park' },
   home: { title: () => 'Drive back to the pizzeria', there: 'Home!', live: () => 'You’re back at Pizzeria Pool!', skip: () => 'You still get back to the pizzeria.', help: 'Drive back to', stop: 'to park' },
@@ -194,7 +196,7 @@ const copCar = (c: { x: number; y: number; a: number; v: number }): OtherCar => 
   id: 'police', name: 'Police', x: c.x, y: c.y, a: c.a, v: c.v, color: '#1E3A8A', model: 'hatch', roofSign: false, horn: 0, work: 'none', police: true,
 });
 
-export function DeliveryDrive({ customerName, houseId, car: carLook, weather = 'clear', reducedMotion = false, sfx, onCar, onDone, stop, from, purpose = 'delivery', stops, van, together }: DeliveryDriveProps) {
+export function DeliveryDrive({ customerName, houseId, car: carLook, weather = 'clear', reducedMotion = false, sfx, onCar, onDone, stop, from, purpose = 'delivery', goods = 'pizza', stops, van, together }: DeliveryDriveProps) {
   const isVan = purpose === 'van' && !!van;
   const roam = purpose === 'roam';
   const vanRef = useRef(van);
@@ -687,7 +689,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           cb.current.onDone({ seconds: Math.round(G.time * 10) / 10, bumps: G.car.bumps + G.reds, stars: 0, tipMult: 1, skipped: false });
         } else if (!G.side && G.clock - G.arrivedAt > (G.walk || (modeRef.current === '3d' ? 2.2 : 1.4))) {
           // a red light you drove through counts like a bump
-          const sc = driveScore({ seconds: G.time, bumps: G.car.bumps + G.reds, par });
+          const sc = driveScore({ seconds: G.time, bumps: G.car.bumps + G.reds, par, goods });
           setResult({ seconds: Math.round(G.time * 10) / 10, bumps: G.car.bumps + G.reds, stars: sc.stars, tipMult: sc.tipMult, skipped: false });
           setReds(G.reds);
           G.phase = 'result'; setPhase('result');
@@ -810,7 +812,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
       onContextMenu={(e) => e.preventDefault()}>{icon}</button>
   );
 
-  const sc = result ? driveScore({ seconds: result.seconds, bumps: result.bumps, par }) : null;
+  const sc = result ? driveScore({ seconds: result.seconds, bumps: result.bumps, par, goods }) : null;
   const is3d = mode === '3d';
   const style: WorldStyle = mode === '2d' ? 'satellite' : 'cartoon';
 

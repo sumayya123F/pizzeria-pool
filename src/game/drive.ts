@@ -1738,7 +1738,15 @@ export function stepTraffic(npcs: Npc[], dt: number, player: { x: number; y: num
  * Stars and tip for a drive: on time (at or under par) with at most one bump is 3 stars.
  * Each step slower (up to 1.4x par, 2x par, 3x par) loses a star; 2+ bumps lose one, 5+ lose two.
  */
-export function driveScore({ seconds, bumps, par }: { seconds: number; bumps: number; par: number }): { stars: number; tipMult: number; label: string; trip: string } {
+/** What's in the car on a delivery: a pizza, or a basket of cakes and bread from Bakery Bay. */
+export type Goods = 'pizza' | 'bakes';
+export const GOODS_WORDS: Record<Goods, { noun: string; perfect: string; late: string; none: string }> = {
+  pizza: { noun: 'pizza', perfect: 'Hot and perfect!', late: 'A little late, still warm', none: 'Cold pizza, sorry!' },
+  bakes: { noun: 'basket', perfect: 'Fresh and perfect!', late: 'A little late, still fresh', none: 'Very late, and a bit squashed. Sorry!' },
+};
+
+export function driveScore({ seconds, bumps, par, goods = 'pizza' }: { seconds: number; bumps: number; par: number; goods?: Goods }): { stars: number; tipMult: number; label: string; trip: string } {
+  const w = GOODS_WORDS[goods];
   const ratio = seconds / Math.max(1, par);
   const timeStars = ratio <= 1 ? 3 : ratio <= 1.4 ? 2 : ratio <= 2 ? 1 : 0;
   const penalty = bumps <= 1 ? 0 : bumps <= 4 ? 1 : 2;
@@ -1747,10 +1755,10 @@ export function driveScore({ seconds, bumps, par }: { seconds: number; bumps: nu
   if (stars === 3 && bumps === 0) tipMult += Math.min(0.2, Math.max(0, 1 - ratio));  // a clean, quick drive tips up to 1.5x
   tipMult = Math.round(Math.max(0.5, Math.min(1.5, tipMult)) * 100) / 100;
   const label =
-    stars === 3 ? (bumps === 0 ? 'Hot and perfect!' : 'Speedy delivery!')
+    stars === 3 ? (bumps === 0 ? w.perfect : 'Speedy delivery!')
     : stars === 2 ? (timeStars === 3 ? 'Quick, but a bit bumpy' : 'Nice driving!')
-    : stars === 1 ? (timeStars >= 2 ? 'Bumpy ride, pizza a bit squashed' : 'A little late, still warm')
-    : 'Cold pizza, sorry!';
+    : stars === 1 ? (timeStars >= 2 ? `Bumpy ride, ${w.noun} a bit squashed` : w.late)
+    : w.none;
   // the same, for a drive with no pizza in the car (to the market, home, a friend's)
   const trip =
     stars === 3 ? (bumps === 0 ? 'Perfect driving!' : 'Speedy trip!')

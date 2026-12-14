@@ -33,7 +33,7 @@ const clock = (t: number) => { const m = 8 * 60 + Math.floor(t * 2); return `${M
 
 export default function Cafe(b: BusinessBridge) {
   const [save, setSave] = useState<CafeSave>(() => loadCafe(lsGet(CAFE_KEY)));
-  const [phase, setPhase] = useState<Phase>('morning');
+  const [phase, setPhase] = useState<Phase>(b.start === 'challenges' ? 'challenges' : 'morning');
   const [tab, setTab] = useState<'supplies' | 'upgrades' | 'decor' | 'reviews'>('supplies');
   const [s, setS] = useState<Session | null>(null);
   const [made, setMade] = useState<Made>(freshMade);
