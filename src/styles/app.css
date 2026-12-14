@@ -480,6 +480,7 @@ textarea.in{min-height:72px;resize:vertical}
 .dlg-market{max-width:900px;overflow:auto}
 .mk-awning{height:30px;background:repeating-linear-gradient(90deg,#2A8C88 0 40px,#FFF4E0 40px 80px);border-radius:28px 28px 50% 50%/28px 28px 18px 18px}
 .mk-wallet{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:var(--charcoal);color:#FFC94A;font:700 22px Fredoka,sans-serif}
+.mk-sale{margin:2px 0 0;display:inline-block;padding:2px 10px;border-radius:999px;background:#E2412E;color:#fff;font:700 14px Fredoka,sans-serif}
 .mk-body{padding:20px 28px 28px;display:flex;flex-direction:column;gap:18px}
 .mk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
 .mk-item{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;border-radius:20px;background:var(--bg);border:2px solid var(--line)}

@@ -5,6 +5,7 @@ import { BUSINESS_BY } from '../../businesses';
 import { OWN_SHOPS } from '../../game/town';
 import { COUNTERS, giftOf, type CounterShop, type Treat } from '../../game/treats';
 import { fmt } from '../../lib/svg';
+import { didDeed } from '../../state/today';
 import type { PlaceApi } from './Civic';
 import { Card, L, OWN_INFO, Room, Says, Stage, soonInfo } from './kit';
 
@@ -62,6 +63,7 @@ function Customer({ shop, name, colour, api, back }: { shop: CounterShop; name: 
     }
     const g = giftOf(t, had.current.has(t.id));
     had.current.add(t.id);
+    didDeed({ kind: 'customer' });
     if (g) api.gift(g);
     api.sfx('chaching');
     setLast(t);

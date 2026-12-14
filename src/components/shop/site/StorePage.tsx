@@ -1,3 +1,4 @@
+import { didDeed } from '../../../state/today';
 import { useEffect, useRef, useState } from 'react';
 import { MARKET_BY } from '../../../game/market';
 import { ING_BY } from '../../../data/ingredients';
@@ -59,6 +60,7 @@ export function StorePage({ kind, name, brand, onWork }: { kind: string; name: s
   const toTill = () => { if (count) { setPhase('till'); setMsg(`At the till. ${shop.keeper.name} is scanning ${count} ${count === 1 ? 'thing' : 'things'}. Total ${fmt(total)}.`); } };
   const pay = () => {
     if (store.checkoutInTown(kind, basket)) {
+      didDeed({ kind: 'customer' });
       setReceipt({ basket, total });
       setBasket({});
       setPhase('paid');

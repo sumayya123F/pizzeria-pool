@@ -211,3 +211,44 @@
 .hm-tour{position:fixed;inset:0;z-index:125}
 .hm-tour-wait{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#F3E9D6;font:700 22px Fredoka,sans-serif;color:#2B2118}
 @media (prefers-color-scheme: dark){.hm-plan-name{fill:#3A2A1A}.hm-price{background:#6B5410;color:#FFF3C4}}
+/* four apps in the dock: icon over the name */
+.sm-dock button{flex-direction:column;gap:0;font-size:12.5px;padding:2px 0}
+.sm-dock button span{font-size:20px;line-height:1.1}
+
+/* Today: the weather, the jobs board, what's on (TodayApp.tsx) */
+.td-logo{background:linear-gradient(135deg,#9BD3F5,#3B7DD8)}
+.cr-logo{background:linear-gradient(135deg,#FFE29A,#E0A21B)}
+.td-weather{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center;padding:14px;border-radius:18px;color:#1D2B3A;background:linear-gradient(135deg,#FFF3B8,#9BD3F5)}
+.td-weather.td-w-cloudy{background:linear-gradient(135deg,#E6ECF2,#B7C4D2)}
+.td-weather.td-w-rain{background:linear-gradient(135deg,#C9D6E6,#7F98B8)}
+.td-weather.td-w-snow{background:linear-gradient(135deg,#FFFFFF,#CFE3F5)}
+.td-weather h3{margin:0;font:700 19px Fredoka,sans-serif}
+.td-weather p{margin:2px 0 0;font-weight:700;font-size:14.5px}
+.td-weather .hm-small{color:#3A4B5E}
+.td-weather-e{font-size:52px;line-height:1;text-align:center}
+.td-jobs,.td-events{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.td-job,.td-events li{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:16px;background:var(--sm-card);color:var(--sm-ink);border:2px solid transparent}
+.td-events li{grid-template-columns:40px 1fr}
+.td-events li.today{border-color:#E0A21B}
+.td-job.done{border-color:var(--sm-go)}
+.td-job-e,.td-ev-e{font-size:28px;text-align:center}
+.td-job-t{margin:0;font-weight:800;font-size:15px}
+.td-job .hm-small,.td-events .hm-small{margin:2px 0 0}
+.td-paid,.td-todo{font-weight:900;font-size:13px;color:var(--sm-sub)}
+.td-paid{color:#2F8F46}
+.td-when{display:inline-block;margin-left:4px;padding:1px 8px;border-radius:999px;background:#FFE29A;color:#4A3200;font-size:12px}
+.td-msg{min-height:1.3em;margin:8px 2px 0;font-weight:800;font-size:14px;color:#2F8F46}
+
+/* Career (CareerApp.tsx) */
+.cr-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.cr-shop{padding:12px;border-radius:18px;background:var(--sm-card);color:var(--sm-ink);display:grid;gap:8px}
+.cr-top{display:flex;gap:10px;align-items:center}
+.cr-icon{font-size:34px}
+.cr-top h3{margin:0;font:700 18px Fredoka,sans-serif}
+.cr-rank{margin:0;font-weight:800}
+.cr-bar{height:10px;border-radius:999px;background:var(--sm-line);overflow:hidden}
+.cr-bar span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#F2C230,#E0812B)}
+.cr-ladder{list-style:none;margin:0;padding:0;display:flex;gap:4px}
+.cr-ladder li{flex:1;text-align:center;padding:4px 0;border-radius:10px;background:var(--sm-chrome);filter:grayscale(1);opacity:.5;font-size:18px}
+.cr-ladder li.on{filter:none;opacity:1;background:#FFF1C2}
+.cr-shop .hm-small{margin:0}

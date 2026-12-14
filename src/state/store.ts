@@ -28,6 +28,8 @@ import {
 import { fmt, r2, rnd3, seeded } from '../lib/svg';
 import { onPolice, type PoliceNews } from '../game/police';
 import { myHouse } from './house';
+import { didDeed } from './today';
+import { marketPrice } from '../game/today';
 import type { CheckoutForm, OrderPayload, Pizza, PlacedPiece } from '../lib/types';
 
 export const SITE_NAME = 'Pizzeria Pool';
@@ -594,6 +596,7 @@ export class BuilderStore {
   /** Opens the shop: a line of customers, each ordering a pizza (counter, pickup or delivery). */
   startShift = (day = 1) => {
     lsSet(DAY_KEY, String(day));
+    didDeed({ kind: 'shift', biz: 'pizzeria' });
     const rnd = Math.random;
     const pk = perks(this.state.owned);
     const ev = eventFor(day);
@@ -925,7 +928,8 @@ export class BuilderStore {
   /** Price of one trolley line (a topping pack or a market item). */
   priceOf = (key: string) => {
     const [kind, id] = key.split(':');
-    return kind === 'ing' ? packPrice(ING_BY[id]?.price ?? 0) : kind === 'groc' ? GROCERY_BY[id]?.price ?? 0 : MARKET_BY[id]?.price ?? 0;
+    // weekend market on High Street: everything's cheaper
+    return marketPrice(kind === 'ing' ? packPrice(ING_BY[id]?.price ?? 0) : kind === 'groc' ? GROCERY_BY[id]?.price ?? 0 : MARKET_BY[id]?.price ?? 0);
   };
   /** Give the waiting customer a candy: more patience, and a bigger tip if the pizza's good. */
   giveCandy = () => {
@@ -1021,6 +1025,7 @@ export class BuilderStore {
     this.setState({ wallet: nextWallet, owned: nextOwned, stock: nextStock, supplies: nextSupplies, pantry, candies, cart: {}, marketPhase: 'paid', lastReceipt: { cart, total } });
     this.sfx('ding');
     this.say(`Paid ${fmt(total)}. ${fmt(nextWallet)} left in your wallet.`);
+    didDeed({ kind: 'market' });
   };
   /** Drive back and open the restaurant for the next day. */
   driveBack = () => {
@@ -1050,6 +1055,7 @@ export class BuilderStore {
     }
     const kind = kindOfStop(id);
     if (!canVisit(kind)) return;
+    didDeed({ kind: 'visit', place: kind });
     this.setState({ trip: 'visit', tripAt: id, tripWas: was });
     this.sfx('bell');
     const shop = TOWN_SHOPS[kind];
@@ -1121,6 +1127,7 @@ export class BuilderStore {
     lsSet(COOKED_KEY, JSON.stringify(cooked));
     this.setState({ pantry });
     this.townGift({ kind: 'rep', n: first ? COOK_FIRST : COOK_AGAIN });
+    didDeed({ kind: 'cook' });
     return true;
   };
   /** Money earned running another business (Sundae Shore): straight into the shared wallet. */

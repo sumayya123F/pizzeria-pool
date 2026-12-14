@@ -1,12 +1,15 @@
 // Slice Street School: pick a lesson (maths, our town, spelling, science), answer five questions, and earn a little
 // pocket money and gold stars on your report card. The lessons are game/school.ts.
 
+import { didDeed } from '../../state/today';
 import { useState } from 'react';
 import { FIRST_STAR_REP, LESSON_LEN, SUBJECTS, SUBJECT_BY, afterLesson, grade, lesson, lessonPay, type Question, type Subject } from '../../game/school';
 import { fmt } from '../../lib/svg';
 import { getSchool, saveSchool, useSchool } from '../../state/school';
 import type { PlaceApi } from './Civic';
 import { Card, L, Room, Says, Stage, type Person } from './kit';
+import { SportsDay } from './SportsDay';
+import { TOWN_EVENTS, isOn } from '../../game/today';
 
 const HEAD = L('#7A4B2C', '#2B2118', 3, '#2F6FD6');
 const TEACHERS: Record<Subject, ReturnType<typeof L>> = {
@@ -23,6 +26,8 @@ export function School({ api }: { api: PlaceApi }) {
   const card = useSchool();
   const [les, setLes] = useState<Lesson | null>(null);
   const [msg, setMsg] = useState('');
+  const [field, setField] = useState(false);
+  const sports = isOn('sports');
 
   const start = (subject: Subject) => {
     api.sfx('bell');
@@ -40,6 +45,7 @@ export function School({ api }: { api: PlaceApi }) {
     if (les.i + 1 < les.qs.length) { setLes({ ...les, i: les.i + 1, picked: null }); return; }
     // the end of the lesson: pocket money, and a gold star for all five
     const { save, firstStar } = afterLesson(getSchool(), les.subject, les.right);
+    didDeed({ kind: 'lesson', right: les.right });
     saveSchool(save);
     const pay = lessonPay(les.right);
     api.earn(pay);
@@ -52,24 +58,36 @@ export function School({ api }: { api: PlaceApi }) {
   };
 
   const subj = les ? SUBJECT_BY[les.subject] : null;
-  const people: Person[] = les
+  const people: Person[] = field
+    ? [{ look: L('#5C3A24', '#1E1E24', 0, '#E8304A'), x: 12, size: 66, label: 'Mr Okafor' }, ...KIDS.map((k, i) => ({ look: k, x: 46 + i * 15, size: 46, mood: 'happy' as const, bottom: 2 })), { look: L('#F2CBA8', '#6B3A1E', 1, '#E0812B'), x: 92, size: 48, label: 'You', bottom: 2 }]
+    : les
     ? [{ look: TEACHERS[les.subject], x: 12, size: 66, label: subj!.teacher }, ...KIDS.map((k, i) => ({ look: k, x: 46 + i * 15, size: 46, mood: (les.picked ? (les.picked === les.qs[les.i].answer ? 'happy' : 'ok') : 'waiting') as Person['mood'], bottom: 2 })), { look: L('#F2CBA8', '#6B3A1E', 1, '#E0812B'), x: 92, size: 48, label: 'You', bottom: 2 }]
     : [{ look: HEAD, x: 14, size: 66, label: 'Mrs Adeyemi' }, ...KIDS.map((k, i) => ({ look: k, x: 52 + i * 15, size: 46, mood: 'happy' as const, bottom: 2 }))];
 
   return (
     <>
-      <Stage label={les ? `The ${subj!.name} classroom: ${subj!.teacher} at the blackboard and the class at their desks` : 'Inside Slice Street School: a bright classroom with a blackboard, desks, a globe and the head teacher'} people={people}>
-        <Classroom board={les ? (les.done ? `${les.right} / ${LESSON_LEN} ${grade(les.right).emoji}` : subj!.board) : 'Welcome!'} />
+      <Stage label={field ? 'Sports day on the school field: a running track, bunting and your classmates on the start line' : les ? `The ${subj!.name} classroom: ${subj!.teacher} at the blackboard and the class at their desks` : 'Inside Slice Street School: a bright classroom with a blackboard, desks, a globe and the head teacher'} people={people}>
+        {field ? <Field /> : <Classroom board={les ? (les.done ? `${les.right} / ${LESSON_LEN} ${grade(les.right).emoji}` : subj!.board) : 'Welcome!'} />}
       </Stage>
 
-      {!les && (
-        <Card>
-          <Says who="Mrs Adeyemi">Welcome to Slice Street School! Pick a lesson and sit down. Every right answer earns pocket money, and get all five right for a gold star on your report card.</Says>
-          {msg && <p className="sc-msg" role="status">{msg}</p>}
+      {field && <SportsDay api={api} onBack={() => setField(false)} />}
+
+      {!les && !field && sports && (
+        <Card className="sd-banner">
+          <p><strong>🏅 It’s sports day!</strong> Race in the sprint and the egg-and-spoon out on the field. Medals and pocket money!</p>
+          <button type="button" className="pl-btn go" onClick={() => { api.sfx('bell'); setField(true); }}>🏃 Go out to the field</button>
         </Card>
       )}
 
-      {!les && (
+      {!les && !field && (
+        <Card>
+          <Says who="Mrs Adeyemi">Welcome to Slice Street School! Pick a lesson and sit down. Every right answer earns pocket money, and get all five right for a gold star on your report card.</Says>
+          {msg && <p className="sc-msg" role="status">{msg}</p>}
+          {!sports && <p className="pl-note">{TOWN_EVENTS.sports.emoji} Sports day is on {TOWN_EVENTS.sports.when}: come back for races and medals!</p>}
+        </Card>
+      )}
+
+      {!les && !field && (
         <Card title="Lessons today">
           <ul className="sc-subjects">
             {SUBJECTS.map((s) => (
@@ -87,7 +105,7 @@ export function School({ api }: { api: PlaceApi }) {
         </Card>
       )}
 
-      {!les && (
+      {!les && !field && (
         <Card title="Your report card" className="sc-report">
           <table>
             <thead><tr><th scope="col">Subject</th><th scope="col">Best</th><th scope="col">Gold stars</th></tr></thead>
@@ -140,6 +158,25 @@ export function School({ api }: { api: PlaceApi }) {
           </div>
         </Card>
       )}
+    </>
+  );
+}
+
+/** The school field on sports day: bunting, a track and the finish tape. */
+function Field() {
+  return (
+    <>
+      <rect width="800" height="320" fill="#BFE3F2" />
+      <rect y="170" width="800" height="150" fill="#6CBF5E" />
+      {[0, 1, 2, 3].map((i) => <rect key={i} x="0" y={210 + i * 26} width="800" height="22" fill="#D9643A" />)}
+      {[0, 1, 2, 3].map((i) => <line key={i} x1="0" x2="800" y1={232 + i * 26} y2={232 + i * 26} stroke="#fff" strokeWidth="3" />)}
+      <rect x="700" y="200" width="8" height="120" fill="#fff" />
+      <path d="M0 40 Q200 90 400 40 T800 40" stroke="#7A4A2E" strokeWidth="2" fill="none" />
+      {Array.from({ length: 16 }, (_, i) => {
+        const x = 25 + i * 50, y = 40 + Math.sin((x / 400) * Math.PI) * 24;
+        return <path key={i} d={`M${x - 12} ${y}h24l-12 20z`} fill={['#E8304A', '#F2C230', '#3B6FB6', '#5AAE5E'][i % 4]} />;
+      })}
+      <circle cx="680" cy="100" r="30" fill="#FFD447" />
     </>
   );
 }

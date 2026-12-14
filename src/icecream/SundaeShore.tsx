@@ -1,6 +1,7 @@
 // Sundae Shore: the seaside ice cream parlour you run for a day. Morning prep (churn tubs, invent flavours,
 // buy upgrades, supplies and decorations), open the doors and serve the queue (rush hour, chores, melting),
 // then the day's results. Levels, stickers, the Shore Book and challenges sit on top. Loaded lazily.
+import { townWeather, weatherShop } from '../game/today';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Customer, type Mood } from '../components/shop/Customer';
 import { lsGet, lsSet } from '../lib/storage';
@@ -133,7 +134,9 @@ export default function SundaeShore(b: Bridge) {
     const evp = eventPerks(ev.id);
     const m = menuFor(s, activeSeason(s));
     const special = dailySpecial(s.day, m.flavours);
-    const count = customersOn(s.day, (hasUpgrade(s, 'radio') ? 2 : 0) + evp.extraCustomers + perks.extraCustomers);
+    // the town's weather: a beach crowd on sunny days, hardly anyone in the snow
+    const wx = weatherShop(townWeather().id, 'icecream');
+    const count = Math.max(3, customersOn(s.day, (hasUpgrade(s, 'radio') ? 2 : 0) + evp.extraCustomers + perks.extraCustomers) + (wx?.extra ?? 0));
     const planned = planDay({ day: s.day, menu: m, count, visits: s.visits, patienceMult: hasUpgrade(s, 'parasols') ? 1.15 : 1 }, Math.random);
     const orders = dressDay(planned, { day: s.day, menu: m, special, event: ev.id, level: lv }, Math.random);
     setChal(null);
@@ -143,7 +146,7 @@ export default function SundaeShore(b: Bridge) {
     resetFloor();
     sfx('bell');
     const sp = m.flavours.find((f) => f.id === special)?.name ?? special;
-    pop(`Doors open! Day ${s.day}${ev.id !== 'none' ? ` · ${ev.title}` : ''}. Special: ${sp}. About ${orders.length} customers.`);
+    pop(`${wx ? wx.note + ' ' : ''}Doors open! Day ${s.day}${ev.id !== 'none' ? ` · ${ev.title}` : ''}. Special: ${sp}. About ${orders.length} customers.`);
   };
   const startChallenge = (id: string, daily: boolean) => {
     const dl = daily ? dailyChallenge(dateKey(new Date())) : null;

@@ -78,6 +78,10 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   const kctx = mask.getContext('2d')!;
   let W = 1, H = 1, dpr = 1;
   let drops: Drop[] = [];
+  // set only after dark on fireworks night (even in the rain)
+  const fireworks = !!setup.fireworks;
+  let booms: { x: number; y: number; t: number; c: string }[] = [];
+  let boomIn = 0.5;
   let cam: { x: number; y: number } | null = null;
   let view: Rect = { x: 0, y: 0, w: 1, h: 1 };
   // the town is painted once into tiles; only what moves is drawn each frame
@@ -113,7 +117,15 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     const k = walk && reducedMotion ? 1 : Math.min(1, dt * 3.5);
     cam.x += (C.x + lx - cam.x) * k;
     cam.y += (C.y + ly - cam.y) * k;
-    if (weather === 'rain') for (const d of drops) { d.y += d.s * dt * (reducedMotion ? 0.35 : 1); d.x -= d.s * 0.18 * dt * (reducedMotion ? 0.35 : 1); if (d.y > H) { d.y = -d.l; d.x = Math.random() * (W + 100); } }
+    const flake = setup.snow ? 0.12 : 1;
+    if (weather === 'rain') for (const d of drops) { d.y += d.s * flake * dt * (reducedMotion ? 0.35 : 1); d.x -= d.s * (setup.snow ? 0.04 : 0.18) * dt * (reducedMotion ? 0.35 : 1); if (d.y > H) { d.y = -d.l; d.x = Math.random() * (W + 100); } }
+    // fireworks night: bursts in the sky over the screen
+    if (fireworks) {
+      boomIn -= dt;
+      if (boomIn <= 0) { boomIn = reducedMotion ? 2.2 : 0.8 + Math.random(); booms.push({ x: W * (0.15 + Math.random() * 0.7), y: H * (0.1 + Math.random() * 0.3), t: 0, c: ['#FF5A7A', '#FFD34D', '#6FE3FF', '#9BFF7A', '#C59BFF'][Math.floor(Math.random() * 5)] }); }
+      for (const b of booms) b.t += dt;
+      booms = booms.filter((b) => b.t < 1.8);
+    }
 
     const baseZoom = Math.max(0.9, Math.min(1.45, Math.min(W, H) / 410, Math.sqrt(W * H) / 640));
     const zoom = baseZoom * (1 + 0.4 * walkK * walkK * (3 - 2 * walkK));
@@ -259,12 +271,34 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     }
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (weather === 'rain') {
+    if (weather === 'rain' && setup.snow) {
+      ctx.fillStyle = 'rgba(230,240,255,.14)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      for (const d of drops) { ctx.beginPath(); ctx.arc(d.x, d.y, 1.6 + (d.l % 3) * 0.5, 0, Math.PI * 2); ctx.fill(); }
+    } else if (weather === 'rain') {
       ctx.fillStyle = 'rgba(40,60,90,.16)'; ctx.fillRect(0, 0, W, H);
       ctx.strokeStyle = 'rgba(215,230,255,.5)'; ctx.lineWidth = 1.3;
       ctx.beginPath();
       for (const d of drops) { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - d.l * 0.18, d.y + d.l); }
       ctx.stroke();
+    }
+    for (const b of booms) {
+      // a burst: streaks flying out from a bright flash, falling a little as they fade
+      const grow = 1 - Math.pow(1 - Math.min(1, b.t / 0.9), 3);
+      const r = 10 + grow * Math.min(W, H) * 0.16, a = Math.max(0, 1 - b.t / 1.8), drop = b.t * b.t * 16;
+      ctx.save();
+      ctx.globalAlpha = a; ctx.strokeStyle = b.c; ctx.fillStyle = b.c; ctx.lineCap = 'round';
+      ctx.shadowColor = b.c; ctx.shadowBlur = 10;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      for (let k = 0; k < 26; k++) {
+        const ang = (k / 26) * Math.PI * 2, x = b.x + Math.cos(ang) * r, y = b.y + Math.sin(ang) * r + drop;
+        ctx.moveTo(b.x + Math.cos(ang) * r * 0.62, b.y + Math.sin(ang) * r * 0.62 + drop * 0.6); ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      for (let k = 0; k < 26; k++) { const ang = (k / 26) * Math.PI * 2; ctx.beginPath(); ctx.arc(b.x + Math.cos(ang) * r, b.y + Math.sin(ang) * r + drop, 3.6, 0, Math.PI * 2); ctx.fill(); }
+      if (b.t < 0.25) { ctx.globalAlpha = 1 - b.t / 0.25; ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(b.x, b.y, 14, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
     }
   };
 
