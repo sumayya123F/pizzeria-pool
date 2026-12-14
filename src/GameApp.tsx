@@ -129,6 +129,8 @@ function TitleScreen({ onRun }: { onRun: (id: string) => void }) {
 function Game() {
   const { s, store } = usePizzaBuilder();
   const [run, setRun] = useState<string | null>(null);
+  // the screen to open it on (its challenges, from the trophy shelf at home)
+  const [start, setStart] = useState<'challenges' | undefined>();
   const Biz = run ? BUSINESS_BY[run]?.component : undefined;
   // after a van round, go back to the shop that loaded the van
   const vanFrom = useRef<string | null>(null);
@@ -140,8 +142,8 @@ function Game() {
   // you parked outside one of your own shops on a drive and opened it: it runs on top, and closing it puts you
   // back on the pavement outside
   useEffect(() => {
-    if (s.openBiz) { setRun(s.openBiz); rememberBusiness(s.openBiz); store.businessOpened(); }
-  }, [s.openBiz, store]);
+    if (s.openBiz) { setStart(s.openBizAt ?? undefined); setRun(s.openBiz); rememberBusiness(s.openBiz); store.businessOpened(); }
+  }, [s.openBiz, s.openBizAt, store]);
   const van = (stock: Record<string, number>, flavours: { id: string; name: string; color: string }[]) => {
     addVanFlavours(flavours);
     vanFrom.current = run;
@@ -157,10 +159,10 @@ function Game() {
           {playing && <HomeButton />}
         </div>
       </header>
-      {playing ? <main><PizzaBuilder /></main> : <TitleScreen onRun={setRun} />}
+      {playing ? <main><PizzaBuilder /></main> : <TitleScreen onRun={(id) => { setStart(undefined); setRun(id); }} />}
       {Biz && (
         <Suspense fallback={<p className="title-loading" role="status">Opening the shop…</p>}>
-          <div className={s.trip ? 'biz-over' : undefined}><Biz wallet={s.wallet} earn={store.earnWallet} spend={store.spendWallet} sfx={(x) => store.sfx(x)} soundOn={s.soundOn} reduced={store.reduced()} onExit={() => setRun(null)} van={s.trip ? undefined : van} /></div>
+          <div className={s.trip || s.room ? 'biz-over' : undefined}><Biz key={run + (start ?? '')} wallet={s.wallet} earn={store.earnWallet} spend={store.spendWallet} sfx={(x) => store.sfx(x)} soundOn={s.soundOn} reduced={store.reduced()} onExit={() => setRun(null)} van={s.trip || s.room ? undefined : van} start={start} /></div>
         </Suspense>
       )}
       <Overlays />

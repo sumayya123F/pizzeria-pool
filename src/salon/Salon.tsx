@@ -64,7 +64,7 @@ export default function Salon(b: BusinessBridge) {
   const { sfx, reduced } = b;
   const [save, setSave] = useState<SalonSave>(() => loadSalon(lsGet(SALON_KEY)));
   const saveRef = useRef(save);
-  const [phase, setPhase] = useState<'morning' | 'open' | 'results' | 'challenges'>('morning');
+  const [phase, setPhase] = useState<'morning' | 'open' | 'results' | 'challenges'>(b.start === 'challenges' ? 'challenges' : 'morning');
   const [day, setDayState] = useState<Day | null>(null);
   const dayRef = useRef<Day | null>(null);
   const [mood, setMood] = useState<Mood>('waiting');

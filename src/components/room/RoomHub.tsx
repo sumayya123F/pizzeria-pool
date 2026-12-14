@@ -8,7 +8,8 @@ import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { trapFocus } from '../checkout/ReviewDialog';
 import { MenuWriter } from './MenuWriter';
 import { Photos } from './Photos';
-import { Reviews } from './Reviews';
+import { ShopChallenges, ShopReviews } from './ShopBoards';
+import { BUSINESS_BY, lastBusiness } from '../../businesses';
 import { Bookshelf } from './Bookshelf';
 import { useShelf } from '../../state/books';
 import { HomeButton } from './RoomButton';
@@ -38,6 +39,7 @@ const PAGES: Record<Exclude<RoomTab, 'hub'>, { title: string; emoji: string; blu
   photos: { title: 'Photo album', emoji: '📸', blurb: 'Every photo you took in Photo mode' },
   menu: { title: 'Write a new menu', emoji: '✏️', blurb: 'Your own pizzas, on the menu board' },
   books: { title: 'My books', emoji: '📚', blurb: 'Books from the library, to read at home' },
+  challenges: { title: 'Challenges', emoji: '🏆', blurb: 'Your best scores, shop by shop' },
 };
 
 /** How many photos are in the album (for the tile), kept up to date. */
@@ -81,6 +83,9 @@ export function RoomHub() {
   const [party, setParty] = useState(false);
   const [moving, setMoving] = useState(false);
   const [maps, setMaps] = useState(false);
+  // the reviews board and the trophy shelf show the shop you work in (pick another to see its)
+  const [shop, setShop] = useState(lastBusiness);
+  useEffect(() => { if (open) setShop(lastBusiness()); }, [open]);
   const house = HOUSE_BY[useMyHouse()];
   // in your house: you're at home in town (your car outside), so friends see it on the map and can visit
   useTownStay(open && house && !s.trip ? homeAt(house.id) : null, myCar(s.owned));
@@ -140,7 +145,7 @@ export function RoomHub() {
     photos: () => goto('photos'),
     menu: () => goto('menu'),
     market: fromTile('market', store.openRoomMarket),
-    trophy: fromTile('challenges', () => setChallenges(true)),
+    trophy: () => goto('challenges'),
   };
 
   const houseSpot = (k: SpotId) => {
@@ -148,7 +153,7 @@ export function RoomHub() {
       case 'out': leftHouse(); lastTile.current = 'market'; store.openRoomMarket(); return;
       case 'reviews': case 'photos': case 'menu': case 'books': goto(k); return;
       case 'friends': setParty(true); return;
-      case 'challenges': setChallenges(true); return;
+      case 'challenges': goto('challenges'); return;
       case 'maps': setMaps(true); return;
       case 'chefbook': store.openBook('levels'); return;
       case 'decor': store.openDecor(); return;
@@ -194,7 +199,7 @@ export function RoomHub() {
               <RoomScene onSpot={(k) => spots[k]()} reviews={s.profile.reviews.length} menu={s.profile.menu} />
               <nav className="rm-tiles" aria-label={house ? "Your house" : "Back room"}>
                 <Tile id="reviews" tone="t-cork" emoji="⭐" title="Reviews" onClick={() => goto('reviews')}
-                  sub={sum.count ? `${sum.avg.toFixed(1)} ★ · ${sum.count} ${sum.count === 1 ? 'review' : 'reviews'}` : 'See what people say'} />
+                  sub={shop !== 'pizzeria' ? `${BUSINESS_BY[shop]?.icon ?? ''} ${BUSINESS_BY[shop]?.name ?? ''}` : sum.count ? `${sum.avg.toFixed(1)} ★ · ${sum.count} ${sum.count === 1 ? 'review' : 'reviews'}` : 'See what people say'} />
                 <Tile id="market" tone="t-market" emoji="🚗" title="Drive out" onClick={spots.market} sub={`To the market and town · ${fmt(s.wallet)}`} />
                 <Tile id="photos" tone="t-photo" emoji="📸" title="Photos" onClick={() => goto('photos')}
                   sub={photos === null ? 'Your photo album' : photos ? `${photos} ${photos === 1 ? 'photo' : 'photos'}` : 'No photos yet'} />
@@ -202,7 +207,7 @@ export function RoomHub() {
                   sub={s.profile.menu.length ? `${s.profile.menu.length} of your pizzas` : 'Invent your own pizza'} />
                 <Tile id="books" tone="t-shelf" emoji="📚" title="My books" onClick={() => goto('books')}
                   sub={shelf.owned.length ? `${shelf.owned.length} ${shelf.owned.length === 1 ? 'book' : 'books'} to read` : 'Get books at the library'} />
-                <Tile id="challenges" tone="t-gold" emoji="🏆" title="Chef Challenges" onClick={fromTile('challenges', () => setChallenges(true))} sub="Race other chefs" />
+                <Tile id="challenges" tone="t-gold" emoji="🏆" title="Challenges" onClick={() => goto('challenges')} sub={`${BUSINESS_BY[shop]?.icon ?? ''} ${BUSINESS_BY[shop]?.name ?? ''}`} />
                 <Tile id="book" tone="t-book" emoji="📖" title="Chef’s book" onClick={fromTile('book', () => store.openBook('levels'))} sub={`Level ${levelOf(s.profile.rep).n} · stickers`} />
                 <Tile id="decor" tone="t-paint" emoji="🎨" title="Decorate" onClick={fromTile('decor', store.openDecor)} sub="Themes & toys" />
                 <Tile id="friends" tone="t-friends" emoji="👥" title="Play with friends" onClick={fromTile('friends', () => setParty(true))} sub="Cook together" />
@@ -220,7 +225,8 @@ export function RoomHub() {
                 </div>
               </div>
               <div className="rm-page">
-                {tab === 'reviews' && <Reviews />}
+                {tab === 'reviews' && <ShopReviews shop={shop} onShop={setShop} />}
+                {tab === 'challenges' && <ShopChallenges shop={shop} onShop={setShop} onPizza={() => setChallenges(true)} />}
                 {tab === 'photos' && <Photos />}
                 {tab === 'menu' && <MenuWriter />}
                 {tab === 'books' && <Bookshelf />}
@@ -229,7 +235,7 @@ export function RoomHub() {
           )}
         </div>
       </div>
-      {challenges && <ChallengesHub onClose={() => { setChallenges(false); setTimeout(() => box.current?.querySelector<HTMLElement>('[data-tile="challenges"]')?.focus(), 0); }} />}
+      {challenges && <ChallengesHub onClose={() => setChallenges(false)} />}
       {party && <Suspense fallback={null}><MultiplayerHub onClose={() => { setParty(false); setTimeout(() => box.current?.querySelector<HTMLElement>('[data-tile="friends"]')?.focus(), 0); }} /></Suspense>}
       {maps && <SliceMapsLayer onClose={() => { setMaps(false); setTimeout(() => box.current?.querySelector<HTMLElement>('[data-tile="maps"]')?.focus(), 0); }} />}
       {moving && <HousePickerDialog onClose={() => setMoving(false)} onDone={() => setMoving(false)} />}

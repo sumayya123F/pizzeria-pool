@@ -349,6 +349,10 @@ describe('driveScore', () => {
     expect(driveScore({ seconds: 40, bumps: 0, par: 20 }).stars).toBe(1);
     expect(driveScore({ seconds: 41, bumps: 0, par: 20 }).stars).toBe(0);
     expect(driveScore({ seconds: 10, bumps: 5, par: 20 }).stars).toBe(1);
+    // a basket of cakes from Bakery Bay is never a cold pizza
+    expect(driveScore({ seconds: 99, bumps: 9, par: 20, goods: 'bakes' }).label).not.toMatch(/pizza/i);
+    expect(driveScore({ seconds: 30, bumps: 3, par: 20, goods: 'bakes' }).label).not.toMatch(/pizza/i);
+    expect(driveScore({ seconds: 99, bumps: 9, par: 20 }).label).toBe('Cold pizza, sorry!');
     expect(driveScore({ seconds: 30, bumps: 9, par: 20 }).stars).toBe(0);
   });
   it('keeps the tip between 0.5x and 1.5x, rising with stars', () => {

@@ -20,6 +20,8 @@ export interface BusinessBridge {
   onExit: () => void;
   /** load the ice cream van with this stock and drive it round town (you come back here after) */
   van?: (stock: Record<string, number>, flavours: { id: string; name: string; color: string }[]) => void;
+  /** open on this screen instead of the morning (the trophy shelf at home: "Play" a challenge) */
+  start?: 'challenges';
 }
 
 export interface Business {
