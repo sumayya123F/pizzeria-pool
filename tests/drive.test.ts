@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARRIVE_SPEED, BOOST_MULT, HIGHWAY, BOOST_PADS, CAR_HL, DRIVE_HOUSES, HIGHWAY_MULT, HOUSES, HOUSE_BY, PIZZERIA_STOP, SHOP_STOPS, TOP_SPEED, TOWN,
-  arrived, asksFirst, boostPadAt, boostTop, buildTown, doorAsk, carCorners, carOpts, collide, createTraffic, driveScore, edgeAt, footCorners, inBay, inFoot, kickCar,
+  arrived, asksFirst, myHomeStop, boostPadAt, boostTop, buildTown, doorAsk, carCorners, carOpts, collide, createTraffic, driveScore, edgeAt, footCorners, inBay, inFoot, kickCar,
   laneOf, leaveFrom, parFor, pickHouse, pointAt, projectOn, roadSD, routeDistance, startCar, stepCar, stepTraffic, type CarState, type Footprint,
 } from '../src/game/drive';
 import { seeded } from '../src/lib/svg';
@@ -442,6 +442,12 @@ describe('asking at the door', () => {
     expect(asksFirst({ ...home, id: 'house:' + home.id }, 'stop')).toBe(true);
     expect(doorAsk(home, 'house', home)).toBe('You’re home! Go inside?');
     expect(doorAsk({ ...home, label: 'Sam’s house, ' + home.label }, 'friend', home)).toBe('You’re at Sam’s house. Go inside?');
+  });
+  it('asks at your own front door on a drive going somewhere else (after the library, say)', () => {
+    const mine = myHomeStop(home);
+    expect(asksFirst(mine, 'stop')).toBe(true);
+    expect(doorAsk(mine, 'market', PIZZERIA_STOP)).toBe('You’re home! Go inside?');
+    expect(mine.curb).toEqual(home.curb);
   });
   it('doesn’t ask on deliveries, at shops or at the pizzeria', () => {
     expect(asksFirst(home, 'delivery')).toBe(false);

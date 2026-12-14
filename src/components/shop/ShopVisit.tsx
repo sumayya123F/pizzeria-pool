@@ -141,10 +141,11 @@ function Home({ kind, name, brand, go, run }: { kind: string; name: string; bran
             <h1 className="ss-h1" tabIndex={-1}>{brand.hero.title}</h1>
             <p className="ss-lead">{brand.hero.sub}</p>
             <div className="ss-row">
+              {/* your own shop: work a shift, or come in as a customer */}
               {run
-                ? <button type="button" className="ss-btn" style={RUN_STYLE} onClick={run}>🥐 Run this bakery</button>
-                : <button type="button" className="ss-btn" onClick={() => go('work')}>Run this bakery</button>}
-              <button type="button" className="ss-btn alt" onClick={() => go('shop')}>Browse the shop</button>
+                ? <button type="button" className="ss-btn" style={RUN_STYLE} onClick={run}>🧑‍🍳 Work a shift</button>
+                : <button type="button" className="ss-btn" onClick={() => go('work')}>🧑‍🍳 Work a shift</button>}
+              <button type="button" className="ss-btn alt" style={run ? RUN_STYLE : undefined} onClick={() => go('shop')}>🛍️ Be a customer</button>
             </div>
           </div>
           <div className="ss-hero-art">

@@ -1456,12 +1456,17 @@ export function arrived(car: CarState, house: House): boolean {
 export function asksFirst(stop: House, purpose: string): boolean {
   if (stop.bay) return false;
   if (purpose === 'house' || purpose === 'friend') return true;
-  return purpose === 'stop' && stop.id.startsWith('house:');
+  return purpose === 'stop' && (stop.id.startsWith('house:') || stop.id === MY_HOME_STOP);
 }
+
+/** The stop id of your own house, on a drive that's going somewhere else (the market, the pizzeria, a friend's). */
+export const MY_HOME_STOP = 'myhome';
+/** Your own house as a stop on the way: pull up by the door and you're asked whether to go in. */
+export const myHomeStop = (h: House): House => ({ ...h, id: MY_HOME_STOP, label: `Your house, ${h.label}` });
 
 /** The question at the door. */
 export function doorAsk(stop: House, purpose: string, goal: House): string {
-  if (stop === goal && purpose === 'house') return 'You’re home! Go inside?';
+  if ((stop === goal && purpose === 'house') || stop.id === MY_HOME_STOP) return 'You’re home! Go inside?';
   return `You’re at ${stop.label.split(',')[0]}. Go inside?`;
 }
 
