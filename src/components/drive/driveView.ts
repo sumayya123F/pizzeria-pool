@@ -19,6 +19,10 @@ export interface DriveSetup {
   lowPower: boolean;
   /** What you drive: the delivery car (the default) or the ice cream van (a van round: no house to drive to). */
   vehicle?: 'car' | 'van';
+  /** snow instead of rain (the town's weather) */
+  snow?: boolean;
+  /** fireworks over the sea (fireworks night, after dark) */
+  fireworks?: boolean;
 }
 
 /** Someone out for an ice cream on a van round (world units). `seed` picks their look. */

@@ -212,3 +212,19 @@
 .ow-treat p{margin:2px 0 0;font-size:14px}
 .ow-gift{font-weight:800;color:color-mix(in srgb,var(--pl-c) 70%,#000)}
 .ow-back{margin-top:12px}
+
+/* sports day */
+.sd-banner p{margin:0 0 10px;font-weight:700}
+.sd-banner{border-color:#F2C230}
+.sd-track{width:100%;height:auto;border-radius:12px;display:block}
+.sd-count{margin:10px 0 0;text-align:center;font:700 28px Fredoka,sans-serif;color:var(--pl-ink)}
+.sd-count.go{color:#2F8F46}
+.sd-go{font-size:22px;padding:16px 28px;touch-action:manipulation;user-select:none}
+.sd-wobble{position:relative;height:44px;margin:12px 0 4px;border-radius:999px;background:#F3D9C4;border:3px solid var(--pl-line);overflow:hidden}
+.sd-zone{position:absolute;left:calc(50% - 13.8%);width:27.6%;top:0;bottom:0;background:#BFE8C2}
+.sd-wobble.ok .sd-zone{background:#7ED487}
+.sd-wobble.oops{background:#F7B3A8}
+.sd-egg{position:absolute;top:50%;transform:translate(-50%,-50%);font-size:28px}
+.sd-results{margin:8px 0;padding-left:0;list-style:none;display:grid;gap:4px;font-weight:700}
+.sd-results li{padding:6px 10px;border-radius:10px;background:var(--pl-card2)}
+.sd-results li.me{outline:3px solid #F2C230}

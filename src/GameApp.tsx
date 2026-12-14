@@ -1,5 +1,6 @@
 // The game-only app (the version for the App Store). No real ordering here: the
 // app links to the website for that. Built with `npm run build:app`.
+import { didDeed, onJobFinished } from './state/today';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { inviteFromHash } from './mp/nearby';
 import { Logo } from './components/art';
@@ -137,6 +138,10 @@ function Game() {
   useEffect(() => {
     if (!s.van && vanFrom.current) { setRun(vanFrom.current); vanFrom.current = null; }
   }, [s.van]);
+  // a shift in one of your shops counts on the jobs board (not a challenge run)
+  useEffect(() => { if (run && !start) didDeed({ kind: 'shift', biz: run }); }, [run, start]);
+  // a finished job: say so (collect the pay in the phone's Today app)
+  useEffect(() => { onJobFinished((j) => store.toast(`✅ Job done: ${j.text}! Collect your pay in the phone’s 📋 Today app.`)); return () => onJobFinished(null); }, [store]);
   // news from town after a drive (a parcel, a cold, a meeting at the office tower)
   useEffect(() => onTownNews((news) => store.toast(news)), [store]);
   // you parked outside one of your own shops on a drive and opened it: it runs on top, and closing it puts you

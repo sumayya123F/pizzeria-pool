@@ -2,6 +2,7 @@
 // orders at the counter and make each one step by step (grind, tamp, pull the shot, steam the milk, pour latte
 // art…), keep up with the rush, the chores and a grumpy machine, and see how the day went. Plus a book of
 // levels, stickers, regulars and reviews, and challenges (with a daily one). Pay goes in the shared wallet.
+import { townWeather, weatherShop } from '../game/today';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BusinessBridge } from '../businesses';
 import { Customer, type Mood } from '../components/shop/Customer';
@@ -64,7 +65,10 @@ export default function Cafe(b: BusinessBridge) {
 
   /* ---------- opening up ---------- */
   const openDay = () => {
-    const ns = startDay(save, season, Math.random);
+    // the town's weather: rain and snow bring people in for something hot
+    const wx = weatherShop(townWeather().id, 'cafe');
+    const ns = startDay(save, season, Math.random, wx?.extra ?? 0);
+    if (wx) toast(wx.note);
     setS(ns); setMade(freshMade()); setStep(0); setSum(null); setCh(null);
     setPhase('open');
     sfx('bell');

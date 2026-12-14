@@ -56,10 +56,10 @@ export interface Session {
 export const counterTime = (o: CafeOrder) => 30 + stepsFor(o).length * 9;
 
 export interface DayPlan { ctx: OrderCtx; count: number; rushSize: number }
-export function planFor(save: CafeSave, season: Season): DayPlan {
+export function planFor(save: CafeSave, season: Season, extra = 0): DayPlan {
   const level = levelOf(save.xp).n, perks = levelPerks(level), event = eventOn(save.day);
   const ctx: OrderCtx = { level, upgrades: save.upgrades, season, special: specialOn(save.day, level), event, progress: 0, day: save.day };
-  return { ctx, count: perks.customers + (event?.extra ?? 0) + Math.min(2, Math.floor(save.day / 8)), rushSize: 3 + (level >= 4 ? 1 : 0) + (event ? 1 : 0) };
+  return { ctx, count: Math.max(3, perks.customers + (event?.extra ?? 0) + Math.min(2, Math.floor(save.day / 8)) + extra), rushSize: 3 + (level >= 4 ? 1 : 0) + (event ? 1 : 0) };
 }
 
 const emptyStock = (): Record<SupplyId, number> => ({ beans: 99, milk: 99, oat: 99, cups: 99, choc: 99, tea: 99, fruit: 99, bread: 99, pastries: 99 });
@@ -69,8 +69,9 @@ const base = (o: Partial<Session>): Session => ({
 });
 
 /** The day's customers, rush hour, chores and breakdown. */
-export function startDay(save: CafeSave, season: Season, r: Rnd): Session {
-  const { ctx, count, rushSize } = planFor(save, season);
+/** `extra`: more (or fewer) customers today (the town's weather). */
+export function startDay(save: CafeSave, season: Season, r: Rnd, extra = 0): Session {
+  const { ctx, count, rushSize } = planFor(save, season, extra);
   const perks = levelPerks(ctx.level);
   const pm = save.upgrades.includes('stools') ? 1.2 : 1;
   const arrivals: Session['arrivals'] = [];

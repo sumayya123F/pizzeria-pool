@@ -8,7 +8,7 @@ import type { CreateRenderer, DriveEvent, DriveFrame, DriveRenderer, DriveSetup,
 import { CameraRig } from './camera';
 import { HATCH, PLAYER_SHAPES, SPORT, buildCar, buildCockpit, buildNpcCar, carHeadPoses, type CarModel } from './car';
 import { between, stopsFor } from '../look';
-import { createBeacon, createConfetti, createPuffs, createRain, createSkids } from './fx';
+import { createBeacon, createConfetti, createFireworks, createPuffs, createRain, createSkids, createSnow } from './fx';
 import { S, softDot, textSprite, yawOf } from './kit';
 import { skyTexture } from './textures';
 import { buildCustomer, buildWalkers } from './people';
@@ -227,8 +227,12 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   const puffs = createPuffs(lowPower ? 48 : 90);
   const confetti = createConfetti(lowPower ? 90 : 160);
   scene.add(skids.object, puffs.object, confetti.object);
-  const rainFx = rain ? createRain(lowPower ? 450 : 1000) : null;
+  const rainFx = rain && !setup.snow ? createRain(lowPower ? 450 : 1000) : null;
   if (rainFx) scene.add(rainFx.object);
+  const snowFx = rain && setup.snow ? createSnow(lowPower ? 500 : 1100) : null;
+  if (snowFx) scene.add(snowFx.object);
+  const fireFx = setup.fireworks ? createFireworks(lowPower ? 4 : 6, lowPower ? 50 : 80) : null;
+  if (fireFx) scene.add(fireFx.object);
   const beep = textSprite('BEEP!', { bg: '#FFFFFF', height: 0.75 });
   const bump = textSprite('Bump!', { fg: '#E63B2E', height: 0.8 });
   beep.visible = bump.visible = false;
@@ -421,6 +425,8 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       lampLights.forEach((l, i) => { const p = near[i]?.p; if (p) l.position.set(p.x, p.y - 0.4, p.z); });
     }
     if (rainFx) rainFx.update(dt, camera.position, reduced);
+    if (snowFx) snowFx.update(dt, camera.position, reduced);
+    if (fireFx) fireFx.update(dt, camera, reduced);
     if (night) fill.position.copy(camera.position).add(v3.set(0, 1.5, 0));
     sky.position.copy(camera.position);
     // shadows where the camera is looking: a little ahead of it
@@ -447,7 +453,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     dispose() {
       canvas.removeEventListener('webglcontextlost', lost);
       customer?.dispose(); walkers.dispose(); beacon?.dispose(); vanPeople?.dispose(); vanFx?.dispose();
-      for (const b of calls.values()) b.dispose(); skids.dispose(); puffs.dispose(); confetti.dispose(); rainFx?.dispose();
+      for (const b of calls.values()) b.dispose(); skids.dispose(); puffs.dispose(); confetti.dispose(); rainFx?.dispose(); snowFx?.dispose(); fireFx?.dispose();
       walkIn?.dispose(); cockpit.dispose(); player.dispose(); remotes.dispose();
       for (const o of npcModels.values()) o.model.dispose();
       for (const s of [beep, bump]) { (s.material as THREE.SpriteMaterial).map?.dispose(); s.material.dispose(); }

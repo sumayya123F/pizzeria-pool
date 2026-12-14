@@ -2,6 +2,7 @@
 // WASD, the stick on a phone, or tap where to go; tap a shelf (or stop in front of one) to look at what's on it.
 // Pay at a till; leave by the doors.
 
+import { MARKET_OFF, isOn } from '../../game/today';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { DEPTS, DEPT_BY, START, deptKeys, type DeptId, type P2 } from '../../game/grocery';
 import { cartTotal } from '../../game/market';
@@ -140,6 +141,7 @@ export default function MarketWalk({ onList }: { onList: () => void }) {
         <div className="mw-title">
           <p className="eyebrow">{s.tripFromRoom ? 'A quick shopping trip' : 'Your day off'}</p>
           <h2 id="mw-h">Green Basket Market</h2>
+            {isOn('market') && <p className="mk-sale">🛍️ Weekend market: {MARKET_OFF * 100}% off everything!</p>}
         </div>
         <span className="mk-wallet" aria-label={`You have ${fmt(s.wallet)} to spend`}><CoinIcon size={20} /> {fmt(s.wallet)}</span>
         <label className="mw-find">

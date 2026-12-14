@@ -247,3 +247,90 @@ export function createBeacon(house: House) {
     },
   };
 }
+
+// Snow round the camera: soft white flakes drifting down
+export function createSnow(count: number) {
+  const BOX = 24, TOP = 16;
+  const pos = new Float32Array(count * 3), seed = new Float32Array(count);
+  for (let i = 0; i < count; i++) { pos[i * 3] = (Math.random() * 2 - 1) * BOX; pos[i * 3 + 1] = Math.random() * TOP; pos[i * 3 + 2] = (Math.random() * 2 - 1) * BOX; seed[i] = Math.random() * 6.28; }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({ color: '#FFFFFF', size: 0.22, transparent: true, opacity: 0.9, depthWrite: false, map: softDot(32, 0.5), alphaTest: 0.05 });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  const wrap = (v: number, c: number) => { const d = v - c; return d > BOX ? v - BOX * 2 : d < -BOX ? v + BOX * 2 : v; };
+  let t = 0;
+  return {
+    object: pts,
+    update(dt: number, cam: THREE.Vector3, slow: boolean) {
+      t += dt;
+      const fall = (slow ? 0.8 : 2.2) * dt;
+      for (let i = 0; i < count; i++) {
+        let y = pos[i * 3 + 1] - fall;
+        if (y < 0) y += TOP;
+        pos[i * 3] = wrap(pos[i * 3] + Math.sin(t * 0.8 + seed[i]) * dt * 0.6, cam.x);
+        pos[i * 3 + 1] = y;
+        pos[i * 3 + 2] = wrap(pos[i * 3 + 2], cam.z);
+      }
+      pts.position.y = Math.max(0, cam.y - 8);
+      geo.attributes.position.needsUpdate = true;
+    },
+    dispose() { geo.dispose(); mat.dispose(); },
+  };
+}
+
+// Fireworks: bursts of coloured sparks high in the sky ahead of you (fireworks night, after dark)
+export function createFireworks(bursts: number, sparks: number) {
+  const n = bursts * sparks;
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), vel = new Float32Array(n * 3);
+  const age = new Float32Array(bursts).fill(99);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  // normal blending: added light vanishes against a pale rainy sky
+  const mat = new THREE.PointsMaterial({ size: 9, sizeAttenuation: false, vertexColors: true, map: softDot(32, 0.45), alphaTest: 0.05, transparent: true, opacity: 1, depthWrite: false, fog: false, toneMapped: false });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  const COLORS = ['#FF5A7A', '#FFD34D', '#6FE3FF', '#9BFF7A', '#C59BFF', '#FF9A3C'].map((c) => new THREE.Color(c));
+  const dir = new THREE.Vector3();
+  let next = 0.3, slot = 0;
+  return {
+    object: pts,
+    update(dt: number, camera: THREE.Camera, slow: boolean) {
+      next -= dt;
+      if (next <= 0) {
+        next = slow ? 2.2 : 0.7 + Math.random() * 0.9;
+        const b = slot++ % bursts;
+        age[b] = 0;
+        camera.getWorldDirection(dir);
+        dir.y = 0; dir.normalize();
+        const side = (Math.random() * 2 - 1) * 45;
+        const cx = camera.position.x + dir.x * 110 - dir.z * side, cz = camera.position.z + dir.z * 110 + dir.x * side, cy = 13 + Math.random() * 14;
+        const c = COLORS[Math.floor(Math.random() * COLORS.length)], c2 = COLORS[Math.floor(Math.random() * COLORS.length)];
+        for (let k = 0; k < sparks; k++) {
+          const i = (b * sparks + k) * 3;
+          const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u), sp = 14 + Math.random() * 6;
+          pos[i] = cx; pos[i + 1] = cy; pos[i + 2] = cz;
+          vel[i] = Math.cos(a) * r * sp; vel[i + 1] = u * sp; vel[i + 2] = Math.sin(a) * r * sp;
+          const cc = k % 3 ? c : c2;
+          col[i] = cc.r; col[i + 1] = cc.g; col[i + 2] = cc.b;
+        }
+      }
+      for (let b = 0; b < bursts; b++) {
+        if (age[b] > 3) continue;
+        age[b] += dt;
+        const fade = Math.max(0, 1 - age[b] / 2.2);
+        for (let k = 0; k < sparks; k++) {
+          const i = (b * sparks + k) * 3;
+          vel[i + 1] -= 9 * dt; vel[i] *= 1 - dt * 0.8; vel[i + 1] *= 1 - dt * 0.8; vel[i + 2] *= 1 - dt * 0.8;
+          pos[i] += vel[i] * dt; pos[i + 1] += vel[i + 1] * dt; pos[i + 2] += vel[i + 2] * dt;
+          if (fade <= 0) pos[i + 1] = -999;
+          col[i] *= 0.985 + fade * 0.015; col[i + 1] *= 0.985 + fade * 0.015; col[i + 2] *= 0.985 + fade * 0.015;
+        }
+      }
+      geo.attributes.position.needsUpdate = true;
+      geo.attributes.color.needsUpdate = true;
+    },
+    dispose() { geo.dispose(); mat.dispose(); },
+  };
+}

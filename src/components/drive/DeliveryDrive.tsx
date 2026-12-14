@@ -1,3 +1,4 @@
+import { isOn, townWeather, weatherRoad } from '../../game/today';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import {
   ARRIVE_R, ARRIVE_SPEED, BOOST_SECONDS, type Goods, BUMP_MIN, HOUSES, HOUSE_BY, TOWN, arrived, boostPadAt, boostTop, carOpts, createTraffic, driveScore,
@@ -220,9 +221,12 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   const [walkingInto, setWalkingInto] = useState('');
   /** the shop whose bay you're parked in: shows the "Go in" button */
   const [parkedAt, setParkedAt] = useState<House | null>(null);
-  const base = carOpts(carLook.fast, weather);
+  // the town's weather (rain, snow) unless the shop's day brought its own (a rainy day, a power cut)
+  const [town] = useState(() => ({ road: weather === 'clear' ? weatherRoad(townWeather().id) : null, fireworks: isOn('fireworks') }));
+  const roadWeather = town.road?.sky === 'rain' ? 'rain' : weather;
+  const base = { ...carOpts(carLook.fast, roadWeather), ...(town.road?.snow ? { grip: town.road.grip } : {}) };
   // the sky follows the town's clock (rain stays rain): set when the drive starts
-  const [sky] = useState(() => skyFor(weather, hourNow()));
+  const [sky] = useState(() => skyFor(roadWeather, hourNow()));
   const opts = { ...base, topSpeed: carLook.top ?? base.topSpeed };
   // fuel: the van round has its own; any other drive uses your car's tank
   const fuel = useRef<{ start: number; use: number; tank: number } | null>(null);
@@ -521,7 +525,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     const canvas = canvasRef.current!, mini = miniRef.current!, stage = stageRef.current!;
     const mctx = mini.getContext('2d');
     if (!mctx) return;
-    const setup = { house, customerName, weather: sky, reducedMotion, car: carLook, lowPower: touch, vehicle: isVan ? 'van' as const : 'car' as const };
+    const setup = { house, customerName, weather: sky, reducedMotion, car: carLook, lowPower: touch, vehicle: isVan ? 'van' as const : 'car' as const, snow: !!town.road?.snow, fireworks: town.fireworks && (dayPart(hourNow()) === 'night' || dayPart(hourNow()) === 'dusk') };
     let renderer: DriveRenderer;
     try {
       renderer = mode === '3d' && create3d.current
@@ -827,7 +831,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           <div className="dv-title">
             <h2 id="dv-title">{words.title(customerName)}</h2>
             {!isVan && !roam && <p className="dv-addr"><PinIcon /> {house.label}</p>}
-            <p className="dv-clock" title="The time in town: a day here lasts 24 minutes">Town time <span ref={clockRef}>{`${PART_EMOJI[dayPart(hourNow())]} ${clockLabel(hourNow())}`}</span></p>
+            <p className="dv-clock" title="The time in town: a day here lasts 24 minutes">Town time <span ref={clockRef}>{`${PART_EMOJI[dayPart(hourNow())]} ${clockLabel(hourNow())}`}</span>{town.road && town.road.sky !== 'clear' && <span className="dv-wx"> · {town.road.snow ? '❄️ Snow: icy roads' : '🌧️ Rain: slippery roads'}</span>}{town.fireworks && <span className="dv-wx"> · 🎆 Fireworks tonight</span>}</p>
           </div>
           {isVan ? van!.stats : (
             <dl className="dv-stats">

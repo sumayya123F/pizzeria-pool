@@ -1,3 +1,4 @@
+import { MARKET_OFF, isOn } from '../../game/today';
 import { levelOf } from '../../game/kitchen';
 import { lazy, Suspense, useState, type KeyboardEvent } from 'react';
 import { DEPTS, DEPT_BY, GROCERY_BY, deptKeys, lookOf, type DeptId } from '../../game/grocery';
@@ -169,6 +170,7 @@ export function MarketTrip() {
           <div>
             <p className="eyebrow">{s.tripFromRoom ? 'A quick shopping trip' : 'Your day off'}</p>
             <h2 id="mk-h">Green Basket Market</h2>
+            {isOn('market') && <p className="mk-sale">🛍️ Weekend market: {MARKET_OFF * 100}% off everything!</p>}
           </div>
           <HomeButton className="btn btn-ghost btn-sm" />
           <span className="mk-wallet" aria-label={`You have ${fmt(s.wallet)} to spend`}><CoinIcon size={22} /> {fmt(s.wallet)}</span>

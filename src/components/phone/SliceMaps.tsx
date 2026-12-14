@@ -38,8 +38,10 @@ export interface SliceMapsProps {
   app?: PhoneApp;
 }
 
-export type PhoneApp = 'maps' | 'homes';
+export type PhoneApp = 'maps' | 'homes' | 'today' | 'career';
 const HouseWalk = lazy(() => import('../house/HouseWalk'));
+const TodayApp = lazy(() => import('./TodayApp'));
+const CareerApp = lazy(() => import('./CareerApp'));
 
 /** Quick searches under the search bar before you type. */
 const QUICK: [string, string][] = [['⛽', 'Gas'], ['🥐', 'Bakery Bay'], ['🏥', 'Hospital'], ['🏦', 'Bank'], ['🍕', 'Pizzeria'], ['🏡', 'My house'], ['🌳', 'Park'], ['🏫', 'School']];
@@ -219,7 +221,9 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
           <span className="sm-notch" />
           <span className="sm-icons"><Signal /><Battery /></span>
         </div>
-        {app === 'homes' ? (
+        {app === 'today' || app === 'career' ? (
+          <Suspense fallback={<p className="hm-small" role="status">Opening…</p>}>{app === 'today' ? <TodayApp onClose={onClose} /> : <CareerApp onClose={onClose} />}</Suspense>
+        ) : app === 'homes' ? (
           <HomesApp onClose={onClose} sel={homesSel} setSel={(id) => { setHomesSel(id); setAskBuy(false); }} onTour={setTour} driving={!!car} askBuy={askBuy} />
         ) : (
         <div className="sm-app">
@@ -375,6 +379,8 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
         <nav className="sm-dock" aria-label="Apps">
           <button type="button" className={app === 'maps' ? 'on' : ''} aria-pressed={app === 'maps'} onClick={() => setApp('maps')}><span aria-hidden="true">🗺️</span> Maps</button>
           <button type="button" className={app === 'homes' ? 'on' : ''} aria-pressed={app === 'homes'} onClick={() => setApp('homes')}><span aria-hidden="true">🏡</span> Homes</button>
+          <button type="button" className={app === 'today' ? 'on' : ''} aria-pressed={app === 'today'} onClick={() => setApp('today')}><span aria-hidden="true">📋</span> Today</button>
+          <button type="button" className={app === 'career' ? 'on' : ''} aria-pressed={app === 'career'} onClick={() => setApp('career')}><span aria-hidden="true">🏅</span> Career</button>
         </nav>
         <span className="sm-homebar" aria-hidden="true" />
       </div>
