@@ -18,8 +18,8 @@ const moodOf = (stars: number): Mood => (stars >= 2 ? 'happy' : stars === 1 ? 'o
 type Filter = 'all' | 'happy' | 'grumpy';
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'All' },
-  { id: 'happy', label: '😊 Happy' },
-  { id: 'grumpy', label: '😟 Grumpy' },
+  { id: 'happy', label: 'Happy' },
+  { id: 'grumpy', label: 'Grumpy' },
 ];
 
 function when(r: Review) {
@@ -77,7 +77,7 @@ export function Reviews() {
           <p className="muted">Every customer you serve pins a note on this board. Make yummy pizzas to get ★★★.</p>
         </div>
       ) : !shown.length ? (
-        <p className="rm-empty muted">No {filter} reviews. {filter === 'grumpy' ? 'Nice work! 🎉' : ''}</p>
+        <p className="rm-empty muted">No {filter} reviews. {filter === 'grumpy' ? 'Nice work!' : ''}</p>
       ) : (
         <ul className="rv-grid">
           {shown.map((r, i) => (

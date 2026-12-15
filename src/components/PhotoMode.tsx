@@ -73,7 +73,7 @@ export function PhotoMode() {
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-        store.toast('Photo saved! 📸 It’s in the Room’s photo album too.');
+        store.toast('Photo saved! It’s in the Room’s photo album too.');
       }
     } catch {
       store.toast('Couldn’t save the photo in this browser.');
@@ -88,7 +88,7 @@ export function PhotoMode() {
     <div className="dlg-bd" onClick={onBackdrop}>
       <div className="dlg dlg-photo" role="dialog" aria-modal="true" aria-labelledby="photo-h" onKeyDown={onKey}>
         <div className="dlg-h">
-          <h2 id="photo-h">📸 Photo mode</h2>
+          <h2 id="photo-h">Photo mode</h2>
           <button type="button" className="icon-btn" aria-label="Close photo mode" onClick={store.closePhoto}><CloseIcon /></button>
         </div>
         <div className="photo-body">
@@ -116,7 +116,7 @@ export function PhotoMode() {
                 <button key={f.id} type="button" role="radio" aria-checked={frame === f.id} className={'chip' + (frame === f.id ? ' on' : '')} onClick={() => setFrame(f.id)}>{f.label}</button>
               ))}
             </div>
-            <button type="button" className="btn btn-primary btn-lg" onClick={() => snap(false)} disabled={busy}>📸 Save photo</button>
+            <button type="button" className="btn btn-primary btn-lg" onClick={() => snap(false)} disabled={busy}>Save photo</button>
             {'share' in navigator && <button type="button" className="btn btn-soft btn-lg" onClick={() => snap(true)} disabled={busy}>Share photo</button>}
           </div>
         </div>

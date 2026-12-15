@@ -49,7 +49,7 @@ export function MenuWriter() {
     <div className="rm-menu" ref={top}>
       <div className="mw-intro">
         <p>Write your own pizzas! They go up on the menu board and <strong>customers order them by name</strong>. New pizzas start selling on your next day in the shop.</p>
-        <button type="button" className="btn btn-primary btn-lg mw-new" onClick={() => start(blank())} disabled={full}>✏️ Write a new pizza</button>
+        <button type="button" className="btn btn-primary btn-lg mw-new" onClick={() => start(blank())} disabled={full}>Write a new pizza</button>
         {full && <p className="muted">Your board is full ({MENU_MAX} pizzas). Rub one off to write another.</p>}
       </div>
       <div className="chalk mw-board" aria-labelledby="mw-board-h">
@@ -73,8 +73,8 @@ export function MenuWriter() {
                   </div>
                 ) : (
                   <div className="mw-acts">
-                    <button type="button" className="btn btn-sm btn-soft" onClick={() => start(fromMenu(m))} aria-label={`Change ${m.name}`}>✏️ Change</button>
-                    <button type="button" className="btn btn-sm btn-ghost mw-del" onClick={() => setGone(m.id)} aria-label={`Erase ${m.name}`}>🧽 Erase</button>
+                    <button type="button" className="btn btn-sm btn-soft" onClick={() => start(fromMenu(m))} aria-label={`Change ${m.name}`}>Change</button>
+                    <button type="button" className="btn btn-sm btn-ghost mw-del" onClick={() => setGone(m.id)} aria-label={`Erase ${m.name}`}>Erase</button>
                   </div>
                 )}
               </li>
@@ -210,14 +210,14 @@ function Editor({ draft, setDraft, isNew, onCancel, onSave }: { draft: Draft; se
           <svg className="chalk-doodle" viewBox="0 0 60 20" aria-hidden="true"><path d="M2 14q14-10 28 0t28 0" fill="none" stroke="#F3EEDD" strokeWidth="2" strokeLinecap="round" /></svg>
         </div>
         <div className="mw-save">
-          <button type="submit" className="btn btn-primary btn-lg">{isNew ? '✅ Put it on the menu' : '✅ Save changes'}</button>
+          <button type="submit" className="btn btn-primary btn-lg">{isNew ? '✓ Put it on the menu' : '✓ Save changes'}</button>
           <button type="button" className="btn btn-ghost btn-lg" onClick={onCancel}>Cancel</button>
         </div>
       </aside>
       {/* on phones the buttons ride along at the bottom, with a little preview */}
       <div className="mw-save at-end">
         <span className="mw-mini" aria-hidden="true"><StaticPizza pizza={pizza} label="" /></span>
-        <button type="submit" className="btn btn-primary">{isNew ? '✅ Put it on the menu' : '✅ Save'} · {fmt(price)}</button>
+        <button type="submit" className="btn btn-primary">{isNew ? '✓ Put it on the menu' : '✓ Save'} · {fmt(price)}</button>
         <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>
       </div>
     </form>

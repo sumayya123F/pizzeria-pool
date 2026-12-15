@@ -4,12 +4,12 @@
 /* ---------- the weather ---------- */
 
 export type WeatherId = 'sunny' | 'cloudy' | 'rain' | 'snow';
-export interface Weather { id: WeatherId; emoji: string; name: string; blurb: string }
+export interface Weather { id: WeatherId; name: string; blurb: string }
 export const WEATHER: Record<WeatherId, Weather> = {
-  sunny: { id: 'sunny', emoji: '☀️', name: 'Sunny', blurb: 'Beach weather! Sundae Shore gets a crowd.' },
-  cloudy: { id: 'cloudy', emoji: '⛅', name: 'Cloudy', blurb: 'A grey, quiet day in town.' },
-  rain: { id: 'rain', emoji: '🌧️', name: 'Rain', blurb: 'Slippery roads: drive gently! Everyone wants a hot drink at Latte Lagoon.' },
-  snow: { id: 'snow', emoji: '❄️', name: 'Snow', blurb: 'Icy roads! Hot drinks sell fast at Latte Lagoon; Sundae Shore is quiet.' },
+  sunny: { id: 'sunny', name: 'Sunny', blurb: 'Beach weather! Sundae Shore gets a crowd.' },
+  cloudy: { id: 'cloudy', name: 'Cloudy', blurb: 'A grey, quiet day in town.' },
+  rain: { id: 'rain', name: 'Rain', blurb: 'Slippery roads: drive gently! Everyone wants a hot drink at Latte Lagoon.' },
+  snow: { id: 'snow', name: 'Snow', blurb: 'Icy roads! Hot drinks sell fast at Latte Lagoon; Sundae Shore is quiet.' },
 };
 /** The weather holds for this long (real time), then it may change. */
 export const WEATHER_MS = 3 * 60 * 60 * 1000;
@@ -41,20 +41,20 @@ export function weatherRoad(w: WeatherId): { sky: 'clear' | 'rain'; snow: boolea
 
 /** How the weather changes a day in one of your shops: more (or fewer) customers, and a word about why. */
 export function weatherShop(w: WeatherId, biz: string): { extra: number; note: string } | null {
-  if (biz === 'icecream' && w === 'sunny') return { extra: 2, note: '☀️ Sunny: a beach crowd is on its way! 2 more customers today.' };
-  if (biz === 'icecream' && w === 'snow') return { extra: -1, note: '❄️ Snow: it’s a bit cold for ice cream. One fewer customer today.' };
-  if (biz === 'cafe' && (w === 'rain' || w === 'snow')) return { extra: 2, note: `${WEATHER[w].emoji} ${WEATHER[w].name}: everyone wants something hot! 2 more customers today.` };
+  if (biz === 'icecream' && w === 'sunny') return { extra: 2, note: 'Sunny: a beach crowd is on its way! 2 more customers today.' };
+  if (biz === 'icecream' && w === 'snow') return { extra: -1, note: 'Snow: it’s a bit cold for ice cream. One fewer customer today.' };
+  if (biz === 'cafe' && (w === 'rain' || w === 'snow')) return { extra: 2, note: `${WEATHER[w].name}: everyone wants something hot! 2 more customers today.` };
   return null;
 }
 
 /* ---------- what's on in town ---------- */
 
 export type TownEventId = 'market' | 'fireworks' | 'sports';
-export interface TownEvent { id: TownEventId; emoji: string; name: string; when: string; blurb: string }
+export interface TownEvent { id: TownEventId; name: string; when: string; blurb: string }
 export const TOWN_EVENTS: Record<TownEventId, TownEvent> = {
-  market: { id: 'market', emoji: '🧺', name: 'Weekend market', when: 'Saturdays and Sundays', blurb: 'Green Basket Market has 20% off everything.' },
-  fireworks: { id: 'fireworks', emoji: '🎆', name: 'Fireworks night', when: 'Friday and Saturday nights', blurb: 'Drive round town after dark and look up at the sky over the sea!' },
-  sports: { id: 'sports', emoji: '🏅', name: 'School sports day', when: 'Wednesdays', blurb: 'Race in the sprint and the egg-and-spoon at Slice Street School. Medals and pocket money!' },
+  market: { id: 'market', name: 'Weekend market', when: 'Saturdays and Sundays', blurb: 'Green Basket Market has 20% off everything.' },
+  fireworks: { id: 'fireworks', name: 'Fireworks night', when: 'Friday and Saturday nights', blurb: 'Drive round town after dark and look up at the sky over the sea!' },
+  sports: { id: 'sports', name: 'School sports day', when: 'Wednesdays', blurb: 'Race in the sprint and the egg-and-spoon at Slice Street School. Medals and pocket money!' },
 };
 /** The market discount on weekend market days. */
 export const MARKET_OFF = 0.2;
@@ -87,30 +87,30 @@ export type Deed =
   | { kind: 'taxi' }
   | { kind: 'pet' };
 
-export interface Job { id: string; emoji: string; text: string; need: number; pay: number; rep: number; match: (d: Deed) => boolean; /** at most one job a day from a group */ group?: string }
+export interface Job { id: string; text: string; need: number; pay: number; rep: number; match: (d: Deed) => boolean; /** at most one job a day from a group */ group?: string }
 
-const visit = (id: string, emoji: string, place: string, text: string): Job => ({ id, emoji, text, need: 1, pay: 3, rep: 1, group: 'visit', match: (d) => d.kind === 'visit' && d.place === place });
-const shift = (biz: string, emoji: string, name: string): Job => ({ id: 'shift-' + biz, emoji, text: `Work a shift at ${name}`, need: 1, pay: 6, rep: 2, group: 'shift', match: (d) => d.kind === 'shift' && d.biz === biz });
+const visit = (id: string, place: string, text: string): Job => ({ id, text, need: 1, pay: 3, rep: 1, group: 'visit', match: (d) => d.kind === 'visit' && d.place === place });
+const shift = (biz: string, name: string): Job => ({ id: 'shift-' + biz, text: `Work a shift at ${name}`, need: 1, pay: 6, rep: 2, group: 'shift', match: (d) => d.kind === 'shift' && d.biz === biz });
 
 export const JOBS: Job[] = [
-  visit('library', '📚', 'Library', 'Visit Willow Lane Library'),
-  visit('hospital', '🏥', 'Hospital', 'Pop into the hospital'),
-  visit('bank', '🏦', 'Bank', 'Go to the bank'),
-  visit('post', '📮', 'PostOffice', 'Go to the post office'),
-  visit('homes', '🛋️', 'Homes', 'Look round Snug Harbour Homes'),
-  visit('school', '🏫', 'School', 'Go to Slice Street School'),
-  { id: 'lesson-star', emoji: '🌟', text: 'Get 5 out of 5 in a school lesson', need: 1, pay: 6, rep: 2, group: 'lesson', match: (d) => d.kind === 'lesson' && d.right >= 5 },
-  { id: 'lessons-2', emoji: '✏️', text: 'Go to 2 lessons at school', need: 2, pay: 5, rep: 2, group: 'lesson', match: (d) => d.kind === 'lesson' },
-  { id: 'class-game', emoji: '🎲', text: 'Play a class game at school', need: 1, pay: 4, rep: 1, group: 'lesson', match: (d) => d.kind === 'game' },
-  { id: 'art', emoji: '🎨', text: 'Hand in a picture in art class', need: 1, pay: 4, rep: 1, group: 'lesson', match: (d) => d.kind === 'game' && d.game === 'art' },
-  shift('pizzeria', '🍕', 'Pizzeria Pool'),
-  shift('bakery', '🥐', 'Bakery Bay'),
-  shift('icecream', '🍦', 'Sundae Shore'),
-  shift('salon', '💇', 'Snip Lagoon'),
-  shift('cafe', '☕', 'Latte Lagoon'),
-  { id: 'customer', emoji: '🛍️', text: 'Be a customer at one of your shops', need: 1, pay: 4, rep: 1, match: (d) => d.kind === 'customer' },
-  { id: 'cook', emoji: '🍳', text: 'Cook a recipe at home', need: 1, pay: 4, rep: 2, match: (d) => d.kind === 'cook' },
-  { id: 'market', emoji: '🛒', text: 'Do the shopping at Green Basket Market', need: 1, pay: 4, rep: 1, match: (d) => d.kind === 'market' },
+  visit('library', 'Library', 'Visit Willow Lane Library'),
+  visit('hospital', 'Hospital', 'Pop into the hospital'),
+  visit('bank', 'Bank', 'Go to the bank'),
+  visit('post', 'PostOffice', 'Go to the post office'),
+  visit('homes', 'Homes', 'Look round Snug Harbour Homes'),
+  visit('school', 'School', 'Go to Slice Street School'),
+  { id: 'lesson-star', text: 'Get 5 out of 5 in a school lesson', need: 1, pay: 6, rep: 2, group: 'lesson', match: (d) => d.kind === 'lesson' && d.right >= 5 },
+  { id: 'lessons-2', text: 'Go to 2 lessons at school', need: 2, pay: 5, rep: 2, group: 'lesson', match: (d) => d.kind === 'lesson' },
+  { id: 'class-game', text: 'Play a class game at school', need: 1, pay: 4, rep: 1, group: 'lesson', match: (d) => d.kind === 'game' },
+  { id: 'art', text: 'Hand in a picture in art class', need: 1, pay: 4, rep: 1, group: 'lesson', match: (d) => d.kind === 'game' && d.game === 'art' },
+  shift('pizzeria', 'Pizzeria Pool'),
+  shift('bakery', 'Bakery Bay'),
+  shift('icecream', 'Sundae Shore'),
+  shift('salon', 'Snip Lagoon'),
+  shift('cafe', 'Latte Lagoon'),
+  { id: 'customer', text: 'Be a customer at one of your shops', need: 1, pay: 4, rep: 1, match: (d) => d.kind === 'customer' },
+  { id: 'cook', text: 'Cook a recipe at home', need: 1, pay: 4, rep: 2, match: (d) => d.kind === 'cook' },
+  { id: 'market', text: 'Do the shopping at Green Basket Market', need: 1, pay: 4, rep: 1, match: (d) => d.kind === 'market' },
 ];
 export const JOB_BY = Object.fromEntries(JOBS.map((j) => [j.id, j])) as Record<string, Job>;
 /** A bonus for finishing all three. */

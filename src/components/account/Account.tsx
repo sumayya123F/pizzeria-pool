@@ -24,7 +24,7 @@ export function AccountButton({ className = 'btn btn-soft btn-sm' }: { className
   const a = useAccount();
   const [open, setOpen] = useState(false);
   useEffect(() => { account.start(); }, []);
-  const label = a.session ? `👤 ${a.session.user.name || a.session.user.username || a.session.user.email.split('@')[0]}${a.sync === 'saving' ? ' · saving…' : a.sync === 'saved' ? ' · ☁️ saved' : a.sync === 'offline' ? ' · 📴 offline' : ''}` : '👤 Sign in';
+  const label = a.session ? `${a.session.user.name || a.session.user.username || a.session.user.email.split('@')[0]}${a.sync === 'saving' ? ' · saving…' : a.sync === 'saved' ? ' · saved' : a.sync === 'offline' ? ' · offline' : ''}` : 'Sign in';
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)} aria-haspopup="dialog">{label}</button>
@@ -76,18 +76,18 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
       <Dialog title={u.name ? `Hi, ${u.name}!` : 'You’re signed in'} label="Your account" onClose={onClose}>
         <p className="acc-who">Signed in as <strong>{u.username ? '@' + u.username : u.email}</strong>{u.username && u.email ? <> · {u.email}</> : null}</p>
         <p className={'acc-sync st-' + a.sync} role="status">
-          {a.sync === 'saving' ? '☁️ Saving your game…' : a.sync === 'saved' ? `☁️ Your game is saved to your account (${ago(a.savedAt)}).`
-            : a.sync === 'offline' ? '📴 You’re offline. Keep playing: your game is safe on this device and saves to your account when you’re back online.'
-            : a.sync === 'error' ? '⚠️ Couldn’t save just now. We’ll try again soon. Your game is safe on this device.' : '☁️ Your game saves to your account by itself as you play.'}
+          {a.sync === 'saving' ? 'Saving your game…' : a.sync === 'saved' ? `Your game is saved to your account (${ago(a.savedAt)}).`
+            : a.sync === 'offline' ? 'You’re offline. Keep playing: your game is safe on this device and saves to your account when you’re back online.'
+            : a.sync === 'error' ? 'Couldn’t save just now. We’ll try again soon. Your game is safe on this device.' : 'Your game saves to your account by itself as you play.'}
         </p>
-        <p className="acc-home">🏠 {myHouse ? <>Your house: <strong>{myHouse.label}</strong></> : 'You haven’t chosen your house yet.'}{' '}
+        <p className="acc-home">{myHouse ? <>Your house: <strong>{myHouse.label}</strong></> : 'You haven’t chosen your house yet.'}{' '}
           <button type="button" className="acc-link" onClick={() => setMoving(true)}>{myHouse ? 'Move house' : 'Choose your house'}</button>
         </p>
         {moving && <HousePickerDialog onClose={() => setMoving(false)} onDone={() => setMoving(false)} />}
         <p className="muted">Sign in with the same username and secret code on another phone or computer to carry on from where you are.</p>
         {a.error && <p className="acc-err" role="alert">{a.error}</p>}
         <div className="acc-actions">
-          <button type="button" className="btn btn-primary" onClick={() => void account.save(true)} disabled={a.sync === 'saving'}>☁️ Save now</button>
+          <button type="button" className="btn btn-primary" onClick={() => void account.save(true)} disabled={a.sync === 'saving'}>Save now</button>
           <button type="button" className="btn btn-soft" onClick={() => { void account.signOut(); }}>Sign out</button>
         </div>
         <details className="acc-danger" open={sure} onToggle={(e) => setSure((e.target as HTMLDetailsElement).open)}>
@@ -247,8 +247,8 @@ export function ChooseSave() {
     <Dialog title="Which game do you want to keep?" label="Your account">
       <p>This device and your account both have a game. Pick the one to carry on with. The other one is replaced.</p>
       <div className="acc-saves">
-        <SaveCard save={a.choose.cloud} title="☁️ In your account" cta="Use this one" onPick={account.useCloud} />
-        <SaveCard save={a.choose.local} title="📱 On this device" cta="Keep this one" onPick={account.keepLocal} />
+        <SaveCard save={a.choose.cloud} title="In your account" cta="Use this one" onPick={account.useCloud} />
+        <SaveCard save={a.choose.local} title="On this device" cta="Keep this one" onPick={account.keepLocal} />
       </div>
     </Dialog>
   );

@@ -16,7 +16,6 @@ export interface Place {
   id: string;
   kind: PlaceKind;
   name: string;
-  icon: string;
   /** What it is, in a few words: "Bakery", "Street", "House". */
   what: string;
   /** Where it is: "Piston Road", "12 Curly Lane", "Off Duckpond Drive". */
@@ -167,36 +166,36 @@ function nameSim(q: string, name: string, typing: boolean): number {
 // ---------------------------------------------------------------------------------------------------------------
 // The places
 
-const SHOP_INFO: Record<string, { icon: string; what: string; words: string[]; info: string[] }> = {
-  Market: { icon: '🛒', what: 'Supermarket', words: ['market', 'supermarket', 'grocery', 'groceries', 'grocer', 'food shop', 'food', 'shopping', 'shop', 'store', 'ingredients', 'vegetables', 'cheese'],
+const SHOP_INFO: Record<string, { what: string; words: string[]; info: string[] }> = {
+  Market: { what: 'Supermarket', words: ['market', 'supermarket', 'grocery', 'groceries', 'grocer', 'food shop', 'food', 'shopping', 'shop', 'store', 'ingredients', 'vegetables', 'cheese'],
     info: ['Fresh food and everything for your kitchen', 'Fill your trolley and pay at the till', 'Stock up before a busy day'] },
-  Bakery: { icon: '🥐', what: 'Bakery', words: ['bakery', 'baker', 'bakers', 'bread', 'cake', 'cakes', 'pastry', 'pastries', 'croissant', 'cupcake', 'cookies', 'birthday cake', 'buns'],
+  Bakery: { what: 'Bakery', words: ['bakery', 'baker', 'bakers', 'bread', 'cake', 'cakes', 'pastry', 'pastries', 'croissant', 'cupcake', 'cookies', 'birthday cake', 'buns'],
     info: ['Bread, croissants and birthday cakes', 'A bakery you can run yourself: knead, bake and decorate', 'Treats for your gift bags'] },
-  IceCream: { icon: '🍦', what: 'Ice cream parlour', words: ['ice cream', 'icecream', 'ice cream shop', 'ice cream parlour', 'gelato', 'sundae', 'dessert', 'desserts', 'scoop', 'cone', 'ice cream van'],
+  IceCream: { what: 'Ice cream parlour', words: ['ice cream', 'icecream', 'ice cream shop', 'ice cream parlour', 'gelato', 'sundae', 'dessert', 'desserts', 'scoop', 'cone', 'ice cream van'],
     info: ['Scoops, sundaes and swirls by the sea', 'Run it yourself, or take the ice cream van round town'] },
-  Salon: { icon: '💇', what: 'Hair salon', words: ['salon', 'hair salon', 'hair', 'haircut', 'hair cut', 'hairdresser', 'hairdressers', 'barber', 'barbers', 'nails', 'beauty'],
+  Salon: { what: 'Hair salon', words: ['salon', 'hair salon', 'hair', 'haircut', 'hair cut', 'hairdresser', 'hairdressers', 'barber', 'barbers', 'nails', 'beauty'],
     info: ['Wash, cut, colour and style', 'A salon you can run yourself'] },
-  Cafe: { icon: '☕', what: 'Café', words: ['cafe', 'café', 'coffee', 'coffee shop', 'latte', 'cappuccino', 'espresso', 'tea', 'cup of tea', 'hot chocolate', 'smoothie', 'barista', 'coffee and cake', 'toastie', 'brunch'],
+  Cafe: { what: 'Café', words: ['cafe', 'café', 'coffee', 'coffee shop', 'latte', 'cappuccino', 'espresso', 'tea', 'cup of tea', 'hot chocolate', 'smoothie', 'barista', 'coffee and cake', 'toastie', 'brunch'],
     info: ['Coffee, tea and smoothies by the lagoon', 'A café you can run yourself: pull shots and pour latte art'] },
-  Gas: { icon: '⛽', what: 'Gas station', words: ['gas', 'gas station', 'petrol', 'petrol station', 'fuel', 'filling station', 'service station', 'pump', 'fill up', 'tank', 'diesel', 'garage forecourt'],
+  Gas: { what: 'Gas station', words: ['gas', 'gas station', 'petrol', 'petrol station', 'fuel', 'filling station', 'service station', 'pump', 'fill up', 'tank', 'diesel', 'garage forecourt'],
     info: ['Fill up your tank', 'Snacks and drinks for the road'] },
-  Garage: { icon: '🔧', what: 'Car garage', words: ['garage', 'cars', 'car', 'car shop', 'car dealer', 'new car', 'buy a car', 'mechanic', 'repair', 'repairs', 'fix my car', 'dents', 'tyres', 'tires', 'motors'],
+  Garage: { what: 'Car garage', words: ['garage', 'cars', 'car', 'car shop', 'car dealer', 'new car', 'buy a car', 'mechanic', 'repair', 'repairs', 'fix my car', 'dents', 'tyres', 'tires', 'motors'],
     info: ['Buy a new car', 'Get dents fixed and your car looking like new'] },
-  Hospital: { icon: '🏥', what: 'Hospital', words: ['hospital', 'doctor', 'doctors', 'nurse', 'sick', 'ill', 'emergency', 'medicine', 'er', 'ambulance', 'clinic', 'hurt', 'poorly'],
+  Hospital: { what: 'Hospital', words: ['hospital', 'doctor', 'doctors', 'nurse', 'sick', 'ill', 'emergency', 'medicine', 'er', 'ambulance', 'clinic', 'hurt', 'poorly'],
     info: ['Doctors and nurses, open day and night', 'Feeling poorly? Get checked over'] },
-  Bank: { icon: '🏦', what: 'Bank', words: ['bank', 'money', 'cash', 'atm', 'cash machine', 'coins', 'savings', 'loan', 'save money'],
+  Bank: { what: 'Bank', words: ['bank', 'money', 'cash', 'atm', 'cash machine', 'coins', 'savings', 'loan', 'save money'],
     info: ['Keep your money safe', 'Save up and watch it grow'] },
-  PostOffice: { icon: '📮', what: 'Post office', words: ['post office', 'post', 'mail', 'letter', 'letters', 'parcel', 'parcels', 'package', 'stamps', 'stamp', 'postbox', 'postman', 'send a letter'],
+  PostOffice: { what: 'Post office', words: ['post office', 'post', 'mail', 'letter', 'letters', 'parcel', 'parcels', 'package', 'stamps', 'stamp', 'postbox', 'postman', 'send a letter'],
     info: ['Send letters and parcels', 'Collect parcels people sent you'] },
-  TownHall: { icon: '🏛️', what: 'Town hall', words: ['town hall', 'city hall', 'council', 'mayor', 'licence', 'license', 'driving licence', 'drivers license', 'driving license', 'permit', 'passport', 'register'],
+  TownHall: { what: 'Town hall', words: ['town hall', 'city hall', 'council', 'mayor', 'licence', 'license', 'driving licence', 'drivers license', 'driving license', 'permit', 'passport', 'register'],
     info: ['Meet the mayor', 'Get your driving licence and permits'] },
-  Office: { icon: '🏢', what: 'Office tower', words: ['office', 'offices', 'office tower', 'work', 'job', 'jobs', 'tower', 'lighthouse', 'meeting', 'business', 'skyscraper'],
+  Office: { what: 'Office tower', words: ['office', 'offices', 'office tower', 'work', 'job', 'jobs', 'tower', 'lighthouse', 'meeting', 'business', 'skyscraper'],
     info: ['Offices with a view of the whole town', 'Meetings and work for the town’s businesses'] },
-  Library: { icon: '📚', what: 'Library', words: ['library', 'libary', 'books', 'book', 'book shop', 'bookshop', 'bookstore', 'read', 'reading', 'stories', 'story', 'comics', 'librarian'],
+  Library: { what: 'Library', words: ['library', 'libary', 'books', 'book', 'book shop', 'bookshop', 'bookstore', 'read', 'reading', 'stories', 'story', 'comics', 'librarian'],
     info: ['Books to buy and read at home', 'Your library card comes with a free book'] },
-  Homes: { icon: '🛋️', what: 'Home store', words: ['home store', 'homes', 'furniture', 'furniture shop', 'furniture store', 'bed', 'beds', 'sofa', 'sofas', 'couch', 'rug', 'lamp', 'tv', 'wallpaper', 'houses for sale', 'house for sale', 'buy a house', 'new house', 'move house', 'estate agent', 'home shop', 'snug harbour'],
+  Homes: { what: 'Home store', words: ['home store', 'homes', 'furniture', 'furniture shop', 'furniture store', 'bed', 'beds', 'sofa', 'sofas', 'couch', 'rug', 'lamp', 'tv', 'wallpaper', 'houses for sale', 'house for sale', 'buy a house', 'new house', 'move house', 'estate agent', 'home shop', 'snug harbour'],
     info: ['Beds, sofas, rugs, lamps and wallpaper for your house', 'Houses for sale: look round, then move in', 'Work here: help customers find what they need'] },
-  School: { icon: '🏫', what: 'School', words: ['school', 'primary school', 'classroom', 'class', 'teacher', 'playground', 'lessons', 'lesson', 'maths', 'math', 'spelling', 'science', 'learn', 'homework'],
+  School: { what: 'School', words: ['school', 'primary school', 'classroom', 'class', 'teacher', 'playground', 'lessons', 'lesson', 'maths', 'math', 'spelling', 'science', 'learn', 'homework'],
     info: ['Go in for lessons: maths, spelling, science and the town', 'Earn gold stars on your report card', 'A playground and a big sports field'] },
 };
 
@@ -235,16 +234,16 @@ export function buildPlaces(town: Town = TOWN): Place[] {
       ...(meets.length ? [`Meets ${listOf(meets)}`] : []),
     ];
     out.push({
-      id: 'street:' + name, kind: 'street', name, icon: '🛣️', what: 'Street',
+      id: 'street:' + name, kind: 'street', name, what: 'Street',
       address: meets.length ? `Meets ${listOf(meets.slice(0, 2))}${meets.length > 2 ? '…' : ''}` : 'Slice Street',
       at, goal: streetGoal(town, at), edges, names: [normalise(name)], info,
     });
   }
   // the shops and town buildings
   for (const s of town.shops) {
-    const info = SHOP_INFO[s.kind] ?? { icon: '🏪', what: 'Shop', words: [], info: [] };
+    const info = SHOP_INFO[s.kind] ?? { what: 'Shop', words: [], info: [] };
     out.push({
-      id: 'shop:' + s.kind, kind: 'shop', name: s.name, icon: info.icon, what: info.what, address: s.street,
+      id: 'shop:' + s.kind, kind: 'shop', name: s.name, what: info.what, address: s.street,
       at: { x: s.cx, y: s.cy }, goal: { pt: s.curb, edge: s.edge }, names: [normalise(s.name), ...info.words.map(normalise)], info: info.info, ref: s.kind,
     });
   }
@@ -253,7 +252,7 @@ export function buildPlaces(town: Town = TOWN): Place[] {
     const p = town.pizzeria;
     const goal = { pt: { x: town.start.x, y: town.start.y }, edge: snapToRoad(town.start, town).edge };
     out.push({
-      id: 'pizzeria', kind: 'pizzeria', name: 'Pizzeria Pool', icon: '🍕', what: 'Pizzeria (yours!)', address: town.edges[goal.edge]?.name ?? 'Slice Street',
+      id: 'pizzeria', kind: 'pizzeria', name: 'Pizzeria Pool', what: 'Pizzeria (yours!)', address: town.edges[goal.edge]?.name ?? 'Slice Street',
       at: { x: p.cx, y: p.cy }, goal, names: ['pizzeria pool', 'pizzeria', 'pizza', 'pizza place', 'pizza shop', 'pizza restaurant', 'restaurant', 'my pizzeria', 'my restaurant', 'pool'],
       info: ['Your own pizzeria: build pizzas to order', 'Every delivery starts here', 'The car park is next door'],
     });
@@ -261,17 +260,17 @@ export function buildPlaces(town: Town = TOWN): Place[] {
   // landmarks
   const near = (p: Pt) => { const r = snapToRoad(p, town, ['street']); return town.edges[r.edge].name; };
   const landmarks: Omit<Place, 'goal' | 'kind'>[] = [
-    { id: 'field', name: 'School Sports Field', icon: '⚽', what: 'Sports field', address: 'Behind Slice Street School', at: { x: town.field.x, y: town.field.y },
+    { id: 'field', name: 'School Sports Field', what: 'Sports field', address: 'Behind Slice Street School', at: { x: town.field.x, y: town.field.y },
       names: ['sports field', 'school sports field', 'field', 'football', 'football pitch', 'soccer', 'pitch', 'running track', 'track', 'sports'] },
-    { id: 'park', name: 'Slice Street Park', icon: '🌳', what: 'Park', address: 'Off ' + near(town.park[0]), at: { x: town.park[0].x, y: town.park[0].y },
+    { id: 'park', name: 'Slice Street Park', what: 'Park', address: 'Off ' + near(town.park[0]), at: { x: town.park[0].x, y: town.park[0].y },
       names: ['slice street park', 'park', 'the park', 'playground', 'grass', 'trees', 'picnic', 'green', 'gardens'], info: ['Open grass you can drive on (slowly!)', 'Trees and a duck pond'] },
-    { id: 'pond', name: 'Duck Pond', icon: '🦆', what: 'Pond', address: 'In Slice Street Park', at: { x: town.pond.x, y: town.pond.y },
+    { id: 'pond', name: 'Duck Pond', what: 'Pond', address: 'In Slice Street Park', at: { x: town.pond.x, y: town.pond.y },
       names: ['duck pond', 'pond', 'ducks', 'duck', 'lake', 'water'] },
-    { id: 'orchard', name: 'Apple Orchard', icon: '🍎', what: 'Orchard', address: near({ x: town.orchard.x + town.orchard.w / 2, y: town.orchard.y + town.orchard.h / 2 }),
+    { id: 'orchard', name: 'Apple Orchard', what: 'Orchard', address: near({ x: town.orchard.x + town.orchard.w / 2, y: town.orchard.y + town.orchard.h / 2 }),
       at: { x: town.orchard.x + town.orchard.w / 2, y: town.orchard.y + town.orchard.h / 2 }, names: ['apple orchard', 'orchard', 'apples', 'apple', 'fruit trees', 'fruit', 'farm'] },
-    { id: 'prison', name: 'Town Prison', icon: '🚔', what: 'Prison', address: town.prison.street || near({ x: town.prison.cx, y: town.prison.cy }), at: { x: town.prison.cx, y: town.prison.cy },
+    { id: 'prison', name: 'Town Prison', what: 'Prison', address: town.prison.street || near({ x: town.prison.cx, y: town.prison.cy }), at: { x: town.prison.cx, y: town.prison.cy },
       names: ['town prison', 'prison', 'jail', 'police', 'police station', 'cell', 'cops'], info: ['Where drivers go if they run from the police', 'Stop at red lights!'] },
-    { id: 'carpark', name: 'Pizzeria Car Park', icon: '🅿️', what: 'Car park', address: 'Next to Pizzeria Pool', at: { x: town.carPark.cx, y: town.carPark.cy },
+    { id: 'carpark', name: 'Pizzeria Car Park', what: 'Car park', address: 'Next to Pizzeria Pool', at: { x: town.carPark.cx, y: town.carPark.cy },
       names: ['pizzeria car park', 'car park', 'parking', 'parking lot', 'park the car', 'carpark'], info: ['Drive in and park anywhere to go into Pizzeria Pool'] },
   ];
   for (const l of landmarks) out.push({ ...l, kind: 'landmark', goal: streetGoal(town, l.at) });
@@ -280,7 +279,7 @@ export function buildPlaces(town: Town = TOWN): Place[] {
     const n = town.nodes[R.nodes[0]];
     const e = town.edges.find((x) => x.kind === 'ring' && x.a === n.id)!;
     out.push({
-      id: 'ring:' + i, kind: 'roundabout', name: R.name, icon: '🔄', what: 'Roundabout', address: [...new Set(R.nodes.flatMap((k) => town.nodes[k].adj.map((a) => town.edges[a.edge]).filter((x) => x.kind === 'street').map((x) => x.name)))].join(', '),
+      id: 'ring:' + i, kind: 'roundabout', name: R.name, what: 'Roundabout', address: [...new Set(R.nodes.flatMap((k) => town.nodes[k].adj.map((a) => town.edges[a.edge]).filter((x) => x.kind === 'street').map((x) => x.name)))].join(', '),
       at: { x: R.x, y: R.y }, goal: { pt: pointAt(e.pts, e.len / 2), edge: e.id }, names: [normalise(R.name), ...ROUNDABOUT_WORDS],
     });
   });
@@ -293,7 +292,7 @@ export function buildPlaces(town: Town = TOWN): Place[] {
       // the streets its slip roads come off
       const off = [...new Set(town.edges.filter((e) => e.kind === 'ramp').flatMap((e) => [e.a, e.b])
         .flatMap((n) => town.nodes[n].adj.map((x) => town.edges[x.edge])).filter((e) => e.kind === 'street').map((e) => e.name))];
-      out.push({ id: 'highway', kind: 'highway', name: HIGHWAY, icon: '🛣️', what: 'Highway to the next towns', address: `Slip roads off ${listOf(off)}`,
+      out.push({ id: 'highway', kind: 'highway', name: HIGHWAY, what: 'Highway to the next towns', address: `Slip roads off ${listOf(off)}`,
         at, goal: { pt: r.pt, edge: r.edge }, edges, names: [normalise(HIGHWAY), 'coast road', 'the coast road', 'a1', ...HIGHWAY_WORDS],
         info: ['The fast way along the coast and on to the next towns', `Junctions ${town.exits.length ? [...new Set(town.exits.map((x) => x.no))].join(', ') : ''} with slip roads on and off`] });
     }
@@ -301,7 +300,7 @@ export function buildPlaces(town: Town = TOWN): Place[] {
   // every house
   for (const h of town.houses) {
     out.push({
-      id: 'house:' + h.id, kind: 'house', name: h.label, icon: '🏠', what: 'House', address: h.label,
+      id: 'house:' + h.id, kind: 'house', name: h.label, what: 'House', address: h.label,
       at: { x: h.cx, y: h.cy }, goal: { pt: h.curb, edge: h.edge }, names: [normalise(h.label)], ref: h.id,
     });
   }
@@ -314,7 +313,7 @@ export const PLACE_BY: Record<string, Place> = Object.fromEntries(PLACES.map((p)
 /** "My house" as a place. */
 export function homePlace(h: House): Place {
   return {
-    id: 'home', kind: 'home', name: 'My house', icon: '🏡', what: 'Your house', address: h.label, at: { x: h.cx, y: h.cy },
+    id: 'home', kind: 'home', name: 'My house', what: 'Your house', address: h.label, at: { x: h.cx, y: h.cy },
     goal: { pt: h.curb, edge: h.edge }, names: ['my house', 'home', 'my home', 'house', 'where i live', 'my room', 'mine'], ref: h.id,
     info: ['Your room: reviews, photos, your menu', 'Chef Challenges and playing with friends'],
   };
@@ -327,7 +326,7 @@ export function homePlace(h: House): Place {
 export function playerPlace(name: string, h: House): Place {
   const n = normalise(name) || 'player';
   return {
-    id: 'player:' + h.id, kind: 'player', name: `${name}’s house`, icon: '🏠', what: `${name} is at home`, address: h.label,
+    id: 'player:' + h.id, kind: 'player', name: `${name}’s house`, what: `${name} is at home`, address: h.label,
     at: { x: h.cx, y: h.cy }, goal: { pt: h.curb, edge: h.edge }, ref: h.id,
     names: [n, `${n} house`, `${n}s house`, `${n} home`, `${n}s home`, `${n}s`],
     info: [`${name} is in their house right now`, 'Drive there and stop by the door to visit'],

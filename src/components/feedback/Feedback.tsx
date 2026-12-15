@@ -8,9 +8,9 @@ import { Star } from '../art';
 import './feedback.css';
 
 const KINDS: { id: FeedbackKind; label: string; hint: string }[] = [
-  { id: 'review', label: '⭐ Rate us', hint: 'Your review shows here for everyone.' },
-  { id: 'problem', label: '🐞 Report a problem', hint: 'Only the Pizzeria Pool team sees problems.' },
-  { id: 'idea', label: '💡 Share an idea', hint: 'Only the Pizzeria Pool team sees ideas.' },
+  { id: 'review', label: '★ Rate us', hint: 'Your review shows here for everyone.' },
+  { id: 'problem', label: 'Report a problem', hint: 'Only the Pizzeria Pool team sees problems.' },
+  { id: 'idea', label: 'Share an idea', hint: 'Only the Pizzeria Pool team sees ideas.' },
 ];
 const COLORS = ['#C42F20', '#23753A', '#8B5A2B', '#3B6FB6', '#8E4FA3', '#C98A00', '#2A8C88'];
 const colorOf = (s: string) => COLORS[[...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
@@ -76,7 +76,7 @@ export function FeedbackForm({ onSent, compact = false }: { onSent?: () => void;
       const res = await sendFeedback({ kind, stars, name, message, tags, source: IS_APP ? 'app' : 'web' });
       setDone(res === 'saved'
         ? 'Thanks! You’re offline right now, so we saved it. It sends by itself when you’re back online.'
-        : kind === 'review' ? 'Thanks for rating us! 🍕' : kind === 'problem' ? 'Thanks for telling us! We’ll look into it.' : 'Thanks for the idea! 💡');
+        : kind === 'review' ? 'Thanks for rating us!' : kind === 'problem' ? 'Thanks for telling us! We’ll look into it.' : 'Thanks for the idea!');
       setMessage(''); setStars(0); setTags([]);
       onSent?.();
     } catch (x) {
@@ -143,7 +143,7 @@ export function PlayerReviews() {
           <div className="fb-list" aria-live="polite">
             {reviews === undefined && <p className="muted">Loading reviews…</p>}
             {reviews === null && <p className="fb-empty">Reviews show here when you’re online. You can still write one: it sends when you’re back.</p>}
-            {reviews && reviews.length === 0 && <p className="fb-empty">No reviews yet. Be the first to rate us! ⭐</p>}
+            {reviews && reviews.length === 0 && <p className="fb-empty">No reviews yet. Be the first to rate us! ★</p>}
             {reviews && reviews.length > 0 && <div className="quotes fb-quotes">{reviews.map((r) => <ReviewCard key={r.id} r={r} />)}</div>}
           </div>
           <div className="panel fb-box">
@@ -161,7 +161,7 @@ export function FeedbackButton({ className = 'btn btn-soft btn-sm' }: { classNam
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={className} onClick={() => setOpen(true)} aria-haspopup="dialog">💬 Tell us</button>
+      <button type="button" className={className} onClick={() => setOpen(true)} aria-haspopup="dialog">Tell us</button>
       {open && <FeedbackDialog onClose={() => setOpen(false)} />}
     </>
   );

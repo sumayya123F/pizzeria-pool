@@ -4,6 +4,7 @@ import { BUSINESSES, BUSINESS_BY } from '../../businesses';
 import type { ShopRecords } from '../../game/shopRecords';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { Reviews, Stars } from './Reviews';
+import { Initials, initialsOf } from '../ui/Initials';
 
 /** Which shop's reviews and challenges to show. */
 export function ShopPicker({ value, onChange, what }: { value: string; onChange: (id: string) => void; what: string }) {
@@ -11,7 +12,7 @@ export function ShopPicker({ value, onChange, what }: { value: string; onChange:
     <label className="rm-shop-pick">
       <span>{what} from</span>
       <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {BUSINESSES.map((b) => <option key={b.id} value={b.id}>{b.icon} {b.name}</option>)}
+        {BUSINESSES.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
       </select>
     </label>
   );
@@ -63,7 +64,7 @@ function OtherReviews({ biz }: { biz: string }) {
           {list.map((r, i) => (
             <li key={i} className={'rv-card s' + r.stars} style={{ ['--tilt' as string]: `${((i * 37) % 5) - 2}deg` }}>
               <span className="rv-pin" aria-hidden="true" />
-              <div className="rv-face rv-face-e" aria-hidden="true">{r.critic ? '📰' : b.icon}</div>
+              <div className="rv-face rv-face-e" aria-hidden="true">{initialsOf(r.name)}</div>
               <div className="rv-body">
                 <p className="rv-name"><strong>{r.name}</strong> <Stars n={r.stars} /></p>
                 <blockquote>“{r.text}”</blockquote>
@@ -87,23 +88,22 @@ export function ShopChallenges({ shop, onShop, onPizza }: { shop: string; onShop
       <ShopPicker value={shop} onChange={onShop} what="Challenges" />
       {shop === 'pizzeria' ? (
         <div className="rm-empty">
-          <p className="rm-chal-e" aria-hidden="true">🍕🏆</p>
           <p><strong>Chef Challenges</strong></p>
           <p className="muted">Shop for ingredients, build the best pizza you can and see if the judges pick yours over the other chefs’.</p>
-          <button type="button" className="btn btn-primary" onClick={onPizza}>🏆 Play Chef Challenges</button>
+          <button type="button" className="btn btn-primary" onClick={onPizza}>Play Chef Challenges</button>
         </div>
       ) : !rec ? <p className="muted" role="status">Fetching your scores…</p> : (
         <>
-          <p className="muted rm-chal-sum">{b.icon} {b.name}: {rec.challenges.filter((c) => c.best !== null).length} of {rec.challenges.length} played · {rec.challenges.reduce((t, c) => t + c.stars, 0)} ★ of {rec.challenges.length * 3}</p>
-          <button type="button" className="btn btn-primary rm-chal-go" onClick={() => store.runBusiness(shop, 'challenges')}>{b.icon} Play {b.name} challenges</button>
+          <p className="muted rm-chal-sum">{b.name}: {rec.challenges.filter((c) => c.best !== null).length} of {rec.challenges.length} played · {rec.challenges.reduce((t, c) => t + c.stars, 0)} ★ of {rec.challenges.length * 3}</p>
+          <button type="button" className="btn btn-primary rm-chal-go" onClick={() => store.runBusiness(shop, 'challenges')}>Play {b.name} challenges</button>
           <ul className="rm-chal-list">
             {rec.challenges.map((c) => (
               <li key={c.id} className={'rm-chal-c' + (c.locked ? ' locked' : '')}>
-                <span className="rm-chal-ce" aria-hidden="true">{c.emoji}</span>
+                <Initials className="rm-chal-ce" name={c.name} />
                 <div>
                   <h3>{c.name} <Stars n={c.stars} /></h3>
                   <p>{c.blurb}</p>
-                  <p className="rm-chal-best">{c.locked ? `🔒 ${c.locked}` : c.best === null ? 'Not played yet' : `Your best: ${c.best} ${c.unit}`}</p>
+                  <p className="rm-chal-best">{c.locked ? `${c.locked}` : c.best === null ? 'Not played yet' : `Your best: ${c.best} ${c.unit}`}</p>
                 </div>
               </li>
             ))}

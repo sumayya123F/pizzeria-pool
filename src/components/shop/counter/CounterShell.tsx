@@ -19,7 +19,7 @@ export interface CounterApi {
   say: (text: string) => void;
 }
 /** Something for your pizzeria to take away (sweets for waiting customers): bought at the till. */
-export interface TakeAway { id: string; name: string; emoji: string; price: number; desc: string; buy: () => boolean }
+export interface TakeAway { id: string; name: string; price: number; desc: string; buy: () => boolean }
 
 export type Phase = 'queue' | 'order' | 'till' | 'making' | 'enjoy';
 export interface Step { say: string; view: ReactNode }
@@ -27,7 +27,6 @@ export interface Step { say: string; view: ReactNode }
 export interface ShopDef<O> {
   theme: 'bakery' | 'ice' | 'cafe' | 'salon';
   name: string;
-  emoji: string;
   keeper: { name: string; look: Look };
   hello: string;
   /** the backdrop behind the counter */
@@ -126,9 +125,9 @@ export function CounterShell<O>({ def, api, onLeave, leaveLabel = 'Leave' }: { d
   return (
     <div className={`cv cv-${def.theme}`}>
       <div className="cv-bar">
-        <strong className="cv-name"><span aria-hidden="true">{def.emoji}</span> {def.name}</strong>
-        <span className="cv-chip">🛍️ Customer</span>
-        <span className="cv-wallet" aria-label={`Your wallet: ${fmt(api.wallet)}`}>🪙 {fmt(api.wallet)}</span>
+        <strong className="cv-name">{def.name}</strong>
+        <span className="cv-chip">Customer</span>
+        <span className="cv-wallet" aria-label={`Your wallet: ${fmt(api.wallet)}`}>{fmt(api.wallet)}</span>
         <button type="button" className="cv-leave" onClick={onLeave}>{leaveLabel}</button>
       </div>
 
@@ -155,7 +154,7 @@ export function CounterShell<O>({ def, api, onLeave, leaveLabel = 'Leave' }: { d
         <p className="cv-says"><b>{def.keeper.name}:</b> {keeperSays}</p>
         {msg && <p className={'cv-msg' + (bad ? ' bad' : '')} role="status">{msg}</p>}
 
-        {phase === 'queue' && <p className="cv-wait" role="status">🚶 {ahead} {ahead === 1 ? 'person' : 'people'} in front of you… you’re in the queue.</p>}
+        {phase === 'queue' && <p className="cv-wait" role="status">{ahead} {ahead === 1 ? 'person' : 'people'} in front of you… you’re in the queue.</p>}
 
         {phase === 'order' && def.menu(ordered)}
 
@@ -166,8 +165,8 @@ export function CounterShell<O>({ def, api, onLeave, leaveLabel = 'Leave' }: { d
               <b>{fmt(def.price(order))}</b>
             </div>
             <div className="cv-row">
-              <button type="button" className="cv-btn go" data-first onClick={pay} disabled={def.price(order) > api.wallet}>🪙 Pay {fmt(def.price(order))}</button>
-              <button type="button" className="cv-btn" onClick={() => setPhase('order')}>✏️ Change my order</button>
+              <button type="button" className="cv-btn go" data-first onClick={pay} disabled={def.price(order) > api.wallet}>Pay {fmt(def.price(order))}</button>
+              <button type="button" className="cv-btn" onClick={() => setPhase('order')}>Change my order</button>
             </div>
             {def.price(order) > api.wallet && <p className="cv-msg bad">You need {fmt(Math.round((def.price(order) - api.wallet) * 100) / 100)} more. Change your order, or work a shift first.</p>}
             {def.takeaway && def.takeaway.length > 0 && (
@@ -176,10 +175,10 @@ export function CounterShell<O>({ def, api, onLeave, leaveLabel = 'Leave' }: { d
                 <ul>
                   {def.takeaway.map((t) => (
                     <li key={t.id}>
-                      <span aria-hidden="true">{t.emoji}</span>
+                      
                       <span><b>{t.name}</b><small>{t.desc}</small></span>
                       <button type="button" className="cv-btn sm" disabled={t.price > api.wallet}
-                        onClick={() => { if (t.buy()) { api.sfx('chaching'); tell(`${t.emoji} ${t.name}: in your bag for the pizzeria.`); } }}>{fmt(t.price)}</button>
+                        onClick={() => { if (t.buy()) { api.sfx('chaching'); tell(`${t.name}: in your bag for the pizzeria.`); } }}>{fmt(t.price)}</button>
                     </li>
                   ))}
                 </ul>
@@ -190,17 +189,17 @@ export function CounterShell<O>({ def, api, onLeave, leaveLabel = 'Leave' }: { d
 
         {phase === 'making' && (
           <ol className="cv-steps" aria-label="Making it">
-            {steps.map((s, i) => <li key={i} className={i < step ? 'done' : i === step ? 'now' : ''}>{i < step ? '✅' : i === step ? '⏳' : '⬜'} {s.say}</li>)}
+            {steps.map((s, i) => <li key={i} className={i < step ? 'done' : i === step ? 'now' : ''}>{i < step ? '✓' : i === step ? '' : ''} {s.say}</li>)}
           </ol>
         )}
 
         {phase === 'enjoy' && order && (
           <div className="cv-enjoy">
-            {def.eat && !eaten && <button type="button" className="cv-btn go big" data-first onClick={bite}>😋 {def.eat.verb} ({def.eat.n - bites} left)</button>}
+            {def.eat && !eaten && <button type="button" className="cv-btn go big" data-first onClick={bite}>{def.eat.verb} ({def.eat.n - bites} left)</button>}
             {(eaten || !def.eat) && def.after?.(order)}
             {(eaten || !def.eat) && (
               <div className="cv-row">
-                <button type="button" className="cv-btn go" data-first onClick={again}>🔁 Order something else</button>
+                <button type="button" className="cv-btn go" data-first onClick={again}>Order something else</button>
                 <button type="button" className="cv-btn" onClick={onLeave}>{leaveLabel}</button>
               </div>
             )}
@@ -212,10 +211,10 @@ export function CounterShell<O>({ def, api, onLeave, leaveLabel = 'Leave' }: { d
 }
 
 /** A choice button in a menu: picture, name, price. */
-export function Pick({ on, onClick, pic, name, price, sub, disabled, first }: { on?: boolean; onClick: () => void; pic: ReactNode; name: string; price?: string; sub?: string; disabled?: boolean; first?: boolean }) {
+export function Pick({ on, onClick, pic, name, price, sub, disabled, first }: { on?: boolean; onClick: () => void; pic?: ReactNode; name: string; price?: string; sub?: string; disabled?: boolean; first?: boolean }) {
   return (
     <button type="button" className={'cv-pick' + (on ? ' on' : '')} aria-pressed={on} onClick={onClick} disabled={disabled} data-first={first || undefined}>
-      <span className="cv-pick-pic" aria-hidden="true">{pic}</span>
+      {pic && <span className="cv-pick-pic" aria-hidden="true">{pic}</span>}
       <span className="cv-pick-n">{name}</span>
       {sub && <span className="cv-pick-s">{sub}</span>}
       {price && <span className="cv-pick-p">{price}</span>}

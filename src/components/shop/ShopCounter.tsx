@@ -196,22 +196,22 @@ function Decor({ owned, hidden }: { owned: string[]; hidden: string[] }) {
 
 /** What a customer is thinking about, shown in a little thought bubble. */
 function thought(t: Ticket, frac: number, mood: string | null): string {
-  if (mood) return mood === 'happy' ? '😍' : mood === 'ok' ? '😐' : '😠';
-  if (frac < 0.2) return '😤';
-  if (frac < 0.4) return '⏰';
-  if (t.usual) return '❤️';
+  if (mood) return mood === 'happy' ? 'Yum!' : mood === 'ok' ? 'Hmm…' : 'Ugh!';
+  if (frac < 0.2) return 'Hurry!';
+  if (frac < 0.4) return 'Tick tock…';
+  if (t.usual) return '♥︎';
   const first = Object.keys(t.toppings)[0];
   const d = Object.keys(t.drinks)[0];
-  const pics: Record<string, string> = { pepperoni: '🍕', sausage: '🌭', ham: '🍖', bacon: '🥓', chicken: '🍗', mushrooms: '🍄', 'green-peppers': '🫑', 'red-onion': '🧅', 'black-olives': '🫒', tomato: '🍅', jalapenos: '🌶️', spinach: '🥬', corn: '🌽', pineapple: '🍍', mozzarella: '🧀', parmesan: '🧀', feta: '🧀', basil: '🌿', 'chili-flakes': '🌶️', oregano: '🌿' };
-  if (d && DRINK_BY[d]?.kind === 'shake' && frac > 0.7) return '🥤';
-  return (first && pics[first]) || '🍕';
+  if (d && DRINK_BY[d]?.kind === 'shake' && frac > 0.7) return 'A shake!';
+  const top = first ? ING_BY[first]?.name : null;
+  return top ? `${top}!` : 'Pizza!';
 }
 
 /** Loyalty hearts for a regular. */
 export function Hearts({ n, label }: { n: number; label?: string }) {
   return (
     <span className="hearts" role="img" aria-label={label ?? `${n} of ${MAX_HEARTS} loyalty hearts`}>
-      {Array.from({ length: MAX_HEARTS }, (_, i) => <span key={i} className={i < n ? 'on' : ''}>♥</span>)}
+      {Array.from({ length: MAX_HEARTS }, (_, i) => <span key={i} className={i < n ? 'on' : ''}>♥︎</span>)}
     </span>
   );
 }
@@ -273,10 +273,10 @@ export function ShopCounter() {
     { key: 'slice', label: sh.slice ? `Cut into ${sh.slice.count} slices${sliceOk ? '' : ` (wanted ${t.slices})`}` : `Cut into ${t.slices} slices`, ok: sliceOk && sh.slice!.penalty === 0, bad: !!sh.slice && sh.slice.penalty > 0 },
     ...(t.kind === 'delivery' ? [{ key: 'drive', label: sh.drive ? (sh.drive.skipped ? 'Delivered (drive skipped)' : `Delivered in ${Math.round(sh.drive.seconds)}s`) : `Drive to ${HOUSE_BY[t.houseId ?? '']?.label ?? 'their house'}`, ok: !!sh.drive, bad: false }] : []),
   ];
-  const serveLabel = step === 'build' ? '🔥 Bake it' : step === 'oven' ? 'In the oven…' : step === 'slice' ? 'Slicing…' : step === 'drive' ? 'Driving…'
-    : t.kind === 'delivery' && !sh.drive ? '🚗 Drive it there'
-    : t.kind === 'delivery' ? (!sh.called ? '🔔 Ring the doorbell' : sh.called === 'coming' ? 'Waiting at the door…' : `Give order ${t.no ?? ''} to ${t.name}`)
-    : !sh.called ? `📣 Call number ${t.no ?? ''}`
+  const serveLabel = step === 'build' ? 'Bake it' : step === 'oven' ? 'In the oven…' : step === 'slice' ? 'Slicing…' : step === 'drive' ? 'Driving…'
+    : t.kind === 'delivery' && !sh.drive ? 'Drive it there'
+    : t.kind === 'delivery' ? (!sh.called ? 'Ring the doorbell' : sh.called === 'coming' ? 'Waiting at the door…' : `Give order ${t.no ?? ''} to ${t.name}`)
+    : !sh.called ? `Call number ${t.no ?? ''}`
     : sh.called === 'coming' ? `Number ${t.no ?? ''} is coming…`
     : t.kind === 'counter' ? `Give order ${t.no ?? ''} to ${t.name}` : `Bag order ${t.no ?? ''} for ${t.name}`;
 
@@ -284,8 +284,8 @@ export function ShopCounter() {
     <div className={`shop ev-${sh.event}`} aria-labelledby="shop-h">
       <div className="shop-top">
         <h3 id="shop-h" className="shop-day">Day {sh.day} · {here || r ? `Customer ${Math.min(served + (r ? 0 : 1), sh.total)} of ${sh.total}` : `${served} of ${sh.total} served`}</h3>
-        <button type="button" className="btn btn-soft btn-sm" onClick={store.toggleSound} aria-pressed={s.soundOn} aria-label={s.soundOn ? 'Sound on. Turn sound off' : 'Sound off. Turn sound on'}>{s.soundOn ? '🔊' : '🔇'}</button>
-        <button type="button" className="btn btn-soft btn-sm" onClick={() => store.openBook('levels')} aria-haspopup="dialog">📖 Chef’s book</button>
+        <button type="button" className="btn btn-soft btn-sm" onClick={store.toggleSound} aria-pressed={s.soundOn} aria-label={s.soundOn ? 'Sound on. Turn sound off' : 'Sound off. Turn sound on'}>{s.soundOn ? 'Sound on' : 'Sound off'}</button>
+        <button type="button" className="btn btn-soft btn-sm" onClick={() => store.openBook('levels')} aria-haspopup="dialog">Chef’s book</button>
         <button type="button" className="btn btn-soft btn-sm register-btn" onClick={store.openRegister} aria-haspopup="dialog">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2" /><path d="M6 11V6h9v5M15 8h3l2 3" /><path d="M7 15h2M11 15h2M15 15h2M7 18h10" /></svg>
           Cash register
@@ -304,7 +304,7 @@ export function ShopCounter() {
           <span className="special-tops">{special.tops.filter((x, i, a) => a.indexOf(x) === i).map((id) => ING_BY[id].name).join(' · ')}</span>
           <span className="special-bonus">+$3 bonus</span>
         </div>
-        {ev.id !== 'none' && <div className={'event-card ev-' + ev.id}><span aria-hidden="true">{ev.emoji}</span><div><strong>{ev.title}</strong><span>{ev.blurb}</span></div></div>}
+        {ev.id !== 'none' && <div className={'event-card ev-' + ev.id}><div><strong>{ev.title}</strong><span>{ev.blurb}</span></div></div>}
       </div>
 
       <div className={'shop-scene-wrap' + (s.owned.includes('green-awning') && !s.profile.hidden.includes('green-awning') ? ' awning-green' : '') + ` season-${season}`}>
@@ -331,7 +331,7 @@ export function ShopCounter() {
           <div className="shop-bubble" aria-live="polite">
           {!here ? (
             <>
-              <p className="shop-who">🚪 {served ? 'Nobody at the counter' : 'The shop is open!'}</p>
+              <p className="shop-who">{served ? 'Nobody at the counter' : 'The shop is open!'}</p>
               <p className="shop-say">{served ? 'The counter is empty for a moment. Someone will come in soon…' : 'Waiting for the first customer to come in…'}</p>
             </>
           ) : (<>
@@ -339,7 +339,7 @@ export function ShopCounter() {
           {r ? (
             <>
               <p className={'shop-say mood-' + r.mood}>{r.text}</p>
-              {sh.hearts && sh.hearts.after !== sh.hearts.before && <p className="heart-change">{sh.hearts.after > sh.hearts.before ? `💖 ${t.name} likes you more!` : `💔 ${t.name} is disappointed.`}</p>}
+              {sh.hearts && sh.hearts.after !== sh.hearts.before && <p className="heart-change">{sh.hearts.after > sh.hearts.before ? `${t.name} likes you more!` : `${t.name} is disappointed.`}</p>}
               {owed > 0 && (
                 <p className="shop-pay">
                   {t.pays === 'cash' ? 'Pays cash' : 'Pays by card'}: {fmt(r.pay)}{r.tip ? ` + ${fmt(r.tip)} tip` : ''}
@@ -361,7 +361,6 @@ export function ShopCounter() {
       {!here ? (
         <div className="shop-ticket shop-ticket-wait">
           <div className="shop-ticket-h"><span>Order ticket</span><span className="muted">{sh.total - served} still to come</span></div>
-          <p className="wait-door" aria-hidden="true">🚪🚶</p>
           <p className="patience-l">No order yet. When a customer comes in, their order shows up here. Customers come in one or two at a time, and the phone rings for pickup and delivery orders.</p>
         </div>
       ) : (
@@ -372,7 +371,7 @@ export function ShopCounter() {
         </div>
         {reg && <p className="ticket-regular">{reg.quirk}</p>}
         {t.kind === 'delivery' && t.houseId && !sh.drive && (
-          <div className="ticket-map"><DriveMap houseId={t.houseId} size={220} /><span>📍 {HOUSE_BY[t.houseId]?.label}</span></div>
+          <div className="ticket-map"><DriveMap houseId={t.houseId} size={220} /><span>{HOUSE_BY[t.houseId]?.label}</span></div>
         )}
         <ul className="shop-checks">
           {lines.map((c) => (
@@ -390,7 +389,7 @@ export function ShopCounter() {
             </li>
           ))}
         </ul>
-        {Object.keys(t.sides).some((id) => SIDE_BY[id]?.prep) && !r && <p className="prep-note">🧑‍🍳 Some sides are made to order: tap Sides to prepare them.</p>}
+        {Object.keys(t.sides).some((id) => SIDE_BY[id]?.prep) && !r && <p className="prep-note">Some sides are made to order: tap Sides to prepare them.</p>}
 
         {!r && <ChatBox name={t.name} chat={sh.chat} hint={unknownHint} onSend={store.talk} />}
         {!r && t.firstVisit && (
@@ -427,7 +426,7 @@ export function ShopCounter() {
           </button>
         )}
         {!r && step === 'build' && <p className="patience-l">Build it, then bake it, slice it and hand it over.</p>}
-        {!r && step === 'ready' && <button type="button" className="btn btn-ghost btn-sm" onClick={store.openPhoto}>📸 Take a photo first</button>}
+        {!r && step === 'ready' && <button type="button" className="btn btn-ghost btn-sm" onClick={store.openPhoto}>Take a photo first</button>}
       </div>
       )}
     </div>

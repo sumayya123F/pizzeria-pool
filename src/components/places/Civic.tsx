@@ -72,30 +72,30 @@ export function Hospital({ api }: { api: PlaceApi }) {
 
       {step === 'look' && (
         <Card>
-          {ill ? <Says who="Nurse Ama">Oh dear, you’ve got {ill.name} {ill.emoji}. Take a ticket and the doctor will see you soon.</Says>
+          {ill ? <Says who="Nurse Ama">Oh dear, you’ve got {ill.name}. Take a ticket and the doctor will see you soon.</Says>
             : <Says who="Nurse Ama">Hello! You look healthy today. You can still have a free check-up if you like.</Says>}
           <div className="pl-row">
-            <button type="button" className="pl-btn go" onClick={() => { setStep('ticket'); api.sfx('tap'); }}>🎫 {ill ? 'Take a ticket' : 'Free check-up'}</button>
+            <button type="button" className="pl-btn go" onClick={() => { setStep('ticket'); api.sfx('tap'); }}>{ill ? 'Take a ticket' : 'Free check-up'}</button>
           </div>
           {life.checkups > 0 && <p className="pl-note">Check-ups so far: {life.checkups}</p>}
         </Card>
       )}
       {step === 'ticket' && (
-        <Card><p className="pl-big">🎫 Your number is <strong>{ticket}</strong></p><p className="pl-note" role="status">Waiting to be called…</p></Card>
+        <Card><p className="pl-big">Your number is <strong>{ticket}</strong></p><p className="pl-note" role="status">Waiting to be called…</p></Card>
       )}
       {step === 'doctor' && (
         <Card title="The doctor’s room">
           <Says who="Dr Lee">Number {ticket}, come in! Let’s have a look at you.</Says>
           <div className="pl-checks">
-            <button type="button" className={'pl-check' + (checks.temp ? ' done' : '')} disabled={checks.temp} onClick={() => check('temp')}><span aria-hidden="true">🌡️</span> Take your temperature{checks.temp ? ': 37°, normal' : ''}</button>
-            <button type="button" className={'pl-check' + (checks.heart ? ' done' : '')} disabled={checks.heart} onClick={() => check('heart')}><span aria-hidden="true">🩺</span> Listen to your heart{checks.heart ? ': ba-dum, ba-dum!' : ''}</button>
-            <button type="button" className={'pl-check' + (checks.cure ? ' done' : '')} disabled={checks.cure} onClick={() => check('cure')}><span aria-hidden="true">{ill ? ill.cureEmoji : '⭐'}</span> {ill ? `Get ${ill.cure}` : 'Get a sticker'}</button>
+            <button type="button" className={'pl-check' + (checks.temp ? ' done' : '')} disabled={checks.temp} onClick={() => check('temp')}>Take your temperature{checks.temp ? ': 37°, normal' : ''}</button>
+            <button type="button" className={'pl-check' + (checks.heart ? ' done' : '')} disabled={checks.heart} onClick={() => check('heart')}>Listen to your heart{checks.heart ? ': ba-dum, ba-dum!' : ''}</button>
+            <button type="button" className={'pl-check' + (checks.cure ? ' done' : '')} disabled={checks.cure} onClick={() => check('cure')}>{ill ? `Get ${ill.cure}` : 'Get a sticker'}</button>
           </div>
         </Card>
       )}
       {step === 'done' && (
         <Card>
-          <p className="pl-big">{ill ? '😊 All better!' : '⭐ Fit as a fiddle!'}</p>
+          <p className="pl-big">{ill ? 'All better!' : '★ Fit as a fiddle!'}</p>
           <Says who="Dr Lee">{ill ? `Take your ${ill.cure} and rest. You’ll be cooking again in no time. (+5 chef points)` : 'Everything looks great. Here’s a sticker for being brave!'}</Says>
         </Card>
       )}
@@ -143,7 +143,7 @@ export function Bank({ api }: { api: PlaceApi }) {
         <text x="230" y="60" textAnchor="middle" fontSize="28" fontWeight="800" fill="#8E6608" fontFamily="Fredoka, sans-serif">GOLDEN COIN BANK</text>
       </Stage>
       <Card title="Your savings">
-        <p className="pl-big">🏦 {fmt(life.savings)}</p>
+        <p className="pl-big">{fmt(life.savings)}</p>
         <p className="pl-note">The bank adds {Math.round(INTEREST * 100)}% to your savings every day. Money in the bank is safe until you take it out.</p>
         <div className="pl-two">
           <div>
@@ -164,7 +164,7 @@ export function Bank({ api }: { api: PlaceApi }) {
 
 const POSTIE = L('#E8B48F', '#D9A441', 3, '#D93A2B');
 const FRIENDS = ['Grandma Pip', 'Uncle Rafi', 'Your penfriend Lou', 'Aunt Meg'];
-const CARDS = [{ id: 'beach', emoji: '🏖️', name: 'Sunny beach' }, { id: 'pizza', emoji: '🍕', name: 'Giant pizza' }, { id: 'town', emoji: '🏙️', name: 'Slice Street at night' }];
+const CARDS = [{ id: 'beach', name: 'Sunny beach' }, { id: 'pizza', name: 'Giant pizza' }, { id: 'town', name: 'Slice Street at night' }];
 export function PostOffice({ api }: { api: PlaceApi }) {
   const life = useLife();
   const [opening, setOpening] = useState<number | null>(null);
@@ -179,7 +179,7 @@ export function PostOffice({ api }: { api: PlaceApi }) {
       updateLife((l) => ({ ...l, parcels: l.parcels.filter((x) => x.id !== id) }));
       api.gift(p.gift);
       api.sfx('fanfare');
-      api.say(`${p.emoji} It’s ${p.label}! You got ${giftText(p.gift)}.`);
+      api.say(`It’s ${p.label}! You got ${giftText(p.gift)}.`);
       setOpening(null);
     }, 900);
   };
@@ -205,7 +205,7 @@ export function PostOffice({ api }: { api: PlaceApi }) {
           <ul className="pl-list">
             {life.parcels.map((p) => (
               <li key={p.id} className={opening === p.id ? 'opening' : ''}>
-                <span className="pl-parcel" aria-hidden="true">{opening === p.id ? '✨' : '📦'}</span>
+                <svg className="pl-parcel" width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><rect x="1" y="4" width="28" height="21" rx="2" fill="#C98A55" /><rect x="1" y="4" width="28" height="6" fill="#A86E3D" /><rect x="13" y="4" width="4" height="21" fill="#F2DCA8" /></svg>
                 <span>From <strong>{p.from}</strong></span>
                 <button type="button" className="pl-btn go sm" disabled={opening != null} onClick={() => collect(p.id)}>Open it</button>
               </li>
@@ -215,10 +215,10 @@ export function PostOffice({ api }: { api: PlaceApi }) {
       </Card>
       <Card title="Send a postcard ($1)">
         <div className="pl-row" role="radiogroup" aria-label="Postcard picture">
-          {CARDS.map((c) => <button key={c.id} type="button" role="radio" aria-checked={card === c.id} className={'pl-chip' + (card === c.id ? ' on' : '')} onClick={() => setCard(c.id)}><span aria-hidden="true">{c.emoji}</span> {c.name}</button>)}
+          {CARDS.map((c) => <button key={c.id} type="button" role="radio" aria-checked={card === c.id} className={'pl-chip' + (card === c.id ? ' on' : '')} onClick={() => setCard(c.id)}>{c.name}</button>)}
         </div>
         <label className="pl-field">To <select value={to} onChange={(e) => setTo(e.target.value)}>{FRIENDS.map((f) => <option key={f}>{f}</option>)}</select></label>
-        <button type="button" className="pl-btn go" onClick={send}>✉️ Post it</button>
+        <button type="button" className="pl-btn go" onClick={send}>Post it</button>
       </Card>
     </>
   );
@@ -266,9 +266,9 @@ export function TownHall({ api }: { api: PlaceApi }) {
         <rect x="460" y="170" width="220" height="14" rx="4" fill="#4A2614" />
         <path d="M740 40v120" stroke="#7D838F" strokeWidth="4" /><path d="M742 44h44v28h-44z" fill="#3B6FB6" /><circle cx="764" cy="58" r="8" fill="#FFD36E" />
       </Stage>
-      <Card title="🪪 Driving licence">
+      <Card title="Driving licence">
         {life.licence ? (
-          <div className="pl-licence"><span aria-hidden="true">🪪</span><div><strong>Slice Street driving licence</strong><p className="pl-note">You can buy new cars at Gear Up Garage.</p></div></div>
+          <div className="pl-licence"><div><strong>Slice Street driving licence</strong><p className="pl-note">You can buy new cars at Gear Up Garage.</p></div></div>
         ) : test ? (
           <div className="pl-quiz">
             <p className="pl-note">Question {i + 1} of {test.length}</p>
@@ -280,17 +280,17 @@ export function TownHall({ api }: { api: PlaceApi }) {
         ) : (
           <>
             <Says who="Clerk Jo">{result === 'fail' ? 'Not quite! You need all three right. Have another go.' : result === 'pass' ? '' : 'You need a driving licence to buy a new car. Answer three questions about the road to get one.'}</Says>
-            {result !== 'pass' && <button type="button" className="pl-btn go" onClick={start}>📝 {result === 'fail' ? 'Try again' : 'Take the driving test'}</button>}
+            {result !== 'pass' && <button type="button" className="pl-btn go" onClick={start}>{result === 'fail' ? 'Try again' : 'Take the driving test'}</button>}
           </>
         )}
-        {result === 'pass' && <p className="pl-big">🎉 You passed! Here’s your licence.</p>}
+        {result === 'pass' && <p className="pl-big">You passed! Here’s your licence.</p>}
       </Card>
       <Card title="The mayor’s office">
-        {life.medal ? <Says who="Mayor Bella">Our star chef! Your medal looks lovely on you. 🏅</Says>
+        {life.medal ? <Says who="Mayor Bella">Our star chef! Your medal looks lovely on you.</Says>
           : api.rep >= MEDAL_REP ? (
             <>
               <Says who="Mayor Bella">Everyone in town is talking about your cooking! Please accept the town’s medal, and a $20 thank-you.</Says>
-              <button type="button" className="pl-btn go" onClick={medal}>🏅 Accept the medal</button>
+              <button type="button" className="pl-btn go" onClick={medal}>Accept the medal</button>
             </>
           ) : <Says who="Mayor Bella">Welcome to the Town Hall! Keep working hard. When you have {MEDAL_REP} chef points, come and see me (you have {api.rep}).</Says>}
       </Card>
@@ -335,7 +335,7 @@ export function Office({ api }: { api: PlaceApi }) {
         {floor === 7 && <>{[120, 320, 560].map((x) => <g key={x}><circle cx={x} cy="190" r="40" fill="#2F8F46" /><rect x={x - 6} y="200" width="12" height="36" fill="#6B4320" /></g>)}<circle cx="700" cy="60" r="30" fill="#FFD36E" /></>}
         <text x="400" y="290" textAnchor="middle" fontSize="20" fontWeight="800" fill="#1E1E24" opacity=".55">{FLOORS[floor]}</text>
       </Stage>
-      <Card title="🛗 The lift">
+      <Card title="The lift">
         <div className="pl-lift" role="group" aria-label="Lift buttons">
           {FLOORS.map((f, k) => <button key={k} type="button" className={'pl-floor' + (floor === k ? ' on' : '') + (m && m.floor === k ? ' call' : '')} aria-pressed={floor === k} aria-label={`Floor ${k}: ${f}`} onClick={() => go(k)}>{k === 0 ? 'G' : k}</button>)}
         </div>
@@ -375,7 +375,7 @@ function SignPad({ onSigned }: { onSigned: () => void }) {
       <label className="pl-field">Or type your name <input value={typed} onChange={(e) => setTyped(e.target.value)} maxLength={30} autoComplete="off" /></label>
       <div className="pl-row">
         <button type="button" className="pl-btn sm" onClick={() => { setPaths([]); setLen(0); setTyped(''); }}>Clear</button>
-        <button type="button" className="pl-btn go" disabled={len < 8 && typed.trim().length < 2} onClick={onSigned}>✍️ Sign the contract</button>
+        <button type="button" className="pl-btn go" disabled={len < 8 && typed.trim().length < 2} onClick={onSigned}>Sign the contract</button>
       </div>
     </div>
   );

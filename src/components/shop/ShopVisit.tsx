@@ -78,10 +78,10 @@ export default function ShopVisit() {
         </span>
         <span className="ss-wallet" aria-label={`Your wallet: ${fmt(s.wallet)}`}><CoinIcon size={20} /> {fmt(s.wallet)}</span>
         <button type="button" className="ss-go" onClick={() => drive('market')} aria-label="Drive to the market">
-          <span aria-hidden="true">🛒</span><span className="ss-go-l">Drive to the market</span><span className="ss-go-s" aria-hidden="true">Market</span>
+          <span className="ss-go-l">Drive to the market</span><span className="ss-go-s" aria-hidden="true">Market</span>
         </button>
         <button type="button" className="ss-go home" onClick={() => drive('home')} aria-label="Drive back to Pizzeria Pool">
-          <span aria-hidden="true">🚗</span><span className="ss-go-l">Drive back to Pizzeria Pool</span><span className="ss-go-s" aria-hidden="true">Pizzeria</span>
+          <span className="ss-go-l">Drive back to Pizzeria Pool</span><span className="ss-go-s" aria-hidden="true">Pizzeria</span>
         </button>
       </div>
 
@@ -128,9 +128,9 @@ export default function ShopVisit() {
       </div>
       {counter && (
         <Suspense fallback={null}>
-          <ShopCounter kind={kind} onLeave={() => setCounter(false)} leaveLabel="◀ Done"
+          <ShopCounter kind={kind} onLeave={() => setCounter(false)} leaveLabel="← Done"
             api={{ wallet: s.wallet, spend: store.spendWallet, rep: (n) => store.townGift({ kind: 'rep', n }), sfx: (x) => store.sfx(x), say: (t) => store.say(t) }}
-            takeaway={shop.goods.map((g) => ({ id: g.id, name: g.name, emoji: g.emoji, price: g.price, desc: effectText(g.effect), buy: () => store.checkoutInTown(kind, { [g.id]: 1 }) }))} />
+            takeaway={shop.goods.map((g) => ({ id: g.id, name: g.name, price: g.price, desc: effectText(g.effect), buy: () => store.checkoutInTown(kind, { [g.id]: 1 }) }))} />
         </Suspense>
       )}
     </div>
@@ -154,9 +154,9 @@ function Home({ kind, name, brand, go, run }: { kind: string; name: string; bran
             <div className="ss-row">
               {/* your own shop: work a shift, or come in as a customer */}
               {run
-                ? <button type="button" className="ss-btn" style={RUN_STYLE} onClick={run}>🧑‍🍳 Work a shift</button>
-                : <button type="button" className="ss-btn" onClick={() => go('work')}>🧑‍🍳 Work a shift</button>}
-              <button type="button" className="ss-btn alt" style={run ? RUN_STYLE : undefined} onClick={() => go('shop')}>🛍️ Be a customer</button>
+                ? <button type="button" className="ss-btn" style={RUN_STYLE} onClick={run}>Work a shift</button>
+                : <button type="button" className="ss-btn" onClick={() => go('work')}>Work a shift</button>}
+              <button type="button" className="ss-btn alt" style={run ? RUN_STYLE : undefined} onClick={() => go('shop')}>Be a customer</button>
             </div>
           </div>
           <div className="ss-hero-art">
@@ -182,7 +182,7 @@ function Home({ kind, name, brand, go, run }: { kind: string; name: string; bran
               <span className="ss-card-k">Shop</span>
               <strong>{shop.goods.length} things for your pizzeria</strong>
               <span>{brand.shopPitch}</span>
-              <span className="ss-card-emo" aria-hidden="true">{shop.goods.slice(0, 4).map((g) => g.emoji).join(' ')}</span>
+              <span className="ss-card-emo" aria-hidden="true">{shop.goods.slice(0, 3).map((g) => g.name).join(' · ')}</span>
             </button>
             <button type="button" className="ss-card" onClick={() => go('about')}>
               <span className="ss-card-k">About</span>

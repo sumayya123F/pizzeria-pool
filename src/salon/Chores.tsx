@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type R
 import type { Sfx } from '../lib/sound';
 import type { Level, Sticker, Supply } from './progress';
 import { SUPPLIES } from './progress';
+import { Initials } from '../components/ui/Initials';
 
 function Modal({ title, children, onClose, id }: { title: string; id: string; children: ReactNode; onClose?: () => void }) {
   useEffect(() => {
@@ -49,7 +50,7 @@ export function Sweep({ n, sfx, onDone, onClose }: { n: number; sfx: (s: Sfx) =>
     if (hit.length) { setLeft((l) => l.filter((c) => !hit.some((h) => h.id === c.id))); sfx('whoosh'); }
   };
   return (
-    <Modal title="🧹 Sweep the floor" id="sl-sweep-h" onClose={onClose}>
+    <Modal title="Sweep the floor" id="sl-sweep-h" onClose={onClose}>
       <p className="sl-hint">Drag the broom over the hair, or tap each clump. {left.length} left.</p>
       <svg ref={svg} viewBox="0 0 300 170" className="sl-floor" role="group" aria-label="The floor"
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); move(e); }} onPointerMove={move} onPointerLeave={() => setBroom(null)}>
@@ -63,7 +64,7 @@ export function Sweep({ n, sfx, onDone, onClose }: { n: number; sfx: (s: Sfx) =>
             <path d={`M${c.x - 10} ${c.y}q6-8 12 0t10 0M${c.x - 8} ${c.y + 4}q6-6 14 0`} stroke="#6B4226" strokeWidth="3" fill="none" strokeLinecap="round" transform={`rotate(${c.r} ${c.x} ${c.y})`} />
           </g>
         ))}
-        {broom && <text x={broom.x - 14} y={broom.y + 12} fontSize="30" pointerEvents="none" aria-hidden="true">🧹</text>}
+        {broom && <circle cx={broom.x} cy={broom.y} r="14" fill="rgba(255,255,255,.4)" stroke="#8A5A3A" strokeWidth="3" pointerEvents="none" aria-hidden="true" />}
       </svg>
     </Modal>
   );
@@ -86,18 +87,18 @@ export function FixDryer({ why, sfx, onDone, onClose }: { why: 'jam' | 'hot'; sf
     sfx('ding'); onDone();
   };
   return (
-    <Modal title={why === 'hot' ? '🔥 The dryer overheated!' : '🔧 The dryer is jammed!'} id="sl-fix-h" onClose={onClose}>
+    <Modal title={why === 'hot' ? 'The dryer overheated!' : 'The dryer is jammed!'} id="sl-fix-h" onClose={onClose}>
       <p className="sl-hint">{clean ? 'Filter clean! Press Reset when the light turns green.' : 'Tap the fluff to pull it out of the filter.'}</p>
       <div className="sl-dryer">
         <svg viewBox="0 0 200 120" aria-hidden="true"><rect x="10" y="10" width="180" height="100" rx="20" fill="#C9CED6" stroke="#7A6A80" strokeWidth="3" />{Array.from({ length: 7 }, (_, i) => <path key={i} d={`M30 ${24 + i * 12}h140`} stroke="#9AA1AD" strokeWidth="3" />)}</svg>
         <div className="sl-fluffs">
-          {fluff.map((f, i) => f && <button key={i} type="button" className="sl-fluff" style={{ left: `${12 + i * 17}%`, top: `${25 + (i % 2) * 30}%` }} aria-label="Fluff: pull it out" onClick={() => { setFluff(fluff.map((x, k) => (k === i ? false : x))); sfx('pop'); }}>☁️</button>)}
+          {fluff.map((f, i) => f && <button key={i} type="button" className="sl-fluff" style={{ left: `${12 + i * 17}%`, top: `${25 + (i % 2) * 30}%` }} aria-label="Fluff: pull it out" onClick={() => { setFluff(fluff.map((x, k) => (k === i ? false : x))); sfx('pop'); }}><i aria-hidden="true" style={{ display: 'block', width: 34, height: 24, borderRadius: '50%', background: '#FFFFFF', boxShadow: '0 2px 0 rgba(0,0,0,.12)' }} /></button>)}
         </div>
       </div>
       {clean && (
         <div className="sl-row">
           <span className={'sl-light' + (green ? ' go' : '')} role="status" aria-label={green ? 'Green light' : 'Red light'} />
-          <button type="button" className="sl-btn go big" onClick={reset}>🔄 Reset</button>
+          <button type="button" className="sl-btn go big" onClick={reset}>Reset</button>
         </div>
       )}
       {msg && <p className="sl-hint" role="status">{msg}</p>}
@@ -133,7 +134,7 @@ export function Refill({ supply, stock, sfx, onDone, onBuy, onClose, price }: {
     sfx('ding'); onDone(false);
   };
   return (
-    <Modal title={`${s.emoji} ${s.name} is empty!`} id="sl-refill-h" onClose={onClose}>
+    <Modal title={`${s.name} is empty!`} id="sl-refill-h" onClose={onClose}>
       {stock > 0 ? (
         <>
           <p className="sl-hint">Hold the button to pour a new bottle in. Let go at the line. Don’t overflow! ({stock} in the cupboard)</p>
@@ -143,14 +144,14 @@ export function Refill({ supply, stock, sfx, onDone, onBuy, onClose, price }: {
           </div>
           <button type="button" className="sl-btn go big sl-dry" onPointerDown={start} onPointerUp={stop} onPointerLeave={stop}
             onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); start(); } }} onKeyUp={stop}>
-            🫗 Hold to pour {Math.round(Math.min(fill, 1.25) * 100)}%
+            Hold to pour {Math.round(Math.min(fill, 1.25) * 100)}%
           </button>
           {msg && <p className="sl-hint" role="status">{msg}</p>}
         </>
       ) : (
         <>
           <p className="sl-hint">The cupboard is empty! Buy more in the supply cupboard after closing, or get an emergency bottle now for double.</p>
-          <button type="button" className="sl-btn go" onClick={onBuy}>🚚 Emergency bottle ${price.toFixed(2)}</button>
+          <button type="button" className="sl-btn go" onClick={onBuy}>Emergency bottle ${price.toFixed(2)}</button>
         </>
       )}
     </Modal>
@@ -176,7 +177,7 @@ export function LevelUp({ level, reduced, onClose }: { level: Level; reduced: bo
         <p className="sl-eyebrow">Level up!</p>
         <h2 id="sl-lvl-h">Level {level.n}: {level.name}</h2>
         <p className="sl-new"><strong>Unlocked:</strong> {level.unlock}</p>
-        <button type="button" className="sl-btn go big" onClick={onClose} autoFocus>🎉 Hooray!</button>
+        <button type="button" className="sl-btn go big" onClick={onClose} autoFocus>Hooray!</button>
       </div>
     </div>
   );
@@ -189,7 +190,7 @@ export function StickerToast({ s, onDone }: { s: Sticker; onDone: () => void }) 
   }, [s, onDone]);
   return (
     <button type="button" className="sl-toast" role="status" onClick={onDone}>
-      <span className="sl-toast-emoji" aria-hidden="true">{s.emoji}</span>
+      <Initials className="sl-toast-emoji" name={s.title} />
       <span><strong>New sticker: {s.title}</strong><br /><small>{s.desc}</small></span>
     </button>
   );

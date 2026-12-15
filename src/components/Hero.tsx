@@ -41,13 +41,13 @@ export function Hero() {
             Drag, drop, and stack your favorite toppings, then we'll bake it fresh and deliver it hot.
           </p>
           <div className="hero-ctas">
-            <button type="button" className="btn btn-primary btn-lg" onClick={() => store.scrollToId('build')}>Start Building 🍕</button>
-            <a className="btn btn-ghost btn-lg" href="/" onClick={linkTo('/')}>🎮 Play Slice Street</a>
-            <button type="button" className="btn btn-ghost btn-lg" onClick={() => setParty(true)}>👥 Play with friends</button>
+            <button type="button" className="btn btn-primary btn-lg" onClick={() => store.scrollToId('build')}>Start Building</button>
+            <a className="btn btn-ghost btn-lg" href="/" onClick={linkTo('/')}>Play Slice Street</a>
+            <button type="button" className="btn btn-ghost btn-lg" onClick={() => setParty(true)}>Play with friends</button>
           </div>
           <div className="hero-ctas hero-play">
             <MyHouseButton size="lg" />
-            <button type="button" className="btn btn-drinks btn-lg" onClick={() => setChallenges(true)}>🏆 Chef Challenges</button>
+            <button type="button" className="btn btn-drinks btn-lg" onClick={() => setChallenges(true)}>Chef Challenges</button>
           </div>
           <p className="trust">
             <span>

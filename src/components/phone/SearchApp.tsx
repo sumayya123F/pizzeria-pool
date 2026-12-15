@@ -2,6 +2,7 @@
 // address ("bakery-bay.crust"). Every page is about Slice Street and made from the game's data (game/crustWeb.ts).
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { TLD, asAddr, crustPages, pageAt, searchCrust, type CrustPage } from '../../game/crustWeb';
+import { Initials } from '../ui/Initials';
 
 const HOME = `slice-street${TLD}`;
 const POPULAR = [HOME, `bakery-bay${TLD}`, `pizzeria-pool${TLD}`, `slice-street-school${TLD}`, `weather${TLD}`, `whats-on${TLD}`, `recipes${TLD}`, `green-basket-market${TLD}`];
@@ -47,7 +48,7 @@ export default function SearchApp({ onClose, onFind }: { onClose: () => void; on
   return (
     <div className="hm-app se-app">
       <div className="hm-head">
-        <span className="hm-logo se-logo" aria-hidden="true">🔎</span>
+        <span className="hm-logo se-logo" aria-hidden="true">S</span>
         <h2>Search</h2>
         <button type="button" className="sm-icon-btn" onClick={onClose} aria-label="Close the phone">✕</button>
       </div>
@@ -72,12 +73,11 @@ export default function SearchApp({ onClose, onFind }: { onClose: () => void; on
           <>
             <p className="hm-small">{results.length ? `${results.length} ${results.length === 1 ? 'result' : 'results'} for “${view.q}”` : `Nothing in Slice Street matches “${view.q}”.`}</p>
             <ul className="se-list">{results.slice(0, 20).map((p) => <li key={p.addr}><Result p={p} onOpen={open} /></li>)}</ul>
-            {!results.length && <button type="button" className="btn btn-soft btn-sm" onClick={() => open(HOME)}>🏘️ Go to {HOME}</button>}
+            {!results.length && <button type="button" className="btn btn-soft btn-sm" onClick={() => open(HOME)}>Go to {HOME}</button>}
           </>
         )}
         {view.k === 'missing' && (
           <div className="se-missing">
-            <p className="se-missing-e" aria-hidden="true">🍞</p>
             <h3>This site can’t be found</h3>
             <p className="hm-small">There’s nothing at <b>{view.addr}</b> in Slice Street.</p>
             {near.length > 0 && <><h3 className="hm-sub">Did you mean…</h3><ul className="se-list">{near.map((p) => <li key={p.addr}><Result p={p} onOpen={open} /></li>)}</ul></>}
@@ -92,7 +92,7 @@ export default function SearchApp({ onClose, onFind }: { onClose: () => void; on
 function Result({ p, onOpen }: { p: CrustPage; onOpen: (a: string) => void }) {
   return (
     <button type="button" className="se-res" onClick={() => onOpen(p.addr)}>
-      <span className="se-res-e" style={{ background: p.colour }} aria-hidden="true">{p.emoji}</span>
+      <Initials className="se-res-e" name={p.title} />
       <span className="se-res-t">
         <span className="se-res-a">{p.addr}</span>
         <strong>{p.title}</strong>
@@ -106,19 +106,19 @@ function Page({ p, onOpen, onFind }: { p: CrustPage; onOpen: (a: string) => void
   return (
     <article className="se-page" aria-label={p.title}>
       <header className="se-hero" style={{ background: p.colour }}>
-        <span className="se-hero-e" aria-hidden="true">{p.emoji}</span>
+        <Initials className="se-hero-e" name={p.title} />
         <div>
           <h3>{p.title}</h3>
           <p>{p.tagline}</p>
         </div>
       </header>
-      {p.find && <button type="button" className="btn btn-primary btn-sm se-dir" onClick={() => onFind(p.find!)}>📍 Directions on Maps</button>}
+      {p.find && <button type="button" className="btn btn-primary btn-sm se-dir" onClick={() => onFind(p.find!)}>Directions on Maps</button>}
       {p.sections.map((s, i) => (
         <section key={i} className="se-sec">
           {s.title && <h4 className="hm-sub">{s.title}</h4>}
           <ul className="se-rows">
             {s.rows.map((r, j) => {
-              const inner = <><span className="se-row-e" aria-hidden="true">{r.emoji ?? "•"}</span><span><span className="se-row-t">{r.text}</span>{r.note && <span className="hm-small se-row-n">{r.note}</span>}</span>{r.link && <span className="se-row-go" aria-hidden="true">›</span>}</>;
+              const inner = <><span className="se-row-e" aria-hidden="true">•</span><span><span className="se-row-t">{r.text}</span>{r.note && <span className="hm-small se-row-n">{r.note}</span>}</span>{r.link && <span className="se-row-go" aria-hidden="true">›</span>}</>;
               return <li key={j}>{r.link ? <button type="button" className="se-row se-row-link" onClick={() => onOpen(r.link!)}>{inner}</button> : <div className="se-row">{inner}</div>}</li>;
             })}
           </ul>

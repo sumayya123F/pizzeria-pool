@@ -8,6 +8,7 @@ import { gradeItem, type ItemGrade, type Made } from './grade';
 import type { ChurnTexture } from './mechanics';
 import type { ItemKind, ItemOf, Menu, OrderItem } from './orders';
 import { itemSpeech } from './orders';
+import { Initials } from '../components/ui/Initials';
 
 /** What a station can reach: sounds, the freezer and the menu. */
 export interface StationCtx {
@@ -101,11 +102,11 @@ export function Gauge({ value, band, labels, max = 1.2, vertical = false }: { va
 }
 
 /** The frame around a station: title, what was asked, the stage and the controls. */
-export function StationFrame({ title, emoji, item, ctx, hint, stage, children, step }: { title: string; emoji: string; item?: OrderItem; ctx: StationCtx; hint: string; stage: ReactNode; children: ReactNode; step?: string }) {
+export function StationFrame({ title, item, ctx, hint, stage, children, step }: { title: string; item?: OrderItem; ctx: StationCtx; hint: string; stage: ReactNode; children: ReactNode; step?: string }) {
   return (
     <section className="ic-station" aria-label={title}>
       <header className="ic-st-h">
-        <span className="ic-st-emoji" aria-hidden="true">{emoji}</span>
+        <Initials className="ic-st-emoji" name={title} />
         <div>
           <h2>{title}{step && <small> · {step}</small>}</h2>
           {item && <p className="ic-st-ask">“{cap(itemSpeech(item, inventions(ctx)))}”</p>}

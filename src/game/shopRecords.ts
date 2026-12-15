@@ -17,7 +17,7 @@ import { CHALLENGES as CAFE_CH } from '../cafe/day';
 export interface ShopReview { name: string; stars: number; text: string; day: number; critic?: boolean }
 /** One challenge and your best go at it. */
 export interface ShopChallenge {
-  id: string; name: string; emoji: string; blurb: string; unit: string;
+  id: string; name: string; blurb: string; unit: string;
   /** your best score, null if you haven't played it */
   best: number | null;
   stars: number;
@@ -35,14 +35,14 @@ export function shopRecords(biz: string): ShopRecords {
       const s = parseBakery(lsGet(BAKERY_KEY));
       return {
         reviews: s.reviews.map((r) => ({ name: r.name, stars: stars3(r.stars), text: r.text, day: r.day, critic: r.critic })),
-        challenges: BAKERY_CH.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji, blurb: c.goal, unit: c.unit, best: s.challenges[c.id]?.best ?? null, stars: s.challenges[c.id]?.stars ?? 0 })),
+        challenges: BAKERY_CH.map((c) => ({ id: c.id, name: c.name, blurb: c.goal, unit: c.unit, best: s.challenges[c.id]?.best ?? null, stars: s.challenges[c.id]?.stars ?? 0 })),
       };
     }
     case 'icecream': {
       const s = loadIce(lsGet(ICE_KEY));
       return {
         reviews: s.reviews.map((r) => ({ name: r.name, stars: stars3(r.stars), text: r.text, day: r.day, critic: r.critic })),
-        challenges: ICE_CH.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji, blurb: c.blurb, unit: c.unit, best: s.challenges[c.id]?.best ?? null, stars: s.challenges[c.id]?.stars ?? 0 })),
+        challenges: ICE_CH.map((c) => ({ id: c.id, name: c.name, blurb: c.blurb, unit: c.unit, best: s.challenges[c.id]?.best ?? null, stars: s.challenges[c.id]?.stars ?? 0 })),
       };
     }
     case 'salon': {
@@ -51,7 +51,7 @@ export function shopRecords(biz: string): ShopRecords {
       return {
         reviews: s.reviews.map((r) => ({ name: r.who, stars: stars3(r.stars), text: r.text, day: r.day, critic: r.critic })),
         challenges: SALON_CH.map((c) => ({
-          id: c.id, name: c.title, emoji: c.emoji, blurb: c.blurb, unit: c.unit,
+          id: c.id, name: c.title, blurb: c.blurb, unit: c.unit,
           best: c.id in s.challengeBest ? s.challengeBest[c.id] : null, stars: s.challengeStars[c.id] ?? 0,
           ...(lv < c.level ? { locked: `Opens at salon level ${c.level}` } : {}),
         })),
@@ -61,7 +61,7 @@ export function shopRecords(biz: string): ShopRecords {
       const s = loadCafe(lsGet(CAFE_KEY));
       return {
         reviews: s.reviews.map((r) => ({ name: r.who, stars: stars3(r.stars), text: r.text, day: r.day, critic: r.critic })),
-        challenges: CAFE_CH.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji, blurb: c.blurb, unit: c.unit, best: s.challenges[c.id]?.best ?? null, stars: s.challenges[c.id]?.stars ?? 0 })),
+        challenges: CAFE_CH.map((c) => ({ id: c.id, name: c.name, blurb: c.blurb, unit: c.unit, best: s.challenges[c.id]?.best ?? null, stars: s.challenges[c.id]?.stars ?? 0 })),
       };
     }
     default:

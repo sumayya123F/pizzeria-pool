@@ -100,7 +100,7 @@ const Chip = ({ on, onClick, children, disabled, label }: { on?: boolean; onClic
 const Panel = ({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) => (
   <div className="cf-panel"><h3>{title}</h3>{hint && <p className="cf-hint">{hint}</p>}{children}</div>
 );
-const Verdict = ({ s, good, bad }: { s: number; good: string; bad: string }) => <p className={'cf-verdict ' + (s >= 0.99 ? 'ok' : s >= 0.6 ? 'meh' : 'no')} role="status">{s >= 0.99 ? '✅ ' + good : (s >= 0.6 ? '🤏 ' : '❌ ') + bad}</p>;
+const Verdict = ({ s, good, bad }: { s: number; good: string; bad: string }) => <p className={'cf-verdict ' + (s >= 0.99 ? 'ok' : s >= 0.6 ? 'meh' : 'no')} role="status">{s >= 0.99 ? '✓ ' + good : (s >= 0.6 ? '' : '✕ ') + bad}</p>;
 const NextBtn = ({ next, ok = true }: { next: () => void; ok?: boolean }) => <button type="button" className="cf-btn go" onClick={next} disabled={!ok}>Next step →</button>;
 
 /* ---------- 1. the cup ---------- */
@@ -119,8 +119,8 @@ export function CupStep({ o, m, set, next, sfx }: StationProps) {
         ))}
       </div>
       <div className="cf-row">
-        <Chip on={m.cup?.toGo === false} onClick={() => { set((x) => ({ ...x, cup: { size: x.cup?.size ?? 'M', toGo: false } })); sfx('tap'); }}>☕ Mug, for here</Chip>
-        <Chip on={m.cup?.toGo === true} onClick={() => { set((x) => ({ ...x, cup: { size: x.cup?.size ?? 'M', toGo: true } })); sfx('tap'); }}>🥡 {clear ? 'Clear cup' : 'Paper cup'}, to go</Chip>
+        <Chip on={m.cup?.toGo === false} onClick={() => { set((x) => ({ ...x, cup: { size: x.cup?.size ?? 'M', toGo: false } })); sfx('tap'); }}>Mug, for here</Chip>
+        <Chip on={m.cup?.toGo === true} onClick={() => { set((x) => ({ ...x, cup: { size: x.cup?.size ?? 'M', toGo: true } })); sfx('tap'); }}>{clear ? 'Clear cup' : 'Paper cup'}, to go</Chip>
       </div>
       <NextBtn next={next} ok={!!m.cup} />
     </Panel>
@@ -151,13 +151,13 @@ export function GrindStep({ m, set, next, sfx, upgrades, use, say, reduced }: St
       <Gauge v={dose} max={DOSE_MAX} zone={burr ? [DOSE - 1.5, DOSE + 1.5] : [DOSE - 1, DOSE + 1]} label="Coffee" unit=" g" colour="#6B4226" />
       <div className="cf-row">
         <HoldButton className="go" disabled={m.tamp != null} onStart={() => { if (m.dose == null) { if (!use('beans')) { say('Out of coffee beans! Restock tomorrow, or call the supplier.'); return false; } } sfx('whoosh'); }}
-          onTick={(dt) => set((x) => ({ ...x, dose: Math.min(DOSE_MAX, (x.dose ?? 0) + dt * (burr ? 3.5 : 6)) }))}>⚙️ Hold to grind</HoldButton>
-        <button type="button" className="cf-btn" onClick={() => { set((x) => ({ ...x, dose: null, tamp: null })); sfx('plop'); }} disabled={m.dose == null}>🗑️ Tip out</button>
+          onTick={(dt) => set((x) => ({ ...x, dose: Math.min(DOSE_MAX, (x.dose ?? 0) + dt * (burr ? 3.5 : 6)) }))}>Hold to grind</HoldButton>
+        <button type="button" className="cf-btn" onClick={() => { set((x) => ({ ...x, dose: null, tamp: null })); sfx('plop'); }} disabled={m.dose == null}>Tip out</button>
       </div>
       {m.dose != null && (
         <>
           <div className="cf-level" aria-hidden="true"><i style={{ transform: `rotate(${(m.tamp ?? tilt) * 18}deg)` }} /></div>
-          <button type="button" className="cf-btn go" disabled={m.tamp != null} onClick={() => { set((x) => ({ ...x, tamp: tilt })); sfx('plop'); }} aria-describedby="cf-tamp-tip">🫳 Tamp!</button>
+          <button type="button" className="cf-btn go" disabled={m.tamp != null} onClick={() => { set((x) => ({ ...x, tamp: tilt })); sfx('plop'); }} aria-describedby="cf-tamp-tip">Tamp!</button>
           <p id="cf-tamp-tip" className="cf-hint sm">The tamper tilts {tilt > 0.15 ? 'right' : tilt < -0.15 ? 'left' : 'level'}.</p>
         </>
       )}
@@ -185,9 +185,9 @@ export function ShotStep({ o, m, set, next, sfx }: StationProps) {
       <p className="cf-hint sm">Shots pulled: <strong>{m.shots.length}</strong> of {want}</p>
       <div className="cf-row">
         {!run.on
-          ? <button type="button" className="cf-btn go big" disabled={!ready} onClick={() => { run.start(); sfx('pour'); }}>▶️ {m.shots.length ? 'Pull another shot' : 'Start the shot'}</button>
-          : <button type="button" className="cf-btn stop big" onClick={run.stop} autoFocus>⏹️ Stop!</button>}
-        <button type="button" className="cf-btn" disabled={!m.shots.length || run.on} onClick={() => set((x) => ({ ...x, shots: [] }))}>🗑️ Pour away</button>
+          ? <button type="button" className="cf-btn go big" disabled={!ready} onClick={() => { run.start(); sfx('pour'); }}>{m.shots.length ? 'Pull another shot' : 'Start the shot'}</button>
+          : <button type="button" className="cf-btn stop big" onClick={run.stop} autoFocus>■ Stop!</button>}
+        <button type="button" className="cf-btn" disabled={!m.shots.length || run.on} onClick={() => set((x) => ({ ...x, shots: [] }))}>Pour away</button>
       </div>
       {!ready && <p className="cf-hint">Grind and tamp the coffee first.</p>}
       {last != null && !run.on && <Verdict s={shotScore(last)} good={`${last} s: a golden shot!`} bad={last < SHOT_ZONE[0] ? `${last} s: too fast, watery` : `${last} s: too long, bitter`} />}
@@ -216,24 +216,24 @@ export function MilkStep({ o, m, set, next, sfx, upgrades, use, say }: StationPr
   return (
     <Panel title={D.milk === 'steam' ? 'Steam the milk' : D.milk === 'cold' ? 'Ice and cold milk' : 'A splash of milk?'}
       hint={D.milk === 'steam' ? `Pick the milk. Froth adds bubbles, Steam heats it. ${o.drink.kind === 'cappuccino' ? 'Cappuccinos want lots of foam.' : o.drink.kind === 'latte' ? 'Lattes want a little silky foam.' : ''} Then pour.` : 'Pick the milk they asked for (or none), then pour.'}>
-      <div className="cf-row">{jugs.map((j) => <Chip key={j} on={jug === j} disabled={poured} onClick={() => { setJug(j); sfx('tap'); }}>{MILKS[j].emoji} {MILKS[j].name}</Chip>)}</div>
+      <div className="cf-row">{jugs.map((j) => <Chip key={j} on={jug === j} disabled={poured} onClick={() => { setJug(j); sfx('tap'); }}>{MILKS[j].name}</Chip>)}</div>
       {D.milk === 'steam' && (
         <>
           <div className="cf-therm" aria-hidden="true"><svg viewBox="0 0 120 60" width="150"><path d="M10 55a50 50 0 0 1 100 0" stroke="#E4E6E8" strokeWidth="10" fill="none" /><path d="M10 55a50 50 0 0 1 100 0" stroke="#5BC58B" strokeWidth="10" fill="none" strokeDasharray={`${(D.temp![1] - D.temp![0]) / 80 * 157} 400`} strokeDashoffset={-(D.temp![0] / 80) * 157} /><line x1="60" y1="55" x2={60 - Math.cos(Math.min(1, temp / 80) * Math.PI) * 42} y2={55 - Math.sin(Math.min(1, temp / 80) * Math.PI) * 42} stroke={temp > 75 ? '#E2412F' : '#3B3550'} strokeWidth="4" strokeLinecap="round" /></svg></div>
           <Gauge v={temp} max={80} zone={D.temp!} label="Temperature" unit=" °C" colour={temp > 75 ? '#E2412F' : '#E08A1E'} />
           {D.foam && <Gauge v={Math.round(foam * 100)} max={100} zone={[D.foam[0] * 100, D.foam[1] * 100]} label="Foam" unit="%" colour="#8FB8C9" />}
           <div className="cf-row">
-            {D.foam && <HoldButton disabled={!jug || poured} onStart={() => sfx('sizzle')} onTick={(dt) => { setFoam((f) => Math.min(1, f + dt * 0.32 * fast)); setTemp((t) => Math.min(90, t + dt * 4 * fast)); }}>🫧 Hold to froth</HoldButton>}
-            <HoldButton className="go" disabled={!jug || poured} onStart={() => sfx('sizzle')} onTick={(dt) => setTemp((t) => Math.min(90, t + dt * 14 * fast))}>♨️ Hold to steam</HoldButton>
-            <button type="button" className="cf-btn" disabled={poured} onClick={() => { setTemp(5); setFoam(0); }}>↩️ Fresh jug</button>
+            {D.foam && <HoldButton disabled={!jug || poured} onStart={() => sfx('sizzle')} onTick={(dt) => { setFoam((f) => Math.min(1, f + dt * 0.32 * fast)); setTemp((t) => Math.min(90, t + dt * 4 * fast)); }}>Hold to froth</HoldButton>}
+            <HoldButton className="go" disabled={!jug || poured} onStart={() => sfx('sizzle')} onTick={(dt) => setTemp((t) => Math.min(90, t + dt * 14 * fast))}>Hold to steam</HoldButton>
+            <button type="button" className="cf-btn" disabled={poured} onClick={() => { setTemp(5); setFoam(0); }}>↶ Fresh jug</button>
           </div>
-          {temp > 75 && !poured && <p className="cf-verdict no" role="status">❌ Too hot! The milk is scalded. Try a fresh jug.</p>}
+          {temp > 75 && !poured && <p className="cf-verdict no" role="status">✕ Too hot! The milk is scalded. Try a fresh jug.</p>}
         </>
       )}
-      {D.milk === 'cold' && <div className="cf-row"><Chip on={ice} disabled={poured} onClick={() => { setIce(!ice); sfx('plop'); }}>🧊 Add ice</Chip></div>}
+      {D.milk === 'cold' && <div className="cf-row"><Chip on={ice} disabled={poured} onClick={() => { setIce(!ice); sfx('plop'); }}>Add ice</Chip></div>}
       <div className="cf-row">
-        <button type="button" className="cf-btn go" disabled={!jug || poured} onClick={pour}>🥛 {jug === 'none' ? 'No milk: done' : 'Pour it in'}</button>
-        {poured && <button type="button" className="cf-btn" onClick={() => set((x) => ({ ...x, milk: null }))}>↩️ Redo</button>}
+        <button type="button" className="cf-btn go" disabled={!jug || poured} onClick={pour}>{jug === 'none' ? 'No milk: done' : 'Pour it in'}</button>
+        {poured && <button type="button" className="cf-btn" onClick={() => set((x) => ({ ...x, milk: null }))}>↶ Redo</button>}
       </div>
       {poured && D.milk === 'steam' && m.milk && <Verdict s={Math.min(tempScore(m.milk.temp, D.temp!), D.foam ? foamScore(m.milk.foam, D.foam) : 1)} good="Perfect milk!" bad={tempScore(m.milk.temp, D.temp!) < 0.99 ? `${Math.round(m.milk.temp)} °C: aim for ${D.temp![0]}–${D.temp![1]} °C` : 'The foam isn’t quite right'} />}
       <NextBtn next={next} ok={poured} />
@@ -295,8 +295,8 @@ export function ArtStep({ o, m, set, next, sfx }: StationProps) {
         </svg>
       </div>
       <div className="cf-row">
-        <Chip on={guide} onClick={() => setGuide(!guide)}>👀 Guide</Chip>
-        <button type="button" className="cf-btn" onClick={() => set((x) => ({ ...x, art: [] }))} disabled={!m.art.length}>🧽 Wipe</button>
+        <Chip on={guide} onClick={() => setGuide(!guide)}>Guide</Chip>
+        <button type="button" className="cf-btn" onClick={() => set((x) => ({ ...x, art: [] }))} disabled={!m.art.length}>Wipe</button>
       </div>
       {score != null && <Verdict s={score >= 0.85 ? 1 : score} good={`${artWord(score)}! ${Math.round(score * 100)}%`} bad={`${artWord(score)}: ${Math.round(score * 100)}%`} />}
       <NextBtn next={() => { if (score != null && score >= 0.85) sfx('cheer'); next(); }} />
@@ -313,12 +313,12 @@ export function TeaStep({ m, set, next, sfx, level, upgrades, season, use, say }
   const run = useRunner(1.1, STEEP_MAX, (v) => { set((x) => ({ ...x, tea: { kind: bag!, steep: Math.round(v * 10) / 10 } })); sfx(steepScore(v, bag!) >= 1 ? 'ding' : 'plop'); });
   return (
     <Panel title="Brew the tea" hint="Pick the tea bag, pour hot water, then take the bag out at the right time.">
-      <div className="cf-row">{teas.map((t) => <Chip key={t} on={bag === t} disabled={water} onClick={() => { setBag(t); sfx('tap'); }}>🫖 {TEAS[t].name}</Chip>)}</div>
+      <div className="cf-row">{teas.map((t) => <Chip key={t} on={bag === t} disabled={water} onClick={() => { setBag(t); sfx('tap'); }}>{TEAS[t].name}</Chip>)}</div>
       {bag && <Gauge v={run.on ? run.v : m.tea?.steep ?? 0} max={STEEP_MAX} zone={TEAS[bag].steep} label="Brewing" unit=" min" colour={TEAS[bag].colour} />}
       <div className="cf-row">
-        {!water && <button type="button" className="cf-btn go" disabled={!bag} onClick={() => { if (!use('tea')) { say('Out of tea bags!'); return; } setWater(true); run.start(); sfx('pour'); }}>💧 Pour hot water</button>}
-        {run.on && <button type="button" className="cf-btn stop big" onClick={run.stop} autoFocus>🫖 Take the bag out</button>}
-        {m.tea && <button type="button" className="cf-btn" onClick={() => { set((x) => ({ ...x, tea: null })); setWater(false); }}>↩️ Redo</button>}
+        {!water && <button type="button" className="cf-btn go" disabled={!bag} onClick={() => { if (!use('tea')) { say('Out of tea bags!'); return; } setWater(true); run.start(); sfx('pour'); }}>Pour hot water</button>}
+        {run.on && <button type="button" className="cf-btn stop big" onClick={run.stop} autoFocus>Take the bag out</button>}
+        {m.tea && <button type="button" className="cf-btn" onClick={() => { set((x) => ({ ...x, tea: null })); setWater(false); }}>↶ Redo</button>}
       </div>
       {m.tea && <Verdict s={steepScore(m.tea.steep, m.tea.kind)} good="Brewed perfectly" bad={m.tea.steep < TEAS[m.tea.kind].steep[0] ? 'A bit weak' : 'Stewed!'} />}
       <NextBtn next={next} ok={!!m.tea} />
@@ -333,12 +333,12 @@ export function BlendStep({ m, set, next, sfx, use, say }: StationProps) {
   const put = (f: (x: NonNullable<Made['blend']>) => NonNullable<Made['blend']>) => set((x) => ({ ...x, blend: f(x.blend ?? { fruits: [], ice: false, smooth: 0 }) }));
   return (
     <Panel title="Blend a smoothie" hint="Drop in the fruit they asked for, add ice, then hold Blend until it's smooth.">
-      <div className="cf-row">{(Object.keys(FRUITS) as Fruit[]).map((f) => <Chip key={f} on={b.fruits.includes(f)} disabled={b.smooth > 0} onClick={() => { put((x) => ({ ...x, fruits: x.fruits.includes(f) ? x.fruits.filter((y) => y !== f) : [...x.fruits, f] })); sfx('plop'); }}>{FRUITS[f].emoji} {FRUITS[f].name}</Chip>)}</div>
-      <div className="cf-row"><Chip on={b.ice} disabled={b.smooth > 0} onClick={() => put((x) => ({ ...x, ice: !x.ice }))}>🧊 Ice</Chip></div>
+      <div className="cf-row">{(Object.keys(FRUITS) as Fruit[]).map((f) => <Chip key={f} on={b.fruits.includes(f)} disabled={b.smooth > 0} onClick={() => { put((x) => ({ ...x, fruits: x.fruits.includes(f) ? x.fruits.filter((y) => y !== f) : [...x.fruits, f] })); sfx('plop'); }}>{FRUITS[f].name}</Chip>)}</div>
+      <div className="cf-row"><Chip on={b.ice} disabled={b.smooth > 0} onClick={() => put((x) => ({ ...x, ice: !x.ice }))}>Ice</Chip></div>
       <Gauge v={Math.round(b.smooth)} max={100} zone={[80, 100]} label="Smooth" unit="%" colour={b.fruits.length ? FRUITS[b.fruits[0]].colour : '#ccc'} />
       <div className="cf-row">
-        <HoldButton className="go" disabled={!b.fruits.length} onStart={() => { if (b.smooth === 0 && !use('fruit')) { say('Out of fruit!'); return false; } sfx('whoosh'); }} onTick={(dt) => put((x) => ({ ...x, smooth: Math.min(100, x.smooth + dt * 35) }))}>🌀 Hold to blend</HoldButton>
-        <button type="button" className="cf-btn" onClick={() => set((x) => ({ ...x, blend: null }))}>🗑️ Empty</button>
+        <HoldButton className="go" disabled={!b.fruits.length} onStart={() => { if (b.smooth === 0 && !use('fruit')) { say('Out of fruit!'); return false; } sfx('whoosh'); }} onTick={(dt) => put((x) => ({ ...x, smooth: Math.min(100, x.smooth + dt * 35) }))}>Hold to blend</HoldButton>
+        <button type="button" className="cf-btn" onClick={() => set((x) => ({ ...x, blend: null }))}>Empty</button>
       </div>
       {b.smooth > 0 && <Verdict s={blendScore(b.smooth)} good="Silky smooth" bad="Still lumpy" />}
       <NextBtn next={next} ok={b.smooth > 0} />
@@ -353,9 +353,9 @@ export function ExtrasStep({ o, m, set, next, sfx, level, upgrades, season, use,
   const tog = <T,>(a: T[], v: T) => (a.includes(v) ? a.filter((x) => x !== v) : [...a, v]);
   return (
     <Panel title="Syrups and toppings" hint="Only what they asked for! Skip this if they didn't want anything extra.">
-      {level >= 2 && <div className="cf-row"><Chip on={m.choc} onClick={() => { if (!m.choc && o.drink.kind === 'hotchoc' && !use('choc')) { say('Out of chocolate!'); return; } set((x) => ({ ...x, choc: !x.choc })); sfx('plop'); }}>🍫 Chocolate</Chip></div>}
+      {level >= 2 && <div className="cf-row"><Chip on={m.choc} onClick={() => { if (!m.choc && o.drink.kind === 'hotchoc' && !use('choc')) { say('Out of chocolate!'); return; } set((x) => ({ ...x, choc: !x.choc })); sfx('plop'); }}>Chocolate</Chip></div>}
       {open.syrups.length > 0 && <><h4>Syrup</h4><div className="cf-row">{open.syrups.map((s: SyrupId) => <Chip key={s} on={m.syrups.includes(s)} onClick={() => { set((x) => ({ ...x, syrups: tog(x.syrups, s) })); sfx('pour'); }}><i className="cf-dot" style={{ background: SYRUPS[s].colour }} /> {SYRUPS[s].name}</Chip>)}</div></>}
-      {open.toppings.length > 0 && <><h4>Toppings</h4><div className="cf-row">{open.toppings.map((t: Topping) => <Chip key={t} on={m.toppings.includes(t)} onClick={() => { set((x) => ({ ...x, toppings: tog(x.toppings, t) })); sfx('pop'); }}>{TOPPINGS[t].emoji} {TOPPINGS[t].name}</Chip>)}</div></>}
+      {open.toppings.length > 0 && <><h4>Toppings</h4><div className="cf-row">{open.toppings.map((t: Topping) => <Chip key={t} on={m.toppings.includes(t)} onClick={() => { set((x) => ({ ...x, toppings: tog(x.toppings, t) })); sfx('pop'); }}>{TOPPINGS[t].name}</Chip>)}</div></>}
       {!open.syrups.length && !open.toppings.length && level < 2 && <p className="cf-hint">Syrups and toppings come at level 2 and 3.</p>}
       <NextBtn next={next} />
     </Panel>
@@ -373,16 +373,16 @@ export function FoodStep({ o, m, set, next, sfx, use, say }: StationProps) {
     <Panel title={wantsToastie ? 'Grill a toastie' : 'From the pastry case'} hint={wantsToastie ? 'Pick the filling, start the grill and lift the lid when it’s golden.' : 'Pick the pastry they asked for.'}>
       {wantsToastie ? (
         <>
-          <div className="cf-row">{(Object.keys(FILLINGS) as Filling[]).map((f) => <Chip key={f} on={fill === f} disabled={run.on} onClick={() => setFill(f)}>🥪 {FILLINGS[f]}</Chip>)}</div>
+          <div className="cf-row">{(Object.keys(FILLINGS) as Filling[]).map((f) => <Chip key={f} on={fill === f} disabled={run.on} onClick={() => setFill(f)}>{FILLINGS[f]}</Chip>)}</div>
           <Gauge v={run.on ? run.v : m.food?.grill ?? 0} max={100} zone={[60, 82]} label="Toasting" unit="%" colour="#D98A3A" />
           <div className="cf-row">
-            {!run.on ? <button type="button" className="cf-btn go" disabled={!fill} onClick={() => { if (!use('bread')) { say('Out of bread!'); return; } run.start(); sfx('sizzle'); }}>🔥 {m.food ? 'Grill another' : 'Start the grill'}</button>
-              : <button type="button" className="cf-btn stop big" onClick={run.stop} autoFocus>⬆️ Lift the lid</button>}
+            {!run.on ? <button type="button" className="cf-btn go" disabled={!fill} onClick={() => { if (!use('bread')) { say('Out of bread!'); return; } run.start(); sfx('sizzle'); }}>{m.food ? 'Grill another' : 'Start the grill'}</button>
+              : <button type="button" className="cf-btn stop big" onClick={run.stop} autoFocus>↑ Lift the lid</button>}
           </div>
           {m.food?.grill != null && !run.on && <Verdict s={grillScore(m.food.grill)} good="Golden and melty" bad={m.food.grill > 95 ? 'Burnt!' : m.food.grill < 60 ? 'Not toasted enough' : 'A bit dark'} />}
         </>
       ) : (
-        <div className="cf-row">{pastries.map((p) => <Chip key={p} on={m.food?.item === p} onClick={() => { if (m.food?.item !== p && !use('pastries')) { say('The pastry case is empty!'); return; } set((x) => ({ ...x, food: { item: p } })); sfx('plop'); }}>{FOODS[p].emoji} {FOODS[p].name}</Chip>)}</div>
+        <div className="cf-row">{pastries.map((p) => <Chip key={p} on={m.food?.item === p} onClick={() => { if (m.food?.item !== p && !use('pastries')) { say('The pastry case is empty!'); return; } set((x) => ({ ...x, food: { item: p } })); sfx('plop'); }}>{FOODS[p].name}</Chip>)}</div>
       )}
       <NextBtn next={next} ok={!!m.food && !run.on} />
     </Panel>
@@ -397,13 +397,13 @@ export function FinishStep({ o, m, set, sfx, level, use, say, serve }: StationPr
   return (
     <Panel title="Finish and serve" hint={toGo ? 'To go: put the lid on and write their name on the cup.' : 'In a mug: no lid needed. Serve it on a saucer.'}>
       <div className="cf-row">
-        <Chip on={m.lid} disabled={!toGo} onClick={() => { if (!m.lid && !use('cups')) { say('Out of lids and cups!'); return; } set((x) => ({ ...x, lid: !x.lid })); sfx('pop'); }}>🧢 Lid on</Chip>
+        <Chip on={m.lid} disabled={!toGo} onClick={() => { if (!m.lid && !use('cups')) { say('Out of lids and cups!'); return; } set((x) => ({ ...x, lid: !x.lid })); sfx('pop'); }}>Lid on</Chip>
       </div>
       {level >= 3 && toGo && (
         <><h4>Write a name on the cup</h4>
-          <div className="cf-row">{names.map((n) => <Chip key={n} on={m.name === n} onClick={() => { set((x) => ({ ...x, name: x.name === n ? null : n })); sfx('tap'); }}>✏️ {n}</Chip>)}</div></>
+          <div className="cf-row">{names.map((n) => <Chip key={n} on={m.name === n} onClick={() => { set((x) => ({ ...x, name: x.name === n ? null : n })); sfx('tap'); }}>{n}</Chip>)}</div></>
       )}
-      <button type="button" className="cf-btn go big" onClick={serve}>🛎️ Hand it over</button>
+      <button type="button" className="cf-btn go big" onClick={serve}>Hand it over</button>
     </Panel>
   );
 }

@@ -22,7 +22,7 @@ import type { Transport } from './transport';
 export interface CarEvent { from: string; tid: string; x: number; y: number; a: number; at: number }
 /** Another player driving round town (`state` null: they stopped driving). */
 export interface DriverEvent { from: string; state: DriveState | null; at: number }
-export interface EmoteEvent { from: string; emoji: string; at: number }
+export interface EmoteEvent { from: string; text: string; at: number }
 export interface SayEvent { from: string; text: string; at: number }
 
 export interface RoomSessionOptions {
@@ -455,7 +455,7 @@ export function createRoomSession(o: RoomSessionOptions): RoomSession {
         const t = now();
         if (!(EMOTES as readonly string[]).includes(msg.e) || t - (emoteSeen.get(from) ?? -Infinity) < EMOTE_COOLDOWN_MS / 2) return;
         emoteSeen.set(from, t);
-        o.onEmote?.({ from, emoji: msg.e, at: t });
+        o.onEmote?.({ from, text: msg.e, at: t });
         return;
       }
       case 'say': {
@@ -571,7 +571,7 @@ export function createRoomSession(o: RoomSessionOptions): RoomSession {
           if (!(EMOTES as readonly string[]).includes(msg.e) || t - lastEmote < EMOTE_COOLDOWN_MS) return false;
           lastEmote = t;
           tr.send({ k: 'emote', e: msg.e });
-          o.onEmote?.({ from: me.id, emoji: msg.e, at: t });
+          o.onEmote?.({ from: me.id, text: msg.e, at: t });
           return true;
         }
         case 'say': {

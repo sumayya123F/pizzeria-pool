@@ -2,7 +2,7 @@
 // streaks and style (plus wet, tangled, dirty and shampoo bubbles), accessories, and painted nails.
 import { useId } from 'react';
 import { seeded } from '../lib/svg';
-import { ACCS, COLOURS, type AccId, type HairLook, type NailArt } from './look';
+import { COLOURS, type AccId, type HairLook, type NailArt } from './look';
 
 export const VB = { w: 240, h: 300 };
 export const HEAD = { x: 120, y: 112, r: 56 };
@@ -229,4 +229,3 @@ export function Hand({ skin, nails, art, onNail, size = 220 }: { skin: string; n
   );
 }
 
-export const accEmoji = (a: AccId) => ACCS[a].emoji;

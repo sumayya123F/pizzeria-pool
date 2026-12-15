@@ -2,13 +2,13 @@
 // bee, memory match and music class (copy the tune). Each pays a little pocket money; your bests go on the board.
 
 export type GameId = 'maths' | 'art' | 'spell' | 'memory' | 'music';
-export interface ClassGame { id: GameId; emoji: string; name: string; teacher: string; blurb: string }
+export interface ClassGame { id: GameId; name: string; teacher: string; blurb: string }
 export const CLASS_GAMES: ClassGame[] = [
-  { id: 'maths', emoji: '⚡', name: 'Speed maths', teacher: 'Mr Okafor', blurb: 'Answer as many sums as you can in 45 seconds. Race your friends too!' },
-  { id: 'art', emoji: '🎨', name: 'Art class', teacher: 'Ms Rivera', blurb: 'Draw your best art ever and hang it in your gallery.' },
-  { id: 'spell', emoji: '🐝', name: 'Spelling bee', teacher: 'Mrs Lindqvist', blurb: 'Hear the word, read the clue, and spell it.' },
-  { id: 'memory', emoji: '🃏', name: 'Memory match', teacher: 'Dr Patel', blurb: 'Turn over two cards at a time and find all the pairs.' },
-  { id: 'music', emoji: '🎵', name: 'Music class', teacher: 'Mr Okafor', blurb: 'Listen to the tune on the xylophone, then play it back.' },
+  { id: 'maths', name: 'Speed maths', teacher: 'Mr Okafor', blurb: 'Answer as many sums as you can in 45 seconds. Race your friends too!' },
+  { id: 'art', name: 'Art class', teacher: 'Ms Rivera', blurb: 'Draw your best art ever and hang it in your gallery.' },
+  { id: 'spell', name: 'Spelling bee', teacher: 'Mrs Lindqvist', blurb: 'Hear the word, read the clue, and spell it.' },
+  { id: 'memory', name: 'Memory match', teacher: 'Dr Patel', blurb: 'Turn over two cards at a time and find all the pairs.' },
+  { id: 'music', name: 'Music class', teacher: 'Mr Okafor', blurb: 'Listen to the tune on the xylophone, then play it back.' },
 ];
 export const GAME_BY = Object.fromEntries(CLASS_GAMES.map((g) => [g.id, g])) as Record<GameId, ClassGame>;
 
@@ -61,16 +61,16 @@ export const mathsPay = (right: number) => Math.min(5, Math.round(right * 0.25 *
 /* ---------- art class ---------- */
 
 export const ART_PROMPTS = [
-  { emoji: '🍕', text: 'Draw your dream pizza' },
-  { emoji: '🏠', text: 'Draw a house by the sea' },
-  { emoji: '🐾', text: 'Draw a pet you would love to have' },
-  { emoji: '🌈', text: 'Draw a rainbow over Slice Street' },
-  { emoji: '🙂', text: 'Draw yourself' },
-  { emoji: '👾', text: 'Draw a friendly monster' },
-  { emoji: '🚀', text: 'Draw a trip to space' },
-  { emoji: '🍦', text: 'Draw the biggest ice cream ever' },
-  { emoji: '🌳', text: 'Draw a tree in every season' },
-  { emoji: '🐠', text: 'Draw what lives under the sea' },
+  { text: 'Draw your dream pizza' },
+  { text: 'Draw a house by the sea' },
+  { text: 'Draw a pet you would love to have' },
+  { text: 'Draw a rainbow over Slice Street' },
+  { text: 'Draw yourself' },
+  { text: 'Draw a friendly monster' },
+  { text: 'Draw a trip to space' },
+  { text: 'Draw the biggest ice cream ever' },
+  { text: 'Draw a tree in every season' },
+  { text: 'Draw what lives under the sea' },
 ];
 export interface ArtLook { colours: number; cover: number; strokes: number }
 /** Ms Rivera's stars (1–3) and what she says: she likes colour, a full page and taking your time. */
@@ -91,33 +91,33 @@ export const GALLERY_MAX = 8;
 
 /* ---------- spelling bee ---------- */
 
-export interface Word { word: string; emoji: string; clue: string; level: 1 | 2 | 3 }
+export interface Word { word: string; clue: string; level: 1 | 2 | 3 }
 export const WORDS: Word[] = [
-  { word: 'cat', emoji: '🐱', clue: 'A furry pet that says miaow.', level: 1 },
-  { word: 'sun', emoji: '☀️', clue: 'It shines in the sky in the day.', level: 1 },
-  { word: 'fish', emoji: '🐟', clue: 'It swims in the sea and has fins.', level: 1 },
-  { word: 'cake', emoji: '🎂', clue: 'You have one with candles on your birthday.', level: 1 },
-  { word: 'milk', emoji: '🥛', clue: 'A white drink that comes from cows.', level: 1 },
-  { word: 'tree', emoji: '🌳', clue: 'It has a trunk, branches and leaves.', level: 1 },
-  { word: 'book', emoji: '📖', clue: 'You read it. It has pages.', level: 1 },
-  { word: 'frog', emoji: '🐸', clue: 'A green animal that hops and croaks.', level: 1 },
-  { word: 'pizza', emoji: '🍕', clue: 'Round, with cheese and tomato, cut into slices.', level: 2 },
-  { word: 'apple', emoji: '🍎', clue: 'A crunchy red or green fruit.', level: 2 },
-  { word: 'house', emoji: '🏠', clue: 'The place where you live.', level: 2 },
-  { word: 'beach', emoji: '🏖️', clue: 'Sand by the sea.', level: 2 },
-  { word: 'cloud', emoji: '☁️', clue: 'It floats in the sky and can bring rain.', level: 2 },
-  { word: 'train', emoji: '🚆', clue: 'It runs on rails and pulls carriages.', level: 2 },
-  { word: 'school', emoji: '🏫', clue: 'Where you go to learn.', level: 2 },
-  { word: 'rabbit', emoji: '🐰', clue: 'A pet with long ears that hops.', level: 2 },
-  { word: 'garden', emoji: '🌻', clue: 'Outside your house, with flowers and grass.', level: 2 },
-  { word: 'bakery', emoji: '🥐', clue: 'A shop that sells bread and cakes.', level: 3 },
-  { word: 'rainbow', emoji: '🌈', clue: 'Seven colours in the sky after the rain.', level: 3 },
-  { word: 'elephant', emoji: '🐘', clue: 'A huge grey animal with a trunk.', level: 3 },
-  { word: 'butterfly', emoji: '🦋', clue: 'An insect with big colourful wings.', level: 3 },
-  { word: 'chocolate', emoji: '🍫', clue: 'A sweet brown treat made from cocoa.', level: 3 },
-  { word: 'dinosaur', emoji: '🦕', clue: 'A giant animal that lived long, long ago.', level: 3 },
-  { word: 'umbrella', emoji: '☂️', clue: 'It keeps you dry in the rain.', level: 3 },
-  { word: 'hospital', emoji: '🏥', clue: 'Where doctors and nurses look after you.', level: 3 },
+  { word: 'cat', clue: 'A furry pet that says miaow.', level: 1 },
+  { word: 'sun', clue: 'It shines in the sky in the day.', level: 1 },
+  { word: 'fish', clue: 'It swims in the sea and has fins.', level: 1 },
+  { word: 'cake', clue: 'You have one with candles on your birthday.', level: 1 },
+  { word: 'milk', clue: 'A white drink that comes from cows.', level: 1 },
+  { word: 'tree', clue: 'It has a trunk, branches and leaves.', level: 1 },
+  { word: 'book', clue: 'You read it. It has pages.', level: 1 },
+  { word: 'frog', clue: 'A green animal that hops and croaks.', level: 1 },
+  { word: 'pizza', clue: 'Round, with cheese and tomato, cut into slices.', level: 2 },
+  { word: 'apple', clue: 'A crunchy red or green fruit.', level: 2 },
+  { word: 'house', clue: 'The place where you live.', level: 2 },
+  { word: 'beach', clue: 'Sand by the sea.', level: 2 },
+  { word: 'cloud', clue: 'It floats in the sky and can bring rain.', level: 2 },
+  { word: 'train', clue: 'It runs on rails and pulls carriages.', level: 2 },
+  { word: 'school', clue: 'Where you go to learn.', level: 2 },
+  { word: 'rabbit', clue: 'A pet with long ears that hops.', level: 2 },
+  { word: 'garden', clue: 'Outside your house, with flowers and grass.', level: 2 },
+  { word: 'bakery', clue: 'A shop that sells bread and cakes.', level: 3 },
+  { word: 'rainbow', clue: 'Seven colours in the sky after the rain.', level: 3 },
+  { word: 'elephant', clue: 'A huge grey animal with a trunk.', level: 3 },
+  { word: 'butterfly', clue: 'An insect with big colourful wings.', level: 3 },
+  { word: 'chocolate', clue: 'A sweet brown treat made from cocoa.', level: 3 },
+  { word: 'dinosaur', clue: 'A giant animal that lived long, long ago.', level: 3 },
+  { word: 'umbrella', clue: 'It keeps you dry in the rain.', level: 3 },
+  { word: 'hospital', clue: 'Where doctors and nurses look after you.', level: 3 },
 ];
 export const BEE_LEN = 8;
 /** Eight words: easy ones first, harder ones at the end, no word twice. */
@@ -132,7 +132,7 @@ export const beePay = (right: number) => Math.round(right * 0.5 * 4) / 4;
 
 /* ---------- memory match ---------- */
 
-export const MEMORY_FACES = ['🍕', '🍦', '🥐', '☕', '💇', '🚗', '🏫', '🌈', '🐶', '🎈', '⭐', '🍎'];
+export const MEMORY_FACES = ['★', '●', '■', '▲', '◆', '✚', '☾', '♪', '✿', '✦', '❖', '⬟'];
 export const MEMORY_PAIRS = 8;
 export function memoryDeck(r: Rnd, pairs = MEMORY_PAIRS): string[] {
   const faces = shuffle(r, MEMORY_FACES).slice(0, pairs);

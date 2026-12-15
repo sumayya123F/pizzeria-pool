@@ -1,5 +1,5 @@
 // The public town on your drives (see src/mp/town.ts): everyone else out in town shows up as a car with their
-// name over it, or parked outside the shop they went into ("Sam is in Rosa’s Bakery"). A "👥 N in town" chip
+// name over it, or parked outside the shop they went into ("Sam is in Rosa’s Bakery"). A "N in town" chip
 // on the drive lists who is where, lets you follow someone, and has the "Show me in town" switch.
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { CAR_HL, HOUSE_BY, leaveFrom, stopById, type CarState, type House } from '../../game/drive';
@@ -115,8 +115,8 @@ export function useTownDrive(car: CarLook, o: { sfx?: (n: DriveSfx) => void } = 
   const all = shown ? t.count() : 0;
   const gone = !!follow && !list.some((x) => x.id === follow);
   useEffect(() => { if (gone) setFollow(null); }, [gone]);
-  const head = !shown ? <><span aria-hidden="true">👥</span> Town: hidden</>
-    : <><span aria-hidden="true">👥</span> {all ? `${all} in town` : t.status() === 'online' ? 'Just you in town' : 'Town'}</>;
+  const head = !shown ? <>Town: hidden</>
+    : <>{all ? `${all} in town` : t.status() === 'online' ? 'Just you in town' : 'Town'}</>;
   const hud = (
     <>
     <DrivePanel chip startOpen={false} head={head} drivers={list} me={m} follow={follow} onFollow={setFollow}
@@ -129,7 +129,7 @@ export function useTownDrive(car: CarLook, o: { sfx?: (n: DriveSfx) => void } = 
           </label>
           {shown && canPlayNearby() && (
             <button type="button" className="dt-nearby" onClick={() => setNearby(true)}>
-              <span aria-hidden="true">📶</span> Friends nearby{linked ? ` (${linked} linked)` : ''}<small>Same wifi, no internet needed</small>
+              Friends nearby{linked ? ` (${linked} linked)` : ''}<small>Same wifi, no internet needed</small>
             </button>
           )}
         </>

@@ -34,7 +34,6 @@ export function clockLabel(h: number): string {
   return `${hh % 12 === 0 ? 12 : hh % 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`;
 }
 
-export const PART_EMOJI: Record<DayPart, string> = { dawn: '🌅', day: '☀️', dusk: '🌇', night: '🌙' };
 
 /** Real minutes until the next night starts (0 while it's night). */
 export function minutesToNight(h: number): number {

@@ -1,4 +1,4 @@
-// 🎵 Music class: Mr Okafor plays a tune on the xylophone; play it back. Every time you get it right the tune gets
+// Music class: Mr Okafor plays a tune on the xylophone; play it back. Every time you get it right the tune gets
 // one note longer.
 
 import { useEffect, useRef, useState } from 'react';
@@ -67,7 +67,7 @@ export function MusicClass({ api, onBack, teacher = 'Mr Okafor' }: { api: PlaceA
       const pay = musicPay(longest);
       if (pay > 0) api.earn(pay);
       api.sfx('aww');
-      setMsg(`Oops, a wrong note! Your longest tune: ${longest} notes.${best && longest > 0 ? ' 🏆 A new best!' : ''} You earned ${fmt(pay)} pocket money.`);
+      setMsg(`Oops, a wrong note! Your longest tune: ${longest} notes.${best && longest > 0 ? ' A new best!' : ''} You earned ${fmt(pay)} pocket money.`);
       api.say(`Your longest tune was ${longest} notes. You earned ${fmt(pay)}.`);
       setPhase('out');
       return;
@@ -79,7 +79,7 @@ export function MusicClass({ api, onBack, teacher = 'Mr Okafor' }: { api: PlaceA
   };
 
   return (
-    <Card title="🎵 Music class" className="cg-card">
+    <Card title="Music class" className="cg-card">
       <Says who={teacher}>
         {phase === 'menu' ? `Listen to my tune, then play it back on the xylophone. Each time you get it right, it gets one note longer! Your best: ${save.best.music ?? 0} notes.`
           : phase === 'listen' ? `Listen… (${tune.length} notes)`
@@ -95,8 +95,8 @@ export function MusicClass({ api, onBack, teacher = 'Mr Okafor' }: { api: PlaceA
       </div>
       {msg && <p className="sc-msg" role="status">{msg}</p>}
       <div className="pl-row">
-        {(phase === 'menu' || phase === 'out') && <button type="button" className="pl-btn go" onClick={start}>🎵 {phase === 'out' ? 'Play again' : 'Start'}</button>}
-        {phase === 'play' && <button type="button" className="pl-btn" onClick={() => play(tune)}>🔁 Hear it again</button>}
+        {(phase === 'menu' || phase === 'out') && <button type="button" className="pl-btn go" onClick={start}>{phase === 'out' ? 'Play again' : 'Start'}</button>}
+        {phase === 'play' && <button type="button" className="pl-btn" onClick={() => play(tune)}>Hear it again</button>}
         <button type="button" className="pl-btn" onClick={() => { clear(); onBack(); }}>Other games</button>
       </div>
     </Card>

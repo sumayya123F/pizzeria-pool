@@ -39,12 +39,12 @@ export function flavoursIn(it: OrderItem): string[] {
 /* ---------- weekly events and heatwave weeks ---------- */
 
 export type EventId = 'none' | 'party' | 'heatwave' | 'tower';
-export interface IceEvent { id: EventId; title: string; emoji: string; blurb: string }
+export interface IceEvent { id: EventId; title: string; blurb: string }
 export const EVENTS: Record<EventId, IceEvent> = {
-  none: { id: 'none', title: 'A sunny day', emoji: '☀️', blurb: '' },
-  party: { id: 'party', title: 'Kids’ party day', emoji: '🎈', blurb: 'A birthday party is coming: twelve cones in one order!' },
-  heatwave: { id: 'heatwave', title: 'Heatwave', emoji: '🥵', blurb: 'Scorching! More customers and bigger tips, but everything melts fast.' },
-  tower: { id: 'tower', title: 'Sundae tower day', emoji: '🗼', blurb: 'Everyone wants a towering sundae. Sundaes pay 50% more.' },
+  none: { id: 'none', title: 'A sunny day', blurb: '' },
+  party: { id: 'party', title: 'Kids’ party day', blurb: 'A birthday party is coming: twelve cones in one order!' },
+  heatwave: { id: 'heatwave', title: 'Heatwave', blurb: 'Scorching! More customers and bigger tips, but everything melts fast.' },
+  tower: { id: 'tower', title: 'Sundae tower day', blurb: 'Everyone wants a towering sundae. Sundaes pay 50% more.' },
 };
 /** The week a day is in (days 1–7 are week 1). */
 export const weekOf = (day: number) => Math.floor((Math.max(1, day) - 1) / 7) + 1;
@@ -68,11 +68,11 @@ export const eventPerks = (id: EventId) => ({
 /* ---------- seasons ---------- */
 
 export type Season = 'winter' | 'spring' | 'summer' | 'autumn';
-export const SEASONS: { id: Season; label: string; emoji: string; flavour: string }[] = [
-  { id: 'winter', label: 'Winter by the sea', emoji: '❄️', flavour: 'gingerbread' },
-  { id: 'spring', label: 'Spring blossom', emoji: '🌸', flavour: 'blossom' },
-  { id: 'summer', label: 'High summer', emoji: '🏖️', flavour: 'watermelon' },
-  { id: 'autumn', label: 'Autumn tides', emoji: '🎃', flavour: 'pumpkin' },
+export const SEASONS: { id: Season; label: string; flavour: string }[] = [
+  { id: 'winter', label: 'Winter by the sea', flavour: 'gingerbread' },
+  { id: 'spring', label: 'Spring blossom', flavour: 'blossom' },
+  { id: 'summer', label: 'High summer', flavour: 'watermelon' },
+  { id: 'autumn', label: 'Autumn tides', flavour: 'pumpkin' },
 ];
 export const SEASON_BY = Object.fromEntries(SEASONS.map((s) => [s.id, s])) as Record<Season, (typeof SEASONS)[number]>;
 /** The season from the calendar: December–February winter, March–May spring, June–August summer. */
@@ -156,13 +156,13 @@ export const someName = (rnd: Rnd) => pick(NAMES, rnd);
 /* ---------- supplies ---------- */
 
 export type SupplyId = 'cones' | 'cups' | 'toppings' | 'milk' | 'sticks';
-export interface Supply { id: SupplyId; name: string; emoji: string; pack: number; price: number }
+export interface Supply { id: SupplyId; name: string; pack: number; price: number }
 export const SUPPLIES: Supply[] = [
-  { id: 'cones', name: 'Cones', emoji: '🍦', pack: 12, price: 3 },
-  { id: 'cups', name: 'Cups', emoji: '🥤', pack: 12, price: 2 },
-  { id: 'toppings', name: 'Toppings', emoji: '🍫', pack: 10, price: 3 },
-  { id: 'milk', name: 'Milk', emoji: '🥛', pack: 8, price: 3 },
-  { id: 'sticks', name: 'Lolly sticks', emoji: '🍭', pack: 10, price: 1 },
+  { id: 'cones', name: 'Cones', pack: 12, price: 3 },
+  { id: 'cups', name: 'Cups', pack: 12, price: 2 },
+  { id: 'toppings', name: 'Toppings', pack: 10, price: 3 },
+  { id: 'milk', name: 'Milk', pack: 8, price: 3 },
+  { id: 'sticks', name: 'Lolly sticks', pack: 10, price: 1 },
 ];
 export const SUPPLY_BY = Object.fromEntries(SUPPLIES.map((x) => [x.id, x])) as Record<SupplyId, Supply>;
 export type Supplies = Record<SupplyId, number>;
@@ -206,10 +206,10 @@ export const meltPenalty = (m: number) => (m <= 0.4 ? 0 : Math.round(((Math.min(
 /* ---------- chores ---------- */
 
 export type ChoreId = 'spill' | 'jam' | 'freezer';
-export const CHORES: Record<ChoreId, { name: string; emoji: string; alert: string; fix: string }> = {
-  spill: { name: 'Sweep the sprinkles', emoji: '🧹', alert: 'Oops! A jar of sprinkles spilled. Customers hate a sticky floor!', fix: 'Sparkling clean!' },
-  jam: { name: 'Unjam the scooper', emoji: '🔧', alert: 'The scooper is jammed! No scoops until you fix it.', fix: 'The scooper works again!' },
-  freezer: { name: 'Fix the freezer', emoji: '❄️', alert: 'The freezer is beeping: it’s warming up! Fix it before the tubs go runny.', fix: 'The freezer hums happily again.' },
+export const CHORES: Record<ChoreId, { name: string; alert: string; fix: string }> = {
+  spill: { name: 'Sweep the sprinkles', alert: 'Oops! A jar of sprinkles spilled. Customers hate a sticky floor!', fix: 'Sparkling clean!' },
+  jam: { name: 'Unjam the scooper', alert: 'The scooper is jammed! No scoops until you fix it.', fix: 'The scooper works again!' },
+  freezer: { name: 'Fix the freezer', alert: 'The freezer is beeping: it’s warming up! Fix it before the tubs go runny.', fix: 'The freezer hums happily again.' },
 };
 /** Seconds a broken freezer lasts before the tubs go runny. */
 export const FREEZER_GRACE = 30;
@@ -246,23 +246,23 @@ export function careBonus(o: { walked: number; choresLeft: number; slowChores: n
 /* ---------- decorations ---------- */
 
 export type DecorSlot = 'theme' | 'sky' | 'left' | 'right' | 'counter';
-export interface Decor { id: string; name: string; emoji: string; price: number; slot: DecorSlot; level: number; set?: 'pier'; blurb: string }
+export interface Decor { id: string; name: string; price: number; slot: DecorSlot; level: number; set?: 'pier'; blurb: string }
 export const DECOR: Decor[] = [
-  { id: 'theme-candy', name: 'Candy stripes', emoji: '🍬', price: 0, slot: 'theme', level: 1, blurb: 'The classic pink-and-white awning.' },
-  { id: 'theme-mint', name: 'Mint choc awning', emoji: '🌿', price: 12, slot: 'theme', level: 1, blurb: 'Cool mint stripes with a choc trim.' },
-  { id: 'theme-sunset', name: 'Sunset awning', emoji: '🌅', price: 15, slot: 'theme', level: 2, blurb: 'Orange and gold, like the evening sky.' },
-  { id: 'theme-lantern', name: 'Night lanterns', emoji: '🏮', price: 20, slot: 'theme', level: 7, blurb: 'Deep blue stripes and glowing lanterns.' },
-  { id: 'theme-gold', name: 'Golden awning', emoji: '👑', price: 40, slot: 'theme', level: 8, blurb: 'For a true Sundae Legend.' },
-  { id: 'bunting', name: 'Bunting', emoji: '🎏', price: 8, slot: 'sky', level: 1, blurb: 'Little flags flapping over the counter.' },
-  { id: 'kite', name: 'Fish kite', emoji: '🪁', price: 6, slot: 'sky', level: 1, blurb: 'A fish-shaped kite on the sea breeze.' },
-  { id: 'palm', name: 'Potted palm', emoji: '🌴', price: 10, slot: 'left', level: 1, blurb: 'A little bit of the tropics.' },
-  { id: 'surfboard', name: 'Surfboard', emoji: '🏄', price: 9, slot: 'right', level: 1, blurb: 'Leaning by the door, Surfer Jo approves.' },
-  { id: 'shells', name: 'Seashell garland', emoji: '🐚', price: 6, slot: 'counter', level: 1, blurb: 'Shells strung along the counter.' },
-  { id: 'lights', name: 'Fairy lights', emoji: '✨', price: 9, slot: 'sky', level: 2, blurb: 'Twinkly lights for the evening.' },
-  { id: 'pier-sign', name: 'Pier sign', emoji: '🪧', price: 10, slot: 'left', level: 3, set: 'pier', blurb: 'A painted wooden sign: “Sundae Shore, end of the pier”.' },
-  { id: 'lifebuoy', name: 'Lifebuoy', emoji: '🛟', price: 8, slot: 'right', level: 3, set: 'pier', blurb: 'Red and white, hung on the wall.' },
-  { id: 'ropes', name: 'Rope posts', emoji: '🪢', price: 7, slot: 'counter', level: 3, set: 'pier', blurb: 'Thick rope looped between wooden posts.' },
-  { id: 'lighthouse', name: 'Lighthouse', emoji: '🗼', price: 14, slot: 'sky', level: 3, set: 'pier', blurb: 'A lighthouse on the far rocks, blinking.' },
+  { id: 'theme-candy', name: 'Candy stripes', price: 0, slot: 'theme', level: 1, blurb: 'The classic pink-and-white awning.' },
+  { id: 'theme-mint', name: 'Mint choc awning', price: 12, slot: 'theme', level: 1, blurb: 'Cool mint stripes with a choc trim.' },
+  { id: 'theme-sunset', name: 'Sunset awning', price: 15, slot: 'theme', level: 2, blurb: 'Orange and gold, like the evening sky.' },
+  { id: 'theme-lantern', name: 'Night lanterns', price: 20, slot: 'theme', level: 7, blurb: 'Deep blue stripes and glowing lanterns.' },
+  { id: 'theme-gold', name: 'Golden awning', price: 40, slot: 'theme', level: 8, blurb: 'For a true Sundae Legend.' },
+  { id: 'bunting', name: 'Bunting', price: 8, slot: 'sky', level: 1, blurb: 'Little flags flapping over the counter.' },
+  { id: 'kite', name: 'Fish kite', price: 6, slot: 'sky', level: 1, blurb: 'A fish-shaped kite on the sea breeze.' },
+  { id: 'palm', name: 'Potted palm', price: 10, slot: 'left', level: 1, blurb: 'A little bit of the tropics.' },
+  { id: 'surfboard', name: 'Surfboard', price: 9, slot: 'right', level: 1, blurb: 'Leaning by the door, Surfer Jo approves.' },
+  { id: 'shells', name: 'Seashell garland', price: 6, slot: 'counter', level: 1, blurb: 'Shells strung along the counter.' },
+  { id: 'lights', name: 'Fairy lights', price: 9, slot: 'sky', level: 2, blurb: 'Twinkly lights for the evening.' },
+  { id: 'pier-sign', name: 'Pier sign', price: 10, slot: 'left', level: 3, set: 'pier', blurb: 'A painted wooden sign: “Sundae Shore, end of the pier”.' },
+  { id: 'lifebuoy', name: 'Lifebuoy', price: 8, slot: 'right', level: 3, set: 'pier', blurb: 'Red and white, hung on the wall.' },
+  { id: 'ropes', name: 'Rope posts', price: 7, slot: 'counter', level: 3, set: 'pier', blurb: 'Thick rope looped between wooden posts.' },
+  { id: 'lighthouse', name: 'Lighthouse', price: 14, slot: 'sky', level: 3, set: 'pier', blurb: 'A lighthouse on the far rocks, blinking.' },
 ];
 export const DECOR_BY = Object.fromEntries(DECOR.map((d) => [d.id, d])) as Record<string, Decor>;
 export const PIER_SET = DECOR.filter((d) => d.set === 'pier').map((d) => d.id);

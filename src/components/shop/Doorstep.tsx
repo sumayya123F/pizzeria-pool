@@ -58,13 +58,13 @@ export function Doorstep(p: DoorstepProps) {
           <div className="ds-door"><span className="ds-door-win" /><span className="ds-knob" /><span className="ds-wreath" /></div>
         </div>
         <button type="button" className={'ds-bell' + (ringing ? ' ring' : '')} onClick={p.onRing} disabled={!p.onRing} aria-label="Ring the doorbell">
-          <span aria-hidden="true">🔔</span>
+          
         </button>
         {ringing && <span className="ds-ding" aria-hidden="true">Ding-dong!</span>}
       </div>
       <div className="ds-porch" aria-hidden="true"><span className="ds-mat">WELCOME</span></div>
-      <div className="ds-plant l" aria-hidden="true">🪴</div>
-      <div className="ds-plant r" aria-hidden="true">🪴</div>
+      <div className="ds-plant l" aria-hidden="true"><svg viewBox="0 0 40 56" width="100%"><rect x="8" y="36" width="24" height="20" rx="3" fill="#C9784A" /><ellipse cx="14" cy="24" rx="8" ry="15" fill="#4FA35A" /><ellipse cx="27" cy="22" rx="8" ry="16" fill="#3E8A4A" /><ellipse cx="20" cy="16" rx="6" ry="14" fill="#5DB868" /></svg></div>
+      <div className="ds-plant r" aria-hidden="true"><svg viewBox="0 0 40 56" width="100%"><rect x="8" y="36" width="24" height="20" rx="3" fill="#C9784A" /><ellipse cx="14" cy="24" rx="8" ry="15" fill="#4FA35A" /><ellipse cx="27" cy="22" rx="8" ry="16" fill="#3E8A4A" /><ellipse cx="20" cy="16" rx="6" ry="14" fill="#5DB868" /></svg></div>
       {p.money && <div className="ds-money">{p.money}</div>}
       {holding && (
         <div className="ds-hands" aria-hidden="true">

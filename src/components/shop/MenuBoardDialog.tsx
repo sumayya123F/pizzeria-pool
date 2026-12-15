@@ -22,7 +22,7 @@ export function MenuBoardDialog({ items, onClose, onWrite }: { items: MenuLine[]
     <div className="dlg-bd" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="dlg menu-dlg" role="dialog" aria-modal="true" aria-labelledby="menu-h" onKeyDown={onKey}>
         <div className="dlg-h">
-          <h2 id="menu-h">🍕 Menu board</h2>
+          <h2 id="menu-h">Menu board</h2>
           <button ref={close} type="button" className="icon-btn" aria-label="Close the menu" onClick={onClose}><CloseIcon /></button>
         </div>
         <div className="menu-body">
@@ -33,7 +33,7 @@ export function MenuBoardDialog({ items, onClose, onWrite }: { items: MenuLine[]
                 <ul className="menu-list">
                   {list.map((it) => (
                     <li key={it.name}>
-                      <strong>{it.name}{it.tag === 'New!' ? ' ✨' : ''}</strong>
+                      <strong>{it.name}</strong>
                       <span className="menu-price">{it.price}</span>
                       <span className="menu-tops">{it.tops.length ? it.tops.join(' · ') : 'cheese and tomato'}</span>
                     </li>
@@ -42,7 +42,7 @@ export function MenuBoardDialog({ items, onClose, onWrite }: { items: MenuLine[]
               ) : (
                 <p className="muted">You haven’t written any pizzas yet. {onWrite ? '' : 'Go to the Room to write your own menu!'}</p>
               )}
-              {title === 'Your pizzas' && onWrite && <button type="button" className="btn btn-soft btn-sm" style={{ marginTop: 10 }} onClick={onWrite}>✏️ Write a new pizza</button>}
+              {title === 'Your pizzas' && onWrite && <button type="button" className="btn btn-soft btn-sm" style={{ marginTop: 10 }} onClick={onWrite}>Write a new pizza</button>}
             </section>
           ))}
         </div>

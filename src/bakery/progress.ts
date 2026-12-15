@@ -27,18 +27,18 @@ export function levelProgress(xp: number): { level: number; into: number; need: 
 }
 
 export type Perk = 'bench' | 'proof3' | 'families' | 'wedding' | 'dawn' | 'critic' | 'fancy' | 'oven' | 'picky' | 'master';
-export interface LevelUnlock { level: number; perk: Perk; title: string; emoji: string; desc: string }
+export interface LevelUnlock { level: number; perk: Perk; title: string; desc: string }
 /** What each level unlocks. Every one changes how a day plays. */
 export const LEVELS: LevelUnlock[] = [
-  { level: 2, perk: 'bench', title: 'A longer bench', emoji: '🪵', desc: 'Room for 7 batches on the bench instead of 6. The decoration shop opens too.' },
-  { level: 3, perk: 'families', title: 'Families and groups', emoji: '👨‍👩‍👧', desc: 'Families come in together with big orders and pay a group bonus.' },
-  { level: 4, perk: 'wedding', title: 'Wedding cakes', emoji: '💒', desc: 'Three-tier wedding cakes on event days. Ordered at dawn, collected after lunch.' },
-  { level: 5, perk: 'proof3', title: 'Third proving shelf', emoji: '🫧', desc: 'Prove three doughs at once.' },
-  { level: 6, perk: 'critic', title: 'The food critic', emoji: '🧐', desc: 'A picky critic visits and writes a review everyone reads.' },
-  { level: 7, perk: 'fancy', title: 'Gold-leaf finish', emoji: '✨', desc: 'Glazed and decorated bakes sell for 10% more.' },
-  { level: 8, perk: 'oven', title: 'Extra oven shelf', emoji: '🔥', desc: 'One more shelf in the oven.' },
-  { level: 9, perk: 'picky', title: 'Picky customers', emoji: '🎩', desc: 'Fussy folk with short patience who tip twice as much.' },
-  { level: 10, perk: 'master', title: 'Master Baker', emoji: '👑', desc: 'The golden awning and Rosa’s own rolling pin. Tips +10%.' },
+  { level: 2, perk: 'bench', title: 'A longer bench', desc: 'Room for 7 batches on the bench instead of 6. The decoration shop opens too.' },
+  { level: 3, perk: 'families', title: 'Families and groups', desc: 'Families come in together with big orders and pay a group bonus.' },
+  { level: 4, perk: 'wedding', title: 'Wedding cakes', desc: 'Three-tier wedding cakes on event days. Ordered at dawn, collected after lunch.' },
+  { level: 5, perk: 'proof3', title: 'Third proving shelf', desc: 'Prove three doughs at once.' },
+  { level: 6, perk: 'critic', title: 'The food critic', desc: 'A picky critic visits and writes a review everyone reads.' },
+  { level: 7, perk: 'fancy', title: 'Gold-leaf finish', desc: 'Glazed and decorated bakes sell for 10% more.' },
+  { level: 8, perk: 'oven', title: 'Extra oven shelf', desc: 'One more shelf in the oven.' },
+  { level: 9, perk: 'picky', title: 'Picky customers', desc: 'Fussy folk with short patience who tip twice as much.' },
+  { level: 10, perk: 'master', title: 'Master Baker', desc: 'The golden awning and Rosa’s own rolling pin. Tips +10%.' },
 ];
 export const has = (level: number, perk: Perk) => LEVELS.some((u) => u.perk === perk && u.level <= level);
 export const unlocksAt = (level: number) => LEVELS.filter((u) => u.level === level);
@@ -87,11 +87,11 @@ export const patienceAt = (clock: number, open: number, close: number) => 1 - ra
 /* ---------- seasons, weekly events and the daily special ---------- */
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
-export const SEASONS: Record<Season, { name: string; emoji: string; product: ProductId; dish: string; desc: string }> = {
-  spring: { name: 'Spring', emoji: '🌸', product: 'loaf', dish: 'Hot cross buns', desc: 'Spiced buns with a cross on top. The loaf sells as hot cross buns.' },
-  summer: { name: 'Summer', emoji: '☀️', product: 'cookie', dish: 'Seashell shortbread', desc: 'Beach-day cookies, crisp and buttery.' },
-  autumn: { name: 'Autumn', emoji: '🍂', product: 'cupcake', dish: 'Pumpkin-pie cupcakes', desc: 'Cupcakes with spiced pumpkin-pie filling.' },
-  winter: { name: 'Winter', emoji: '❄️', product: 'cookie', dish: 'Gingerbread folk', desc: 'Cookies become gingerbread folk with icing buttons.' },
+export const SEASONS: Record<Season, { name: string; product: ProductId; dish: string; desc: string }> = {
+  spring: { name: 'Spring', product: 'loaf', dish: 'Hot cross buns', desc: 'Spiced buns with a cross on top. The loaf sells as hot cross buns.' },
+  summer: { name: 'Summer', product: 'cookie', dish: 'Seashell shortbread', desc: 'Beach-day cookies, crisp and buttery.' },
+  autumn: { name: 'Autumn', product: 'cupcake', dish: 'Pumpkin-pie cupcakes', desc: 'Cupcakes with spiced pumpkin-pie filling.' },
+  winter: { name: 'Winter', product: 'cookie', dish: 'Gingerbread folk', desc: 'Cookies become gingerbread folk with icing buttons.' },
 };
 export const SEASON_ORDER: Season[] = ['spring', 'summer', 'autumn', 'winter'];
 /** A season lasts a week of bakery days. */
@@ -99,12 +99,12 @@ export const seasonOf = (day: number): Season => SEASON_ORDER[Math.floor((Math.m
 export const SEASON_BONUS = 0.3;
 
 export type EventId = 'dawn' | 'wedding' | 'school' | 'fete';
-export interface WeeklyEvent { id: EventId; name: string; emoji: string; desc: string }
+export interface WeeklyEvent { id: EventId; name: string; desc: string }
 export const EVENTS: Record<EventId, WeeklyEvent> = {
-  dawn: { id: 'dawn', name: 'Fishermen’s Dawn', emoji: '⛵', desc: 'The whole fleet sails at sunrise: a huge bread rush the moment the doors open.' },
-  wedding: { id: 'wedding', name: 'Wedding Day', emoji: '💒', desc: 'A couple orders a three-tier wedding cake at dawn. Collected after lunch!' },
-  school: { id: 'school', name: 'School Trip', emoji: '🎒', desc: 'Families and class groups all afternoon, wanting cookies and cupcakes.' },
-  fete: { id: 'fete', name: 'Beach Fête', emoji: '🎡', desc: 'Everyone’s in a good mood: tips are doubled, but the queue never stops.' },
+  dawn: { id: 'dawn', name: 'Fishermen’s Dawn', desc: 'The whole fleet sails at sunrise: a huge bread rush the moment the doors open.' },
+  wedding: { id: 'wedding', name: 'Wedding Day', desc: 'A couple orders a three-tier wedding cake at dawn. Collected after lunch!' },
+  school: { id: 'school', name: 'School Trip', desc: 'Families and class groups all afternoon, wanting cookies and cupcakes.' },
+  fete: { id: 'fete', name: 'Beach Fête', desc: 'Everyone’s in a good mood: tips are doubled, but the queue never stops.' },
 };
 const EVENT_CYCLE: EventId[] = ['dawn', 'wedding', 'school', 'fete'];
 /** One event day a week: the 3rd day of each week (day 3, 10, 17…). Wedding days wait until you can make wedding cakes. */
@@ -150,21 +150,21 @@ export const restock = (pantry: Pantry, id?: IngId): Pantry => {
 /* ---------- decorations ---------- */
 
 export type DecorSlot = 'awning' | 'window' | 'wall' | 'floor' | 'ceiling';
-export interface Decor { id: string; slot: DecorSlot; name: string; emoji: string; price: number; level: number; color?: string; desc: string }
+export interface Decor { id: string; slot: DecorSlot; name: string; price: number; level: number; color?: string; desc: string }
 export const DECOR: Decor[] = [
-  { id: 'aw-rasp', slot: 'awning', name: 'Raspberry stripes', emoji: '🍓', price: 0, level: 1, color: '#E5617F', desc: 'The classic Bakery Bay awning.' },
-  { id: 'aw-mint', slot: 'awning', name: 'Mint stripes', emoji: '🌿', price: 12, level: 1, color: '#4FB892', desc: 'Cool and fresh, like a sea breeze.' },
-  { id: 'aw-lemon', slot: 'awning', name: 'Lemon stripes', emoji: '🍋', price: 14, level: 2, color: '#F2B93B', desc: 'Sunny yellow, for summer every day.' },
-  { id: 'aw-navy', slot: 'awning', name: 'Sailor navy', emoji: '⚓', price: 18, level: 4, color: '#2F5D8C', desc: 'Smart navy for a harbour bakery.' },
-  { id: 'aw-gold', slot: 'awning', name: 'Golden awning', emoji: '👑', price: 40, level: 10, color: '#D9A520', desc: 'For Master Bakers only.' },
-  { id: 'win-flowers', slot: 'window', name: 'Window-box flowers', emoji: '🌷', price: 8, level: 1, desc: 'Tulips in a little wooden box.' },
-  { id: 'win-shells', slot: 'window', name: 'Shell garland', emoji: '🐚', price: 10, level: 2, desc: 'Shells strung along the window.' },
-  { id: 'wall-lighthouse', slot: 'wall', name: 'Lighthouse painting', emoji: '🗼', price: 15, level: 2, desc: 'A painting of the Bay lighthouse.' },
-  { id: 'wall-clock', slot: 'wall', name: 'Ship’s-wheel clock', emoji: '🕰️', price: 18, level: 3, desc: 'Tells the time, nautically.' },
-  { id: 'floor-palm', slot: 'floor', name: 'Potted palm', emoji: '🌴', price: 12, level: 2, desc: 'A little holiday in a pot.' },
-  { id: 'floor-bench', slot: 'floor', name: 'Bench for waiting', emoji: '🪑', price: 20, level: 3, desc: 'Waiting customers sit down: everyone waits 8% longer.' },
-  { id: 'ceil-bunting', slot: 'ceiling', name: 'Bunting', emoji: '🎏', price: 9, level: 1, desc: 'Flags all along the ceiling.' },
-  { id: 'ceil-lights', slot: 'ceiling', name: 'Fairy lights', emoji: '✨', price: 16, level: 3, desc: 'Twinkly lights. Cosy!' },
+  { id: 'aw-rasp', slot: 'awning', name: 'Raspberry stripes', price: 0, level: 1, color: '#E5617F', desc: 'The classic Bakery Bay awning.' },
+  { id: 'aw-mint', slot: 'awning', name: 'Mint stripes', price: 12, level: 1, color: '#4FB892', desc: 'Cool and fresh, like a sea breeze.' },
+  { id: 'aw-lemon', slot: 'awning', name: 'Lemon stripes', price: 14, level: 2, color: '#F2B93B', desc: 'Sunny yellow, for summer every day.' },
+  { id: 'aw-navy', slot: 'awning', name: 'Sailor navy', price: 18, level: 4, color: '#2F5D8C', desc: 'Smart navy for a harbour bakery.' },
+  { id: 'aw-gold', slot: 'awning', name: 'Golden awning', price: 40, level: 10, color: '#D9A520', desc: 'For Master Bakers only.' },
+  { id: 'win-flowers', slot: 'window', name: 'Window-box flowers', price: 8, level: 1, desc: 'Tulips in a little wooden box.' },
+  { id: 'win-shells', slot: 'window', name: 'Shell garland', price: 10, level: 2, desc: 'Shells strung along the window.' },
+  { id: 'wall-lighthouse', slot: 'wall', name: 'Lighthouse painting', price: 15, level: 2, desc: 'A painting of the Bay lighthouse.' },
+  { id: 'wall-clock', slot: 'wall', name: 'Ship’s-wheel clock', price: 18, level: 3, desc: 'Tells the time, nautically.' },
+  { id: 'floor-palm', slot: 'floor', name: 'Potted palm', price: 12, level: 2, desc: 'A little holiday in a pot.' },
+  { id: 'floor-bench', slot: 'floor', name: 'Bench for waiting', price: 20, level: 3, desc: 'Waiting customers sit down: everyone waits 8% longer.' },
+  { id: 'ceil-bunting', slot: 'ceiling', name: 'Bunting', price: 9, level: 1, desc: 'Flags all along the ceiling.' },
+  { id: 'ceil-lights', slot: 'ceiling', name: 'Fairy lights', price: 16, level: 3, desc: 'Twinkly lights. Cosy!' },
 ];
 export const DECOR_BY: Record<string, Decor> = Object.fromEntries(DECOR.map((d) => [d.id, d]));
 /** Wear one thing per slot. */
@@ -214,34 +214,34 @@ export interface StickerCtx {
   /** all time */
   level: number; made: Record<string, number>; hearts: Record<string, number>; known: string[]; decor: number; challenges3: number; dailyDone: number; days: number;
 }
-export interface Sticker { id: string; name: string; emoji: string; desc: string; test: (c: StickerCtx) => boolean }
+export interface Sticker { id: string; name: string; desc: string; test: (c: StickerCtx) => boolean }
 export const STICKERS: Sticker[] = [
-  { id: 'first-perfect', name: 'First Perfect', emoji: '🌟', desc: 'A three-star sale.', test: (c) => c.perfects >= 1 },
-  { id: 'combo10', name: 'Ten in a Row', emoji: '🔥', desc: '10 three-star sales in a row.', test: (c) => c.bestCombo >= 10 },
-  { id: 'rush', name: 'Rush Survivor', emoji: '🌅', desc: 'Serve 8 in the morning rush with nobody walking out.', test: (c) => c.rushServed >= 8 && c.rushWalkouts === 0 },
-  { id: 'golden10', name: 'Golden Touch', emoji: '🥐', desc: '10 golden trays in one day.', test: (c) => c.golden >= 10 },
-  { id: 'noburn', name: 'Never Burnt', emoji: '🧯', desc: 'A whole day with 6+ trays and nothing burnt.', test: (c) => c.burnt === 0 && c.golden >= 6 },
-  { id: 'every', name: 'Every Bake', emoji: '📖', desc: 'Make every recipe at least once.', test: (c) => PRODUCT_IDS.every((p) => (c.made[p] ?? 0) > 0) },
-  { id: 'hundred', name: 'Hundred-Bake Club', emoji: '💯', desc: 'Make 100 bakes in all.', test: (c) => Object.values(c.made).reduce((a, b) => a + b, 0) >= 100 },
-  { id: 'birthday', name: 'Birthday Magic', emoji: '🎂', desc: 'A three-star birthday cake.', test: (c) => c.birthdays3 >= 1 },
-  { id: 'wedding', name: 'Wedding Bells', emoji: '💒', desc: 'A three-star wedding cake.', test: (c) => c.wedding3 >= 1 },
-  { id: 'critic', name: 'Critic’s Choice', emoji: '🧐', desc: 'Three stars from the food critic.', test: (c) => c.critic3 >= 1 },
-  { id: 'bestie', name: 'Best Friends', emoji: '💖', desc: 'A regular with five hearts.', test: (c) => Object.values(c.hearts).some((h) => h >= 5) },
-  { id: 'usuals', name: 'Remembers Everyone', emoji: '🧠', desc: 'Know every regular’s usual.', test: (c) => c.known.length >= 5 },
-  { id: 'remember', name: 'The Usual?', emoji: '😉', desc: 'Serve a regular their usual without asking.', test: (c) => c.remembered >= 1 },
-  { id: 'mechanic', name: 'Mixer Mechanic', emoji: '🔧', desc: 'Fix a jammed mixer.', test: (c) => c.fixes >= 1 },
-  { id: 'spotless', name: 'Spotless', emoji: '🧽', desc: 'Do every chore in a day.', test: (c) => c.choresNeeded > 0 && c.chores >= c.choresNeeded },
-  { id: 'driver', name: 'Delivery Van', emoji: '🚐', desc: 'Deliver an order.', test: (c) => c.deliveries >= 1 },
-  { id: 'family', name: 'Family Feast', emoji: '👨‍👩‍👧', desc: 'Serve a family.', test: (c) => c.families >= 1 },
-  { id: 'seasonal', name: 'Taste of the Season', emoji: '🍂', desc: 'Sell a seasonal special.', test: (c) => c.seasonal >= 1 },
-  { id: 'special', name: 'Chalkboard Star', emoji: '🖍️', desc: 'Sell 5 of the daily special in a day.', test: (c) => c.specials >= 5 },
-  { id: 'big-day', name: 'Big Day', emoji: '💰', desc: 'Take $80 in one day.', test: (c) => c.takings >= 80 },
-  { id: 'decor', name: 'Interior Designer', emoji: '🎨', desc: 'Own 3 decorations.', test: (c) => c.decor >= 3 },
-  { id: 'challenger', name: 'Challenger', emoji: '🏅', desc: 'Three stars in 3 challenges.', test: (c) => c.challenges3 >= 3 },
-  { id: 'daily', name: 'Daily Baker', emoji: '📅', desc: 'Finish a daily challenge.', test: (c) => c.dailyDone >= 1 },
-  { id: 'level5', name: 'Head Baker', emoji: '🎖️', desc: 'Reach level 5.', test: (c) => c.level >= 5 },
-  { id: 'level10', name: 'Master Baker', emoji: '👑', desc: 'Reach level 10.', test: (c) => c.level >= 10 },
-  { id: 'week', name: 'A Week by the Sea', emoji: '📆', desc: 'Finish 7 days.', test: (c) => c.days >= 7 },
+  { id: 'first-perfect', name: 'First Perfect', desc: 'A three-star sale.', test: (c) => c.perfects >= 1 },
+  { id: 'combo10', name: 'Ten in a Row', desc: '10 three-star sales in a row.', test: (c) => c.bestCombo >= 10 },
+  { id: 'rush', name: 'Rush Survivor', desc: 'Serve 8 in the morning rush with nobody walking out.', test: (c) => c.rushServed >= 8 && c.rushWalkouts === 0 },
+  { id: 'golden10', name: 'Golden Touch', desc: '10 golden trays in one day.', test: (c) => c.golden >= 10 },
+  { id: 'noburn', name: 'Never Burnt', desc: 'A whole day with 6+ trays and nothing burnt.', test: (c) => c.burnt === 0 && c.golden >= 6 },
+  { id: 'every', name: 'Every Bake', desc: 'Make every recipe at least once.', test: (c) => PRODUCT_IDS.every((p) => (c.made[p] ?? 0) > 0) },
+  { id: 'hundred', name: 'Hundred-Bake Club', desc: 'Make 100 bakes in all.', test: (c) => Object.values(c.made).reduce((a, b) => a + b, 0) >= 100 },
+  { id: 'birthday', name: 'Birthday Magic', desc: 'A three-star birthday cake.', test: (c) => c.birthdays3 >= 1 },
+  { id: 'wedding', name: 'Wedding Bells', desc: 'A three-star wedding cake.', test: (c) => c.wedding3 >= 1 },
+  { id: 'critic', name: 'Critic’s Choice', desc: 'Three stars from the food critic.', test: (c) => c.critic3 >= 1 },
+  { id: 'bestie', name: 'Best Friends', desc: 'A regular with five hearts.', test: (c) => Object.values(c.hearts).some((h) => h >= 5) },
+  { id: 'usuals', name: 'Remembers Everyone', desc: 'Know every regular’s usual.', test: (c) => c.known.length >= 5 },
+  { id: 'remember', name: 'The Usual?', desc: 'Serve a regular their usual without asking.', test: (c) => c.remembered >= 1 },
+  { id: 'mechanic', name: 'Mixer Mechanic', desc: 'Fix a jammed mixer.', test: (c) => c.fixes >= 1 },
+  { id: 'spotless', name: 'Spotless', desc: 'Do every chore in a day.', test: (c) => c.choresNeeded > 0 && c.chores >= c.choresNeeded },
+  { id: 'driver', name: 'Delivery Van', desc: 'Deliver an order.', test: (c) => c.deliveries >= 1 },
+  { id: 'family', name: 'Family Feast', desc: 'Serve a family.', test: (c) => c.families >= 1 },
+  { id: 'seasonal', name: 'Taste of the Season', desc: 'Sell a seasonal special.', test: (c) => c.seasonal >= 1 },
+  { id: 'special', name: 'Chalkboard Star', desc: 'Sell 5 of the daily special in a day.', test: (c) => c.specials >= 5 },
+  { id: 'big-day', name: 'Big Day', desc: 'Take $80 in one day.', test: (c) => c.takings >= 80 },
+  { id: 'decor', name: 'Interior Designer', desc: 'Own 3 decorations.', test: (c) => c.decor >= 3 },
+  { id: 'challenger', name: 'Challenger', desc: 'Three stars in 3 challenges.', test: (c) => c.challenges3 >= 3 },
+  { id: 'daily', name: 'Daily Baker', desc: 'Finish a daily challenge.', test: (c) => c.dailyDone >= 1 },
+  { id: 'level5', name: 'Head Baker', desc: 'Reach level 5.', test: (c) => c.level >= 5 },
+  { id: 'level10', name: 'Master Baker', desc: 'Reach level 10.', test: (c) => c.level >= 10 },
+  { id: 'week', name: 'A Week by the Sea', desc: 'Finish 7 days.', test: (c) => c.days >= 7 },
 ];
 export const STICKER_BY: Record<string, Sticker> = Object.fromEntries(STICKERS.map((s) => [s.id, s]));
 /** Stickers earned now that weren't already. */

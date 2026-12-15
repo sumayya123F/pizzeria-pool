@@ -11,7 +11,7 @@ export function SeasonDecor({ season, reduced }: { season: Season; reduced: bool
     <div className="season" aria-hidden="true">
       {season === 'winter' && (
         <>
-          {fall(18, '❄', 'snow')}
+          {fall(18, '●', 'snow')}
           <svg className="garland" viewBox="0 0 400 34" preserveAspectRatio="none">
             <path d="M0 6 Q50 30 100 6 T200 6 T300 6 T400 6" stroke="#2F7A3E" strokeWidth="9" fill="none" />
             {Array.from({ length: 12 }, (_, i) => <circle key={i} cx={18 + i * 33} cy={10 + Math.abs(Math.sin((i + 0.5) * 1.57)) * 12} r="4.5" fill={['#E63B2E', '#FFC94A', '#8DB6FF'][i % 3]} />)}
@@ -21,7 +21,7 @@ export function SeasonDecor({ season, reduced }: { season: Season; reduced: bool
       )}
       {season === 'spring' && (
         <>
-          {fall(14, '🌸', 'petal')}
+          {fall(14, '●', 'petal')}
           <svg className="garland" viewBox="0 0 400 30" preserveAspectRatio="none">
             <path d="M0 6 Q100 26 200 6 T400 6" stroke="#6E9F4A" strokeWidth="3" fill="none" />
             {Array.from({ length: 14 }, (_, i) => <circle key={i} cx={14 + i * 28} cy={9 + Math.abs(Math.sin((i + 0.5) / 14 * Math.PI * 2)) * 9} r="6" fill={i % 2 ? '#FFB3D1' : '#FFF0F6'} />)}
@@ -37,7 +37,6 @@ export function SeasonDecor({ season, reduced }: { season: Season; reduced: bool
       {season === 'halloween' && (
         <>
           <svg className="pumpkin" viewBox="0 0 70 56"><path d="M35 10c2-6 6-8 10-8" stroke="#2F8F46" strokeWidth="4" fill="none" /><ellipse cx="22" cy="34" rx="16" ry="19" fill="#E8742A" /><ellipse cx="48" cy="34" rx="16" ry="19" fill="#E8742A" /><ellipse cx="35" cy="33" rx="16" ry="21" fill="#F08A24" /><path d="M26 28l5 4h-6zM44 28l-5 4h6zM24 40q11 9 22 0l-4 3-3-3-4 4-4-4-3 3z" fill="#3A1A00" /></svg>
-          {!reduced && Array.from({ length: 3 }, (_, i) => <span key={i} className="bat" style={{ top: `${12 + i * 10}%`, animationDelay: `${i * 2.1}s` }}>🦇</span>)}
         </>
       )}
     </div>

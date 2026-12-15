@@ -18,7 +18,7 @@ import {
   takeOrder, tick, unitPrice, wantsText, type Batch, type Chore, type DayEvent, type DayState, type Sale, type Shopper, type Special,
 } from './day';
 import { Book, ChallengeEnd, ChallengeList, DecorScene, DecorShop, LevelBar, LevelUp, PantryPanel, ReviewsBoard, SeasonFx, StickerToast, TodayBoard, awningStyle, Confetti } from './Hub';
-import { EVENTS, SEASONS, XP, benchMax, dailySpecial, eventOn, levelOf, newStickers, seasonOf, storyLine, unlocksAt, type Sticker } from './progress';
+import { EVENTS, XP, benchMax, dailySpecial, eventOn, levelOf, newStickers, seasonOf, storyLine, unlocksAt, type Sticker } from './progress';
 import { BakeryMark } from './Mark';
 import {
   FLAVOURS, FROSTINGS, PRODUCTS, STATION_NAMES, TEMPS, TOPPINGS, UPGRADES, newOn, productsOn,
@@ -30,6 +30,7 @@ import { DecorateStation, FillStation, GlazeStation, MixStation, ShapeStation, t
 import { carFor } from '../state/garage';
 import './bakery.css';
 import './depth.css';
+import { Initials } from '../components/ui/Initials';
 
 type HandStation = Exclude<StationId, 'oven' | 'proof'>;
 interface Toast { id: number; text: string; tone?: 'good' | 'bad' | 'info' }
@@ -111,7 +112,7 @@ export default function BakeryBay({ onExit, wallet, earn, spend, sfx: bridgeSfx,
     setTab('kitchen');
     setResult(null);
     setRosa(save.day === 1 ? 'It’s 5:30, the doors open at 7. I baked a few trays overnight. Start a batch of croissants: tap them under “Bake something”.'
-      : ev ? `${ev.emoji} ${ev.name}! ${ev.desc}` : `Day ${save.day}! Let’s get some trays in the oven before the morning rush.`);
+      : ev ? `${ev.name}! ${ev.desc}` : `Day ${save.day}! Let’s get some trays in the oven before the morning rush.`);
     sfx('start');
   };
   const playChallenge = (id: ChallengeId, seed: number, daily?: string) => {
@@ -124,7 +125,7 @@ export default function BakeryBay({ onExit, wallet, earn, spend, sfx: bridgeSfx,
     setScreen('day');
     setTab(id === 'speed' || id === 'oven' || id === 'wedding' ? 'kitchen' : 'counter');
     setCend(null);
-    setRosa(`${CHALLENGE_BY[id].emoji} ${CHALLENGE_BY[id].goal}`);
+    setRosa(`${CHALLENGE_BY[id].goal}`);
     sfx('start');
   };
 
@@ -151,21 +152,21 @@ export default function BakeryBay({ onExit, wallet, earn, spend, sfx: bridgeSfx,
   const onEvents = useCallback((ev: DayEvent[]) => {
     for (const e of ev) {
       switch (e.kind) {
-        case 'open': sfx('bell'); toast('☀️ Doors open! Here comes the morning rush.'); setRosa('The rush! Folk want bread and croissants, quick. Tap what they want in the case.'); break;
-        case 'rush-over': toast('🌤️ The rush is over. Afternoons are for cakes and treats.'); setRosa('Phew! Afternoon folk want cakes, cupcakes and cookies. Bake some!'); break;
-        case 'closing': toast('⏰ Half an hour to closing time!'); break;
-        case 'arrive': sfx('bell'); if (e.regular) toast(`👋 ${e.name}, a regular, came in!`); break;
-        case 'walkout': sfx('aww'); toast(`😞 ${e.name} got tired of waiting and left.`, 'bad'); break;
-        case 'pickup': sfx('fanfare'); toast(`🎂 ${e.name} ${e.name.includes('&') ? 'are' : 'is'} here to collect the cake!`); break;
-        case 'phone': sfx('ding'); toast(`📞 Delivery order from ${e.special.name}: ${wantsText(e.special.wants)}, by ${clockText(e.special.due)}.`); setRosa('A delivery! When the case has everything, pack the basket on the orders board and drive it over.'); break;
-        case 'golden': sfx('timer'); toast(`🔥 The ${PRODUCTS[e.product].plural} are golden! Take them out.`, 'good'); break;
-        case 'dark': sfx('alarm'); toast(`⚠️ The ${PRODUCTS[e.product].plural} are going dark!`, 'bad'); break;
-        case 'burnt': sfx('alarm'); toast(`💨 Oh no, the ${PRODUCTS[e.product].plural} are burning!`, 'bad'); break;
-        case 'proved': sfx('pop'); toast(`🫧 The ${PRODUCTS[e.product].name.toLowerCase()} dough has doubled. Time for the oven!`, 'good'); break;
-        case 'collapsed': sfx('aww'); toast(`🫠 The ${PRODUCTS[e.product].name.toLowerCase()} dough over-proved and sank.`, 'bad'); break;
-        case 'missed': toast(e.special.kind === 'delivery' ? `📦 ${e.special.name}’s delivery never went out.` : `🎂 ${e.special.name}’s cake was never collected.`, 'bad'); break;
-        case 'spill': sfx('bump'); toast('🌾 A sack of flour split all over the floor! Sweep it up.', 'bad'); setRosa('Flour everywhere! Folk slip and grumble. Sweep it up when you can (the 🧹 button).'); break;
-        case 'jam': sfx('alarm'); toast('🔧 The mixer has jammed! Fix it before you can mix again.', 'bad'); setRosa('Clunk! The mixer’s jammed. Tap “Fix the mixer” in the kitchen.'); break;
+        case 'open': sfx('bell'); toast('Doors open! Here comes the morning rush.'); setRosa('The rush! Folk want bread and croissants, quick. Tap what they want in the case.'); break;
+        case 'rush-over': toast('The rush is over. Afternoons are for cakes and treats.'); setRosa('Phew! Afternoon folk want cakes, cupcakes and cookies. Bake some!'); break;
+        case 'closing': toast('Half an hour to closing time!'); break;
+        case 'arrive': sfx('bell'); if (e.regular) toast(`${e.name}, a regular, came in!`); break;
+        case 'walkout': sfx('aww'); toast(`${e.name} got tired of waiting and left.`, 'bad'); break;
+        case 'pickup': sfx('fanfare'); toast(`${e.name} ${e.name.includes('&') ? 'are' : 'is'} here to collect the cake!`); break;
+        case 'phone': sfx('ding'); toast(`Delivery order from ${e.special.name}: ${wantsText(e.special.wants)}, by ${clockText(e.special.due)}.`); setRosa('A delivery! When the case has everything, pack the basket on the orders board and drive it over.'); break;
+        case 'golden': sfx('timer'); toast(`The ${PRODUCTS[e.product].plural} are golden! Take them out.`, 'good'); break;
+        case 'dark': sfx('alarm'); toast(`The ${PRODUCTS[e.product].plural} are going dark!`, 'bad'); break;
+        case 'burnt': sfx('alarm'); toast(`Oh no, the ${PRODUCTS[e.product].plural} are burning!`, 'bad'); break;
+        case 'proved': sfx('pop'); toast(`The ${PRODUCTS[e.product].name.toLowerCase()} dough has doubled. Time for the oven!`, 'good'); break;
+        case 'collapsed': sfx('aww'); toast(`The ${PRODUCTS[e.product].name.toLowerCase()} dough over-proved and sank.`, 'bad'); break;
+        case 'missed': toast(e.special.kind === 'delivery' ? `${e.special.name}’s delivery never went out.` : `${e.special.name}’s cake was never collected.`, 'bad'); break;
+        case 'spill': sfx('bump'); toast('A sack of flour split all over the floor! Sweep it up.', 'bad'); setRosa('Flour everywhere! Folk slip and grumble. Sweep it up when you can (the button).'); break;
+        case 'jam': sfx('alarm'); toast('The mixer has jammed! Fix it before you can mix again.', 'bad'); setRosa('Clunk! The mixer’s jammed. Tap “Fix the mixer” in the kitchen.'); break;
         case 'closed': break;
       }
     }
@@ -278,8 +279,8 @@ export default function BakeryBay({ onExit, wallet, earn, spend, sfx: bridgeSfx,
     const b = d?.batches.find((x) => x.id === id);
     if (!b) return;
     const st = nextStation(b);
-    if (st === 'oven') { update((x) => ovenIn(x, id)); sfx('sizzle'); toast(`🔥 ${PRODUCTS[b.product].plural} in the oven at ${TEMPS[d!.temp].c}°.`); return; }
-    if (st === 'proof') { update((x) => proofIn(x, id)); sfx('whoosh'); toast(`🫧 ${PRODUCTS[b.product].name} dough is proving.`); return; }
+    if (st === 'oven') { update((x) => ovenIn(x, id)); sfx('sizzle'); toast(`${PRODUCTS[b.product].plural} in the oven at ${TEMPS[d!.temp].c}°.`); return; }
+    if (st === 'proof') { update((x) => proofIn(x, id)); sfx('whoosh'); toast(`${PRODUCTS[b.product].name} dough is proving.`); return; }
     setStation({ id, kind: st as HandStation });
   };
   const bake = (p: ProductId, orderId?: string) => {
@@ -319,8 +320,8 @@ export default function BakeryBay({ onExit, wallet, earn, spend, sfx: bridgeSfx,
     const p = PRODUCTS[b.product];
     const last = p.steps[p.steps.length - 1] === 'oven';
     sfx(r.burnt ? 'aww' : r.score >= 0.9 ? 'ding' : 'tap');
-    toast(r.burnt ? `💨 ${r.word} Into the bin they go (-$2 of ingredients).` : `${r.word}${last ? ` ${p.yield} warm ${p.plural} into the case!` : ` Next: ${STATION_NAMES[p.steps[b.step + 1]].name.toLowerCase()}.`}`, r.burnt ? 'bad' : r.score >= 0.85 ? 'good' : 'info');
-    if (r.d.chores.grime === GRIMY) { toast('🧽 The oven glass is grimy: trays will bake unevenly until you scrub it.', 'bad'); setRosa('The oven needs a scrub! Tap “Scrub the oven” in the kitchen.'); }
+    toast(r.burnt ? `${r.word} Into the bin they go (-$2 of ingredients).` : `${r.word}${last ? ` ${p.yield} warm ${p.plural} into the case!` : ` Next: ${STATION_NAMES[p.steps[b.step + 1]].name.toLowerCase()}.`}`, r.burnt ? 'bad' : r.score >= 0.85 ? 'good' : 'info');
+    if (r.d.chores.grime === GRIMY) { toast('The oven glass is grimy: trays will bake unevenly until you scrub it.', 'bad'); setRosa('The oven needs a scrub! Tap “Scrub the oven” in the kitchen.'); }
   };
   const proofTake = (slot: number) => {
     const d = dayRef.current;
@@ -348,8 +349,8 @@ export default function BakeryBay({ onExit, wallet, earn, spend, sfx: bridgeSfx,
     sfx(r.sale.stars === 3 ? 'cheer' : r.sale.stars >= 2 ? 'ding' : 'aww');
     if (front.kind === 'pickup' && r.sale.stars >= 2) sfx('fanfare');
     if (r.sale.stars === 3 || (front.kind === 'pickup' && r.sale.stars >= 2)) { setParty(Math.random()); window.setTimeout(() => setParty(0), 1800); }
-    if (r.d.stats.combo >= 3 && r.sale.stars === 3) toast(`🔥 ${r.d.stats.combo} perfect in a row!`, 'good');
-    if (front.critic) toast(r.sale.stars >= 3 ? '🧐 The critic is impressed! Watch for the review.' : '🧐 The critic scribbles something in a notebook…', r.sale.stars >= 3 ? 'good' : 'bad');
+    if (r.d.stats.combo >= 3 && r.sale.stars === 3) toast(`${r.d.stats.combo} perfect in a row!`, 'good');
+    if (front.critic) toast(r.sale.stars >= 3 ? 'The critic is impressed! Watch for the review.' : 'The critic scribbles something in a notebook…', r.sale.stars >= 3 ? 'good' : 'bad');
     react(front.name, front.look, r.text, r.mood, r.sale.stars, r.sale.pay + r.sale.tip);
   };
   const doDeliver = (id: string, drive: { stars: number; tipMult: number; skipped: boolean }) => {
@@ -361,7 +362,7 @@ export default function BakeryBay({ onExit, wallet, earn, spend, sfx: bridgeSfx,
     dayRef.current = r.d;
     setDay(r.d);
     pay(r.sale);
-    toast(`📦 Delivered to ${r.sale.name}! ${fmt(r.sale.pay + r.sale.tip)}${r.late ? ' (late)' : ''}`, 'good');
+    toast(`Delivered to ${r.sale.name}! ${fmt(r.sale.pay + r.sale.tip)}${r.late ? ' (late)' : ''}`, 'good');
     react(r.sale.name, r.sale.look, r.sale.note, r.sale.stars >= 2 ? 'happy' : 'ok', r.sale.stars, r.sale.pay + r.sale.tip);
     setTab('counter');
   };
@@ -371,7 +372,7 @@ export default function BakeryBay({ onExit, wallet, earn, spend, sfx: bridgeSfx,
     update((x) => doChore(x, k));
     setChore(null);
     sfx('cheer');
-    toast(k === 'spill' ? '🧹 Swept clean! +6 XP' : k === 'grime' ? '🧽 The oven sparkles! +6 XP' : '🔧 The mixer whirrs again! +8 XP', 'good');
+    toast(k === 'spill' ? 'Swept clean! +6 XP' : k === 'grime' ? 'The oven sparkles! +6 XP' : 'The mixer whirrs again! +8 XP', 'good');
   };
 
   const overlays = (
@@ -412,24 +413,24 @@ export default function BakeryBay({ onExit, wallet, earn, spend, sfx: bridgeSfx,
     <div className={'bb' + (reduced ? ' bb-reduced' : '')} data-tab={tab} style={awningStyle(save.decor.placed)}>
       <Top d={d} today={today} wallet={wallet} onExit={() => setLeaving(true)} />
       {c && run && <ChallengeHud id={run.id} d={d} daily={run.daily} />}
-      {!c && <div className="bb-hud"><LevelBar xp={save.xp + d.xp} compact />{d.stats.combo >= 2 && <span className="bb-combo">🔥 {d.stats.combo} in a row</span>}{d.event && <span className="bb-evtag">{EVENTS[d.event].emoji} {EVENTS[d.event].name}</span>}</div>}
+      {!c && <div className="bb-hud"><LevelBar xp={save.xp + d.xp} compact />{d.stats.combo >= 2 && <span className="bb-combo">{d.stats.combo} in a row</span>}{d.event && <span className="bb-evtag">{EVENTS[d.event].name}</span>}</div>}
       <div className="bb-tabs" role="tablist" aria-label="Where you are">
         <button type="button" role="tab" aria-selected={tab === 'counter'} className={tab === 'counter' ? 'on' : ''} onClick={() => setTab('counter')}>
-          🧺 Counter{d.queue.length > 0 && <span className="bb-badge">{d.queue.length}</span>}
+          Counter{d.queue.length > 0 && <span className="bb-badge">{d.queue.length}</span>}
         </button>
         <button type="button" role="tab" aria-selected={tab === 'kitchen'} className={tab === 'kitchen' ? 'on' : ''} onClick={() => setTab('kitchen')}>
-          🔥 Kitchen{alerts > 0 && <span className="bb-badge hot">{alerts}</span>}
+          Kitchen{alerts > 0 && <span className="bb-badge hot">{alerts}</span>}
         </button>
       </div>
       <main className="bb-main">
         <section className="bb-counter" aria-label="The counter">
           <ShopFloor d={d} front={front} reaction={reaction} rosa={rosa} placed={save.decor.placed} visits={save.visits} onSweep={() => setChore('spill')} />
           <CounterDesk d={d} front={front} onHand={handOver} onSorry={() => { update(sorry); sfx('aww'); }} onAsk={() => { update(askUsual); sfx('tap'); }}
-            onTakeOrder={() => { update(takeOrder); sfx('ding'); toast('🎂 Birthday order taken! Start the cake from the orders board.', 'good'); setRosa('A birthday cake! Bake it, then decorate it exactly as they asked. It pays very well.'); }}
+            onTakeOrder={() => { update(takeOrder); sfx('ding'); toast('Birthday order taken! Start the cake from the orders board.', 'good'); setRosa('A birthday cake! Bake it, then decorate it exactly as they asked. It pays very well.'); }}
             onRemove={(i) => { update((x) => bagRemove(x, i)); sfx('tap'); }} />
           {!c && d.special && d.season && <TodayBoard special={d.special} season={d.season} event={d.event ? EVENTS[d.event] : null} priceOf={(p) => unitPrice(d, p)} />}
           <DisplayCase d={d} onPick={(p) => { update((x) => bagAdd(x, p)); sfx('plop'); }} canPick={!!front && (front.kind === 'walkin' || front.kind === 'regular')} />
-          <Orders d={d} onBake={(id) => bake('cake', id)} onPack={(id) => { update((x) => pack(x, id)); sfx('ding'); toast('🧺 Basket packed. Off you go!'); }} onDrive={(id) => { setDriving(id); sfx('start'); }} />
+          <Orders d={d} onBake={(id) => bake('cake', id)} onPack={(id) => { update((x) => pack(x, id)); sfx('ding'); toast('Basket packed. Off you go!'); }} onDrive={(id) => { setDriving(id); sfx('start'); }} />
         </section>
         <section className="bb-kitchen" aria-label="The kitchen">
           <Upkeep d={d} onChore={setChore} />
@@ -447,12 +448,12 @@ export default function BakeryBay({ onExit, wallet, earn, spend, sfx: bridgeSfx,
         <div className="bb-station-bd">
           <div className="bb-station" role="dialog" aria-modal="true" aria-label={`${STATION_NAMES[station.kind].name}: ${PRODUCTS[stBatch.product].plural}`}>
             <header className="bb-st-head">
-              <span className="bb-st-ic" aria-hidden="true">{STATION_NAMES[station.kind].emoji}</span>
-              <div><strong>{STATION_NAMES[station.kind].name}</strong><small>{PRODUCTS[stBatch.product].plural}{stSpec ? (stSp?.kind === 'wedding' ? ` · 💒 tier ${(stSp.tiersMade?.length ?? 0) + 1} for ${stSp.name}` : ` · 🎂 for ${stSpec.name}`) : ''}</small></div>
+              <Initials className="bb-st-ic" name={STATION_NAMES[station.kind].name} />
+              <div><strong>{STATION_NAMES[station.kind].name}</strong><small>{PRODUCTS[stBatch.product].plural}{stSpec ? (stSp?.kind === 'wedding' ? ` · tier ${(stSp.tiersMade?.length ?? 0) + 1} for ${stSp.name}` : ` · for ${stSpec.name}`) : ''}</small></div>
               <button type="button" className="bb-x" onClick={() => setStation(null)} aria-label="Leave this station (start the step again later)">✕</button>
             </header>
             <Strip d={d} onOut={takeOut} onProof={proofTake} />
-            {stSpec && <p className="bb-spec">{stSp?.kind === 'wedding' ? '💒' : '🎂'} The order: {cakeSpecText(stSpec)}.</p>}
+            {stSpec && <p className="bb-spec"> The order: {cakeSpecText(stSpec)}.</p>}
             <div className="bb-st-body">
               {station.kind === 'mix' && <MixStation key={stBatch.id + 'm'} batch={stBatch} upgrades={d.upgrades} spec={stSpec} sfx={sfx} onDone={stationDone} />}
               {station.kind === 'shape' && <ShapeStation key={stBatch.id + 's'} batch={stBatch} upgrades={d.upgrades} spec={stSpec} sfx={sfx} onDone={stationDone} />}
@@ -495,10 +496,10 @@ function ChallengeHud({ id, d, daily }: { id: ChallengeId; d: DayState; daily?: 
   const left = Math.max(0, (d.close ?? CLOSE) - d.clock);
   return (
     <div className="bb-hud chal" role="status">
-      <span><b>{c.emoji} {c.name}</b>{daily ? ' · daily' : ''}</span>
-      <span>{id === 'speed' ? `🥐 ${d.baked.croissant ?? 0}/12 · ${score} min` : `${score} ${c.unit}`}</span>
-      <span>⏳ {Math.ceil(left)} min left</span>
-      {id === 'wedding' && <span>💒 tiers {d.specials[0]?.tiersMade?.length ?? 0}/{WEDDING_TIERS}</span>}
+      <span><b>{c.name}</b>{daily ? ' · daily' : ''}</span>
+      <span>{id === 'speed' ? `${d.baked.croissant ?? 0}/12 · ${score} min` : `${score} ${c.unit}`}</span>
+      <span>{Math.ceil(left)} min left</span>
+      {id === 'wedding' && <span>tiers {d.specials[0]?.tiersMade?.length ?? 0}/{WEDDING_TIERS}</span>}
     </div>
   );
 }
@@ -507,13 +508,13 @@ function ChallengeHud({ id, d, daily }: { id: ChallengeId; d: DayState; daily?: 
 function Upkeep({ d, onChore }: { d: DayState; onChore: (c: Chore) => void }) {
   const { spill, grime, jam } = d.chores;
   const dirty = grime >= GRIMY;
-  if (!spill && !dirty && !jam) return <div className="bb-upkeep calm"><span aria-hidden="true">✨</span> The kitchen is spotless. <small>Oven grime {Math.min(grime, GRIMY)}/{GRIMY}</small></div>;
+  if (!spill && !dirty && !jam) return <div className="bb-upkeep calm">The kitchen is spotless. <small>Oven grime {Math.min(grime, GRIMY)}/{GRIMY}</small></div>;
   return (
     <div className="bb-upkeep" role="group" aria-label="Chores">
       <b>Chores:</b>
-      {jam && <button type="button" className="bb-btn sm bb-glow" onClick={() => onChore('jam')}>🔧 Fix the mixer</button>}
-      {dirty && <button type="button" className="bb-btn sm" onClick={() => onChore('grime')}>🧽 Scrub the oven</button>}
-      {spill && <button type="button" className="bb-btn sm" onClick={() => onChore('spill')}>🧹 Sweep the flour</button>}
+      {jam && <button type="button" className="bb-btn sm bb-glow" onClick={() => onChore('jam')}>Fix the mixer</button>}
+      {dirty && <button type="button" className="bb-btn sm" onClick={() => onChore('grime')}>Scrub the oven</button>}
+      {spill && <button type="button" className="bb-btn sm" onClick={() => onChore('spill')}>Sweep the flour</button>}
     </div>
   );
 }
@@ -533,10 +534,10 @@ function Top({ d, today, wallet, onExit }: { d: DayState; today: number; wallet:
         <span className="bb-sky" aria-hidden="true">
           <span className="bb-sky-prep" style={{ width: pc(OPEN) }} />
           <span className="bb-sky-rush" style={{ left: pc(OPEN), width: `calc(${pc(RUSH_END)} - ${pc(OPEN)})` }} />
-          <span className="bb-sun" style={{ left: pc(d.clock) }}>{d.phase === 'prep' ? '🌅' : '☀️'}</span>
+          <span className="bb-sun" style={{ left: pc(d.clock) }}>●</span>
         </span>
       </div>
-      <span className="bb-money"><span title="Today">Today <b>{fmt(today)}</b></span><span title="Your wallet">💰 <b>{fmt(wallet)}</b></span></span>
+      <span className="bb-money"><span title="Today">Today <b>{fmt(today)}</b></span><span title="Your wallet"><b>{fmt(wallet)}</b></span></span>
     </header>
   );
 }
@@ -553,7 +554,7 @@ function ShopFloor({ d, front, reaction, rosa, placed, visits, onSweep }: { d: D
       {d.season && <SeasonFx season={d.season} />}
       <div className="bb-awning" aria-hidden="true" />
       <DecorScene placed={placed} />
-      {d.chores.spill && <button type="button" className="bb-spill" onClick={onSweep} aria-label="Flour on the floor! Sweep it up"><svg viewBox="0 0 120 30" aria-hidden="true"><path d="M8 18q10-14 30-8q14-10 30 0q20-6 30 4q16 6-6 12q-30 6-60 2q-30-2-24-10z" fill="#FFFDF6" stroke="#E2D6C2" strokeWidth="2" /></svg><span>🧹 Sweep</span></button>}
+      {d.chores.spill && <button type="button" className="bb-spill" onClick={onSweep} aria-label="Flour on the floor! Sweep it up"><svg viewBox="0 0 120 30" aria-hidden="true"><path d="M8 18q10-14 30-8q14-10 30 0q20-6 30 4q16 6-6 12q-30 6-60 2q-30-2-24-10z" fill="#FFFDF6" stroke="#E2D6C2" strokeWidth="2" /></svg><span>Sweep</span></button>}
       <div className="bb-people">
         {reaction && (
           <div className="bb-person front leaving" key={reaction.key}>
@@ -569,7 +570,7 @@ function ShopFloor({ d, front, reaction, rosa, placed, visits, onSweep }: { d: D
         {!reaction && front && (
           <div className="bb-person front" key={front.id}>
             <div className="bb-bubble">
-              {(front.critic || front.picky || front.group) && <span className="bb-who">{front.critic ? '🧐 Food critic' : front.picky ? '🎩 Picky customer' : `👨‍👩‍👧 Family of ${(front.group?.length ?? 0) + 1}`}</span>}
+              {(front.critic || front.picky || front.group) && <span className="bb-who">{front.critic ? 'Food critic' : front.picky ? 'Picky customer' : `Family of ${(front.group?.length ?? 0) + 1}`}</span>}
               <p>{front.line}</p>
               {story && <p className="bb-story">“{story}”</p>}
               {(front.kind === 'walkin' || front.kind === 'regular') && (
@@ -585,7 +586,7 @@ function ShopFloor({ d, front, reaction, rosa, placed, visits, onSweep }: { d: D
                       </li>
                     );
                   })}
-                  {front.fresh && <li className="warm">♨️ warm</li>}
+                  {front.fresh && <li className="warm">warm</li>}
                 </ul>
               )}
             </div>
@@ -593,7 +594,7 @@ function ShopFloor({ d, front, reaction, rosa, placed, visits, onSweep }: { d: D
               <Customer look={front.look} mood={moodOf(front.left / front.patience)} size={92} />
               {front.group?.map((g, i) => <Customer key={i} look={g} mood={moodOf(front.left / front.patience)} size={56} />)}
             </span>
-            <span className="bb-name">{front.name}{front.regular ? ' ♥'.repeat(Math.max(1, Math.min(5, d.hearts[front.regular] ?? 0))) : ''}</span>
+            <span className="bb-name">{front.name}{front.regular ? ' ♥︎'.repeat(Math.max(1, Math.min(5, d.hearts[front.regular] ?? 0))) : ''}</span>
             <span className="bb-pat"><PatienceRing frac={front.left / front.patience} /></span>
           </div>
         )}
@@ -608,9 +609,9 @@ function ShopFloor({ d, front, reaction, rosa, placed, visits, onSweep }: { d: D
             <div key={x.id} className="bb-person small">
               <Customer look={x.look} mood={moodOf(x.left / x.patience)} size={44} />
               {x.group && <span className="bb-tag">+{x.group.length}</span>}
-              {x.critic && <span className="bb-tag">🧐</span>}
+              {x.critic && <span className="bb-tag">Critic</span>}
               <span className="bb-pat"><PatienceRing frac={x.left / x.patience} size={22} /></span>
-              {x.kind === 'pickup' && <span className="bb-tag">🎂</span>}
+              {x.kind === 'pickup' && <span className="bb-tag">Pickup</span>}
             </div>
           ))}
           {d.arrivals.some((a) => a.shopper && a.at <= d.clock) && <span className="bb-outside">+ more outside</span>}
@@ -630,11 +631,11 @@ function CounterDesk({ d, front, onHand, onSorry, onAsk, onTakeOrder, onRemove }
     return (
       <div className="bb-desk special">
         <div className="bb-order-card">
-          <h3>🎂 Birthday cake order</h3>
+          <h3>Birthday cake order</h3>
           {sp?.cake && <CakeSpecList c={sp.cake} />}
           <p>Collect at <b>{clockText(sp?.due ?? CLOSE)}</b> · pays about <b>{fmt(22 + (sp?.cake?.layers ?? 1) * 4)}</b> + tip</p>
         </div>
-        <div className="bb-actions"><button type="button" className="bb-btn big" onClick={onTakeOrder}>✍️ Take the order</button></div>
+        <div className="bb-actions"><button type="button" className="bb-btn big" onClick={onTakeOrder}>Take the order</button></div>
       </div>
     );
   }
@@ -643,7 +644,7 @@ function CounterDesk({ d, front, onHand, onSorry, onAsk, onTakeOrder, onRemove }
     return (
       <div className="bb-desk special">
         <p>{sp?.status === 'ready' ? `${sp.cake?.name}’s cake is on the order shelf, boxed with a ribbon.` : `The cake isn’t ready yet! ${front.name} will wait a little.`}</p>
-        <div className="bb-actions"><button type="button" className="bb-btn big" disabled={sp?.status !== 'ready'} onClick={onHand}>🎁 Hand over the cake</button></div>
+        <div className="bb-actions"><button type="button" className="bb-btn big" disabled={sp?.status !== 'ready'} onClick={onHand}>Hand over the cake</button></div>
       </div>
     );
   }
@@ -661,7 +662,7 @@ function CounterDesk({ d, front, onHand, onSorry, onAsk, onTakeOrder, onRemove }
       </div>
       <div className="bb-actions">
         {unknown && <button type="button" className="bb-btn alt" onClick={onAsk}>“What’s your usual?”</button>}
-        <button type="button" className="bb-btn big" disabled={!d.bag.length} onClick={onHand}>🛍️ Hand it over</button>
+        <button type="button" className="bb-btn big" disabled={!d.bag.length} onClick={onHand}>Hand it over</button>
         <button type="button" className="bb-btn bb-ghost" onClick={onSorry}>Sorry, it’s all gone</button>
       </div>
     </div>
@@ -671,11 +672,11 @@ function CounterDesk({ d, front, onHand, onSorry, onAsk, onTakeOrder, onRemove }
 const CakeSpecList = ({ c }: { c: NonNullable<Special['cake']> }) => (
   <ul className="bb-spec-list">
     <li><span className="bb-dot" style={{ background: FLAVOURS[c.flavour].sponge }} />{FLAVOURS[c.flavour].name} sponge</li>
-    <li>🍰 {c.layers} layer{c.layers > 1 ? 's' : ''}</li>
+    <li>{c.layers} layer{c.layers > 1 ? 's' : ''}</li>
     <li><span className="bb-dot" style={{ background: FROSTINGS[c.frosting].color }} />{FROSTINGS[c.frosting].name} frosting</li>
-    <li>{TOPPINGS[c.topping].emoji} {TOPPINGS[c.topping].name}</li>
-    <li>🕯️ {c.candles} candles</li>
-    <li>✍️ “{c.name}”</li>
+    <li>{TOPPINGS[c.topping].name}</li>
+    <li>{c.candles} candles</li>
+    <li>“{c.name}”</li>
   </ul>
 );
 
@@ -689,7 +690,7 @@ function DisplayCase({ d, onPick, canPick }: { d: DayState; onPick: (p: ProductI
           const fresh = xs.filter((x) => isFresh(x, d.clock, d.upgrades)).length;
           const tint = xs.find((x) => x.tint)?.tint;
           const name = nameToday(d, p);
-          const tag = d.special === p ? '⭐ Special' : name !== PRODUCTS[p].name && d.season ? `${SEASONS[d.season].emoji} Seasonal` : '';
+          const tag = d.special === p ? '★ Special' : name !== PRODUCTS[p].name && d.season ? `Seasonal` : '';
           return (
             <button key={p} type="button" className={'bb-tile' + (!xs.length ? ' out' : '') + (fresh ? ' fresh' : '') + (tag ? ' star' : '')} disabled={!canPick || !xs.length} onClick={() => onPick(p)}
               aria-label={`${name}: ${xs.length} left${fresh ? `, ${fresh} fresh` : ''}, ${fmt(unitPrice(d, p))} each${tag ? `, ${tag.replace(/^\S+ /, '').toLowerCase()}` : ''}`}>
@@ -721,7 +722,6 @@ function Orders({ d, onBake, onPack, onDrive }: { d: DayState; onBake: (id: stri
         return (
           <article key={sp.id} className={'bb-ticket ' + sp.kind + ' st-' + sp.status}>
             <header>
-              <span aria-hidden="true">{wed ? '💒' : sp.kind === 'birthday' ? '🎂' : '🚐'}</span>
               <strong>{wed ? `Wedding cake for ${sp.name}` : sp.kind === 'birthday' ? `${sp.cake?.name}’s birthday cake` : `Delivery for ${sp.name}`}</strong>
               <em className={late && sp.status !== 'done' ? 'late' : ''}>{sp.status === 'done' ? 'Done ✓' : sp.status === 'missed' ? 'Missed' : `${sp.kind === 'delivery' ? 'Due' : 'Collect'} ${clockText(sp.due)}`}</em>
             </header>
@@ -729,19 +729,19 @@ function Orders({ d, onBake, onPack, onDrive }: { d: DayState; onBake: (id: stri
             {(sp.kind === 'birthday' || wed) && sp.cake && sp.status !== 'done' && <CakeSpecList c={sp.cake} />}
             {sp.kind === 'delivery' && (
               <>
-                <p className="bb-addr">📍 {HOUSE_BY[sp.houseId ?? '']?.label ?? 'A house in town'}</p>
+                <p className="bb-addr">{HOUSE_BY[sp.houseId ?? '']?.label ?? 'A house in town'}</p>
                 <ul className="bb-basket">
                   {sp.wants.map((w) => <li key={w.product} className={sp.status !== 'open' || d.stock[w.product].length >= w.n ? 'ok' : ''}><BakeIcon id={w.product} size={28} /> {w.n} {w.n > 1 ? PRODUCTS[w.product].plural : PRODUCTS[w.product].name.toLowerCase()}{sp.status === 'open' && <small> ({d.stock[w.product].length} in case)</small>}</li>)}
                 </ul>
               </>
             )}
             <div className="bb-actions">
-              {sp.kind === 'birthday' && sp.status === 'open' && (baking ? <span className="bb-meta">In the kitchen…</span> : <button type="button" className="bb-btn" onClick={() => onBake(sp.id)}>🥣 Start the cake</button>)}
-              {wed && sp.status === 'open' && (tiers + baking < (sp.tiers ?? WEDDING_TIERS) ? <button type="button" className="bb-btn" onClick={() => onBake(sp.id)}>🥣 Start tier {tiers + baking + 1}</button> : <span className="bb-meta">All tiers in the kitchen…</span>)}
+              {sp.kind === 'birthday' && sp.status === 'open' && (baking ? <span className="bb-meta">In the kitchen…</span> : <button type="button" className="bb-btn" onClick={() => onBake(sp.id)}>Start the cake</button>)}
+              {wed && sp.status === 'open' && (tiers + baking < (sp.tiers ?? WEDDING_TIERS) ? <button type="button" className="bb-btn" onClick={() => onBake(sp.id)}>Start tier {tiers + baking + 1}</button> : <span className="bb-meta">All tiers in the kitchen…</span>)}
               {wed && sp.status === 'ready' && <span className="bb-meta">Assembled and on the order shelf ✓</span>}
               {sp.kind === 'birthday' && sp.status === 'ready' && <span className="bb-meta">Boxed on the order shelf ✓ {sp.arrived ? '' : `(${sp.name} comes at ${clockText(sp.due)})`}</span>}
-              {sp.kind === 'delivery' && sp.status === 'open' && <button type="button" className="bb-btn" disabled={!canPack(d, sp)} onClick={() => onPack(sp.id)}>🧺 Pack the basket</button>}
-              {sp.kind === 'delivery' && sp.status === 'packed' && <button type="button" className="bb-btn big" onClick={() => onDrive(sp.id)}>🚐 Drive it over</button>}
+              {sp.kind === 'delivery' && sp.status === 'open' && <button type="button" className="bb-btn" disabled={!canPack(d, sp)} onClick={() => onPack(sp.id)}>Pack the basket</button>}
+              {sp.kind === 'delivery' && sp.status === 'packed' && <button type="button" className="bb-btn big" onClick={() => onDrive(sp.id)}>Drive it over</button>}
             </div>
           </article>
         );
@@ -755,7 +755,7 @@ function Orders({ d, onBake, onPack, onDrive }: { d: DayState; onBake: (id: stri
 function Recipes({ d, onBake }: { d: DayState; onBake: (p: ProductId) => void }) {
   return (
     <div className="bb-recipes">
-      <h2 className="bb-h">Bake something{d.pantry && <small>🌾 {d.pantry.flour} · 🧈 {d.pantry.butter} · 🥚 {d.pantry.eggs} scoops left</small>}</h2>
+      <h2 className="bb-h">Bake something{d.pantry && <small>{d.pantry.flour} · {d.pantry.butter} · {d.pantry.eggs} scoops left</small>}</h2>
       <div className="bb-rec-grid">
         {d.menu.map((p) => {
           const why = cantStart(d, p);
@@ -772,7 +772,6 @@ function Recipes({ d, onBake }: { d: DayState; onBake: (p: ProductId) => void })
   );
 }
 
-const ICON: Record<StationId, string> = { mix: '🥣', shape: '🪵', proof: '🫧', oven: '🔥', decorate: '🎂', glaze: '🍯', fill: '🧁' };
 
 function Bench({ d, onGo, onBin }: { d: DayState; onGo: (id: string) => void; onBin: (id: string) => void }) {
   const bench = benchOf(d);
@@ -795,15 +794,15 @@ function BenchCard({ b, d, onGo, onBin }: { b: Batch; d: DayState; onGo: (id: st
     <div className="bb-batch">
       <BakeIcon id={b.product} d={b.step > p.steps.indexOf('oven') ? 1 : 0} plain size={44} tint={b.tint} />
       <div className="bb-batch-t">
-        <b>{p.plural}{sp ? ` · 🎂 ${sp.cake?.name}` : ''}</b>
+        <b>{p.plural}{sp ? ` · ${sp.cake?.name}` : ''}</b>
         <ol className="bb-trail" aria-label="Steps">
-          {p.steps.map((x, i) => <li key={x} className={i < b.step ? 'bb-done' : i === b.step ? 'on' : ''} title={STATION_NAMES[x].name}>{ICON[x]}</li>)}
+          {p.steps.map((x, i) => <li key={x} className={i < b.step ? 'bb-done' : i === b.step ? 'on' : ''} title={STATION_NAMES[x].name}>{i + 1}</li>)}
         </ol>
         {b.note && <small>{b.note}</small>}
       </div>
       <div className="bb-batch-a">
-        <button type="button" className="bb-btn sm" disabled={full} onClick={() => onGo(b.id)}>{ICON[st]} {full ? 'Full' : label}</button>
-        <button type="button" className="bb-bin" onClick={() => onBin(b.id)} aria-label={`Bin the ${p.plural}`}>🗑</button>
+        <button type="button" className="bb-btn sm" disabled={full} onClick={() => onGo(b.id)}>{full ? 'Full' : label}</button>
+        <button type="button" className="bb-bin" onClick={() => onBin(b.id)} aria-label={`Bin the ${p.plural}`}>✕</button>
       </div>
     </div>
   );
@@ -820,7 +819,7 @@ function Oven({ d, onTemp, onOut }: { d: DayState; onTemp: (t: TempId) => void; 
           ))}
         </div>
       </div>
-      {d.chores.grime >= GRIMY && <p className="bb-oven-hint bad">🧽 The glass is grimy: everything bakes unevenly until you scrub it.</p>}
+      {d.chores.grime >= GRIMY && <p className="bb-oven-hint bad">The glass is grimy: everything bakes unevenly until you scrub it.</p>}
       <p className="bb-oven-hint">Bread, croissants and éclairs like it <b>hot</b>. Cookies, cakes, cupcakes and doughnuts like <b>medium</b>.</p>
       <div className="bb-oven-body">
         {d.oven.map((id, i) => {
@@ -890,7 +889,7 @@ function Strip({ d, onOut, onProof }: { d: DayState; onOut: (i: number) => void;
   const front = d.queue[0];
   return (
     <div className="bb-strip">
-      <span className="bb-strip-c">🕐 {clockText(d.clock)}</span>
+      <span className="bb-strip-c">{clockText(d.clock)}</span>
       <span className="bb-strip-q">{front ? <><PatienceRing frac={front.left / front.patience} size={22} /> {d.queue.length} waiting</> : 'No queue'}</span>
       {d.oven.map((id, i) => {
         const b = id ? d.batches.find((x) => x.id === id) : undefined;
@@ -898,7 +897,7 @@ function Strip({ d, onOut, onProof }: { d: DayState; onOut: (i: number) => void;
         const st = bakeState(b.heat);
         return (
           <button key={'o' + i} type="button" className={'bb-chipo s-' + st} onClick={() => onOut(i)} aria-label={`Oven: ${PRODUCTS[b.product].plural}, ${st}. Take out.`}>
-            🔥 <BakeIcon id={b.product} d={b.heat} plain size={20} /> {st === 'golden' ? 'Take out!' : st === 'raw' ? 'Baking' : st[0].toUpperCase() + st.slice(1)}
+            <BakeIcon id={b.product} d={b.heat} plain size={20} /> {st === 'golden' ? 'Take out!' : st === 'raw' ? 'Baking' : st[0].toUpperCase() + st.slice(1)}
           </button>
         );
       })}
@@ -909,7 +908,7 @@ function Strip({ d, onOut, onProof }: { d: DayState; onOut: (i: number) => void;
         const word = st === 'rising' ? 'Rising' : st === 'golden' ? 'Take out!' : 'Too puffy!';
         return (
           <button key={'p' + i} type="button" className={'bb-chipo s-' + st} onClick={() => onProof(i)} aria-label={`Proving: ${PRODUCTS[b.product].plural}, ${word}`}>
-            🫧 <BakeIcon id={b.product} d={0} plain size={20} /> {word}
+            <BakeIcon id={b.product} d={0} plain size={20} /> {word}
           </button>
         );
       })}
@@ -925,13 +924,13 @@ function Upgrades({ save, wallet, persist, spend, sfx }: Shop) {
   const list = UPGRADES.filter((u) => u.from <= save.day);
   return (
     <section className="bb-shop" aria-labelledby="bb-shop-h">
-      <h2 id="bb-shop-h" className="bb-h">Kit for the bakery <small>💰 {fmt(wallet)}</small></h2>
+      <h2 id="bb-shop-h" className="bb-h">Kit for the bakery <small>{fmt(wallet)}</small></h2>
       <div className="bb-shop-grid">
         {list.map((u) => {
           const own = save.upgrades.includes(u.id);
           return (
             <div key={u.id} className={'bb-up' + (own ? ' own' : '')}>
-              <span className="bb-up-e" aria-hidden="true">{u.emoji}</span>
+              <Initials className="bb-up-e" name={u.name} />
               <div><b>{u.name}</b><small>{u.desc}</small></div>
               <button type="button" className="bb-btn sm" disabled={own || wallet < u.price} onClick={() => {
                 if (spend(u.price, u.name.toLowerCase())) { persist({ ...save, upgrades: [...save.upgrades, u.id] }); sfx('chaching'); }
@@ -951,9 +950,9 @@ function BetweenDays(p: Shop) {
   return (
     <div className="bb-between">
       <div className="bb-book-tabs" role="tablist" aria-label="Get ready for tomorrow">
-        <button type="button" role="tab" aria-selected={t === 'pantry'} className={t === 'pantry' ? 'on' : ''} onClick={() => setT('pantry')}>🧺 Pantry{low && <span className="bb-badge hot">!</span>}</button>
-        <button type="button" role="tab" aria-selected={t === 'decor'} className={t === 'decor' ? 'on' : ''} onClick={() => setT('decor')}>🎨 Decorate</button>
-        <button type="button" role="tab" aria-selected={t === 'kit'} className={t === 'kit' ? 'on' : ''} onClick={() => setT('kit')}>🛠️ Kit</button>
+        <button type="button" role="tab" aria-selected={t === 'pantry'} className={t === 'pantry' ? 'on' : ''} onClick={() => setT('pantry')}>Pantry{low && <span className="bb-badge hot">!</span>}</button>
+        <button type="button" role="tab" aria-selected={t === 'decor'} className={t === 'decor' ? 'on' : ''} onClick={() => setT('decor')}>Decorate</button>
+        <button type="button" role="tab" aria-selected={t === 'kit'} className={t === 'kit' ? 'on' : ''} onClick={() => setT('kit')}>Kit</button>
       </div>
       <div role="tabpanel">
         {t === 'pantry' && <PantryPanel {...p} />}
@@ -981,24 +980,24 @@ function Intro({ go, onStart, onExit, ...p }: Shop & { onStart: () => void; onEx
         <div className="bb-bubble big">
           <p><strong>Rosa:</strong> {first
             ? 'Good morning, and welcome to Bakery Bay! I’m Rosa, the head baker. I’ll teach you everything. We bake before dawn, sell through the morning rush, then cakes and treats in the afternoon.'
-            : ev ? `Big day today: ${ev.emoji} ${ev.name}! ${ev.desc}`
+            : ev ? `Big day today: ${ev.name}! ${ev.desc}`
               : fresh.length ? `Morning! Today I’ll teach you ${fresh.map((x) => PRODUCTS[x].plural).join(' and ')}. Ready?` : 'Morning! The ovens are warm and the sea is calm. Let’s bake!'}</p>
         </div>
         <TodayBoard special={special} season={season} event={ev} />
         {first && (
           <ul className="bb-how">
-            <li><b>🥣 Bake:</b> mix, shape, prove and bake batches. Watch the oven: take trays out when they’re golden!</li>
-            <li><b>🧺 Sell:</b> tap what customers want in the case, then hand over the bag. Faces show how patient they are.</li>
-            <li><b>🧹 Keep it tidy:</b> sweep spills, scrub the oven and fix the mixer when it jams. Restock the pantry after closing.</li>
-            <li><b>⭐ Grow:</b> earn XP to level up and unlock new things, collect stickers, and try the challenges.</li>
+            <li><b>Bake:</b> mix, shape, prove and bake batches. Watch the oven: take trays out when they’re golden!</li>
+            <li><b>Sell:</b> tap what customers want in the case, then hand over the bag. Faces show how patient they are.</li>
+            <li><b>Keep it tidy:</b> sweep spills, scrub the oven and fix the mixer when it jams. Restock the pantry after closing.</li>
+            <li><b>★ Grow:</b> earn XP to level up and unlock new things, collect stickers, and try the challenges.</li>
           </ul>
         )}
         <div className="bb-actions">
-          <button type="button" className="bb-btn big" onClick={onStart} autoFocus>{first ? 'Let’s bake! 🥐' : `Open for day ${save.day} 🥐`}</button>
+          <button type="button" className="bb-btn big" onClick={onStart} autoFocus>{first ? 'Let’s bake!' : `Open for day ${save.day}`}</button>
         </div>
         <div className="bb-hub" role="group" aria-label="More">
-          <button type="button" className="bb-hub-b" onClick={() => go('challenges')}><span aria-hidden="true">🏅</span><b>Challenges</b><small>{Object.keys(save.challenges).length}/7 played · daily</small></button>
-          <button type="button" className="bb-hub-b" onClick={() => go('book')}><span aria-hidden="true">📖</span><b>Baker’s Book</b><small>{save.stickers.length} stickers</small></button>
+          <button type="button" className="bb-hub-b" onClick={() => go('challenges')}><b>Challenges</b><small>{Object.keys(save.challenges).length}/7 played · daily</small></button>
+          <button type="button" className="bb-hub-b" onClick={() => go('book')}><b>Baker’s Book</b><small>{save.stickers.length} stickers</small></button>
         </div>
         <div className="bb-intro-stats">
           <span>Best day <b>{fmt(save.bestDay)}</b></span><span>Earned here <b>{fmt(save.earned)}</b></span><span>Wallet <b>{fmt(wallet)}</b></span>
@@ -1024,7 +1023,7 @@ function Results({ r, reduced, onNext, onExit, ...p }: Shop & { r: DayEnd & { sa
         <div className="bb-sunset" aria-hidden="true"><SeaView /></div>
         <p className="bb-eyebrow">Closing time · 2:00pm</p>
         <h1 className="bb-title" ref={h} tabIndex={-1}>Day {sum.day} done!</h1>
-        {r.newBest && <p className="bb-best">🏆 Your best day at Bakery Bay!</p>}
+        {r.newBest && <p className="bb-best">Your best day at Bakery Bay!</p>}
         <div className="bb-big-stars"><Stars n={r.stars} /><span>Day rating · {sum.avgStars} stars a customer on average</span></div>
         <LevelBar xp={save.xp} />
         <p className="bb-meta">+{r.xp} XP today{r.levelTo > r.levelFrom ? ` · Level up to ${r.levelTo}!` : ''}</p>
@@ -1039,11 +1038,11 @@ function Results({ r, reduced, onNext, onExit, ...p }: Shop & { r: DayEnd & { sa
           <div><dt>Baked</dt><dd>{sum.baked}</dd></div>
           {sum.best && <div><dt>Best seller</dt><dd>{PRODUCTS[sum.best].name}</dd></div>}
           {sum.deliveries > 0 && <div><dt>Deliveries</dt><dd>{sum.deliveries}</dd></div>}
-          {sum.birthdays > 0 && <div><dt>Birthday cakes</dt><dd>{sum.birthdays} 🎂</dd></div>}
-          {sum.weddings > 0 && <div><dt>Wedding cakes</dt><dd>{sum.weddings} 💒</dd></div>}
-          {sum.burnt > 0 && <div><dt>Burnt trays</dt><dd>{sum.burnt} 💨</dd></div>}
+          {sum.birthdays > 0 && <div><dt>Birthday cakes</dt><dd>{sum.birthdays}</dd></div>}
+          {sum.weddings > 0 && <div><dt>Wedding cakes</dt><dd>{sum.weddings}</dd></div>}
+          {sum.burnt > 0 && <div><dt>Burnt trays</dt><dd>{sum.burnt}</dd></div>}
         </dl>
-        {r.stickers.length > 0 && <div className="bb-new-stk"><h2 className="bb-h">New stickers</h2><ul>{r.stickers.map((x) => <li key={x.id}><span className="bb-stk" aria-hidden="true">{x.emoji}</span><b>{x.name}</b><small>{x.desc}</small></li>)}</ul></div>}
+        {r.stickers.length > 0 && <div className="bb-new-stk"><h2 className="bb-h">New stickers</h2><ul>{r.stickers.map((x) => <li key={x.id}><Initials className="bb-stk" name={x.name} /><b>{x.name}</b><small>{x.desc}</small></li>)}</ul></div>}
         <ul className="bb-faces" aria-label="Today’s customers">
           {r.sales.slice(-24).map((x) => (
             <li key={x.id} title={`${x.name}: ${x.note}`}><Customer look={x.look} mood={x.walked ? 'upset' : x.stars >= 2 ? 'happy' : x.stars === 1 ? 'ok' : 'upset'} size={34} /><Stars n={x.stars} /></li>
@@ -1052,7 +1051,7 @@ function Results({ r, reduced, onNext, onExit, ...p }: Shop & { r: DayEnd & { sa
         <ReviewsBoard reviews={r.reviews} />
         {tomorrow.length > 0 && <p className="bb-next">Tomorrow Rosa teaches you: {tomorrow.map((x) => <span key={x}><BakeIcon id={x} size={34} /> {PRODUCTS[x].plural}</span>)}</p>}
         <div className="bb-actions">
-          <button type="button" className="bb-btn big" onClick={onNext}>On to day {save.day} ☀️</button>
+          <button type="button" className="bb-btn big" onClick={onNext}>On to day {save.day}</button>
           <button type="button" className="bb-btn bb-ghost" onClick={onExit}>Back to the title screen</button>
         </div>
         <BetweenDays {...p} />

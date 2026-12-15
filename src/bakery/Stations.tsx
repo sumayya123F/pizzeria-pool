@@ -125,7 +125,7 @@ export function MixStation({ batch, upgrades, spec, sfx, onDone }: StationProps)
   const lock = (val: number) => {
     if (!cur) return;
     const sc = measureScore(val, cur[1]);
-    say(`${measureWord(val, cur[1])}${sc === 1 ? ' ✨' : ''}`);
+    say(`${measureWord(val, cur[1])}$`);
     sfx(sc === 1 ? 'ding' : 'tap');
     setScores((s) => [...s, sc]);
     window.setTimeout(() => {
@@ -186,7 +186,7 @@ export function MixStation({ batch, upgrades, spec, sfx, onDone }: StationProps)
             <ul className="bb-recipe" aria-label={`Recipe for ${p.plural}`}>
               {ings.map(([id, n], k) => (
                 <li key={id} className={k < scores.length ? 'bb-done' : k === i ? 'on' : ''}>
-                  <span aria-hidden="true">{INGREDIENTS[id].emoji}</span> {INGREDIENTS[id].name}
+                  {INGREDIENTS[id].name}
                   <b>{n}{INGREDIENTS[id].unit && INGREDIENTS[id].how === 'pour' ? INGREDIENTS[id].unit : ''}</b>
                   {k < scores.length && <em>{Math.round(amounts[k])}{scores[k] === 1 ? ' ✓' : ''}</em>}
                 </li>
@@ -212,14 +212,14 @@ export function MixStation({ batch, upgrades, spec, sfx, onDone }: StationProps)
                   <span><b>{Math.round(shown)}</b> / {target}{ing.unit}</span>
                 </div>
               ) : ing ? (
-                <p className="bb-count" aria-live="polite">{Array.from({ length: Math.round(shown) }, (_, k) => <span key={k}>{ing.emoji}</span>)}<b>{Math.round(shown)} / {target}</b></p>
+                <p className="bb-count" aria-live="polite">{Array.from({ length: Math.round(shown) }, (_, k) => <span key={k} aria-hidden="true">●</span>)}<b>{Math.round(shown)} / {target}</b></p>
               ) : null}
             </div>
           </div>
           <div className="bb-actions">
             {ing?.how === 'pour' && <button key="hold" type="button" className={'bb-btn bb-hold' + (pour.down ? ' down' : '')} disabled={!flavour || scores.length !== i} {...pour.bind}>{pour.down ? 'Pouring…' : `Hold to pour ${ing.name.toLowerCase()}`}</button>}
             {ing?.how === 'count' && (<>
-              <button type="button" className="bb-btn" disabled={!flavour || scores.length !== i} onClick={addOne}>{cur?.[0] === 'eggs' ? '🥚 Crack an egg' : cur?.[0] === 'butter' ? '🧈 Add a cube' : '🥄 Add a spoon'}</button>
+              <button type="button" className="bb-btn" disabled={!flavour || scores.length !== i} onClick={addOne}>{cur?.[0] === 'eggs' ? 'Crack an egg' : cur?.[0] === 'butter' ? 'Add a cube' : 'Add a spoon'}</button>
               <button type="button" className="bb-btn alt" disabled={!flavour || scores.length !== i || shown === 0} onClick={() => lock(amt.current)}>That’s {Math.round(shown)}, next</button>
             </>)}
           </div>
@@ -303,7 +303,7 @@ export function ShapeStation({ batch, upgrades, spec, sfx, onDone }: StationProp
       {phase === 'roll' ? (
         <>
           <Tip>Drag the rolling pin back and forth to roll the dough flat. Stop when it’s {ROLL_TARGET} thick: any thinner and it tears!</Tip>
-          <RollPin thick={thick} sfx={sfx} onPass={() => setThick((t) => { const n = Math.max(1, t - 1); if (n === ROLL_TARGET) say('Just right! ✨'); else if (n < ROLL_TARGET) say('Oops, too thin!'); return n; })} />
+          <RollPin thick={thick} sfx={sfx} onPass={() => setThick((t) => { const n = Math.max(1, t - 1); if (n === ROLL_TARGET) say('Just right!'); else if (n < ROLL_TARGET) say('Oops, too thin!'); return n; })} />
           <Gauge value={ROLL_START - thick} max={ROLL_START - 1} zone={[ROLL_START - ROLL_TARGET - 0.4, ROLL_START - ROLL_TARGET + 0.4]} label={`${thick} thick: ${rollWord(thick)}`} marks={['Thick', 'Just right', 'Torn']} />
           <div className="bb-actions"><button type="button" className="bb-btn" disabled={thick === ROLL_START} onClick={() => { setPhase('make'); sfx('tap'); }}>Done rolling: {rollWord(thick).toLowerCase()}</button></div>
         </>
@@ -639,8 +639,8 @@ function DecorateCake({ batch, upgrades, spec, sfx, onDone }: StationProps) {
       {stepName === 'Frost' && <FrostPicker value={frost} spec={spec} onPick={(f) => { setFrost(f); sfx('tap'); }} />}
       {stepName === 'Top' && (
         <div className="bb-chips" role="radiogroup" aria-label="Toppings">
-          {toppingIds.map((t) => <button key={t} type="button" role="radio" aria-checked={tool === t} className={'bb-chip' + (tool === t ? ' on' : '')} onClick={() => setTool(t)}><span aria-hidden="true">{TOPPINGS[t].emoji}</span>{TOPPINGS[t].name}</button>)}
-          <button type="button" role="radio" aria-checked={tool === 'candle'} className={'bb-chip' + (tool === 'candle' ? ' on' : '')} onClick={() => setTool('candle')}><span aria-hidden="true">🕯️</span>Candle</button>
+          {toppingIds.map((t) => <button key={t} type="button" role="radio" aria-checked={tool === t} className={'bb-chip' + (tool === t ? ' on' : '')} onClick={() => setTool(t)}>{TOPPINGS[t].name}</button>)}
+          <button type="button" role="radio" aria-checked={tool === 'candle'} className={'bb-chip' + (tool === 'candle' ? ' on' : '')} onClick={() => setTool('candle')}>Candle</button>
         </div>
       )}
       <div className="bb-turn">
@@ -665,7 +665,7 @@ function DecorateCake({ batch, upgrades, spec, sfx, onDone }: StationProps) {
               <path className="bb-flame" d="M0-30q5 5 4 8a4 4 0 0 1-8 0q-1-3 4-8z" fill="#FFB52E" />
             </g>
           ) : (
-            <text key={i} x={t.x} y={t.y + 6} textAnchor="middle" fontSize="18" className="bb-drop">{TOPPINGS[t.t].emoji}</text>
+            <circle key={i} cx={t.x} cy={t.y} r={6} fill={TOPPINGS[t.t].color} stroke="rgba(0,0,0,.25)" strokeWidth={1.5} className="bb-drop" />
           ))}
         </svg>
         <p className="bb-meta">
@@ -685,7 +685,7 @@ function DecorateCake({ batch, upgrades, spec, sfx, onDone }: StationProps) {
         {stepName === 'Top' && <button type="button" className="bb-btn alt" disabled={!tops.length} onClick={() => setTops((t) => t.slice(0, -1))}>Undo</button>}
         {step < names.length - 1
           ? <button type="button" className="bb-btn" disabled={!ready} onClick={() => { setStep(step + 1); sfx('ding'); }}>Next: {names[step + 1].toLowerCase()}</button>
-          : <button type="button" className="bb-btn" onClick={finish}>Finished! 🎂</button>}
+          : <button type="button" className="bb-btn" onClick={finish}>Finished!</button>}
       </div>
     </div>
   );
@@ -734,7 +734,7 @@ function DecorateCupcakes({ batch, sfx, onDone }: StationProps) {
         {swirls.length < N ? (
           <button key="hold" type="button" className={'bb-btn bb-hold' + (hold.down ? ' down' : '')} disabled={!frost} {...hold.bind}>{hold.down ? 'Swirling…' : `Hold to pipe swirl ${swirls.length + 1} of ${N}`}</button>
         ) : (<>
-          <button type="button" className="bb-btn alt" onClick={() => { setSprinkled((s) => s + 1); sfx('pop'); }}>✨ Shake sprinkles</button>
+          <button type="button" className="bb-btn alt" onClick={() => { setSprinkled((s) => s + 1); sfx('pop'); }}>Shake sprinkles</button>
           <button type="button" className="bb-btn" onClick={() => onDone({ score: sc, word: sc > 0.85 ? 'Tall, proud swirls!' : 'Wobbly swirls', tint: fc })}>Into the case</button>
         </>)}
       </div>
@@ -787,7 +787,7 @@ export function GlazeStation({ batch, sfx, onDone }: StationProps) {
         {done.length < dips ? (
           <button key="hold" type="button" className={'bb-btn bb-hold' + (h.down ? ' down' : '')} disabled={!glaze} {...h.bind}>{h.down ? 'Dipping… one…' : 'Hold to dip'}</button>
         ) : (<>
-          <button type="button" className="bb-btn alt" disabled={sprinkled} onClick={() => { setSprinkled(true); sfx('pop'); }}>✨ Sprinkles</button>
+          <button type="button" className="bb-btn alt" disabled={sprinkled} onClick={() => { setSprinkled(true); sfx('pop'); }}>Sprinkles</button>
           <button type="button" className="bb-btn" onClick={() => onDone({ score: sc, word: sc > 0.85 ? 'Shiny and smooth!' : 'A bit patchy', tint: gc })}>{p.steps[p.steps.length - 1] === 'glaze' ? 'Into the case' : 'Done'}</button>
         </>)}
       </div>

@@ -13,6 +13,7 @@ import { createRoomTransport, type LinkStatus, type Transport } from '../mp/tran
 import { GAMES, type PartyResult } from './Challenges';
 import { CHALLENGE_IDS, partyResults, PLAYER_ID, type ChallengeId, type PartyEntry, type Standing } from './logic';
 import { Chef, Standings, Verdict } from './ui';
+import { Initials } from '../components/ui/Initials';
 
 const PREFIX = 'C-';
 const RESEND_MS = 3000;
@@ -102,7 +103,7 @@ function Lobby({ onJoin }: { onJoin: (code: string) => void }) {
   };
   return (
     <div className="ch-stage chp-lobby">
-      <h3>👥 Challenge your friends</h3>
+      <h3>Challenge your friends</h3>
       <p className="ch-lead">Everyone plays the same challenge on their own phone or computer: the same quiz, the same road, the same mystery basket. Then see who’s the best chef!</p>
       <div className="chp-go">
         <button type="button" className="btn btn-primary btn-lg" onClick={() => onJoin(makeRoomCode())}>Start a room</button>
@@ -114,7 +115,7 @@ function Lobby({ onJoin }: { onJoin: (code: string) => void }) {
       </div>
       {canPlayNearby() && (
         <p className="chp-nearby">
-          <button type="button" className="btn btn-soft" onClick={() => setNearby(true)}>📶 Join nearby (no internet)</button>
+          <button type="button" className="btn btn-soft" onClick={() => setNearby(true)}>Join nearby (no internet)</button>
           <span className="muted">Same wifi as a friend who started a room? Scan their code.</span>
         </p>
       )}
@@ -122,7 +123,7 @@ function Lobby({ onJoin }: { onJoin: (code: string) => void }) {
       {nearby && <JoinNearby onClose={() => setNearby(false)} onJoined={(room) => {
         setNearby(false);
         if (room.startsWith(PREFIX)) onJoin(room.slice(PREFIX.length));
-        else setErr('That invite is for a kitchen room, not Chef Challenges. Open 👥 Play with friends on the main screen to join it.');
+        else setErr('That invite is for a kitchen room, not Chef Challenges. Open Play with friends on the main screen to join it.');
       }} />}
     </div>
   );
@@ -186,12 +187,12 @@ function Room({ code, party, onLeave, onRecord }: { code: string; party: Party; 
 
   const net = links[0] === 'online';
   const copy = () => navigator.clipboard?.writeText(code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, () => {});
-  const statusText = status === 'online' ? (net ? '🌍 Online' : nearbyN ? '📶 Nearby' : '💻 This device only') : status === 'full' ? 'Room full' : status === 'offline' ? 'Offline' : 'Connecting…';
+  const statusText = status === 'online' ? (net ? 'Online' : nearbyN ? 'Nearby' : 'This device only') : status === 'full' ? 'Room full' : status === 'offline' ? 'Offline' : 'Connecting…';
 
   if (playing && game && round) {
     return (
       <div className="chp-playing">
-        <p className="chp-strip">👥 Room {code} · {game.emoji} {game.title} with {who.length - 1 === 1 ? '1 friend' : `${who.length - 1} friends`}</p>
+        <p className="chp-strip">Room {code} · {game.title} with {who.length - 1 === 1 ? '1 friend' : `${who.length - 1} friends`}</p>
         <game.Game key={round.r} name={names.get(meId) ?? 'You'} seed={round.seed} onDone={() => {}} onResult={party.finish} />
       </div>
     );
@@ -204,22 +205,22 @@ function Room({ code, party, onLeave, onRecord }: { code: string; party: Party; 
         <strong className="mp-code-big">{code}</strong>
         <button type="button" className="btn btn-soft btn-sm" onClick={copy}>{copied ? 'Copied!' : 'Copy code'}</button>
         <span className={`mp-status st-${status}`}>{statusText}</span>
-        {canPlayNearby() && <button type="button" className="btn btn-soft btn-sm" onClick={() => setInviting(true)}>📶 Add a friend nearby{nearbyN ? ` (${nearbyN})` : ''}</button>}
+        {canPlayNearby() && <button type="button" className="btn btn-soft btn-sm" onClick={() => setInviting(true)}>Add a friend nearby{nearbyN ? ` (${nearbyN})` : ''}</button>}
         <button type="button" className="btn btn-ghost btn-sm chp-leave" onClick={onLeave}>Leave room</button>
       </div>
       {inviting && <InviteNearby code={PREFIX + code} onClose={() => setInviting(false)} />}
       {status === 'online' && !net && links[0] !== 'connecting' && (
-        <p className="mp-note">No internet right now, so friends can’t join with the code. Friends on the same wifi can join: tap <strong>📶 Add a friend nearby</strong>.</p>
+        <p className="mp-note">No internet right now, so friends can’t join with the code. Friends on the same wifi can join: tap <strong>Add a friend nearby</strong>.</p>
       )}
 
       <ul className="chp-players" aria-label="Chefs in the room">
         {joinOrder(roster).map((p) => {
-          const st = !round || !round.who.includes(p.id) ? (round ? '👀 next round' : '') : results[p.id] ? '✅ done' : '🍳 playing';
+          const st = !round || !round.who.includes(p.id) ? (round ? 'next round' : '') : results[p.id] ? '✓ done' : 'playing';
           return (
             <li key={p.id} className={p.id === meId ? 'me' : ''}>
               <Chef look={p.look} mood={results[p.id] ? 'happy' : 'waiting'} size={52} />
               <b>{names.get(p.id)}{p.id === meId && <small> (you)</small>}</b>
-              <small>{p.id === leader ? '👑 picks the challenge' : ''}{st && <> {st}</>}</small>
+              <small>{p.id === leader ? 'picks the challenge' : ''}{st && <> {st}</>}</small>
             </li>
           );
         })}
@@ -227,7 +228,7 @@ function Room({ code, party, onLeave, onRecord }: { code: string; party: Party; 
 
       {round && game && !final && (
         <div className="ch-stage center">
-          <h3>{game.emoji} {game.title}</h3>
+          <h3>{game.title}</h3>
           {inRound ? <p className="ch-lead">Nice work! Waiting for {waitingFor.map((id) => names.get(id) ?? 'a friend').join(', ')} to finish…</p>
             : <p className="ch-lead">Your friends are playing {game.title}. You’ll join the next challenge.</p>}
         </div>
@@ -264,7 +265,7 @@ function Room({ code, party, onLeave, onRecord }: { code: string; party: Party; 
             {GAMES.map((g) => (
               <li key={g.id}>
                 <button type="button" className="ch-card" onClick={() => party.start(g.id)}>
-                  <span className="ch-emoji" aria-hidden="true">{g.emoji}</span>
+                  <Initials className="ch-emoji" name={g.title} />
                   <b>{g.title}</b>
                   <small>{g.blurb}</small>
                 </button>

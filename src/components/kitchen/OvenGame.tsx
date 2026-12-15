@@ -84,7 +84,7 @@ export function OvenGame({ pizza, slow = 1, zone = 0, dark = false, sfx, onDone,
           {res ? res.verdict : heat >= OVEN_GOLD - gold && heat <= OVEN_GOLD + gold ? 'Golden! Take it out!' : ' '}
         </p>
         <button ref={btn} type="button" className="btn btn-primary btn-lg kt-go" onClick={() => take()} disabled={out !== null}>
-          🧤 Take it out!
+          Take it out!
         </button>
         <p className="kt-keys">Tap the button, or press Space or Enter.</p>
       </div>

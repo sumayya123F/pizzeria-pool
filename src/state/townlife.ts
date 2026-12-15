@@ -10,14 +10,14 @@ import type { Rnd } from '../lib/svg';
 export const LIFE_KEY = 'pp-town-life';
 
 export type Illness = 'cold' | 'tummy' | 'sprain';
-export const ILLNESS: Record<Illness, { name: string; emoji: string; cure: string; cureEmoji: string; says: string }> = {
-  cold: { name: 'a cold', emoji: '🤧', cure: 'cough syrup', cureEmoji: '🧴', says: 'Achoo! You’ve caught a cold.' },
-  tummy: { name: 'a tummy ache', emoji: '🤢', cure: 'tummy medicine', cureEmoji: '💊', says: 'Ooh, your tummy hurts. Too much tasting?' },
-  sprain: { name: 'a sore wrist', emoji: '🤕', cure: 'a bandage', cureEmoji: '🩹', says: 'Ouch! You’ve hurt your wrist.' },
+export const ILLNESS: Record<Illness, { name: string; cure: string; says: string }> = {
+  cold: { name: 'a cold', cure: 'cough syrup', says: 'Achoo! You’ve caught a cold.' },
+  tummy: { name: 'a tummy ache', cure: 'tummy medicine', says: 'Ooh, your tummy hurts. Too much tasting?' },
+  sprain: { name: 'a sore wrist', cure: 'a bandage', says: 'Ouch! You’ve hurt your wrist.' },
 };
 
 export type Gift = { kind: 'cash'; n: number } | { kind: 'candies'; n: number } | { kind: 'rep'; n: number };
-export interface Parcel { id: number; from: string; label: string; emoji: string; gift: Gift }
+export interface Parcel { id: number; from: string; label: string; gift: Gift }
 export interface Meeting { id: number; company: string; floor: number; what: string; pay: number }
 
 export interface Life {
@@ -71,13 +71,13 @@ export function loadLife(raw: string | null, now = Date.now()): Life {
 /* ---------- things that happen ---------- */
 
 const SENDERS = ['Grandma Pip', 'Uncle Rafi', 'Your penfriend Lou', 'Slice Street News', 'The Pizza Fan Club', 'Aunt Meg'];
-const PARCELS: { label: string; emoji: string; gift: Gift }[] = [
-  { label: 'a box of sweets', emoji: '🍬', gift: { kind: 'candies', n: 5 } },
-  { label: 'a birthday card with money in it', emoji: '💌', gift: { kind: 'cash', n: 10 } },
-  { label: 'a cookbook', emoji: '📘', gift: { kind: 'rep', n: 8 } },
-  { label: 'a lucky coin', emoji: '🪙', gift: { kind: 'cash', n: 5 } },
-  { label: 'a jar of lollipops', emoji: '🍭', gift: { kind: 'candies', n: 8 } },
-  { label: 'a thank-you letter from a customer', emoji: '✉️', gift: { kind: 'rep', n: 5 } },
+const PARCELS: { label: string; gift: Gift }[] = [
+  { label: 'a box of sweets', gift: { kind: 'candies', n: 5 } },
+  { label: 'a birthday card with money in it', gift: { kind: 'cash', n: 10 } },
+  { label: 'a cookbook', gift: { kind: 'rep', n: 8 } },
+  { label: 'a lucky coin', gift: { kind: 'cash', n: 5 } },
+  { label: 'a jar of lollipops', gift: { kind: 'candies', n: 8 } },
+  { label: 'a thank-you letter from a customer', gift: { kind: 'rep', n: 5 } },
 ];
 export const COMPANIES = [
   { company: 'Slice Street News', floor: 2, what: 'write a story about your shop' },
@@ -92,17 +92,17 @@ export const pick = <T,>(r: Rnd, a: readonly T[]): T => a[Math.floor(r() * a.len
 export function afterDrive(l: Life, r: Rnd): { l: Life; news: string } {
   if (!l.sick && r() < 0.07) {
     const sick = pick(r, Object.keys(ILLNESS) as Illness[]);
-    return { l: { ...l, sick }, news: `${ILLNESS[sick].emoji} ${ILLNESS[sick].says} Drive to the hospital to see the doctor.` };
+    return { l: { ...l, sick }, news: `${ILLNESS[sick].says} Drive to the hospital to see the doctor.` };
   }
   if (l.parcels.length < 3 && r() < 0.12) {
     const p = pick(r, PARCELS);
     const parcel: Parcel = { id: l.nextId, from: pick(r, SENDERS), ...p };
-    return { l: { ...l, parcels: [...l.parcels, parcel], nextId: l.nextId + 1 }, news: `📦 A parcel from ${parcel.from} is waiting for you at the post office!` };
+    return { l: { ...l, parcels: [...l.parcels, parcel], nextId: l.nextId + 1 }, news: `A parcel from ${parcel.from} is waiting for you at the post office!` };
   }
   if (!l.meeting && r() < 0.08) {
     const c = pick(r, COMPANIES);
     const meeting: Meeting = { id: l.nextId, ...c, pay: 8 + Math.floor(r() * 3) * 3 };
-    return { l: { ...l, meeting, nextId: l.nextId + 1 }, news: `📞 ${c.company} called: they want to ${c.what}! Go to the office tower to sign.` };
+    return { l: { ...l, meeting, nextId: l.nextId + 1 }, news: `${c.company} called: they want to ${c.what}! Go to the office tower to sign.` };
   }
   return { l, news: '' };
 }
@@ -119,7 +119,7 @@ export function addInterest(l: Life, now = Date.now()): { l: Life; gained: numbe
 export function sentPostcard(l: Life, to: string): Life {
   const postcards = l.postcards + 1;
   if (postcards % 3 !== 0 || l.parcels.length >= 5) return { ...l, postcards };
-  const parcel: Parcel = { id: l.nextId, from: to, label: 'a postcard back, with a little present', emoji: '🎁', gift: { kind: 'candies', n: 4 } };
+  const parcel: Parcel = { id: l.nextId, from: to, label: 'a postcard back, with a little present', gift: { kind: 'candies', n: 4 } };
   return { ...l, postcards, parcels: [...l.parcels, parcel], nextId: l.nextId + 1 };
 }
 
@@ -187,8 +187,8 @@ export function recordDrive(r: Rnd = Math.random) {
 /** Things waiting for you in town, for a reminder list. */
 export function errands(l: Life): { stop: string; text: string }[] {
   const out: { stop: string; text: string }[] = [];
-  if (l.sick) out.push({ stop: 'shop:Hospital', text: `${ILLNESS[l.sick].emoji} See the doctor about ${ILLNESS[l.sick].name}` });
-  if (l.parcels.length) out.push({ stop: 'shop:PostOffice', text: `📦 Collect ${l.parcels.length === 1 ? 'a parcel' : `${l.parcels.length} parcels`} at the post office` });
-  if (l.meeting) out.push({ stop: 'shop:Office', text: `📝 Sign with ${l.meeting.company} at the office tower` });
+  if (l.sick) out.push({ stop: 'shop:Hospital', text: `See the doctor about ${ILLNESS[l.sick].name}` });
+  if (l.parcels.length) out.push({ stop: 'shop:PostOffice', text: `Collect ${l.parcels.length === 1 ? 'a parcel' : `${l.parcels.length} parcels`} at the post office` });
+  if (l.meeting) out.push({ stop: 'shop:Office', text: `Sign with ${l.meeting.company} at the office tower` });
   return out;
 }

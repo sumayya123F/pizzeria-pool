@@ -8,11 +8,11 @@ type Counts = Record<CategoryId, number>;
 export interface Badge { id: string; label: string; test: (h: Has, c: Counts) => boolean }
 
 export const BADGES: Badge[] = [
-  { id: 'classic', label: '🏆 Classic Combo!', test: (h) => !!(h.pepperoni && h.mushrooms && h['black-olives']) },
-  { id: 'aloha', label: '🌴 Aloha Mode!', test: (h) => !!(h.ham && h.pineapple) },
-  { id: 'fire', label: '🔥 Fire Starter!', test: (h) => !!(h.jalapenos && h['chili-flakes']) },
-  { id: 'garden', label: '🥬 Garden Hero!', test: (_h, c) => c.veggies >= 5 && !c.meats },
-  { id: 'carnivore', label: '🥩 Carnivore!', test: (_h, c) => c.meats >= 4 },
+  { id: 'classic', label: 'Classic Combo!', test: (h) => !!(h.pepperoni && h.mushrooms && h['black-olives']) },
+  { id: 'aloha', label: 'Aloha Mode!', test: (h) => !!(h.ham && h.pineapple) },
+  { id: 'fire', label: 'Fire Starter!', test: (h) => !!(h.jalapenos && h['chili-flakes']) },
+  { id: 'garden', label: 'Garden Hero!', test: (_h, c) => c.veggies >= 5 && !c.meats },
+  { id: 'carnivore', label: 'Carnivore!', test: (_h, c) => c.meats >= 4 },
 ];
 
 export function badgesOf(pieces: PlacedPiece[]): Badge[] {

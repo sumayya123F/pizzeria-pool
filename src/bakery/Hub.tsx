@@ -14,6 +14,7 @@ import {
 } from './progress';
 import { INGREDIENTS, PRODUCTS, type IngId, type ProductId } from './recipes';
 import type { BakerySave } from './save';
+import { Initials } from '../components/ui/Initials';
 
 export const Stars = ({ n, of = 3 }: { n: number; of?: number }) => (
   <span className="bb-stars" aria-label={`${n} of ${of} stars`}>{Array.from({ length: of }, (_, i) => <span key={i} className={i < n ? 'on' : ''} aria-hidden="true">★</span>)}</span>
@@ -30,7 +31,7 @@ export function LevelBar({ xp, compact = false }: { xp: number; compact?: boolea
       <div className="bb-lvl-t">
         <span><b>Level {p.level}</b>{p.level < MAX_LEVEL ? ` · ${p.into}/${p.need} XP` : ' · Master Baker!'}</span>
         <span className="bb-lvl-bar" role="progressbar" aria-label="XP to the next level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p.frac * 100)}><i style={{ width: `${p.frac * 100}%` }} /></span>
-        {!compact && nx && <small>Next unlock at level {nx.level}: {nx.emoji} <b>{nx.title}</b></small>}
+        {!compact && nx && <small>Next unlock at level {nx.level}: <b>{nx.title}</b></small>}
       </div>
     </div>
   );
@@ -49,15 +50,15 @@ export function LevelUp({ level, unlocks, reduced, onClose }: { level: number; u
       <div className="bb-confirm bb-levelup" role="alertdialog" aria-modal="true" aria-labelledby="bb-lu-h">
         <span className="bb-lu-badge" aria-hidden="true">{level}</span>
         <h2 id="bb-lu-h">Level {level}!</h2>
-        {unlocks.length ? unlocks.map((u) => <p key={u.perk} className="bb-lu-u"><span aria-hidden="true">{u.emoji}</span> <b>{u.title}</b><br />{u.desc}</p>) : <p>Rosa is proud of you.</p>}
-        <div className="bb-actions"><button ref={b} type="button" className="bb-btn big" onClick={onClose}>Brilliant! 🥐</button></div>
+        {unlocks.length ? unlocks.map((u) => <p key={u.perk} className="bb-lu-u"><b>{u.title}</b><br />{u.desc}</p>) : <p>Rosa is proud of you.</p>}
+        <div className="bb-actions"><button ref={b} type="button" className="bb-btn big" onClick={onClose}>Brilliant!</button></div>
       </div>
     </div>
   );
 }
 
 export function StickerToast({ s }: { s: Sticker }) {
-  return <div className="bb-sticker-toast" role="status"><span className="bb-stk" aria-hidden="true">{s.emoji}</span><span><small>New sticker!</small><b>{s.name}</b></span></div>;
+  return <div className="bb-sticker-toast" role="status"><Initials className="bb-stk" name={s.name} /><span><small>New sticker!</small><b>{s.name}</b></span></div>;
 }
 
 /* ---------- the shop scene: decorations and the season ---------- */
@@ -83,7 +84,7 @@ export function DecorScene({ placed }: { placed: Record<string, string> }) {
 }
 
 export function SeasonFx({ season }: { season: Season }) {
-  const glyph = { spring: '✿', summer: '✦', autumn: '❦', winter: '❄' }[season];
+  const glyph = { spring: '✿', summer: '✦', autumn: '❦', winter: '' }[season];
   return <div className={'bb-season s-' + season} aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <i key={i} style={{ left: `${(i * 23 + 5) % 100}%`, animationDelay: `${i * 0.7}s` }}>{glyph}</i>)}</div>;
 }
 
@@ -94,8 +95,8 @@ export function TodayBoard({ special, season, event, priceOf }: { special?: Prod
   return (
     <div className="bb-board" aria-label="Today’s chalkboard">
       {special && <p><span className="bb-board-k">Today’s special</span> <BakeIcon id={special} size={26} /> <b>{PRODUCTS[special].name}</b> <em>+50%{priceOf ? ` · ${fmt(priceOf(special))}` : ''}</em></p>}
-      <p><span className="bb-board-k">{se.emoji} {se.name}</span> <b>{se.dish}</b> <em>+30%</em></p>
-      {event && <p className="ev"><span className="bb-board-k">{event.emoji} Event</span> <b>{event.name}</b> <small>{event.desc}</small></p>}
+      <p><span className="bb-board-k">{se.name}</span> <b>{se.dish}</b> <em>+30%</em></p>
+      {event && <p className="ev"><span className="bb-board-k">Event</span> <b>{event.name}</b> <small>{event.desc}</small></p>}
     </div>
   );
 }
@@ -130,7 +131,7 @@ export function PantryPanel({ save, wallet, spend, persist, sfx }: { save: Baker
           const cost = restockCost(save.pantry, i);
           return (
             <li key={i} className={n <= 3 ? 'low' : ''}>
-              <span aria-hidden="true">{INGREDIENTS[i].emoji}</span>
+              
               <span className="bb-pan-t"><b>{INGREDIENTS[i].name}</b><span className="bb-pan-bar" aria-hidden="true"><i style={{ width: `${(n / PANTRY_MAX) * 100}%` }} /></span><small>{n}/{PANTRY_MAX} scoops · {fmt(PANTRY_PRICE[i])} each</small></span>
               <button type="button" className="bb-btn sm alt" disabled={!cost || cost > wallet} onClick={() => buy(i)} aria-label={`Restock ${INGREDIENTS[i].name.toLowerCase()} for ${fmt(cost)}`}>{cost ? `+ ${fmt(cost)}` : 'Full'}</button>
             </li>
@@ -162,7 +163,7 @@ export function DecorShop({ save, level, wallet, spend, persist, sfx }: { save: 
   };
   return (
     <section className="bb-decshop" aria-labelledby="bb-dec-h">
-      <h2 id="bb-dec-h" className="bb-h">Decorate the shop <small>💰 {fmt(wallet)}</small></h2>
+      <h2 id="bb-dec-h" className="bb-h">Decorate the shop <small>{fmt(wallet)}</small></h2>
       <div className="bb-dec-preview" style={awningStyle(placed)}><div className="bb-floor mini"><div className="bb-awning" aria-hidden="true" /><DecorScene placed={placed} /><span className="bb-dec-rosa"><Rosa size={46} /></span></div></div>
       <div className="bb-shop-grid">
         {DECOR.map((d) => {
@@ -171,8 +172,8 @@ export function DecorShop({ save, level, wallet, spend, persist, sfx }: { save: 
           const locked = d.level > level;
           return (
             <div key={d.id} className={'bb-up' + (on ? ' own' : '')}>
-              <span className="bb-up-e" aria-hidden="true">{d.color ? <span className="bb-swatch" style={{ background: d.color }} /> : d.emoji}</span>
-              <div><b>{d.name}</b><small>{locked ? `🔒 Level ${d.level}` : d.desc}</small></div>
+              <span className="bb-up-e" aria-hidden="true">{d.color ? <span className="bb-swatch" style={{ background: d.color }} /> : <Initials name={d.name} />}</span>
+              <div><b>{d.name}</b><small>{locked ? `Level ${d.level}` : d.desc}</small></div>
               <button type="button" className="bb-btn sm" disabled={locked || (!own && d.price > wallet) || (on && d.slot === 'awning')} onClick={() => act(d)} aria-pressed={own ? on : undefined}>
                 {locked ? `Lv ${d.level}` : !own ? (d.price ? fmt(d.price) : 'Free') : on ? 'On show ✓' : 'Put up'}
               </button>
@@ -192,7 +193,7 @@ export function Book({ save, onClose }: { save: BakerySave; onClose: () => void 
   const h = useRef<HTMLHeadingElement>(null);
   useEffect(() => { h.current?.focus(); }, []);
   const p = levelProgress(save.xp);
-  const tabs: { id: BookTab; label: string }[] = [{ id: 'levels', label: '🎖️ Levels' }, { id: 'stickers', label: `🌟 Stickers ${save.stickers.length}/${STICKERS.length}` }, { id: 'made', label: '🥐 Collection' }, { id: 'regulars', label: '💛 Regulars' }, { id: 'reviews', label: '📰 Reviews' }];
+  const tabs: { id: BookTab; label: string }[] = [{ id: 'levels', label: 'Levels' }, { id: 'stickers', label: `Stickers ${save.stickers.length}/${STICKERS.length}` }, { id: 'made', label: 'Collection' }, { id: 'regulars', label: 'Regulars' }, { id: 'reviews', label: 'Reviews' }];
   return (
     <div className="bb bb-page">
       <div className="bb-book">
@@ -208,12 +209,12 @@ export function Book({ save, onClose }: { save: BakerySave; onClose: () => void 
           {tab === 'levels' && (
             <ol className="bb-levels">
               <li className="got"><span className="bb-lvl-badge">1</span><div><b>Apprentice</b><small>Loaves, croissants, cookies and party cakes. Rosa teaches more each day.</small></div></li>
-              {LEVELS.map((u) => <li key={u.level} className={u.level <= p.level ? 'got' : ''}><span className="bb-lvl-badge">{u.level}</span><div><b>{u.emoji} {u.title}</b><small>{u.desc}</small></div>{u.level > p.level && <span className="bb-lock">🔒</span>}</li>)}
+              {LEVELS.map((u) => <li key={u.level} className={u.level <= p.level ? 'got' : ''}><span className="bb-lvl-badge">{u.level}</span><div><b>{u.title}</b><small>{u.desc}</small></div>{u.level > p.level && <span className="bb-lock">Locked</span>}</li>)}
             </ol>
           )}
           {tab === 'stickers' && (
             <ul className="bb-stickers">
-              {STICKERS.map((s) => { const got = save.stickers.includes(s.id); return <li key={s.id} className={got ? 'got' : ''}><span className="bb-stk" aria-hidden="true">{got ? s.emoji : '?'}</span><b>{s.name}</b><small>{s.desc}</small><span className="vh">{got ? 'Earned' : 'Not yet'}</span></li>; })}
+              {STICKERS.map((s) => { const got = save.stickers.includes(s.id); return <li key={s.id} className={got ? 'got' : ''}><Initials className="bb-stk" name={s.name} locked={!got} /><b>{s.name}</b><small>{s.desc}</small><span className="vh">{got ? 'Earned' : 'Not yet'}</span></li>; })}
             </ul>
           )}
           {tab === 'made' && (
@@ -231,7 +232,7 @@ export function Book({ save, onClose }: { save: BakerySave; onClose: () => void 
                     <Customer look={r.look} mood={met ? 'happy' : 'waiting'} size={64} />
                     <div>
                       <b>{met ? r.name : 'Someone you haven’t met'}</b>
-                      {met && <small>{'♥'.repeat(save.hearts[r.id] ?? 0)}{'♡'.repeat(5 - (save.hearts[r.id] ?? 0))} · {v} visit{v === 1 ? '' : 's'}</small>}
+                      {met && <small>{'♥︎'.repeat(save.hearts[r.id] ?? 0)}{'♡'.repeat(5 - (save.hearts[r.id] ?? 0))} · {v} visit{v === 1 ? '' : 's'}</small>}
                       {met && <small>Usual: {save.known.includes(r.id) ? r.usual.map((w) => `${w.n} ${w.n > 1 ? PRODUCTS[w.product].plural : PRODUCTS[w.product].name.toLowerCase()}`).join(' + ') : '?'}</small>}
                       {met && <p className="bb-story">{Array.from({ length: Math.min(v, 5) }, (_, i) => <span key={i}>“{storyLine(r.id, i)}” </span>)}{!v && '…'}</p>}
                     </div>
@@ -264,8 +265,8 @@ export function ChallengeList({ save, onPlay, onClose }: { save: BakerySave; onP
           <h1 ref={h} tabIndex={-1}>Baking Challenges</h1>
         </header>
         <article className="bb-chal daily">
-          <span className="bb-chal-e" aria-hidden="true">📅</span>
-          <div><span className="bb-board-k">Daily challenge · {today}</span><b>{dc.emoji} {dc.name}</b><small>{dc.goal} The same bake for everyone today.</small>{played !== undefined && <Stars n={played} />}</div>
+          <Initials className="bb-chal-e" name={dc.name} />
+          <div><span className="bb-board-k">Daily challenge · {today}</span><b>{dc.name}</b><small>{dc.goal} The same bake for everyone today.</small>{played !== undefined && <Stars n={played} />}</div>
           <button type="button" className="bb-btn" onClick={() => onPlay(daily.id, daily.seed, today)} aria-label={`Play the daily challenge: ${dc.name}`}>{played !== undefined ? 'Play again' : 'Play'}</button>
         </article>
         <div className="bb-chals">
@@ -273,7 +274,7 @@ export function ChallengeList({ save, onPlay, onClose }: { save: BakerySave; onP
             const b = save.challenges[c.id];
             return (
               <article key={c.id} className="bb-chal">
-                <span className="bb-chal-e" aria-hidden="true">{c.emoji}</span>
+                <Initials className="bb-chal-e" name={c.name} />
                 <div><b>{c.name}</b><small>{c.goal}</small><small className="bb-chal-s">★ {c.stars[0]} · ★★ {c.stars[1]} · ★★★ {c.stars[2]} {c.unit}{c.lower ? ' or less' : ''}</small>
                   {b ? <span className="bb-chal-b"><Stars n={b.stars} /> Best: {b.best} {c.unit}</span> : <span className="bb-chal-b">Not played yet</span>}</div>
                 <button type="button" className="bb-btn sm" onClick={() => onPlay(c.id, Math.floor(Math.random() * 1e9))} aria-label={`Play ${c.name}`}>Play</button>
@@ -296,9 +297,9 @@ export function ChallengeEnd({ id, score, best, daily, newBest, xp, reduced, onA
       {stars === 3 && !reduced && <Confetti />}
       <div className="bb-results">
         <p className="bb-eyebrow">{daily ? `Daily challenge · ${daily}` : 'Challenge'}</p>
-        <h1 className="bb-title" ref={h} tabIndex={-1}>{c.emoji} {c.name}</h1>
+        <h1 className="bb-title" ref={h} tabIndex={-1}>{c.name}</h1>
         <div className="bb-big-stars"><Stars n={stars} /><span>{score} {c.unit}</span></div>
-        {newBest && <p className="bb-best">🏆 New best!</p>}
+        {newBest && <p className="bb-best">New best!</p>}
         <p className="bb-meta">Best: {best} {c.unit} · +{xp} XP</p>
         <div className="bb-actions">
           {!daily && <button type="button" className="bb-btn big" onClick={onAgain}>Try again</button>}

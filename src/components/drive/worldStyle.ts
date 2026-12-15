@@ -27,9 +27,9 @@ export function effectiveWorldStyle(pref: WorldStyle, webgl: boolean): WorldStyl
 
 export const otherWorldStyle = (s: WorldStyle): WorldStyle => (s === 'cartoon' ? 'satellite' : 'cartoon');
 
-export const WORLD_STYLE_LABEL: Record<WorldStyle, { icon: string; name: string }> = {
-  satellite: { icon: '🛰️', name: 'Satellite' },
-  cartoon: { icon: '🎨', name: 'Cartoon' },
+export const WORLD_STYLE_LABEL: Record<WorldStyle, { name: string }> = {
+  satellite: { name: 'Satellite' },
+  cartoon: { name: 'Cartoon' },
 };
 
 /** Why the cartoon town can't be picked on this device. */

@@ -82,7 +82,7 @@ export function HeadArea({ hair, c, mood, cursor, onDown, onMove, onUp, overlay,
       <svg ref={svg} className="sl-touch" viewBox={`0 0 ${VB.w} ${VB.h}`} role="application" aria-label={label}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { last.current = null; }} onPointerLeave={() => setTool(null)}>
         {overlay}
-        {tool && <text x={tool.x + 8} y={tool.y + 8} fontSize="30" className="sl-cursor" aria-hidden="true">{cursor}</text>}
+        {tool && cursor && <g className="sl-cursor" aria-hidden="true" transform={`translate(${tool.x} ${tool.y})`}><circle r="14" fill="rgba(255,255,255,.35)" stroke="#FFFFFF" strokeWidth="3" /><text y="32" textAnchor="middle" fontSize="13" fontWeight="800" fill="#FFFFFF" stroke="rgba(0,0,0,.45)" strokeWidth="3" paintOrder="stroke">{cursor}</text></g>}
       </svg>
     </div>
   );
@@ -126,17 +126,17 @@ export function Wash(p: StationProps) {
   };
   return (
     <div className="sl-station">
-      <HeadArea hair={hair} c={p.c} mood={p.mood} cursor={tool === 'shampoo' ? '🧴' : '🚿'} label="Head: rub to lather, then rinse" onMove={move} onUp={up} />
-      <Panel title="🫧 Wash" hint={tool === 'shampoo' ? 'Rub the hair round and round to make lots of bubbles.' : 'Spray the bubbles away. Warm water, please!'}>
+      <HeadArea hair={hair} c={p.c} mood={p.mood} cursor={tool === 'shampoo' ? 'Shampoo' : 'Water'} label="Head: rub to lather, then rinse" onMove={move} onUp={up} />
+      <Panel title="Wash" hint={tool === 'shampoo' ? 'Rub the hair round and round to make lots of bubbles.' : 'Spray the bubbles away. Warm water, please!'}>
         <div className="sl-tools">
-          <button type="button" className={'sl-tool' + (tool === 'shampoo' ? ' on' : '')} aria-pressed={tool === 'shampoo'} onClick={() => setTool('shampoo')}>🧴 Shampoo</button>
-          <button type="button" className={'sl-tool' + (tool === 'rinse' ? ' on' : '')} aria-pressed={tool === 'rinse'} onClick={() => setTool('rinse')}>🚿 Rinse</button>
+          <button type="button" className={'sl-tool' + (tool === 'shampoo' ? ' on' : '')} aria-pressed={tool === 'shampoo'} onClick={() => setTool('shampoo')}>Shampoo</button>
+          <button type="button" className={'sl-tool' + (tool === 'rinse' ? ' on' : '')} aria-pressed={tool === 'rinse'} onClick={() => setTool('rinse')}>Rinse</button>
         </div>
         {tool === 'rinse' && (
           <div className="sl-temp" role="radiogroup" aria-label="Water temperature">
             {(['cold', 'warm', 'hot'] as const).map((t) => (
               <button key={t} type="button" role="radio" aria-checked={temp === t} className={'sl-chip t-' + t + (temp === t ? ' on' : '')} onClick={() => setTemp(t)}>
-                {t === 'cold' ? '🧊 Cold' : t === 'warm' ? '🌤️ Warm' : '🔥 Hot'}
+                {t === 'cold' ? 'Cold' : t === 'warm' ? 'Warm' : 'Hot'}
               </button>
             ))}
           </div>
@@ -201,9 +201,9 @@ export function Cut(p: StationProps) {
   );
   return (
     <div className="sl-station">
-      <HeadArea hair={hair} c={p.c} mood={p.mood} cursor="✂️" label="Head: swipe across the hair to cut it" overlay={overlay}
+      <HeadArea hair={hair} c={p.c} mood={p.mood} cursor="Snip" label="Head: swipe across the hair to cut it" overlay={overlay}
         onDown={(a) => setLine({ a, b: a })} onMove={(b) => setLine((l) => (l ? { a: l.a, b } : l))} onUp={end} />
-      <Panel title="✂️ Cut" hint="Swipe across the hair where you want it to end. Swipe across the forehead for a fringe. Careful: you can’t stick it back on!">
+      <Panel title="Cut" hint="Swipe across the hair where you want it to end. Swipe across the forehead for a fringe. Careful: you can’t stick it back on!">
         <p className="sl-now">Now: <strong>{hair.length < 0.75 ? 'a buzz cut' : LENGTHS.reduce((a, l) => (Math.abs(l.at - hair.length) < Math.abs(a.at - hair.length) ? l : a)).name}</strong>{hair.fringe ? ' with a fringe' : ''}</p>
       </Panel>
     </div>
@@ -253,8 +253,8 @@ export function Colour(p: StationProps) {
   ) : null;
   return (
     <div className="sl-station">
-      <HeadArea hair={hair} c={p.c} mood={p.mood} cursor="🖌️" label="Head: brush the dye onto the hair" overlay={overlay} onDown={paint} onMove={paint} />
-      <Panel title="🎨 Colour" hint="Squeeze tubes into the bowl to mix a dye, then brush it on every strand.">
+      <HeadArea hair={hair} c={p.c} mood={p.mood} cursor="Dye" label="Head: brush the dye onto the hair" overlay={overlay} onDown={paint} onMove={paint} />
+      <Panel title="Colour" hint="Squeeze tubes into the bowl to mix a dye, then brush it on every strand.">
         <div className="sl-mix">
           <div className="sl-tubes">
             {(Object.keys(TUBES) as Tube[]).map((t) => (
@@ -266,7 +266,7 @@ export function Colour(p: StationProps) {
           </div>
           <div className="sl-bowl" aria-live="polite">
             <svg viewBox="0 0 80 50" width="92" height="58" aria-hidden="true"><path d="M4 14h72q-4 34-36 34T4 14z" fill="#fff" stroke="#9AA1AD" strokeWidth="2.5" /><ellipse cx="40" cy="16" rx="32" ry="7" fill={dye ? COLOURS[dye].hex : '#EEF1F5'} /></svg>
-            <span>{dye ? (dye === 'mud' ? '🤔 a muddy colour' : COLOURS[dye].name) : 'empty bowl'}</span>
+            <span>{dye ? (dye === 'mud' ? 'a muddy colour' : COLOURS[dye].name) : 'empty bowl'}</span>
             {tubes.length > 0 && <button type="button" className="sl-link" onClick={() => { setTubes([]); setPainted(Array(STRANDS).fill(false)); }}>Empty it</button>}
           </div>
         </div>
@@ -290,8 +290,8 @@ export function Colour(p: StationProps) {
 
 type StyleTool = 'brush' | 'dryer' | 'curls' | 'waves' | 'sleek' | 'braid' | 'bun' | 'ponytail' | 'spikes' | 'puffs';
 const TOOL_LABEL: Record<StyleTool, string> = {
-  brush: '🪮 Brush', dryer: '💨 Dryer', curls: '🌀 Curler', waves: '🌊 Waver', sleek: '📏 Straightener',
-  braid: '🪢 Braid', bun: '🍩 Bun', ponytail: '🎀 Ponytail', spikes: '⚡ Spikes', puffs: '☁️ Puffs',
+  brush: 'Brush', dryer: 'Dryer', curls: 'Curler', waves: 'Waver', sleek: 'Straightener',
+  braid: 'Braid', bun: 'Bun', ponytail: 'Ponytail', spikes: 'Spikes', puffs: 'Puffs',
 };
 const TOOL_HINT: Record<StyleTool, string> = {
   brush: 'Brush down through the hair to get the tangles out.',
@@ -348,7 +348,7 @@ export function Style(p: StationProps) {
       if (onHair(pt, hair) && pt.y > prev.y) setHair((h) => ({ ...h, messy: clamp01(h.messy - d / 700) }));
       if ((noise.current += d) > 400) { noise.current = 0; sfx('tap'); }
     } else if (tool === 'dryer') {
-      if (p.dryer.broken) { if ((noise.current += d) > 400) { noise.current = 0; say(p.dryer.broken === 'hot' ? 'The dryer overheated! Fix it with the 🔧 button.' : 'The dryer is jammed! Fix it with the 🔧 button.'); } return; }
+      if (p.dryer.broken) { if ((noise.current += d) > 400) { noise.current = 0; say(p.dryer.broken === 'hot' ? 'The dryer overheated! Fix it with the button.' : 'The dryer is jammed! Fix it with the button.'); } return; }
       const rate = { low: 0.5, med: 1, high: 1.8 }[heat] * p.perks.dryerSpeed;
       if (onHair(pt, hair)) setHair((h) => ({ ...h, wet: clamp01(h.wet - (d * rate) / 650), messy: clamp01(h.messy - d / 2400) }));
       p.heatDryer(heat === 'high' ? d / 1400 : heat === 'med' ? d / 6000 : -d / 3000);
@@ -422,31 +422,31 @@ export function Style(p: StationProps) {
   );
   return (
     <div className="sl-station">
-      <HeadArea hair={hair} c={p.c} mood={p.mood} cursor={TOOL_LABEL[tool].split(' ')[0]} label={`Head: ${TOOL_HINT[tool]}`} overlay={overlay} onDown={down} onMove={move} onUp={up} />
-      <Panel title="💨 Dry and style" hint={TOOL_HINT[tool]}>
+      <HeadArea hair={hair} c={p.c} mood={p.mood} cursor={TOOL_LABEL[tool]} label={`Head: ${TOOL_HINT[tool]}`} overlay={overlay} onDown={down} onMove={move} onUp={up} />
+      <Panel title="Dry and style" hint={TOOL_HINT[tool]}>
         <div className="sl-tools sl-tools-wrap">
           {tools.map((t) => <button key={t} type="button" className={'sl-tool' + (tool === t ? ' on' : '')} aria-pressed={tool === t} onClick={() => pickTool(t)}>{TOOL_LABEL[t]}</button>)}
         </div>
         {tool === 'braid' && (
           <div className="sl-braid">
-            <button type="button" className="sl-btn big" onClick={() => braidStep('L')}>⬅️ Left over</button>
+            <button type="button" className="sl-btn big" onClick={() => braidStep('L')}>← Left over</button>
             <span aria-live="polite">{braid}/8</span>
-            <button type="button" className="sl-btn big" onClick={() => braidStep('R')}>Right over ➡️</button>
+            <button type="button" className="sl-btn big" onClick={() => braidStep('R')}>Right over →</button>
           </div>
         )}
-        {tool === 'ponytail' && <button type="button" className="sl-btn go" disabled={!swept} onClick={() => finish('ponytail')}>🎀 Put the band on</button>}
+        {tool === 'ponytail' && <button type="button" className="sl-btn go" disabled={!swept} onClick={() => finish('ponytail')}>Put the band on</button>}
         {tool === 'spikes' && gel && <p className="sl-now">Flicks: {flicks}/5</p>}
         {tool === 'dryer' && (
           <>
             <div className="sl-temp" role="radiogroup" aria-label="Dryer heat">
               {(['low', 'med', 'high'] as const).map((h) => (
                 <button key={h} type="button" role="radio" aria-checked={heat === h} className={'sl-chip t-' + h + (heat === h ? ' on' : '')} onClick={() => setHeat(h)}>
-                  {h === 'low' ? '🌬️ Low' : h === 'med' ? '🌤️ Medium' : '🔥 High'}
+                  {h === 'low' ? 'Low' : h === 'med' ? 'Medium' : 'High'}
                 </button>
               ))}
             </div>
             <Meter label={p.dryer.broken ? 'Broken!' : 'Dryer heat'} v={p.dryer.broken ? 1 : p.dryer.heat} tone={p.dryer.heat > 0.75 || p.dryer.broken ? '#E2412F' : '#FFB347'} />
-            {p.c.delicate && <p className="sl-hint">🪶 Delicate hair: keep the heat low.</p>}
+            {p.c.delicate && <p className="sl-hint">Delicate hair: keep the heat low.</p>}
           </>
         )}
         <Meter label="Dry" v={1 - hair.wet} tone="#FFB347" />
@@ -498,9 +498,9 @@ export function Nails(p: StationProps) {
     <div className="sl-station">
       <div className="sl-chair-head sl-hand-wrap">
         <Hand skin={p.c.look.skin} nails={nails.cols.map((c) => (c ? COLOURS[c].hex : null))} art={nails.arts} onNail={paintNail} size={260} />
-        {drying > 0 && <div className="sl-lamp" aria-hidden="true">💡</div>}
+        {drying > 0 && <div className="sl-lamp" aria-hidden="true"><i style={{ display: 'block', width: 36, height: 36, borderRadius: '50%', background: '#FFE680' }} /></div>}
       </div>
-      <Panel title="💅 Nails" hint="Pick a polish and tap each nail. Then hold the lamp button to dry them.">
+      <Panel title="Nails" hint="Pick a polish and tap each nail. Then hold the lamp button to dry them.">
         <div className="sl-polish" role="radiogroup" aria-label="Polish">
           {polishes.map((c) => (
             <button key={c} type="button" role="radio" aria-checked={!art && polish === c} aria-label={COLOURS[c].name} className={'sl-bottle' + (!art && polish === c ? ' on' : '')} onClick={() => { setPolish(c); setArt(null); }}>
@@ -510,12 +510,12 @@ export function Nails(p: StationProps) {
         </div>
         {artOpen && (
           <div className="sl-tools">
-            {(Object.keys(ARTS) as NailArt[]).map((a) => <button key={a} type="button" className={'sl-tool' + (art === a ? ' on' : '')} aria-pressed={art === a} onClick={() => setArt(art === a ? null : a)}>{ARTS[a].emoji} {ARTS[a].name}</button>)}
+            {(Object.keys(ARTS) as NailArt[]).map((a) => <button key={a} type="button" className={'sl-tool' + (art === a ? ' on' : '')} aria-pressed={art === a} onClick={() => setArt(art === a ? null : a)}>{ARTS[a].name}</button>)}
           </div>
         )}
         <button type="button" className="sl-btn go sl-dry" onPointerDown={startDry} onPointerUp={stopDry} onPointerLeave={stopDry}
           onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) startDry(); }} onKeyUp={stopDry}>
-          💡 Hold to dry {drying > 0 ? `${Math.round((drying / 1.5) * 100)}%` : nails.dried ? '✓' : ''}
+          Hold to dry {drying > 0 ? `${Math.round((drying / 1.5) * 100)}%` : nails.dried ? '✓' : ''}
         </button>
       </Panel>
     </div>
@@ -529,10 +529,10 @@ export function Extras(p: StationProps) {
   const toggle = (a: AccId) => { setHair((h) => ({ ...h, acc: h.acc.includes(a) ? h.acc.filter((x) => x !== a) : [...h.acc, a] })); sfx('pop'); };
   return (
     <div className="sl-station">
-      <HeadArea hair={hair} c={p.c} mood={p.mood} cursor="✨" label="Head" />
-      <Panel title="🎀 Finishing touches" hint="Tap to add or take off.">
+      <HeadArea hair={hair} c={p.c} mood={p.mood} cursor="" label="Head" />
+      <Panel title="Finishing touches" hint="Tap to add or take off.">
         <div className="sl-tools sl-tools-wrap">
-          {(Object.keys(ACCS) as AccId[]).map((a) => <button key={a} type="button" className={'sl-tool' + (hair.acc.includes(a) ? ' on' : '')} aria-pressed={hair.acc.includes(a)} onClick={() => toggle(a)}>{ACCS[a].emoji} {ACCS[a].name.replace(/^an? /, '')}</button>)}
+          {(Object.keys(ACCS) as AccId[]).map((a) => <button key={a} type="button" className={'sl-tool' + (hair.acc.includes(a) ? ' on' : '')} aria-pressed={hair.acc.includes(a)} onClick={() => toggle(a)}>{ACCS[a].name.replace(/^an? /, '')}</button>)}
         </div>
       </Panel>
     </div>

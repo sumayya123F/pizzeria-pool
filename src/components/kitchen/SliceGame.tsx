@@ -86,7 +86,7 @@ export function SliceGame({ pizza, heat, wanted, sfx, onDone, reduced = false }:
   return (
     <div className="dlg-bd kt-bd">
       <div className="dlg kt-dlg" role="dialog" aria-modal="true" aria-labelledby="slice-h" onKeyDown={onKey}>
-        <h2 id="slice-h" className="kt-h">Slice it! 🔪</h2>
+        <h2 id="slice-h" className="kt-h">Slice it!</h2>
         <p className="kt-sub">The customer wants <strong>{wanted === 4 ? '4 big slices' : `${wanted} slices`}</strong>. Swipe straight through the middle; each cut makes 2 slices.</p>
         <div className="board-cut">
           <svg ref={svg} viewBox="-100 -100 200 200" className="cut-svg" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { start.current = null; setTrail(null); }}>

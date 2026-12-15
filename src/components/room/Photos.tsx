@@ -44,14 +44,14 @@ export function Photos() {
     <div className="rm-photos">
       <div className="ph-top">
         <p className="muted">{list.length ? `${list.length} of ${GALLERY_MAX} photos. The oldest make room for new ones.` : ''}</p>
-        <button type="button" className="btn btn-primary btn-sm" onClick={store.openPhoto}>📸 Take a photo</button>
+        <button type="button" className="btn btn-primary btn-sm" onClick={store.openPhoto}>Take a photo</button>
       </div>
       {g && !g.persistent && <p className="ph-note" role="note">This browser can’t keep photos after you close the game. Download the ones you love!</p>}
       {!list.length ? (
         <div className="rm-empty">
           <div className="ph-empty-art" aria-hidden="true"><span /><span /><span /></div>
           <p><strong>No photos yet!</strong></p>
-          <p className="muted">Build a pizza, then tap <strong>📸 Take a photo</strong>. Every photo you take lands in this album.</p>
+          <p className="muted">Build a pizza, then tap <strong>Take a photo</strong>. Every photo you take lands in this album.</p>
         </div>
       ) : (
         <ul className="ph-grid">
@@ -108,7 +108,7 @@ function Viewer({ list, at, go, onClose, onDelete, toast }: { list: PhotoRecord[
     document.body.appendChild(a);
     a.click();
     a.remove();
-    toast('Photo downloaded! 📸');
+    toast('Photo downloaded!');
   };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     e.stopPropagation(); // Escape closes the photo, not the whole room
@@ -137,13 +137,13 @@ function Viewer({ list, at, go, onClose, onDelete, toast }: { list: PhotoRecord[
           <div className="ph-acts ph-confirm" role="group" aria-label="Delete this photo?">
             <p><strong>Delete this photo?</strong> It can’t come back.</p>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirm(false)} autoFocus>Keep it</button>
-            <button type="button" className="btn btn-sm rm-danger" onClick={() => onDelete(p.id)}>🗑️ Delete</button>
+            <button type="button" className="btn btn-sm rm-danger" onClick={() => onDelete(p.id)}>Delete</button>
           </div>
         ) : (
           <div className="ph-acts">
             {canShare && <button type="button" className="btn btn-primary btn-sm" onClick={share}>Share</button>}
-            <button type="button" className={'btn btn-sm ' + (canShare ? 'btn-soft' : 'btn-primary')} onClick={download}>⬇️ Download</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirm(true)}>🗑️ Delete</button>
+            <button type="button" className={'btn btn-sm ' + (canShare ? 'btn-soft' : 'btn-primary')} onClick={download}>↓ Download</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirm(true)}>Delete</button>
           </div>
         )}
       </div>

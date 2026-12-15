@@ -155,7 +155,7 @@ function Fridge({ open }: { open: boolean }) {
       <div className="fp-fridge-door">
         <svg viewBox="0 0 60 200"><rect x="0" y="0" width="60" height="200" rx="6" fill="#E9F0F4" stroke="#C5D3DC" strokeWidth="2" />
           <rect x="48" y="60" width="5" height="60" rx="2.5" fill="#9AAAB5" />
-          <text x="30" y="40" textAnchor="middle" fontSize="9" fontWeight="800" fill="#C42F20">🍫 TREATS</text></svg>
+          <text x="30" y="40" textAnchor="middle" fontSize="9" fontWeight="800" fill="#C42F20">TREATS</text></svg>
       </div>
     </div>
   );
@@ -344,7 +344,6 @@ export function FirstPersonScene(p: FirstPersonSceneProps) {
           <span className="fp-door-out" />
           <span className="fp-door-leaf"><span className="fp-door-glass" /><span className="fp-door-sign">OPEN</span></span>
         </div>
-        <div className="fp-pictures"><span>🍕</span><span>🌊</span></div>
         {p.nowServing !== undefined && (
           <div className="fp-now" key={p.nowServing ?? 'none'}><small>NOW SERVING</small><b>{p.nowServing ?? '--'}</b></div>
         )}
@@ -397,8 +396,7 @@ export function FirstPersonScene(p: FirstPersonSceneProps) {
       )}
 
       <div className="fp-counter" aria-hidden="true"><span className="fp-counter-top" /></div>
-      {!p.empty && t.kind !== 'counter' && <div className={'fp-phone' + (p.served ? '' : ' ringing')} aria-hidden="true">📞</div>}
-      {onHold > 0 && <div className="fp-hold" aria-hidden="true">📞 {onHold} on hold</div>}
+      {onHold > 0 && <div className="fp-hold" aria-hidden="true">{onHold} on hold</div>}
       {giftAnim && <Fridge open />}
       <CounterMenu items={p.menu} onOpen={p.onOpenMenu} />
       <div className="fp-register" aria-hidden="true">

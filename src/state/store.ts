@@ -359,11 +359,11 @@ export class BuilderStore {
     lsSet(WALLET_KEY, String(next));
     this.setState({ wallet: next });
     this.toast(paid < amount
-      ? `🎫 Red light ticket: ${fmt(amount)}. You only had ${fmt(paid)}, so they took that.`
-      : `🎫 Red light ticket: ${fmt(amount)} fine paid. ${fmt(next)} left in your wallet.`);
+      ? `Red light ticket: ${fmt(amount)}. You only had ${fmt(paid)}, so they took that.`
+      : `Red light ticket: ${fmt(amount)} fine paid. ${fmt(next)} left in your wallet.`);
     return paid;
   };
-  private onOfflineReady = () => this.toast('✅ Ready to play offline. The whole game is saved on this device.');
+  private onOfflineReady = () => this.toast('✓ Ready to play offline. The whole game is saved on this device.');
   private onOnline = () => {
     this.setState({ online: true, submitError: '' });
     this.toast('You’re back online. Ordering works again.');
@@ -468,7 +468,7 @@ export class BuilderStore {
     const fresh = ids.filter((id) => !this.state.profile.recipes.includes(id));
     if (!fresh.length) return;
     this.updateProfile((p) => ({ ...p, recipes: [...p.recipes, ...fresh] }));
-    this.later('recipe-toast', () => this.toast(`New in your recipe book! 📖`), 900);
+    this.later('recipe-toast', () => this.toast(`New in your recipe book!`), 900);
   }
   dismissSticker = () => this.setState((s) => ({ stickers: s.stickers.slice(1) }));
   dismissLevelUp = () => this.setState({ levelUp: null });
@@ -636,7 +636,7 @@ export class BuilderStore {
     this.scrollToId('build');
     this.sfx('bell');
     const evText = ev.id === 'none' ? '' : ` ${ev.title}! ${ev.blurb}`;
-    if (ev.id !== 'none') this.toast(`${ev.emoji} ${ev.title}! ${ev.blurb}`);
+    if (ev.id !== 'none') this.toast(`${ev.title}! ${ev.blurb}`);
     this.say(`Shop open! Day ${day}.${evText} Today’s special is ${special.name}. About ${line.length} customers today: the first one is on the way.`);
   };
   exitShop = () => {
@@ -694,7 +694,7 @@ export class BuilderStore {
     if (t.kind === 'delivery' && !sh.drive) { this.toast('This one goes to their house: drive it there!'); return; }
     if (t.kind === 'delivery') {
       // at their front door: ring the bell and wait for them to open
-      this.setState({ shop: { ...sh, called: 'coming', chat: [...sh.chat, { from: 'you' as const, text: `🔔 Ding-dong! Pizza delivery for number ${t.no}!` }].slice(-8) } });
+      this.setState({ shop: { ...sh, called: 'coming', chat: [...sh.chat, { from: 'you' as const, text: `Ding-dong! Pizza delivery for number ${t.no}!` }].slice(-8) } });
       this.sfx('bell');
       this.say(`You ring the doorbell at ${HOUSE_BY[t.houseId ?? '']?.label ?? 'the house'}.`);
       this.later('called-here', () => {
@@ -723,7 +723,7 @@ export class BuilderStore {
     this.later('called-here', () => {
       const now = this.state.shop;
       if (!now || now.queue[0]?.id !== t.id || now.called !== 'coming') return;
-      const reply = t.kind === 'pickup' ? `Hi! I’m here to pick up number ${t.no}.` : pickReply([`That’s me! Number ${t.no}! 🙋`, `Yay, ${t.no} is me!`, `Here! That’s mine!`]);
+      const reply = t.kind === 'pickup' ? `Hi! I’m here to pick up number ${t.no}.` : pickReply([`That’s me! Number ${t.no}!`, `Yay, ${t.no} is me!`, `Here! That’s mine!`]);
       this.setState({ shop: { ...now, called: 'here', chat: [...now.chat, { from: 'them' as const, text: reply }].slice(-8) } });
       this.say(`${t.name}: ${reply} Give them their order.`);
     }, this.reduced() ? 400 : t.kind === 'pickup' ? 2400 : 1900);
@@ -1171,7 +1171,7 @@ export class BuilderStore {
     lsSet(DELIVERY_KEY, JSON.stringify(coming));
     this.setState({ pantry, deliveries: coming });
     const food = here.some((o) => o.food.length), groc = here.some((o) => Object.keys(o.groc).length);
-    this.toast(`🛵 Ding dong! Your delivery is at your house${groc ? ': the shopping is in your cupboards' : ''}${food ? (groc ? ', and the takeaway is in your lunchbox' : ': the takeaway is in your lunchbox') : ''}.`);
+    this.toast(`Ding dong! Your delivery is at your house${groc ? ': the shopping is in your cupboards' : ''}${food ? (groc ? ', and the takeaway is in your lunchbox' : ': the takeaway is in your lunchbox') : ''}.`);
     this.sfx('ding');
   };
   /** Money earned running another business (Sundae Shore): straight into the shared wallet. */

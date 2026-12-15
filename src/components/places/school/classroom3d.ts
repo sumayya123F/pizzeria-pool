@@ -18,7 +18,7 @@ export interface ClassroomScene {
   /** What's on your desk. */
   setDesk(things: DeskThing[]): void;
   /** Lunch on your desk: the dish's emoji (or null), and how much is left (0–1). */
-  setLunch(emoji: string | null, left?: number): void;
+  setLunch(food: string | null, left?: number): void;
   /** The teacher asks a question: hands go up. */
   setAsking(on: boolean): void;
   /** Friends in this class (by seat). */
@@ -211,7 +211,7 @@ export function createClassroom(canvas: HTMLCanvasElement, o: ClassroomOptions):
     clock.needsUpdate = true;
   };
 
-  const sign = textSprite(`${o.cls.emoji} ${o.cls.name}`, { bg: trim, fg: '#FFFFFF', height: 0.32, px: 56 });
+  const sign = textSprite(`${o.cls.name}`, { bg: trim, fg: '#FFFFFF', height: 0.32, px: 56 });
   sign.position.set(-3.6, 2.2, Z0 + 0.1);
   scene.add(sign);
   texs.push((sign.material as THREE.SpriteMaterial).map!); mats.push(sign.material);
@@ -293,7 +293,7 @@ export function createClassroom(canvas: HTMLCanvasElement, o: ClassroomOptions):
   const lunch = new THREE.Group();
   lunch.position.set(me.x - 0.08, 0.735, me.z + 0.12);
   scene.add(lunch);
-  let lunchSprite: THREE.Sprite | null = null;
+  let lunchFood: { g: THREE.BufferGeometry; m: THREE.Material } | null = null;
 
   const bagM = new Merge();
   bagM.add(SHAPES.ball, 0, 0.22, 0, 0.2, 0.24, 0.12, trim);
@@ -381,7 +381,7 @@ export function createClassroom(canvas: HTMLCanvasElement, o: ClassroomOptions):
   raf = requestAnimationFrame(frame);
   const onVis = () => { if (document.hidden) cancelAnimationFrame(raf); else if (!dead) { lastT = performance.now(); raf = requestAnimationFrame(frame); } };
   document.addEventListener('visibilitychange', onVis);
-  drawBoard([`${o.cls.emoji} Welcome, ${o.cls.name}!`]);
+  drawBoard([`Welcome, ${o.cls.name}!`]);
   drawClock();
 
   const BOOK_COL: Record<string, string> = { 'maths-book': '#3B6FB6', 'writing-book': '#2F8F46', reading: '#C8321F' };
@@ -401,17 +401,25 @@ export function createClassroom(canvas: HTMLCanvasElement, o: ClassroomOptions):
       deskGeo = dm.build();
       desk.add(new THREE.Mesh(deskGeo, mat));
     },
-    setLunch(emoji, left = 1) {
+    setLunch(food, left = 1) {
       lunch.clear();
-      if (lunchSprite) { (lunchSprite.material as THREE.SpriteMaterial).map?.dispose(); lunchSprite.material.dispose(); lunchSprite = null; }
-      if (!emoji) return;
+      if (lunchFood) { lunchFood.g.dispose(); lunchFood.m.dispose(); lunchFood = null; }
+      if (!food) return;
       const plateGeo = new THREE.CylinderGeometry(0.16, 0.14, 0.02, 24); geos.push(plateGeo);
       const plateMat = new THREE.MeshLambertMaterial({ color: '#FFFFFF' }); mats.push(plateMat);
       lunch.add(new THREE.Mesh(plateGeo, plateMat));
       if (left > 0) {
-        lunchSprite = textSprite(emoji, { bg: 'rgba(0,0,0,0)', stroke: 'rgba(0,0,0,0)', height: 0.2 * (0.45 + left * 0.55), px: 96 });
-        lunchSprite.position.set(0, 0.1, 0);
-        lunch.add(lunchSprite);
+        // the food: a little mound in a colour of its own, getting smaller with each bite
+        let h = 0;
+        for (let i = 0; i < food.length; i++) h = (h * 31 + food.charCodeAt(i)) >>> 0;
+        const g = new THREE.SphereGeometry(0.11, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+        const m = new THREE.MeshLambertMaterial({ color: new THREE.Color().setHSL((h % 360) / 360, 0.55, 0.6) });
+        lunchFood = { g, m };
+        const mesh = new THREE.Mesh(g, m);
+        const k = 0.45 + left * 0.55;
+        mesh.scale.set(k, k * 0.8, k);
+        mesh.position.set(0, 0.01, 0);
+        lunch.add(mesh);
       }
     },
     setAsking(on) { asking = on; },
@@ -437,7 +445,7 @@ export function createClassroom(canvas: HTMLCanvasElement, o: ClassroomOptions):
       for (const kd of kids) removeKid(kd);
       for (const g of teacher.geos) g.dispose();
       if (deskGeo) deskGeo.dispose();
-      if (lunchSprite) { (lunchSprite.material as THREE.SpriteMaterial).map?.dispose(); lunchSprite.material.dispose(); }
+      if (lunchFood) { lunchFood.g.dispose(); lunchFood.m.dispose(); }
       for (const g of geos) g.dispose();
       for (const mm of mats) mm.dispose();
       for (const tx of texs) tx.dispose();

@@ -24,13 +24,12 @@ export function Bookshelf() {
     saveShelf(r.shelf);
     store.townGift({ kind: 'rep', n: READ_BONUS });
     store.sfx('cheer');
-    store.toast(`📚 You finished “${b.title}”! +${READ_BONUS} chef points`);
+    store.toast(`You finished “${b.title}”! +${READ_BONUS} chef points`);
   };
 
   if (!books.length) {
     return (
       <div className="rm-empty">
-        <span style={{ fontSize: 44 }} aria-hidden="true">📚</span>
         <p><strong>Your bookshelf is empty.</strong></p>
         <p>Visit {SHOP_NAMES.Library} in town to get some books. Your library card comes with a free book!</p>
       </div>

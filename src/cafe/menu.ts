@@ -17,7 +17,7 @@ export type StepId = 'cup' | 'grind' | 'shot' | 'milk' | 'art' | 'tea' | 'blend'
 export type Season = 'winter' | 'spring' | 'summer' | 'autumn';
 
 export interface Drink {
-  name: string; emoji: string; price: number; level: number; steps: StepId[];
+  name: string; price: number; level: number; steps: StepId[];
   /** how milk goes in: steamed, poured cold over ice, or a splash */
   milk: 'steam' | 'cold' | 'splash' | null;
   /** milk temperature (°C) and foam (0..1) it wants */
@@ -26,43 +26,43 @@ export interface Drink {
 }
 const ESP: StepId[] = ['cup', 'grind', 'shot'];
 export const DRINKS: Record<DrinkId, Drink> = {
-  espresso: { name: 'Espresso', emoji: '☕', price: 2.5, level: 1, steps: [...ESP, 'extras', 'finish'], milk: null, colour: '#4A2A17' },
-  latte: { name: 'Latte', emoji: '🥛', price: 3.5, level: 1, steps: [...ESP, 'milk', 'art', 'extras', 'finish'], milk: 'steam', temp: [55, 65], foam: [0.12, 0.42], colour: '#C79A6B' },
-  tea: { name: 'Tea', emoji: '🫖', price: 2, level: 1, steps: ['cup', 'tea', 'milk', 'extras', 'finish'], milk: 'splash', colour: '#B5652B' },
-  cappuccino: { name: 'Cappuccino', emoji: '☁️', price: 3.5, level: 2, steps: [...ESP, 'milk', 'art', 'extras', 'finish'], milk: 'steam', temp: [55, 65], foam: [0.55, 0.88], colour: '#B98A5C' },
-  hotchoc: { name: 'Hot chocolate', emoji: '🍫', price: 3, level: 2, steps: ['cup', 'milk', 'extras', 'finish'], milk: 'steam', temp: [48, 60], colour: '#7A4428' },
-  iced: { name: 'Iced coffee', emoji: '🧊', price: 3.5, level: 3, steps: [...ESP, 'milk', 'extras', 'finish'], milk: 'cold', colour: '#9C6B45' },
-  smoothie: { name: 'Smoothie', emoji: '🥤', price: 4, level: 4, steps: ['cup', 'blend', 'finish'], milk: null, colour: '#F08AA8' },
+  espresso: { name: 'Espresso', price: 2.5, level: 1, steps: [...ESP, 'extras', 'finish'], milk: null, colour: '#4A2A17' },
+  latte: { name: 'Latte', price: 3.5, level: 1, steps: [...ESP, 'milk', 'art', 'extras', 'finish'], milk: 'steam', temp: [55, 65], foam: [0.12, 0.42], colour: '#C79A6B' },
+  tea: { name: 'Tea', price: 2, level: 1, steps: ['cup', 'tea', 'milk', 'extras', 'finish'], milk: 'splash', colour: '#B5652B' },
+  cappuccino: { name: 'Cappuccino', price: 3.5, level: 2, steps: [...ESP, 'milk', 'art', 'extras', 'finish'], milk: 'steam', temp: [55, 65], foam: [0.55, 0.88], colour: '#B98A5C' },
+  hotchoc: { name: 'Hot chocolate', price: 3, level: 2, steps: ['cup', 'milk', 'extras', 'finish'], milk: 'steam', temp: [48, 60], colour: '#7A4428' },
+  iced: { name: 'Iced coffee', price: 3.5, level: 3, steps: [...ESP, 'milk', 'extras', 'finish'], milk: 'cold', colour: '#9C6B45' },
+  smoothie: { name: 'Smoothie', price: 4, level: 4, steps: ['cup', 'blend', 'finish'], milk: null, colour: '#F08AA8' },
 };
 export const DRINK_IDS = Object.keys(DRINKS) as DrinkId[];
 
 export const SIZES: Record<Size, { name: string; add: number }> = { S: { name: 'small', add: 0 }, M: { name: 'medium', add: 0.5 }, L: { name: 'large', add: 1 } };
-export const MILKS: Record<Milk, { name: string; emoji: string }> = { whole: { name: 'whole milk', emoji: '🥛' }, oat: { name: 'oat milk', emoji: '🌾' }, none: { name: 'no milk', emoji: '🚫' } };
+export const MILKS: Record<Milk, { name: string }> = { whole: { name: 'whole milk' }, oat: { name: 'oat milk' }, none: { name: 'no milk' } };
 export const SYRUPS: Record<SyrupId, { name: string; colour: string; season?: Season; upgrade?: string }> = {
   vanilla: { name: 'vanilla', colour: '#F3E3A8' }, caramel: { name: 'caramel', colour: '#D08A3A' },
   hazelnut: { name: 'hazelnut', colour: '#A0703F', upgrade: 'syrups' },
   peppermint: { name: 'peppermint', colour: '#9BE3C9', season: 'winter' }, honey: { name: 'honey', colour: '#F2B33D', season: 'spring' },
   coconut: { name: 'coconut', colour: '#FFF7EA', season: 'summer' }, pumpkin: { name: 'pumpkin spice', colour: '#E07A2E', season: 'autumn' },
 };
-export const TOPPINGS: Record<Topping, { name: string; emoji: string; level: number }> = {
-  cocoa: { name: 'cocoa dust', emoji: '🟤', level: 2 }, cinnamon: { name: 'cinnamon', emoji: '🪵', level: 2 }, cream: { name: 'whipped cream', emoji: '🍦', level: 2 },
-  marshmallows: { name: 'marshmallows', emoji: '☁️', level: 2 }, drizzle: { name: 'caramel drizzle', emoji: '🍯', level: 4 },
+export const TOPPINGS: Record<Topping, { name: string; level: number }> = {
+  cocoa: { name: 'cocoa dust', level: 2 }, cinnamon: { name: 'cinnamon', level: 2 }, cream: { name: 'whipped cream', level: 2 },
+  marshmallows: { name: 'marshmallows', level: 2 }, drizzle: { name: 'caramel drizzle', level: 4 },
 };
-export const ARTS: Record<ArtId, { name: string; emoji: string; level: number }> = {
-  heart: { name: 'a heart', emoji: '❤️', level: 2 }, leaf: { name: 'a leaf', emoji: '🌿', level: 3 }, tulip: { name: 'a tulip', emoji: '🌷', level: 4 },
+export const ARTS: Record<ArtId, { name: string; level: number }> = {
+  heart: { name: 'a heart', level: 2 }, leaf: { name: 'a leaf', level: 3 }, tulip: { name: 'a tulip', level: 4 },
 };
 export const TEAS: Record<TeaId, { name: string; steep: [number, number]; level: number; colour: string }> = {
   breakfast: { name: 'breakfast tea', steep: [3, 4], level: 1, colour: '#9A4F1E' }, mint: { name: 'mint tea', steep: [3, 5], level: 1, colour: '#9DBF5A' },
   chamomile: { name: 'chamomile tea', steep: [4, 6], level: 3, colour: '#E3B94B' },
 };
-export const FRUITS: Record<Fruit, { name: string; emoji: string; colour: string }> = {
-  strawberry: { name: 'strawberry', emoji: '🍓', colour: '#F0597A' }, banana: { name: 'banana', emoji: '🍌', colour: '#F6DB6B' },
-  mango: { name: 'mango', emoji: '🥭', colour: '#F6A53A' }, blueberry: { name: 'blueberry', emoji: '🫐', colour: '#5B5FC7' },
+export const FRUITS: Record<Fruit, { name: string; colour: string }> = {
+  strawberry: { name: 'strawberry', colour: '#F0597A' }, banana: { name: 'banana', colour: '#F6DB6B' },
+  mango: { name: 'mango', colour: '#F6A53A' }, blueberry: { name: 'blueberry', colour: '#5B5FC7' },
 };
-export const FOODS: Record<FoodId, { name: string; emoji: string; price: number; supply: 'bread' | 'pastries' }> = {
-  toastie: { name: 'toastie', emoji: '🥪', price: 4, supply: 'bread' }, croissant: { name: 'croissant', emoji: '🥐', price: 2.5, supply: 'pastries' },
-  muffin: { name: 'blueberry muffin', emoji: '🧁', price: 2.5, supply: 'pastries' }, cookie: { name: 'choc chip cookie', emoji: '🍪', price: 1.5, supply: 'pastries' },
-  swirl: { name: 'cinnamon swirl', emoji: '🌀', price: 2.8, supply: 'pastries' },
+export const FOODS: Record<FoodId, { name: string; price: number; supply: 'bread' | 'pastries' }> = {
+  toastie: { name: 'toastie', price: 4, supply: 'bread' }, croissant: { name: 'croissant', price: 2.5, supply: 'pastries' },
+  muffin: { name: 'blueberry muffin', price: 2.5, supply: 'pastries' }, cookie: { name: 'choc chip cookie', price: 1.5, supply: 'pastries' },
+  swirl: { name: 'cinnamon swirl', price: 2.8, supply: 'pastries' },
 };
 export const FILLINGS: Record<Filling, string> = { cheese: 'cheese', ham: 'ham and cheese', tomato: 'tomato and cheese' };
 export const PASTRIES: FoodId[] = ['croissant', 'muffin', 'cookie', 'swirl'];
@@ -102,23 +102,23 @@ export const levelPerks = (n: number) => ({
 
 /* ---------- upgrades, decorations, supplies ---------- */
 
-export const UPGRADES: { id: string; name: string; emoji: string; price: number; what: string }[] = [
-  { id: 'grinder', name: 'Burr grinder', emoji: '⚙️', price: 30, what: 'Grinds slower and steadier, and a wider sweet spot for the dose and the tamp.' },
-  { id: 'wand', name: 'Second steam wand', emoji: '♨️', price: 35, what: 'Milk steams and froths 60% faster.' },
-  { id: 'syrups', name: 'Syrup shelf', emoji: '🍯', price: 25, what: 'Hazelnut syrup joins the menu (it costs a little more).' },
-  { id: 'pastry', name: 'Pastry case', emoji: '🥐', price: 40, what: 'Croissants, muffins, cookies and cinnamon swirls with drinks.' },
-  { id: 'stools', name: 'Sea-view stools', emoji: '🪑', price: 20, what: 'Customers wait 20% longer.' },
-  { id: 'jar', name: 'Seashell tip jar', emoji: '🐚', price: 15, what: 'Tips are 25% bigger.' },
-  { id: 'service', name: 'Machine service plan', emoji: '🧰', price: 30, what: 'The machine breaks down half as often.' },
+export const UPGRADES: { id: string; name: string; price: number; what: string }[] = [
+  { id: 'grinder', name: 'Burr grinder', price: 30, what: 'Grinds slower and steadier, and a wider sweet spot for the dose and the tamp.' },
+  { id: 'wand', name: 'Second steam wand', price: 35, what: 'Milk steams and froths 60% faster.' },
+  { id: 'syrups', name: 'Syrup shelf', price: 25, what: 'Hazelnut syrup joins the menu (it costs a little more).' },
+  { id: 'pastry', name: 'Pastry case', price: 40, what: 'Croissants, muffins, cookies and cinnamon swirls with drinks.' },
+  { id: 'stools', name: 'Sea-view stools', price: 20, what: 'Customers wait 20% longer.' },
+  { id: 'jar', name: 'Seashell tip jar', price: 15, what: 'Tips are 25% bigger.' },
+  { id: 'service', name: 'Machine service plan', price: 30, what: 'The machine breaks down half as often.' },
 ];
-export const DECOR: { id: string; name: string; emoji: string; price: number }[] = [
-  { id: 'plants', name: 'Potted palms', emoji: '🌴', price: 12 },
-  { id: 'lights', name: 'Fairy lights', emoji: '✨', price: 10 },
-  { id: 'surfboard', name: 'Surfboard on the wall', emoji: '🏄', price: 18 },
-  { id: 'chime', name: 'Shell wind chime', emoji: '🐚', price: 8 },
-  { id: 'tank', name: 'Fish tank', emoji: '🐠', price: 25 },
-  { id: 'records', name: 'Record player', emoji: '🎶', price: 20 },
-  { id: 'lifebuoy', name: 'Lifebuoy', emoji: '🛟', price: 9 },
+export const DECOR: { id: string; name: string; price: number }[] = [
+  { id: 'plants', name: 'Potted palms', price: 12 },
+  { id: 'lights', name: 'Fairy lights', price: 10 },
+  { id: 'surfboard', name: 'Surfboard on the wall', price: 18 },
+  { id: 'chime', name: 'Shell wind chime', price: 8 },
+  { id: 'tank', name: 'Fish tank', price: 25 },
+  { id: 'records', name: 'Record player', price: 20 },
+  { id: 'lifebuoy', name: 'Lifebuoy', price: 9 },
 ];
 export const THEMES: { id: string; name: string; wall: string; trim: string; price: number }[] = [
   { id: 'lagoon', name: 'Lagoon teal', wall: '#BFE6E0', trim: '#1F8A8A', price: 0 },
@@ -126,16 +126,16 @@ export const THEMES: { id: string; name: string; wall: string; trim: string; pri
   { id: 'sand', name: 'Sandy beige', wall: '#F3E3C3', trim: '#A9773F', price: 15 },
   { id: 'night', name: 'Midnight harbour', wall: '#2E3F5C', trim: '#F2C14E', price: 20 },
 ];
-export const SUPPLIES: Record<string, { name: string; emoji: string; pack: number; price: number }> = {
-  beans: { name: 'Coffee beans', emoji: '🫘', pack: 10, price: 4 },
-  milk: { name: 'Whole milk', emoji: '🥛', pack: 8, price: 3 },
-  oat: { name: 'Oat milk', emoji: '🌾', pack: 6, price: 3 },
-  cups: { name: 'To-go cups and lids', emoji: '🥤', pack: 10, price: 2 },
-  choc: { name: 'Chocolate', emoji: '🍫', pack: 6, price: 3 },
-  tea: { name: 'Tea bags', emoji: '🫖', pack: 10, price: 2 },
-  fruit: { name: 'Fresh fruit', emoji: '🍓', pack: 10, price: 4 },
-  bread: { name: 'Toastie bread', emoji: '🍞', pack: 6, price: 3 },
-  pastries: { name: 'Pastries', emoji: '🥐', pack: 6, price: 5 },
+export const SUPPLIES: Record<string, { name: string; pack: number; price: number }> = {
+  beans: { name: 'Coffee beans', pack: 10, price: 4 },
+  milk: { name: 'Whole milk', pack: 8, price: 3 },
+  oat: { name: 'Oat milk', pack: 6, price: 3 },
+  cups: { name: 'To-go cups and lids', pack: 10, price: 2 },
+  choc: { name: 'Chocolate', pack: 6, price: 3 },
+  tea: { name: 'Tea bags', pack: 10, price: 2 },
+  fruit: { name: 'Fresh fruit', pack: 10, price: 4 },
+  bread: { name: 'Toastie bread', pack: 6, price: 3 },
+  pastries: { name: 'Pastries', pack: 6, price: 5 },
 };
 
 /* ---------- seasons, events, specials ---------- */
@@ -144,19 +144,19 @@ export function seasonOf(d: Date): Season {
   const m = d.getMonth();
   return m === 11 || m <= 1 ? 'winter' : m <= 4 ? 'spring' : m <= 7 ? 'summer' : 'autumn';
 }
-export const SEASONS: Record<Season, { name: string; emoji: string; syrup: SyrupId; drink: string }> = {
-  winter: { name: 'Winter', emoji: '❄️', syrup: 'peppermint', drink: 'Peppermint hot chocolate' },
-  spring: { name: 'Spring', emoji: '🌸', syrup: 'honey', drink: 'Honey latte' },
-  summer: { name: 'Summer', emoji: '☀️', syrup: 'coconut', drink: 'Coconut iced coffee' },
-  autumn: { name: 'Autumn', emoji: '🍂', syrup: 'pumpkin', drink: 'Pumpkin spice latte' },
+export const SEASONS: Record<Season, { name: string; syrup: SyrupId; drink: string }> = {
+  winter: { name: 'Winter', syrup: 'peppermint', drink: 'Peppermint hot chocolate' },
+  spring: { name: 'Spring', syrup: 'honey', drink: 'Honey latte' },
+  summer: { name: 'Summer', syrup: 'coconut', drink: 'Coconut iced coffee' },
+  autumn: { name: 'Autumn', syrup: 'pumpkin', drink: 'Pumpkin spice latte' },
 };
 
-export interface CafeEvent { id: string; name: string; emoji: string; blurb: string; drinks: DrinkId[]; extra: number; tipMult: number; groups: number; looks: string[] }
+export interface CafeEvent { id: string; name: string; blurb: string; drinks: DrinkId[]; extra: number; tipMult: number; groups: number; looks: string[] }
 export const EVENTS: CafeEvent[] = [
-  { id: 'surf', name: 'Surf contest', emoji: '🏄', blurb: 'Surfers pile in after their heats: iced coffees and smoothies, and big tips.', drinks: ['iced', 'smoothie', 'latte'], extra: 2, tipMult: 1.5, groups: 0.2, looks: ['#1E5FD8', '#111111', '#2F8F46'] },
-  { id: 'bookclub', name: 'Book club morning', emoji: '📚', blurb: 'The lagoon book club comes in groups: teas, cappuccinos and something to nibble.', drinks: ['tea', 'cappuccino', 'latte'], extra: 1, tipMult: 1.2, groups: 0.6, looks: ['#8E4FA3', '#6C4BB4'] },
-  { id: 'regatta', name: 'Regatta day', emoji: '⛵', blurb: 'The boats are racing! Sailors want espressos fast, and there are lots of them.', drinks: ['espresso', 'cappuccino', 'hotchoc'], extra: 3, tipMult: 1.3, groups: 0.25, looks: ['#FFFFFF', '#3B6FB6'] },
-  { id: 'pyjama', name: 'Pyjama morning', emoji: '🧸', blurb: 'Families in pyjamas: hot chocolates with all the toppings.', drinks: ['hotchoc', 'smoothie', 'tea'], extra: 2, tipMult: 1.2, groups: 0.5, looks: ['#F28DB2', '#7FC4F5'] },
+  { id: 'surf', name: 'Surf contest', blurb: 'Surfers pile in after their heats: iced coffees and smoothies, and big tips.', drinks: ['iced', 'smoothie', 'latte'], extra: 2, tipMult: 1.5, groups: 0.2, looks: ['#1E5FD8', '#111111', '#2F8F46'] },
+  { id: 'bookclub', name: 'Book club morning', blurb: 'The lagoon book club comes in groups: teas, cappuccinos and something to nibble.', drinks: ['tea', 'cappuccino', 'latte'], extra: 1, tipMult: 1.2, groups: 0.6, looks: ['#8E4FA3', '#6C4BB4'] },
+  { id: 'regatta', name: 'Regatta day', blurb: 'The boats are racing! Sailors want espressos fast, and there are lots of them.', drinks: ['espresso', 'cappuccino', 'hotchoc'], extra: 3, tipMult: 1.3, groups: 0.25, looks: ['#FFFFFF', '#3B6FB6'] },
+  { id: 'pyjama', name: 'Pyjama morning', blurb: 'Families in pyjamas: hot chocolates with all the toppings.', drinks: ['hotchoc', 'smoothie', 'tea'], extra: 2, tipMult: 1.2, groups: 0.5, looks: ['#F28DB2', '#7FC4F5'] },
 ];
 /** One event day each week (days 5, 12, 19…), taking turns. */
 export function eventOn(day: number): CafeEvent | null {
@@ -354,16 +354,16 @@ export const sizeWord = (s: Size) => SIZES[s].name;
 /** The order in short pieces, for the ticket. */
 export function orderBits(o: Pick<CafeOrder, 'drink' | 'food' | 'toGo' | 'nameOnCup' | 'name'>): string[] {
   const d = o.drink, D = DRINKS[d.kind];
-  const bits = [`${D.emoji} ${d.kind === 'espresso' ? (d.shots === 2 ? 'Double espresso' : 'Espresso') : `${SIZES[d.size].name[0].toUpperCase()}${SIZES[d.size].name.slice(1)} ${d.kind === 'tea' && d.tea ? TEAS[d.tea].name : D.name.toLowerCase()}`}`];
-  if (d.kind !== 'espresso' && d.shots === 2) bits.push('➕ Extra shot');
-  if (d.milk !== 'none' && D.milk) bits.push(`${MILKS[d.milk].emoji} ${MILKS[d.milk].name[0].toUpperCase() + MILKS[d.milk].name.slice(1)}`);
-  if (d.milk === 'none' && (D.milk === 'cold' || D.milk === 'splash')) bits.push('🚫 No milk');
-  if (d.fruits) bits.push(d.fruits.map((f) => FRUITS[f].emoji + ' ' + FRUITS[f].name).join(' + '));
-  if (d.syrup) bits.push(`🍯 ${SYRUPS[d.syrup].name} syrup`);
-  for (const t of d.toppings) bits.push(`${TOPPINGS[t].emoji} ${TOPPINGS[t].name}`);
-  if (d.art) bits.push(`${ARTS[d.art].emoji} ${ARTS[d.art].name.replace(/^a /, '')} art`);
-  if (o.food) bits.push(`${FOODS[o.food.item].emoji} ${o.food.item === 'toastie' && o.food.filling ? FILLINGS[o.food.filling] + ' toastie' : FOODS[o.food.item].name}`);
-  bits.push(o.toGo ? `🥡 To go${o.nameOnCup ? `: “${o.name}”` : ''}` : '🍽️ For here');
+  const bits = [`${d.kind === 'espresso' ? (d.shots === 2 ? 'Double espresso' : 'Espresso') : `${SIZES[d.size].name[0].toUpperCase()}${SIZES[d.size].name.slice(1)} ${d.kind === 'tea' && d.tea ? TEAS[d.tea].name : D.name.toLowerCase()}`}`];
+  if (d.kind !== 'espresso' && d.shots === 2) bits.push('+ Extra shot');
+  if (d.milk !== 'none' && D.milk) bits.push(`${MILKS[d.milk].name[0].toUpperCase() + MILKS[d.milk].name.slice(1)}`);
+  if (d.milk === 'none' && (D.milk === 'cold' || D.milk === 'splash')) bits.push('No milk');
+  if (d.fruits) bits.push(d.fruits.map((f) => FRUITS[f].name).join(' + '));
+  if (d.syrup) bits.push(`${SYRUPS[d.syrup].name} syrup`);
+  for (const t of d.toppings) bits.push(`${TOPPINGS[t].name}`);
+  if (d.art) bits.push(`${ARTS[d.art].name.replace(/^a /, '')} art`);
+  if (o.food) bits.push(`${o.food.item === 'toastie' && o.food.filling ? FILLINGS[o.food.filling] + ' toastie' : FOODS[o.food.item].name}`);
+  bits.push(o.toGo ? `To go${o.nameOnCup ? `: “${o.name}”` : ''}` : 'For here');
   return bits;
 }
 

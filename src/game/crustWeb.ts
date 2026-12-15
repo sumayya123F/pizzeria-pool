@@ -14,12 +14,11 @@ import { TOWN_EVENTS, WEATHER, dayKey, eventsOn, jobsFor, townWeather, weatherSh
 
 export const TLD = '.crust';
 
-export interface CrustRow { emoji?: string; text: string; note?: string; /** another page to open */ link?: string }
+export interface CrustRow { text: string; note?: string; /** another page to open */ link?: string }
 export interface CrustSection { title?: string; rows: CrustRow[] }
 export interface CrustPage {
   addr: string;
   title: string;
-  emoji: string;
   colour: string;
   tagline: string;
   /** what to search for on Maps ("Directions") */
@@ -35,27 +34,27 @@ export const addrOf = (name: string) => slug(name) + TLD;
 const streetOf = (kind: string) => TOWN.shops.find((s) => s.kind === kind)?.street;
 
 /** Your shops: business id → building kind on the map. */
-const BIZ: { id: string; kind?: string; name: string; emoji: string; colour: string; tagline: string; about: string }[] = [
-  { id: 'pizzeria', name: 'Pizzeria Pool', emoji: '🍕', colour: '#D9412B', tagline: 'Build pizzas to order', about: 'Pizzas made to order: pick the sauce, the cheese and the toppings, bake them in the oven, slice and serve. Families and regulars come in every day.' },
-  { id: 'icecream', kind: 'IceCream', name: SHOP_NAMES.IceCream, emoji: '🍨', colour: '#E0557F', tagline: 'Churn, scoop & swirl by the sea', about: 'Ice cream by the sea: churn your own flavours, scoop cones and cups, and swirl sundaes with toppings.' },
-  { id: 'bakery', kind: 'Bakery', name: SHOP_NAMES.Bakery, emoji: '🥐', colour: '#3DBE6A', tagline: 'Knead, bake and decorate by the sea', about: 'Bread, croissants and cakes: knead the dough, bake it golden, then decorate cakes the way customers ask.' },
-  { id: 'salon', kind: 'Salon', name: SHOP_NAMES.Salon, emoji: '💇', colour: '#1F9A94', tagline: 'Wash, cut, colour & style', about: 'The hair salon on Curly Lane: wash, cut, colour and style every customer’s hair just how they want it.' },
-  { id: 'cafe', kind: 'Cafe', name: SHOP_NAMES.Cafe, emoji: '☕', colour: '#1F8A8A', tagline: 'Pull shots, steam milk & pour latte art', about: 'The seaside café: pull espresso shots, steam the milk and pour latte art hearts and leaves.' },
+const BIZ: { id: string; kind?: string; name: string; colour: string; tagline: string; about: string }[] = [
+  { id: 'pizzeria', name: 'Pizzeria Pool', colour: '#D9412B', tagline: 'Build pizzas to order', about: 'Pizzas made to order: pick the sauce, the cheese and the toppings, bake them in the oven, slice and serve. Families and regulars come in every day.' },
+  { id: 'icecream', kind: 'IceCream', name: SHOP_NAMES.IceCream, colour: '#E0557F', tagline: 'Churn, scoop & swirl by the sea', about: 'Ice cream by the sea: churn your own flavours, scoop cones and cups, and swirl sundaes with toppings.' },
+  { id: 'bakery', kind: 'Bakery', name: SHOP_NAMES.Bakery, colour: '#3DBE6A', tagline: 'Knead, bake and decorate by the sea', about: 'Bread, croissants and cakes: knead the dough, bake it golden, then decorate cakes the way customers ask.' },
+  { id: 'salon', kind: 'Salon', name: SHOP_NAMES.Salon, colour: '#1F9A94', tagline: 'Wash, cut, colour & style', about: 'The hair salon on Curly Lane: wash, cut, colour and style every customer’s hair just how they want it.' },
+  { id: 'cafe', kind: 'Cafe', name: SHOP_NAMES.Cafe, colour: '#1F8A8A', tagline: 'Pull shots, steam milk & pour latte art', about: 'The seaside café: pull espresso shots, steam the milk and pour latte art hearts and leaves.' },
 ];
 
 /** Places in town that aren't yours. */
-const PLACES: { kind: string; emoji: string; colour: string; tagline: string; about: string }[] = [
-  { kind: 'Market', emoji: '🛒', colour: '#FF5A4E', tagline: 'Everything for your kitchen and your home', about: 'The town supermarket. Fill a trolley with toppings and supplies for your shop, or food for your cupboards at home.' },
-  { kind: 'Hospital', emoji: '🏥', colour: '#E2412F', tagline: 'Doctors and nurses, ready to help', about: 'Doctors and nurses look after anyone who feels poorly.' },
-  { kind: 'Bank', emoji: '🏦', colour: '#B8860B', tagline: 'Keep your money safe, and watch it grow', about: 'Put your money in the bank to keep it safe.' },
-  { kind: 'PostOffice', emoji: '📮', colour: '#D93A2B', tagline: 'Parcels, letters and postcards', about: 'Send a parcel, a letter or a postcard.' },
-  { kind: 'TownHall', emoji: '🏛️', colour: '#3B6FB6', tagline: 'Driving licences, and the mayor’s office', about: 'Get your driving licence here. The mayor’s office is upstairs.' },
-  { kind: 'Office', emoji: '🏢', colour: '#2A8C88', tagline: 'Eight floors of busy offices', about: 'The tall tower on Cliff Road, with eight floors of offices and a view of the sea.' },
-  { kind: 'Garage', emoji: '🔧', colour: '#F08A24', tagline: 'New cars, repairs and paint', about: 'Buy a new car, or get yours repaired and painted.' },
-  { kind: 'Gas', emoji: '⛽', colour: '#2F8F46', tagline: 'Fuel up, and grab a snack', about: 'Fill up the tank before a long drive. Keep an eye on your fuel gauge!' },
-  { kind: 'Library', emoji: '📚', colour: '#6C4BB4', tagline: 'Books to buy, and to read at home', about: 'Buy a book and read it on the shelf at home.' },
-  { kind: 'Homes', emoji: '🛋️', colour: '#C2577A', tagline: 'Furniture, and houses for sale', about: 'Furniture for every room, and houses for sale all over town. Open the Homes app on your phone to look round.' },
-  { kind: 'School', emoji: '🏫', colour: '#E0812B', tagline: 'Lessons, gold stars and a playground', about: 'Choose your class, sit at your desk, and play class games. Bring a lunch you cooked at home!' },
+const PLACES: { kind: string; colour: string; tagline: string; about: string }[] = [
+  { kind: 'Market', colour: '#FF5A4E', tagline: 'Everything for your kitchen and your home', about: 'The town supermarket. Fill a trolley with toppings and supplies for your shop, or food for your cupboards at home.' },
+  { kind: 'Hospital', colour: '#E2412F', tagline: 'Doctors and nurses, ready to help', about: 'Doctors and nurses look after anyone who feels poorly.' },
+  { kind: 'Bank', colour: '#B8860B', tagline: 'Keep your money safe, and watch it grow', about: 'Put your money in the bank to keep it safe.' },
+  { kind: 'PostOffice', colour: '#D93A2B', tagline: 'Parcels, letters and postcards', about: 'Send a parcel, a letter or a postcard.' },
+  { kind: 'TownHall', colour: '#3B6FB6', tagline: 'Driving licences, and the mayor’s office', about: 'Get your driving licence here. The mayor’s office is upstairs.' },
+  { kind: 'Office', colour: '#2A8C88', tagline: 'Eight floors of busy offices', about: 'The tall tower on Cliff Road, with eight floors of offices and a view of the sea.' },
+  { kind: 'Garage', colour: '#F08A24', tagline: 'New cars, repairs and paint', about: 'Buy a new car, or get yours repaired and painted.' },
+  { kind: 'Gas', colour: '#2F8F46', tagline: 'Fuel up, and grab a snack', about: 'Fill up the tank before a long drive. Keep an eye on your fuel gauge!' },
+  { kind: 'Library', colour: '#6C4BB4', tagline: 'Books to buy, and to read at home', about: 'Buy a book and read it on the shelf at home.' },
+  { kind: 'Homes', colour: '#C2577A', tagline: 'Furniture, and houses for sale', about: 'Furniture for every room, and houses for sale all over town. Open the Homes app on your phone to look round.' },
+  { kind: 'School', colour: '#E0812B', tagline: 'Lessons, gold stars and a playground', about: 'Choose your class, sit at your desk, and play class games. Bring a lunch you cooked at home!' },
 ];
 
 const money = (n: number) => (n === 0 ? 'Free' : `$${n.toFixed(2)}`);
@@ -66,34 +65,34 @@ function bizPage(b: (typeof BIZ)[number], now: number): CrustPage {
   const ws = weatherShop(w.id, b.id);
   const recipes = RECIPES.filter((r) => r.shop === b.id);
   const sections: CrustSection[] = [
-    { rows: [{ emoji: 'ℹ️', text: b.about }, ...(where(b.kind) ? [{ emoji: '📍', text: where(b.kind)! }] : b.id === 'pizzeria' ? [{ emoji: '📍', text: 'At the start of town, with its own car park' }] : [])] },
+    { rows: [{ text: b.about }, ...(where(b.kind) ? [{ text: where(b.kind)! }] : b.id === 'pizzeria' ? [{ text: 'At the start of town, with its own car park' }] : [])] },
   ];
-  if (ws) sections.push({ title: 'Today', rows: [{ emoji: w.emoji, text: ws.note }] });
-  sections.push({ title: 'Work here', rows: RANKS.map((r, i) => ({ emoji: r.emoji, text: r.name, note: i === 0 ? 'Where everyone starts' : i === RANKS.length - 1 ? 'The top job' : undefined })) });
-  if (recipes.length) sections.push({ title: 'Make it at home', rows: recipes.map((r) => ({ emoji: r.emoji, text: r.name, note: r.blurb, link: `recipes${TLD}/${r.id}` })) });
-  return { addr: addrOf(b.name), title: b.name, emoji: b.emoji, colour: b.colour, tagline: b.tagline, find: b.name, sections };
+  if (ws) sections.push({ title: 'Today', rows: [{ text: ws.note }] });
+  sections.push({ title: 'Work here', rows: RANKS.map((r, i) => ({ text: r.name, note: i === 0 ? 'Where everyone starts' : i === RANKS.length - 1 ? 'The top job' : undefined })) });
+  if (recipes.length) sections.push({ title: 'Make it at home', rows: recipes.map((r) => ({ text: r.name, note: r.blurb, link: `recipes${TLD}/${r.id}` })) });
+  return { addr: addrOf(b.name), title: b.name, colour: b.colour, tagline: b.tagline, find: b.name, sections };
 }
 
 function placePage(p: (typeof PLACES)[number], now: number): CrustPage {
   const name = SHOP_NAMES[p.kind] ?? p.kind;
-  const sections: CrustSection[] = [{ rows: [{ emoji: 'ℹ️', text: p.about }, ...(where(p.kind) ? [{ emoji: '📍', text: where(p.kind)! }] : [])] }];
+  const sections: CrustSection[] = [{ rows: [{ text: p.about }, ...(where(p.kind) ? [{ text: where(p.kind)! }] : [])] }];
   if (p.kind === 'Market') {
     const on = eventsOn(now).some((e) => e.id === 'market');
-    sections.push({ title: 'Offers', rows: [{ emoji: '🧺', text: on ? 'Weekend market today: 20% off everything!' : 'Weekend market: 20% off everything on Saturdays and Sundays.' }] });
+    sections.push({ title: 'Offers', rows: [{ text: on ? 'Weekend market today: 20% off everything!' : 'Weekend market: 20% off everything on Saturdays and Sundays.' }] });
     sections.push({ title: 'Aisles', rows: DEPTS.map((d) => ({ text: d.sign })) });
   }
-  if (p.kind === 'Library') sections.push({ title: 'Books', rows: BOOKS.map((b) => ({ emoji: b.emoji, text: `${b.title} by ${b.author}`, note: `${b.kind} · ${money(b.price)}` })) });
+  if (p.kind === 'Library') sections.push({ title: 'Books', rows: BOOKS.map((b) => ({ text: `${b.title} by ${b.author}`, note: `${b.kind} · ${money(b.price)}` })) });
   if (p.kind === 'School') {
     sections.push({ title: 'The school day', rows: [
-      { emoji: '🔔', text: `School starts at ${clockLabel(SCHOOL_START)}`, note: 'Be on time for a sticker!' },
-      { emoji: '🍱', text: `Lunch ${clockLabel(LUNCH[0])} to ${clockLabel(LUNCH[1])}` },
-      { emoji: '🎒', text: `Home time at ${clockLabel(SCHOOL_END)}` },
+      { text: `School starts at ${clockLabel(SCHOOL_START)}`, note: 'Be on time for a sticker!' },
+      { text: `Lunch ${clockLabel(LUNCH[0])} to ${clockLabel(LUNCH[1])}` },
+      { text: `Home time at ${clockLabel(SCHOOL_END)}` },
     ] });
-    sections.push({ title: 'Classes', rows: CLASSES.map((c) => ({ emoji: c.emoji, text: c.name, note: `${c.teacher} · ${c.blurb}` })) });
-    sections.push({ title: 'Class games', rows: CLASS_GAMES.map((g) => ({ emoji: g.emoji, text: g.name, note: g.blurb })) });
-    sections.push({ title: 'Sports day', rows: [{ emoji: TOWN_EVENTS.sports.emoji, text: TOWN_EVENTS.sports.when, note: TOWN_EVENTS.sports.blurb }] });
+    sections.push({ title: 'Classes', rows: CLASSES.map((c) => ({ text: c.name, note: `${c.teacher} · ${c.blurb}` })) });
+    sections.push({ title: 'Class games', rows: CLASS_GAMES.map((g) => ({ text: g.name, note: g.blurb })) });
+    sections.push({ title: 'Sports day', rows: [{ text: TOWN_EVENTS.sports.when, note: TOWN_EVENTS.sports.blurb }] });
   }
-  return { addr: addrOf(name), title: name, emoji: p.emoji, colour: p.colour, tagline: p.tagline, find: name, sections };
+  return { addr: addrOf(name), title: name, colour: p.colour, tagline: p.tagline, find: name, sections };
 }
 
 /** Every site in town, as it is right now. */
@@ -105,40 +104,40 @@ export function crustPages(now = Date.now()): CrustPage[] {
   const places = PLACES.map((p) => placePage(p, now));
   const info: CrustPage[] = [
     {
-      addr: `weather${TLD}`, title: 'Slice Street Weather', emoji: w.emoji, colour: '#3B8CC9', tagline: 'The weather in town right now',
+      addr: `weather${TLD}`, title: 'Slice Street Weather', colour: '#3B8CC9', tagline: 'The weather in town right now',
       sections: [
-        { title: 'Now', rows: [{ emoji: w.emoji, text: w.name, note: w.blurb }] },
-        { title: 'All kinds of weather', rows: Object.values(WEATHER).map((x) => ({ emoji: x.emoji, text: x.name, note: x.blurb })) },
+        { title: 'Now', rows: [{ text: w.name, note: w.blurb }] },
+        { title: 'All kinds of weather', rows: Object.values(WEATHER).map((x) => ({ text: x.name, note: x.blurb })) },
       ],
     },
     {
-      addr: `whats-on${TLD}`, title: 'What’s on', emoji: '📅', colour: '#8C4BB4', tagline: 'Events in town this week',
+      addr: `whats-on${TLD}`, title: 'What’s on', colour: '#8C4BB4', tagline: 'Events in town this week',
       sections: [
-        { title: 'Today', rows: today.length ? today.map((e) => ({ emoji: e.emoji, text: e.name, note: e.blurb })) : [{ emoji: '😌', text: 'Nothing special today' }] },
-        { title: 'Every week', rows: Object.values(TOWN_EVENTS).map((e) => ({ emoji: e.emoji, text: e.name, note: `${e.when}. ${e.blurb}` })) },
+        { title: 'Today', rows: today.length ? today.map((e) => ({ text: e.name, note: e.blurb })) : [{ text: 'Nothing special today' }] },
+        { title: 'Every week', rows: Object.values(TOWN_EVENTS).map((e) => ({ text: e.name, note: `${e.when}. ${e.blurb}` })) },
       ],
     },
     {
-      addr: `jobs${TLD}`, title: 'Jobs board', emoji: '📋', colour: '#2F8F46', tagline: 'Today’s three jobs (open the Today app to get paid)',
-      sections: [{ title: 'Today', rows: jobs.map((j) => ({ emoji: j.emoji, text: j.text, note: `Pays $${j.pay.toFixed(2)}` })) }],
+      addr: `jobs${TLD}`, title: 'Jobs board', colour: '#2F8F46', tagline: 'Today’s three jobs (open the Today app to get paid)',
+      sections: [{ title: 'Today', rows: jobs.map((j) => ({ text: j.text, note: `Pays $${j.pay.toFixed(2)}` })) }],
     },
     {
-      addr: `recipes${TLD}`, title: 'Recipes', emoji: '📖', colour: '#C98236', tagline: 'Everything you can cook at home',
-      sections: [{ rows: RECIPES.map((r) => ({ emoji: r.emoji, text: r.name, note: r.blurb, link: `recipes${TLD}/${r.id}` })) }],
+      addr: `recipes${TLD}`, title: 'Recipes', colour: '#C98236', tagline: 'Everything you can cook at home',
+      sections: [{ rows: RECIPES.map((r) => ({ text: r.name, note: r.blurb, link: `recipes${TLD}/${r.id}` })) }],
     },
   ];
   const recipes: CrustPage[] = RECIPES.map((r) => ({
-    addr: `recipes${TLD}/${r.id}`, title: r.name, emoji: r.emoji, colour: '#C98236', tagline: r.blurb,
-    sections: [{ title: 'Steps', rows: r.steps.map((s, i) => ({ emoji: s.emoji, text: `${i + 1}. ${s.text}` })) }],
+    addr: `recipes${TLD}/${r.id}`, title: r.name, colour: '#C98236', tagline: r.blurb,
+    sections: [{ title: 'Steps', rows: r.steps.map((s, i) => ({ text: `${i + 1}. ${s.text}` })) }],
   }));
   const all = [...shops, ...places, ...info];
   const home: CrustPage = {
-    addr: `slice-street${TLD}`, title: 'Slice Street', emoji: '🏘️', colour: '#E0812B', tagline: 'The town’s home page',
+    addr: `slice-street${TLD}`, title: 'Slice Street', colour: '#E0812B', tagline: 'The town’s home page',
     sections: [
-      { title: 'Today', rows: [{ emoji: w.emoji, text: w.name, link: `weather${TLD}` }, ...today.map((e) => ({ emoji: e.emoji, text: e.name, link: `whats-on${TLD}` }))] },
-      { title: 'Your shops', rows: shops.map((p) => ({ emoji: p.emoji, text: p.title, note: p.addr, link: p.addr })) },
-      { title: 'Around town', rows: places.map((p) => ({ emoji: p.emoji, text: p.title, note: p.addr, link: p.addr })) },
-      { title: 'Handy', rows: info.map((p) => ({ emoji: p.emoji, text: p.title, note: p.addr, link: p.addr })) },
+      { title: 'Today', rows: [{ text: w.name, link: `weather${TLD}` }, ...today.map((e) => ({ text: e.name, link: `whats-on${TLD}` }))] },
+      { title: 'Your shops', rows: shops.map((p) => ({ text: p.title, note: p.addr, link: p.addr })) },
+      { title: 'Around town', rows: places.map((p) => ({ text: p.title, note: p.addr, link: p.addr })) },
+      { title: 'Handy', rows: info.map((p) => ({ text: p.title, note: p.addr, link: p.addr })) },
     ],
   };
   return [home, ...all, ...recipes];

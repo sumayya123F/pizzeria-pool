@@ -185,7 +185,7 @@ export function PatienceRing({ frac, size = 30 }: { frac: number; size?: number 
     <svg viewBox="0 0 30 30" width={size} height={size} className={'bb-ring' + (f < 0.25 ? ' low' : '')} aria-hidden="true">
       <circle cx="15" cy="15" r={r} fill="var(--bb-card)" stroke="var(--bb-line)" strokeWidth="4" />
       <circle cx="15" cy="15" r={r} fill="none" stroke={c} strokeWidth="4" strokeDasharray={`${len * f} ${len}`} transform="rotate(-90 15 15)" strokeLinecap="round" />
-      <text x="15" y="19" textAnchor="middle" fontSize="11" fontWeight="900" fill="currentColor">{f > 0.5 ? '☺' : f > 0.25 ? '😐' : '!'}</text>
+      <text x="15" y="19" textAnchor="middle" fontSize="11" fontWeight="900" fill="currentColor">{f > 0.5 ? '' : f > 0.25 ? '' : '!'}</text>
     </svg>
   );
 }

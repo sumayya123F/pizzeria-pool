@@ -498,15 +498,15 @@ describe('room sessions (memory hub)', () => {
     const cars: unknown[] = [];
     const emotes: string[] = [];
     const ana = join(hub, player('ana', 'Ana', 'chef', 1));
-    const leo = createRoomSession({ code: 'BXQK', me: player('leo', 'Leo', 'customer', 2), transport: hub.create('BXQK'), onCar: (c) => cars.push(c), onEmote: (e) => emotes.push(e.emoji) });
+    const leo = createRoomSession({ code: 'BXQK', me: player('leo', 'Leo', 'customer', 2), transport: hub.create('BXQK'), onCar: (c) => cars.push(c), onEmote: (e) => emotes.push(e.text) });
     await tick();
     expect(ana.s.send({ k: 'car', tid: 't1', x: 1.234, y: 2, a: 0.5 })).toBe(true);
     expect(ana.s.send({ k: 'car', tid: 't1', x: 1.3, y: 2, a: 0.5 })).toBe(false); // too soon
-    expect(ana.s.send({ k: 'emote', e: '🍕' })).toBe(true);
-    expect(ana.s.send({ k: 'emote', e: '💩' })).toBe(false);
+    expect(ana.s.send({ k: 'emote', e: 'Pizza!' })).toBe(true);
+    expect(ana.s.send({ k: 'emote', e: 'Boo' })).toBe(false);
     await tick();
     expect(cars).toEqual([expect.objectContaining({ from: 'ana', tid: 't1', x: 1.23, y: 2, a: 0.5 })]);
-    expect(emotes).toEqual(['🍕']);
+    expect(emotes).toEqual(['Pizza!']);
     leo.leave();
   });
 

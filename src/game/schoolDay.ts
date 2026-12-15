@@ -5,12 +5,12 @@
 import { TOWN_HOUR_MS, townHour } from './clock';
 
 export type ClassId = 'sunflowers' | 'dolphins' | 'rockets' | 'foxes';
-export interface SchoolClass { id: ClassId; name: string; emoji: string; teacher: string; wall: string; trim: string; blurb: string }
+export interface SchoolClass { id: ClassId; name: string; teacher: string; wall: string; trim: string; blurb: string }
 export const CLASSES: SchoolClass[] = [
-  { id: 'sunflowers', name: 'Sunflowers', emoji: '🌻', teacher: 'Mrs Adeyemi', wall: '#FFF1C9', trim: '#F2C230', blurb: 'A sunny room with a reading corner and a class hamster.' },
-  { id: 'dolphins', name: 'Dolphins', emoji: '🐬', teacher: 'Mr Okafor', wall: '#DDF0FA', trim: '#3BA7C9', blurb: 'A room by the sea window, with a fish tank.' },
-  { id: 'rockets', name: 'Rockets', emoji: '🚀', teacher: 'Ms Rivera', wall: '#E8E2F7', trim: '#7D3F98', blurb: 'Planets on the ceiling and a big telescope.' },
-  { id: 'foxes', name: 'Foxes', emoji: '🦊', teacher: 'Dr Patel', wall: '#FBE3D6', trim: '#E0812B', blurb: 'Plants on every shelf and a science table.' },
+  { id: 'sunflowers', name: 'Sunflowers', teacher: 'Mrs Adeyemi', wall: '#FFF1C9', trim: '#F2C230', blurb: 'A sunny room with a reading corner and a class hamster.' },
+  { id: 'dolphins', name: 'Dolphins', teacher: 'Mr Okafor', wall: '#DDF0FA', trim: '#3BA7C9', blurb: 'A room by the sea window, with a fish tank.' },
+  { id: 'rockets', name: 'Rockets', teacher: 'Ms Rivera', wall: '#E8E2F7', trim: '#7D3F98', blurb: 'Planets on the ceiling and a big telescope.' },
+  { id: 'foxes', name: 'Foxes', teacher: 'Dr Patel', wall: '#FBE3D6', trim: '#E0812B', blurb: 'Plants on every shelf and a science table.' },
 ];
 export const CLASS_BY = Object.fromEntries(CLASSES.map((c) => [c.id, c])) as Record<ClassId, SchoolClass>;
 export const isClass = (x: unknown): x is ClassId => typeof x === 'string' && x in CLASS_BY;
@@ -60,11 +60,11 @@ export function mmss(ms: number): string {
 
 /** What's in your school bag. Books from the library come along too. */
 export const BAG = [
-  { id: 'pencils', emoji: '✏️', name: 'Pencil case', blurb: 'Pencils, a rubber and a ruler.' },
-  { id: 'maths-book', emoji: '📘', name: 'Maths book', blurb: 'Your sums, with ticks from Mr Okafor.' },
-  { id: 'writing-book', emoji: '📗', name: 'Writing book', blurb: 'Stories and spellings.' },
-  { id: 'bottle', emoji: '🧃', name: 'Water bottle', blurb: 'Keep drinking water!' },
-  { id: 'lunchbox', emoji: '🍱', name: 'Lunchbox', blurb: 'What you cooked at home.' },
+  { id: 'pencils', name: 'Pencil case', blurb: 'Pencils, a rubber and a ruler.' },
+  { id: 'maths-book', name: 'Maths book', blurb: 'Your sums, with ticks from Mr Okafor.' },
+  { id: 'writing-book', name: 'Writing book', blurb: 'Stories and spellings.' },
+  { id: 'bottle', name: 'Water bottle', blurb: 'Keep drinking water!' },
+  { id: 'lunchbox', name: 'Lunchbox', blurb: 'What you cooked at home.' },
 ] as const;
 export type BagId = (typeof BAG)[number]['id'];
 

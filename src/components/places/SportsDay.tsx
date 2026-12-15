@@ -7,6 +7,7 @@ import { didDeed } from '../../state/today';
 import { fmt } from '../../lib/svg';
 import type { PlaceApi } from './Civic';
 import { Card, Says } from './kit';
+import { Initials } from '../ui/Initials';
 
 type Run = {
   race: RaceId;
@@ -58,7 +59,7 @@ export function SportsDay({ api, onBack }: { api: PlaceApi; onBack: () => void }
     api.earn(m.pay);
     api.sfx(place === 1 ? 'fanfare' : 'chaching');
     const name = RACES.find((x) => x.id === r.race)!.short;
-    setMsg(`${m.emoji} ${nth(place)} in ${name} in ${secs.toFixed(1)} seconds! ${m.name === 'Well run' ? 'Well run!' : `A ${m.name.toLowerCase()} medal!`} You earned ${fmt(m.pay)} pocket money.`);
+    setMsg(`${nth(place)} in ${name} in ${secs.toFixed(1)} seconds! ${m.name === 'Well run' ? 'Well run!' : `A ${m.name.toLowerCase()} medal!`} You earned ${fmt(m.pay)} pocket money.`);
     api.say(`You came ${nth(place)}. You earned ${fmt(m.pay)}.`);
     setRun({ ...r, secs });
   };
@@ -97,14 +98,14 @@ export function SportsDay({ api, onBack }: { api: PlaceApi; onBack: () => void }
 
   if (!run) {
     return (
-      <Card title="🏅 Sports day on the field" className="sd-card">
+      <Card title="Sports day on the field" className="sd-card">
         <Says who="Mr Okafor">It’s sports day! Pick a race. Gold wins {fmt(medalFor(1).pay)}, silver {fmt(medalFor(2).pay)} and bronze {fmt(medalFor(3).pay)}.</Says>
         {msg && <p className="sc-msg" role="status">{msg}</p>}
         <ul className="sc-subjects">
           {RACES.map((r) => (
             <li key={r.id}>
               <button type="button" className="sc-subject" onClick={() => start(r.id)}>
-                <span className="sc-subject-e" aria-hidden="true">{r.emoji}</span>
+                <Initials className="sc-subject-e" name={r.name} />
                 <strong>{r.name}</strong>
                 <small>{r.blurb}</small>
               </button>
@@ -128,7 +129,7 @@ export function SportsDay({ api, onBack }: { api: PlaceApi; onBack: () => void }
 
   return (
     <div ref={cardRef}>
-    <Card title={`${info.emoji} ${info.name}`} className="sd-card">
+    <Card title={`${info.name}`} className="sd-card">
       <svg className="sd-track" viewBox="0 0 400 104" role="img" aria-label={`The track: you are ${Math.round(me * 100)}% of the way`}>
         <rect width="400" height="104" rx="10" fill="#5AAE5E" />
         {lanes.map((l, i) => (
@@ -149,15 +150,15 @@ export function SportsDay({ api, onBack }: { api: PlaceApi; onBack: () => void }
       {run.race === 'egg' && run.secs === null && (
         <div className={'sd-wobble' + (ok ? ' ok' : '') + (oops ? ' oops' : '')} aria-hidden="true">
           <span className="sd-zone" />
-          <span className="sd-egg" style={{ left: `${50 + w * 46}%` }}>🥚</span>
+          <span className="sd-egg" style={{ left: `${50 + w * 46}%` }}><svg width="22" height="28" viewBox="0 0 22 28"><ellipse cx="11" cy="15" rx="10" ry="13" fill="#FFFDF6" stroke="#C9B79A" strokeWidth="1.5" /></svg></span>
         </div>
       )}
-      {run.race === 'egg' && run.secs === null && <p className="pl-note" role="status">{oops ? '💥 Oops, the egg fell! Pick it up and go again (+2 s).' : ok ? 'Steady… step now!' : 'Wobbly! Wait for the green.'}</p>}
+      {run.race === 'egg' && run.secs === null && <p className="pl-note" role="status">{oops ? 'Oops, the egg fell! Pick it up and go again (+2 s).' : ok ? 'Steady… step now!' : 'Wobbly! Wait for the green.'}</p>}
 
       {run.secs === null ? (
         <div className="pl-row">
           <button type="button" className="pl-btn go sd-go" onPointerDown={(e) => { e.preventDefault(); press(); }} onClick={(e) => { if (e.detail === 0) press(); }} disabled={count > 0}>
-            {run.race === 'sprint' ? `🏃 Run! (${run.n}/${SPRINT_TAPS})` : `👣 Step (${run.n}/${EGG_STEPS})`}
+            {run.race === 'sprint' ? `Run! (${run.n}/${SPRINT_TAPS})` : `Step (${run.n}/${EGG_STEPS})`}
           </button>
           <button type="button" className="pl-btn" onClick={() => setRun(null)}>Stop racing</button>
         </div>
@@ -166,11 +167,11 @@ export function SportsDay({ api, onBack }: { api: PlaceApi; onBack: () => void }
           <p className="sc-msg" role="status">{msg}</p>
           <ol className="sd-results">
             {[...run.others.map((o) => ({ name: o.name, secs: o.secs })), { name: 'You', secs: run.secs }].sort((a, b) => a.secs - b.secs || (a.name === 'You' ? -1 : 1)).map((x, i) => (
-              <li key={x.name} className={x.name === 'You' ? 'me' : ''}>{medalFor(i + 1).emoji} {x.name}: {x.secs.toFixed(1)} s</li>
+              <li key={x.name} className={x.name === 'You' ? 'me' : ''}>{i + 1}. {x.name}: {x.secs.toFixed(1)} s</li>
             ))}
           </ol>
           <div className="pl-row">
-            <button type="button" className="pl-btn go" onClick={() => start(run.race)}>{info.emoji} Race again</button>
+            <button type="button" className="pl-btn go" onClick={() => start(run.race)}>Race again</button>
             <button type="button" className="pl-btn" onClick={() => setRun(null)}>Other races</button>
           </div>
         </>

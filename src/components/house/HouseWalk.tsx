@@ -108,7 +108,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
       case 'pantry': setPanel('pantry'); return;
       case 'read': scene.current?.pose('sit'); setPose('sit'); if (!visitor) setPanel('read'); else setNote('You sit down with a good book.'); return;
       case 'sleep': scene.current?.pose('lie'); setPose('lie'); setNote('Zzz… a lovely nap. You feel ready for anything!'); return;
-      case 'mirror': setNote('Looking good, chef! 😄'); return;
+      case 'mirror': setNote('Looking good, chef!'); return;
       case 'out': if (visitor) { onSpot('out'); return; } saved = null; onSpot('out'); return;
       default: onSpot(spot);
     }
@@ -117,11 +117,11 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
   const spot: Furn | null = near.spot;
   let act: { label: string; run: () => void } | null = null;
   if (near.busy) act = null;
-  else if (near.outside) act = { label: viewing ? '🔑 Let yourself in' : visitor ? `🔔 Ring the bell and go in` : '🚪 Open the door', run: () => scene.current?.goIn() };
-  else if (pose) act = { label: pose === 'lie' ? '🛏️ Get up' : '🧍 Stand up', run: () => { standUp(); setPanel(null); } };
+  else if (near.outside) act = { label: viewing ? 'Let yourself in' : visitor ? `Ring the bell and go in` : 'Open the door', run: () => scene.current?.goIn() };
+  else if (pose) act = { label: pose === 'lie' ? 'Get up' : 'Stand up', run: () => { standUp(); setPanel(null); } };
   else if (spot?.spot) {
     const sp = spot.spot;
-    act = { label: sp === 'out' && viewing ? '🚪 End the tour' : sp === 'out' && visitor ? `🚪 Leave ${visitor}'s house` : spotLabel(sp), run: () => use(sp) };
+    act = { label: sp === 'out' && viewing ? 'End the tour' : sp === 'out' && visitor ? `Leave ${visitor}'s house` : spotLabel(sp), run: () => use(sp) };
   }
   const actRef = useRef<() => void>(() => {});
   actRef.current = act?.run ?? (() => {});
@@ -159,25 +159,25 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
 
       <header className="mw-top hw-top">
         <div className="mw-title">
-          <p className="eyebrow">🏠 {house.label.split(',')[0]} · {plan.name}</p>
+          <p className="eyebrow">{house.label.split(',')[0]} · {plan.name}</p>
           <h2 id="hw-h">{owner}</h2>
         </div>
-        {!viewing && <span className="mk-wallet" aria-label={`You have ${fmt(s.wallet)}`}>🪙 {fmt(s.wallet)}</span>}
+        {!viewing && <span className="mk-wallet" aria-label={`You have ${fmt(s.wallet)}`}>{fmt(s.wallet)}</span>}
         <label className="mw-find">
           <span className="vh">Walk to a room</span>
           <select value="" onChange={(e) => { walkTo(e.target.value); (e.target as HTMLSelectElement).blur(); }}>
-            <option value="">🧭 Walk to…</option>
+            <option value="">Walk to…</option>
             {rooms.map((r) => { const sp = mainSpot(r); return sp ? <option key={r.id} value={sp}>{r.name}{plan.floors > 1 ? (r.floor ? ' (upstairs)' : ' (downstairs)') : ''}</option> : null; })}
-            <option value="recipes">📕 The recipe book</option>
-            <option value="read">📚 A comfy chair to read in</option>
-            <option value="sleep">🛏️ Your bed</option>
-            <option value="out">🚪 The front door</option>
+            <option value="recipes">The recipe book</option>
+            <option value="read">A comfy chair to read in</option>
+            <option value="sleep">Your bed</option>
+            <option value="out">The front door</option>
           </select>
         </label>
-        {onList && <button type="button" className="btn btn-ghost btn-sm" onClick={onList} aria-label="Show the rooms as a list"><span aria-hidden="true">📋</span><span className="mw-long"> Rooms list</span><span className="mw-short"> List</span></button>}
+        {onList && <button type="button" className="btn btn-ghost btn-sm" onClick={onList} aria-label="Show the rooms as a list"><span className="mw-long">Rooms list</span><span className="mw-short">List</span></button>}
         {viewing ? (
           <>
-            <button type="button" className="btn btn-sm hw-buy" onClick={viewing.onBuy}><span aria-hidden="true">🏡</span><span className="mw-long"> Buy this house</span><span className="mw-short"> Buy</span></button>
+            <button type="button" className="btn btn-sm hw-buy" onClick={viewing.onBuy}><span className="mw-long">Buy this house</span><span className="mw-short">Buy</span></button>
             <button type="button" className="btn btn-ghost btn-sm mw-home" onClick={viewing.onClose} aria-label="End the tour">✕<span className="mw-long"> End the tour</span><span className="mw-short"> End</span></button>
           </>
         ) : <HomeButton className="btn btn-ghost btn-sm mw-home" label="Home" />}
@@ -201,7 +201,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
       {panel === 'read' && (
         <section className="mw-panel hw-read" role="dialog" aria-label="Your books" style={{ ['--ac' as string]: '#7A5230' }}>
           <div className="mw-panel-h">
-            <h3>📚 Your books</h3>
+            <h3>Your books</h3>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setPanel(null); standUp(); }}>✕ Close</button>
           </div>
           <div className="hw-read-body"><Bookshelf /></div>

@@ -45,12 +45,12 @@ export const peopleOn = (day: number) => Math.min(9, 4 + Math.floor((day + 1) / 
 /* ---------- weekly events ---------- */
 
 export type EventId = 'none' | 'kids' | 'prom' | 'wedding';
-export interface SalonEvent { id: EventId; title: string; emoji: string; blurb: string; payMult: number; extra: number }
+export interface SalonEvent { id: EventId; title: string; blurb: string; payMult: number; extra: number }
 export const EVENTS: Record<EventId, SalonEvent> = {
-  none: { id: 'none', title: 'An ordinary day', emoji: '☀️', blurb: '', payMult: 1, extra: 0 },
-  kids: { id: 'kids', title: 'Kids’ club day', emoji: '🧒', blurb: 'School’s out! Lots of kids, and plenty of them can’t sit still. Keep the lollies handy.', payMult: 1, extra: 1 },
-  prom: { id: 'prom', title: 'Prom night', emoji: '🪩', blurb: 'Everyone wants an updo and some sparkle for the dance. Prom looks pay 25% more.', payMult: 1.25, extra: 1 },
-  wedding: { id: 'wedding', title: 'Wedding party', emoji: '💐', blurb: 'A bride and her bridesmaids arrive together and want matching looks. Do them all well for a big bonus!', payMult: 1, extra: 0 },
+  none: { id: 'none', title: 'An ordinary day', blurb: '', payMult: 1, extra: 0 },
+  kids: { id: 'kids', title: 'Kids’ club day', blurb: 'School’s out! Lots of kids, and plenty of them can’t sit still. Keep the lollies handy.', payMult: 1, extra: 1 },
+  prom: { id: 'prom', title: 'Prom night', blurb: 'Everyone wants an updo and some sparkle for the dance. Prom looks pay 25% more.', payMult: 1.25, extra: 1 },
+  wedding: { id: 'wedding', title: 'Wedding party', blurb: 'A bride and her bridesmaids arrive together and want matching looks. Do them all well for a big bonus!', payMult: 1, extra: 0 },
 };
 /** The week: day 3 is kids' club, day 5 prom night (from level 3), day 7 a wedding party (from level 5). */
 export function eventFor(day: number, level: number): SalonEvent {
@@ -64,12 +64,12 @@ export function eventFor(day: number, level: number): SalonEvent {
 /* ---------- seasons ---------- */
 
 export type Season = 'none' | 'winter' | 'spring' | 'summer' | 'halloween';
-export const SEASONS: { id: Season; label: string; emoji: string; look: string; want: Want }[] = [
-  { id: 'none', label: 'No theme', emoji: '🏝️', look: '', want: {} },
-  { id: 'winter', label: 'Winter frost', emoji: '❄️', look: 'Frosty silver with glitter', want: { colour: 'silver', acc: ['glitter'] } },
-  { id: 'spring', label: 'Spring blossom', emoji: '🌸', look: 'Blossom pink with a flower', want: { colour: 'pink', acc: ['flower'] } },
-  { id: 'summer', label: 'Summer lagoon', emoji: '🏖️', look: 'Mint beach waves', want: { colour: 'mint', style: 'waves' } },
-  { id: 'halloween', label: 'Spooky season', emoji: '🎃', look: 'Purple spooky spikes', want: { colour: 'purple', style: 'spikes' } },
+export const SEASONS: { id: Season; label: string; look: string; want: Want }[] = [
+  { id: 'none', label: 'No theme', look: '', want: {} },
+  { id: 'winter', label: 'Winter frost', look: 'Frosty silver with glitter', want: { colour: 'silver', acc: ['glitter'] } },
+  { id: 'spring', label: 'Spring blossom', look: 'Blossom pink with a flower', want: { colour: 'pink', acc: ['flower'] } },
+  { id: 'summer', label: 'Summer lagoon', look: 'Mint beach waves', want: { colour: 'mint', style: 'waves' } },
+  { id: 'halloween', label: 'Spooky season', look: 'Purple spooky spikes', want: { colour: 'purple', style: 'spikes' } },
 ];
 export const SEASON_BY = Object.fromEntries(SEASONS.map((s) => [s.id, s])) as Record<Season, (typeof SEASONS)[number]>;
 export function seasonOf(date: Date): Season {

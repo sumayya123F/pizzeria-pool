@@ -8,7 +8,6 @@ export type ChallengeId = 'rush' | 'perfect' | 'streak' | 'chain' | 'speed' | 'o
 export interface Challenge {
   id: ChallengeId;
   name: string;
-  emoji: string;
   goal: string;
   /** game minutes it lasts */
   mins: number;
@@ -19,13 +18,13 @@ export interface Challenge {
 }
 
 export const CHALLENGES: Challenge[] = [
-  { id: 'rush', name: 'Dawn Rush', emoji: '🌅', goal: 'The doors open to a crowd. Serve as many as you can before the clock runs out.', mins: 100, stars: [6, 10, 14], unit: 'served' },
-  { id: 'perfect', name: 'Not a Crumb Wrong', emoji: '🎯', goal: 'Every sale must be three stars. One mistake or one walk-out and it’s over.', mins: 140, stars: [3, 6, 9], unit: 'perfect sales' },
-  { id: 'streak', name: 'Golden Streak', emoji: '🔥', goal: 'Build the longest run of three-star sales in a row.', mins: 130, stars: [4, 7, 10], unit: 'in a row' },
-  { id: 'chain', name: 'Order Chain', emoji: '⛓️', goal: 'Families and regulars with tricky orders, one after another. Each must leave happy (2★+) or the chain breaks.', mins: 150, stars: [3, 5, 7], unit: 'orders' },
-  { id: 'speed', name: 'Speed Bake', emoji: '⏱️', goal: 'Bake 12 croissants, from flour to the case, as fast as you can.', mins: 180, stars: [80, 60, 45], lower: true, unit: 'minutes' },
-  { id: 'oven', name: 'Oven Juggler', emoji: '🔥', goal: 'Keep the oven full and take out as many golden trays as you can.', mins: 110, stars: [3, 5, 7], unit: 'golden trays' },
-  { id: 'wedding', name: 'Big Day', emoji: '💒', goal: 'A three-tier wedding cake, and the shop is open too. The couple arrive at the end.', mins: 160, stars: [1, 2, 3], unit: 'stars from the couple' },
+  { id: 'rush', name: 'Dawn Rush', goal: 'The doors open to a crowd. Serve as many as you can before the clock runs out.', mins: 100, stars: [6, 10, 14], unit: 'served' },
+  { id: 'perfect', name: 'Not a Crumb Wrong', goal: 'Every sale must be three stars. One mistake or one walk-out and it’s over.', mins: 140, stars: [3, 6, 9], unit: 'perfect sales' },
+  { id: 'streak', name: 'Golden Streak', goal: 'Build the longest run of three-star sales in a row.', mins: 130, stars: [4, 7, 10], unit: 'in a row' },
+  { id: 'chain', name: 'Order Chain', goal: 'Families and regulars with tricky orders, one after another. Each must leave happy (2★+) or the chain breaks.', mins: 150, stars: [3, 5, 7], unit: 'orders' },
+  { id: 'speed', name: 'Speed Bake', goal: 'Bake 12 croissants, from flour to the case, as fast as you can.', mins: 180, stars: [80, 60, 45], lower: true, unit: 'minutes' },
+  { id: 'oven', name: 'Oven Juggler', goal: 'Keep the oven full and take out as many golden trays as you can.', mins: 110, stars: [3, 5, 7], unit: 'golden trays' },
+  { id: 'wedding', name: 'Big Day', goal: 'A three-tier wedding cake, and the shop is open too. The couple arrive at the end.', mins: 160, stars: [1, 2, 3], unit: 'stars from the couple' },
 ];
 export const CHALLENGE_BY = Object.fromEntries(CHALLENGES.map((c) => [c.id, c])) as Record<ChallengeId, Challenge>;
 

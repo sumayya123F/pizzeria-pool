@@ -19,7 +19,7 @@ export function MyCarButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="btn btn-lg btn-mycar" onClick={() => setOpen(true)} aria-haspopup="dialog">🚗 My car</button>
+      <button type="button" className="btn btn-lg btn-mycar" onClick={() => setOpen(true)} aria-haspopup="dialog">My car</button>
       {open && <MyCar onClose={() => setOpen(false)} />}
     </>
   );
@@ -40,8 +40,8 @@ export function MyCar({ onClose }: { onClose: () => void }) {
     <div ref={root} className="pl-root mc-root" role="dialog" aria-modal="true" aria-labelledby="mc-h" style={{ ['--pl-c' as string]: '#3B6FB6' }}
       onKeyDown={(e) => trapFocus(e, onClose)}>
       <header className="pl-bar">
-        <span className="pl-sign"><span aria-hidden="true">🚗</span> <span id="mc-h">My car</span></span>
-        <span className="pl-wallet" aria-label={`Wallet ${fmt(s.wallet)}`}>🪙 {fmt(s.wallet)}</span>
+        <span className="pl-sign"><span id="mc-h">My car</span></span>
+        <span className="pl-wallet" aria-label={`Wallet ${fmt(s.wallet)}`}>{fmt(s.wallet)}</span>
         <button type="button" className="pl-btn sm dark" onClick={onClose}>Done</button>
       </header>
       <main className="pl-main">
@@ -90,7 +90,7 @@ export function MyCar({ onClose }: { onClose: () => void }) {
             {WORKS.map((w) => (
               <button key={w.id} type="button" role="radio" aria-checked={g.work === w.id} className={'pl-chip' + (g.work === w.id ? ' on' : '')}
                 onClick={() => { updateGarage((x) => working(x, w.id as Work)); store.sfx('pop'); }}>
-                <span aria-hidden="true">{w.icon}</span> {w.name}{w.id === 'auto' ? ` (${WORKS.find((x) => x.id === workOf('auto'))?.name})` : ''}
+                {w.name}{w.id === 'auto' ? ` (${WORKS.find((x) => x.id === workOf('auto'))?.name})` : ''}
               </button>
             ))}
           </div>

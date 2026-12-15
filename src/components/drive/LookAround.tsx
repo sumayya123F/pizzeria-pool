@@ -32,7 +32,7 @@ export interface LookAround {
     onPointerUp(e: RPointerEvent<HTMLElement>): void;
     onPointerCancel(e: RPointerEvent<HTMLElement>): void;
   };
-  /** The bar: where you're looking, ◀ ▶, "Look ahead", and on a van round the auto-turn switch. */
+  /** The bar: where you're looking, ← →, "Look ahead", and on a van round the auto-turn switch. */
   bar: ReactNode;
 }
 
@@ -168,7 +168,7 @@ export function useLookAround(o: { on: boolean; van: boolean; reduced: boolean; 
     <>
       {hint && (
         <p className="dv-look-hint" aria-hidden="true">
-          {o.touch ? <><span>👆</span> Swipe sideways to look around</> : <><span>🖱️</span> Drag sideways or press <kbd>Q</kbd> <kbd>E</kbd> to look around</>}
+          {o.touch ? <>Swipe sideways to look around</> : <>Drag sideways or press <kbd>Q</kbd> <kbd>E</kbd> to look around</>}
         </p>
       )}
       <div className={'dv-look' + (o.van ? ' dv-look-van' : '')} role="group" aria-label="Look around from the driver’s seat">
@@ -195,13 +195,13 @@ export function useLookAround(o: { on: boolean; van: boolean; reduced: boolean; 
         </button>
         {stop.id !== 'front' && (
           <button type="button" className="dv-look-ahead" onClick={api.ahead} aria-keyshortcuts="R">
-            <span aria-hidden="true">⬆</span> Look ahead
+            <span aria-hidden="true">↑</span> Look ahead
           </button>
         )}
         {o.van && stop.id === 'front' && (
           <button type="button" className="dv-look-auto" onClick={toggleAuto} aria-pressed={auto}
             aria-label="Turn to the serving hatch by itself when people queue" title="Turn to the hatch by itself when people queue">
-            <span aria-hidden="true">🍦</span> Auto
+            Auto
           </button>
         )}
       </div>

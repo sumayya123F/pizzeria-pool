@@ -121,7 +121,7 @@ function ShareCode({ text, title }: { text: string; title: string }) {
     }
     try { await navigator.clipboard.writeText(text); setDone('Copied!'); setTimeout(() => setDone(''), 1500); } catch { setDone('Couldn’t copy'); }
   };
-  return <button type="button" className="btn btn-ghost btn-sm" onClick={() => void share()}>{done || (typeof navigator !== 'undefined' && 'share' in navigator ? '📤 Share code' : '📋 Copy code')}</button>;
+  return <button type="button" className="btn btn-ghost btn-sm" onClick={() => void share()}>{done || (typeof navigator !== 'undefined' && 'share' in navigator ? 'Share code' : 'Copy code')}</button>;
 }
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
@@ -131,7 +131,7 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
     <div className="dlg-bd" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="dlg nb-dlg" role="dialog" aria-modal="true" aria-labelledby="nb-h" ref={box} onKeyDown={(e: ReactKeyboardEvent<HTMLDivElement>) => trapFocus(e, onClose)}>
         <div className="dlg-h">
-          <div><p className="eyebrow">📶 Same wifi, no internet needed</p><h2 id="nb-h" tabIndex={-1}>{title}</h2></div>
+          <div><p className="eyebrow">Same wifi, no internet needed</p><h2 id="nb-h" tabIndex={-1}>{title}</h2></div>
           <button type="button" className="btn btn-ghost" onClick={onClose}>✕ Close</button>
         </div>
         <div className="nb-body">{children}</div>
@@ -165,10 +165,10 @@ export function InviteNearby({ code, onClose, town = false }: { code: string; on
 
   return (
     <Dialog title={town ? 'Show your code' : 'Add a friend nearby'} onClose={onClose}>
-      {count > 0 && <p className="nb-count">✅ {count === 1 ? '1 device' : `${count} devices`} linked {town ? 'in town' : 'to this room'}</p>}
+      {count > 0 && <p className="nb-count">✓ {count === 1 ? '1 device' : `${count} devices`} linked {town ? 'in town' : 'to this room'}</p>}
       {step === 'done' ? (
         <div className="nb-step">
-          <p className="nb-big">{town ? '🎉 Connected! You’ll see each other in town, even with no internet.' : <>🎉 Connected! Your friend is joining room <strong>{code}</strong>.</>}</p>
+          <p className="nb-big">{town ? 'Connected! You’ll see each other in town, even with no internet.' : <>Connected! Your friend is joining room <strong>{code}</strong>.</>}</p>
           <div className="nb-acts">
             <button type="button" className="btn btn-primary" onClick={() => setRound((r) => r + 1)}>Add another friend</button>
             <button type="button" className="btn btn-soft" onClick={onClose}>Done</button>
@@ -177,12 +177,12 @@ export function InviteNearby({ code, onClose, town = false }: { code: string; on
       ) : step === 'show' ? (
         <div className="nb-step">
           {town
-            ? <p><strong>1.</strong> Your friend connects to the same wifi, goes out in town in Slice Street, taps <strong>👥 Town</strong>, then <strong>📶 Friends nearby</strong> → <strong>📷 Scan a friend’s code</strong> and scans this.</p>
-            : <p><strong>1.</strong> Your friend connects to the same wifi, opens Slice Street, taps <strong>👥 Play with friends</strong>, then <strong>📶 Join nearby</strong> and scans this. Or they can scan it with their phone’s camera.</p>}
+            ? <p><strong>1.</strong> Your friend connects to the same wifi, goes out in town in Slice Street, taps <strong>Town</strong>, then <strong>Friends nearby</strong> → <strong>Scan a friend’s code</strong> and scans this.</p>
+            : <p><strong>1.</strong> Your friend connects to the same wifi, opens Slice Street, taps <strong>Play with friends</strong>, then <strong>Join nearby</strong> and scans this. Or they can scan it with their phone’s camera.</p>}
           {inv ? <div className="nb-qr-box"><QrCode text={town ? inv.code : inviteLink(inviteBase(), inv.code)} label={town ? 'Your code for friends nearby' : `Invite to room ${code}`} /><ShareCode text={inv.code} title={town ? 'Find me in Slice Street' : `Join my Slice Street room ${code}`} /></div>
             : !err && <p className="mp-wait">Making an invite…</p>}
           <p><strong>2.</strong> A code appears on your friend’s screen. Scan it to let them in.</p>
-          <button type="button" className="btn btn-primary btn-lg" disabled={!inv} onClick={() => setStep('scan')}>📷 Scan my friend’s code</button>
+          <button type="button" className="btn btn-primary btn-lg" disabled={!inv} onClick={() => setStep('scan')}>Scan my friend’s code</button>
         </div>
       ) : (
         <div className="nb-step">
@@ -214,7 +214,7 @@ export function JoinNearby({ invite, onJoined, onClose, town = false }: { invite
     try {
       // a town code in a kitchen's scanner, or the other way round
       const room = unpackCode(text)?.room;
-      if (room && (room === TOWN_CODE) !== town) throw new NearbyError(town ? 'That’s an invite to a kitchen room. Join it from 👥 Play with friends.' : 'That’s a code for meeting up in town. Scan it from 👥 Town → 📶 Friends nearby, out in town.');
+      if (room && (room === TOWN_CODE) !== town) throw new NearbyError(town ? 'That’s an invite to a kitchen room. Join it from Play with friends.' : 'That’s a code for meeting up in town. Scan it from Town → Friends nearby, out in town.');
       const j = await acceptInvite(text);
       cur.current?.cancel();
       cur.current = j;
@@ -231,19 +231,19 @@ export function JoinNearby({ invite, onJoined, onClose, town = false }: { invite
     <Dialog title={joining ? (town ? 'Linking up with your friend' : `Joining room ${joining.room}`) : town ? 'Scan a friend’s code' : 'Join a friend nearby'} onClose={onClose}>
       {!joining ? (
         <div className="nb-step">
-          <p>{town ? <>Make sure you’re on the same wifi as your friend. They tap <strong>📶 Friends nearby</strong> → <strong>Show my code</strong> in town. Point your camera at the code on their screen.</> : <>Make sure you’re on the same wifi as your friend. They tap <strong>📶 Add a friend nearby</strong> in their room. Point your camera at the code on their screen.</>}</p>
+          <p>{town ? <>Make sure you’re on the same wifi as your friend. They tap <strong>Friends nearby</strong> → <strong>Show my code</strong> in town. Point your camera at the code on their screen.</> : <>Make sure you’re on the same wifi as your friend. They tap <strong>Add a friend nearby</strong> in their room. Point your camera at the code on their screen.</>}</p>
           {!first.current && <QrScanner onCode={(t) => void scanned(t)} busy={busy} />}
           {busy && <p className="mp-wait" role="status">Reading the invite…</p>}
         </div>
       ) : (
         <div className="nb-step">
-          <p>Now your friend taps <strong>📷 Scan my friend’s code</strong> and scans this:</p>
+          <p>Now your friend taps <strong>Scan my friend’s code</strong> and scans this:</p>
           <div className="nb-qr-box"><QrCode text={joining.answer} label="Your answer code" /><ShareCode text={joining.answer} title="My Slice Street answer code" /></div>
           <p className="mp-wait" role="status">Waiting for your friend to scan it…</p>
         </div>
       )}
       {err && <p className="mp-err" role="alert">{err}</p>}
-      {err && first.current && !joining && <p className="muted">Ask your friend for a new invite, then scan it with <strong>📶 Join nearby</strong>.</p>}
+      {err && first.current && !joining && <p className="muted">Ask your friend for a new invite, then scan it with <strong>Join nearby</strong>.</p>}
     </Dialog>
   );
 }
@@ -268,12 +268,12 @@ function TownNearbySteps({ onClose }: { onClose: () => void }) {
     <Dialog title={step === 'done' ? 'Linked up!' : 'Friends nearby'} onClose={onClose}>
       <div className="nb-step">
         {step === 'done'
-          ? <p className="nb-big">🎉 You’re linked up. You’ll see each other’s cars in town, even with no internet.</p>
+          ? <p className="nb-big">You’re linked up. You’ll see each other’s cars in town, even with no internet.</p>
           : <p>No internet? Friends on the same wifi can still meet up in town. One of you shows a code and the other scans it.</p>}
-        {count > 0 && <p className="nb-count">✅ {count === 1 ? '1 friend' : `${count} friends`} linked up nearby</p>}
+        {count > 0 && <p className="nb-count">✓ {count === 1 ? '1 friend' : `${count} friends`} linked up nearby</p>}
         <div className="nb-acts">
-          <button type="button" className="btn btn-primary btn-lg" onClick={() => setStep('show')}>🔳 Show my code</button>
-          <button type="button" className="btn btn-soft btn-lg" onClick={() => setStep('scan')}>📷 Scan a friend’s code</button>
+          <button type="button" className="btn btn-primary btn-lg" onClick={() => setStep('show')}>Show my code</button>
+          <button type="button" className="btn btn-soft btn-lg" onClick={() => setStep('scan')}>Scan a friend’s code</button>
         </div>
         {count > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => nearbyHub(TOWN_CODE).closeAll()}>Unlink everyone</button>}
       </div>

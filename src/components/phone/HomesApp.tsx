@@ -15,7 +15,7 @@ import { leftHouse } from '../house/HouseWalk';
 import { FloorPlan, HouseFront } from './houseArt';
 
 type Filter = 'all' | PlanId | 'sea';
-const FILTERS: [Filter, string][] = [['all', 'All'], ['cottage', 'Cottages'], ['bungalow', 'Bungalows'], ['townhouse', 'Townhouses'], ['loft', 'Lofts'], ['villa', 'Villas'], ['sea', '🌊 Near the sea']];
+const FILTERS: [Filter, string][] = [['all', 'All'], ['cottage', 'Cottages'], ['bungalow', 'Bungalows'], ['townhouse', 'Townhouses'], ['loft', 'Lofts'], ['villa', 'Villas'], ['sea', 'Near the sea']];
 
 export interface HomesAppProps {
   onClose(): void;
@@ -66,7 +66,7 @@ export function HomesApp({ onClose, sel, setSel, onTour, driving, askBuy = false
       <div className="hm-app">
         <Head title="Homes" onClose={onClose} />
         <div className="hm-moved" role="status">
-          <span className="hm-moved-i" aria-hidden="true">🎉🔑</span>
+          <span className="hm-moved-i" aria-hidden="true">✓</span>
           <h3>Welcome home!</h3>
           <p>You live at <strong>{x?.address}</strong> now. Your things have moved with you.</p>
           {x && <HouseFront id={x.id} plan={x.plan} style={x.style} className="hm-front hm-front-big" />}
@@ -89,7 +89,7 @@ export function HomesApp({ onClose, sel, setSel, onTour, driving, askBuy = false
               <h3>{l.plan.name}</h3>
               <p>{l.address}</p>
             </div>
-            <span className="hm-price">🪙 {fmt(price)}</span>
+            <span className="hm-price">{fmt(price)}</span>
           </div>
           <p className="hm-blurb">{l.plan.blurb}</p>
           <h4 className="hm-sub">Floor plan</h4>
@@ -120,8 +120,8 @@ export function HomesApp({ onClose, sel, setSel, onTour, driving, askBuy = false
             </>
           ) : (
             <>
-              <button type="button" className="sm-btn" onClick={() => onTour(l.id)}><span aria-hidden="true">👀</span> Look round in 3D</button>
-              <button type="button" className="sm-btn sm-btn-go" onClick={() => setSure(true)}><span aria-hidden="true">🏡</span> Buy and move in</button>
+              <button type="button" className="sm-btn" onClick={() => onTour(l.id)}>Look round in 3D</button>
+              <button type="button" className="sm-btn sm-btn-go" onClick={() => setSure(true)}>Buy and move in</button>
             </>
           )}
         </div>
@@ -133,7 +133,7 @@ export function HomesApp({ onClose, sel, setSel, onTour, driving, askBuy = false
     <div className="hm-app">
       <Head title="Homes" onClose={onClose} />
       <div className="hm-scroll">
-        <p className="hm-you">{myAddress ? <>You live at <strong>{myAddress}</strong>. 🪙 {fmt(s.wallet)} in your wallet.</> : <>Find a home in Slice Street! 🪙 {fmt(s.wallet)} in your wallet.</>}</p>
+        <p className="hm-you">{myAddress ? <>You live at <strong>{myAddress}</strong>. {fmt(s.wallet)} in your wallet.</> : <>Find a home in Slice Street! {fmt(s.wallet)} in your wallet.</>}</p>
         <div className="hm-filters" role="group" aria-label="Show">
           {FILTERS.map(([f, name]) => <button key={f} type="button" className={'sm-chip' + (filter === f ? ' on' : '')} aria-pressed={filter === f} onClick={() => setFilter(f)}>{name}</button>)}
         </div>
@@ -147,7 +147,7 @@ export function HomesApp({ onClose, sel, setSel, onTour, driving, askBuy = false
                   <span className="hm-item-t">
                     <strong>{x.address.split(',')[0]}</strong>
                     <small>{x.plan.name} · {x.features[0]}{x.seaView ? ' · near the sea' : ''}</small>
-                    <span className="hm-item-p">🪙 {fmt(x.price)}{mine && pay !== x.price ? <small> · {pay >= 0 ? `you pay ${fmt(pay)}` : `you get ${fmt(-pay)} back`}</small> : null}</span>
+                    <span className="hm-item-p">{fmt(x.price)}{mine && pay !== x.price ? <small> · {pay >= 0 ? `you pay ${fmt(pay)}` : `you get ${fmt(-pay)} back`}</small> : null}</span>
                   </span>
                 </button>
               </li>
@@ -162,7 +162,7 @@ export function HomesApp({ onClose, sel, setSel, onTour, driving, askBuy = false
 function Head({ title, onBack, onClose }: { title: string; onBack?(): void; onClose(): void }) {
   return (
     <div className="hm-head">
-      {onBack ? <button type="button" className="sm-icon-btn" onClick={onBack} aria-label="Back to the houses">‹</button> : <span className="hm-logo" aria-hidden="true">🏡</span>}
+      {onBack ? <button type="button" className="sm-icon-btn" onClick={onBack} aria-label="Back to the houses">‹</button> : <span className="hm-logo" aria-hidden="true">H</span>}
       <h2>{title}</h2>
       <button type="button" className="sm-icon-btn" onClick={onClose} aria-label="Close the phone">✕</button>
     </div>

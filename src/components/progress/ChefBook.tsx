@@ -17,13 +17,14 @@ import { Customer } from '../shop/Customer';
 import { ItemIcon } from '../shop/MarketTrip';
 import { activeSeason, Hearts } from '../shop/ShopCounter';
 import './progress.css';
+import { Initials } from '../ui/Initials';
 
 type Tab = NonNullable<BuilderState['book']>;
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'levels', label: '🏅 Shop level' },
-  { id: 'stickers', label: '⭐ Stickers' },
-  { id: 'recipes', label: '📖 Recipes' },
-  { id: 'regulars', label: '👋 Regulars' },
+  { id: 'levels', label: 'Shop level' },
+  { id: 'stickers', label: '★ Stickers' },
+  { id: 'recipes', label: 'Recipes' },
+  { id: 'regulars', label: 'Regulars' },
 ];
 
 function Levels() {
@@ -39,7 +40,7 @@ function Levels() {
         <span className="lvl-badge">Lv {lv.n}</span>
         <div>
           <h3>{lv.name}</h3>
-          <p className="muted">{rep} ⭐ reputation{nx ? ` · ${nx.at - rep} more to reach “${nx.name}”` : ' · top level!'}</p>
+          <p className="muted">{rep} ★ reputation{nx ? ` · ${nx.at - rep} more to reach “${nx.name}”` : ' · top level!'}</p>
           <div className="lvl-bar" role="progressbar" aria-label="Progress to the next level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}><span style={{ width: `${pct}%` }} /></div>
         </div>
       </div>
@@ -47,7 +48,7 @@ function Levels() {
         {LEVELS.map((l) => (
           <li key={l.n} className={l.n <= lv.n ? 'got' : ''}>
             <span className="lvl-n">{l.n}</span>
-            <div><strong>{l.name}</strong> <span className="muted">· {l.at} ⭐</span><p>{l.perk}</p></div>
+            <div><strong>{l.name}</strong> <span className="muted">· {l.at} ★</span><p>{l.perk}</p></div>
           </li>
         ))}
       </ol>
@@ -77,7 +78,7 @@ function Stickers() {
           const got = !!have[a.id];
           return (
             <li key={a.id} className={'sticker' + (got ? ' got' : '')}>
-              <span className="sticker-art" aria-hidden="true">{got ? a.emoji : '?'}</span>
+              <Initials className="sticker-art" name={a.title} locked={!got} />
               <strong>{a.title}</strong>
               <span>{a.desc}</span>
               <span className="vh">{got ? 'Collected.' : 'Not collected yet.'}</span>
@@ -166,8 +167,8 @@ export function ChefBook() {
     <div className="dlg-bd" onClick={onBackdrop}>
       <div className="dlg dlg-book" role="dialog" aria-modal="true" aria-labelledby="book-h" onKeyDown={onKey}>
         <div className="dlg-h">
-          <h2 id="book-h">📖 Chef’s book</h2>
-          <button type="button" className="btn btn-soft btn-sm" onClick={() => { store.closeBook(); store.openDecor(); }}>🎨 Decorate</button>
+          <h2 id="book-h">Chef’s book</h2>
+          <button type="button" className="btn btn-soft btn-sm" onClick={() => { store.closeBook(); store.openDecor(); }}>Decorate</button>
           <button type="button" className="icon-btn" aria-label="Close the Chef’s book" onClick={store.closeBook}><CloseIcon /></button>
         </div>
         <div className="book-tabs" role="tablist" aria-label="Chef’s book pages">
@@ -202,15 +203,15 @@ export function DecorateDialog() {
     <div className="dlg-bd" onClick={onBackdrop}>
       <div className="dlg dlg-book" role="dialog" aria-modal="true" aria-labelledby="decor-h" onKeyDown={onKey}>
         <div className="dlg-h">
-          <h2 id="decor-h">🎨 Decorate your shop</h2>
+          <h2 id="decor-h">Decorate your shop</h2>
           <button type="button" className="icon-btn" aria-label="Close" onClick={store.closeDecor} autoFocus><CloseIcon /></button>
         </div>
         <div className="book-pane">
           <h3 className="tray-h">Theme</h3>
           <div className="chips" role="radiogroup" aria-label="Shop theme" style={{ flexWrap: 'wrap' }}>
-            <button type="button" role="radio" aria-checked={s.profile.season === 'auto'} className={'chip' + (s.profile.season === 'auto' ? ' on' : '')} onClick={() => store.setSeason('auto')}>📅 Follow the calendar ({SEASONS.find((x) => x.id === auto)?.label.toLowerCase()})</button>
+            <button type="button" role="radio" aria-checked={s.profile.season === 'auto'} className={'chip' + (s.profile.season === 'auto' ? ' on' : '')} onClick={() => store.setSeason('auto')}>Follow the calendar ({SEASONS.find((x) => x.id === auto)?.label.toLowerCase()})</button>
             {SEASONS.map((x) => (
-              <button key={x.id} type="button" role="radio" aria-checked={s.profile.season === x.id} className={'chip' + (s.profile.season === x.id ? ' on' : '')} onClick={() => store.setSeason(x.id)}>{x.emoji} {x.label}</button>
+              <button key={x.id} type="button" role="radio" aria-checked={s.profile.season === x.id} className={'chip' + (s.profile.season === x.id ? ' on' : '')} onClick={() => store.setSeason(x.id)}>{x.label}</button>
             ))}
           </div>
           <h3 className="tray-h" style={{ marginTop: 20 }}>Decorations</h3>
@@ -265,7 +266,7 @@ export function ProgressPopups() {
     <>
       {a && (
         <div className="sticker-pop" role="status" key={a.id}>
-          <span className="sticker-pop-art" aria-hidden="true">{a.emoji}</span>
+          <Initials className="sticker-pop-art" name={a.title} />
           <div><span className="sticker-pop-k">New sticker!</span><strong>{a.title}</strong><span>{a.desc}</span></div>
           <button type="button" className="icon-btn" aria-label="Dismiss" onClick={store.dismissSticker}><CloseIcon /></button>
         </div>
@@ -273,7 +274,7 @@ export function ProgressPopups() {
       {s.levelUp && (
         <div className="dlg-bd" onClick={store.dismissLevelUp}>
           <div className="dlg levelup" role="alertdialog" aria-modal="true" aria-labelledby="lvl-h" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => trapFocus(e, store.dismissLevelUp)}>
-            <p className="levelup-burst" aria-hidden="true">🏅</p>
+            <p className="levelup-burst" aria-hidden="true">★</p>
             <p className="eyebrow">Level {s.levelUp.n}!</p>
             <h2 id="lvl-h">Your shop is now a {s.levelUp.name}</h2>
             <p>{s.levelUp.perk}</p>

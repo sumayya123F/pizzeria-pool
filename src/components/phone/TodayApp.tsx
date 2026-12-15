@@ -4,6 +4,7 @@ import { ALL_DONE_BONUS, WEATHER_MS, eventsOn, jobsFor, townWeather } from '../.
 import { fmt } from '../../lib/svg';
 import { collectJob, useJobs } from '../../state/today';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
+import { Initials } from '../ui/Initials';
 
 const DAY = 24 * 60 * 60 * 1000;
 const WEEKDAY = (t: number) => new Date(t).toLocaleDateString(undefined, { weekday: 'long' });
@@ -32,13 +33,13 @@ export default function TodayApp({ onClose }: { onClose: () => void }) {
   return (
     <div className="hm-app">
       <div className="hm-head">
-        <span className="hm-logo td-logo" aria-hidden="true">📋</span>
+        <span className="hm-logo td-logo" aria-hidden="true">T</span>
         <h2>Today</h2>
         <button type="button" className="sm-icon-btn" onClick={onClose} aria-label="Close the phone">✕</button>
       </div>
       <div className="hm-scroll">
         <section className={'td-weather td-w-' + w.id} aria-label="The weather">
-          <span className="td-weather-e" aria-hidden="true">{w.emoji}</span>
+          <Initials className="td-weather-e" name={w.name} />
           <div>
             <h3>{w.name} in Slice Street</h3>
             <p>{w.blurb}</p>
@@ -52,7 +53,7 @@ export default function TodayApp({ onClose }: { onClose: () => void }) {
             const n = Math.min(j.need, jobs.done[j.id] ?? 0), done = n >= j.need, paid = jobs.paid.includes(j.id);
             return (
               <li key={j.id} className={'td-job' + (done ? ' done' : '')}>
-                <span className="td-job-e" aria-hidden="true">{paid ? '✅' : j.emoji}</span>
+                <span className="td-job-e" aria-hidden="true">{paid ? '✓' : '○'}</span>
                 <div>
                   <p className="td-job-t">{j.text}</p>
                   <p className="hm-small">{j.need > 1 ? `${n} of ${j.need} · ` : ''}Pays {fmt(j.pay)} and {j.rep} chef point{j.rep > 1 ? 's' : ''}</p>
@@ -64,7 +65,7 @@ export default function TodayApp({ onClose }: { onClose: () => void }) {
             );
           })}
         </ul>
-        <p className="hm-small">{jobs.bonus ? '🎉 All done today! New jobs tomorrow.' : `Finish all three for a ${fmt(ALL_DONE_BONUS)} bonus. New jobs every day.`}</p>
+        <p className="hm-small">{jobs.bonus ? 'All done today! New jobs tomorrow.' : `Finish all three for a ${fmt(ALL_DONE_BONUS)} bonus. New jobs every day.`}</p>
         <p className="td-msg" role="status">{msg}</p>
 
         <h3 className="hm-sub">What’s on</h3>
@@ -72,7 +73,7 @@ export default function TodayApp({ onClose }: { onClose: () => void }) {
           <ul className="td-events">
             {week.map((d, i) => d.ev.map((e) => (
               <li key={i + e.id} className={i === 0 ? 'today' : ''}>
-                <span className="td-ev-e" aria-hidden="true">{e.emoji}</span>
+                <Initials className="td-ev-e" name={e.name} />
                 <div><p className="td-job-t">{e.name} <span className="td-when">{i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : WEEKDAY(d.t)}</span></p><p className="hm-small">{e.blurb}</p></div>
               </li>
             )))}

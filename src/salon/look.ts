@@ -107,24 +107,24 @@ export function mixDye(tubes: Tube[]): ColourId | 'mud' | null {
 }
 export const recipeFor = (c: ColourId): Tube[] => RECIPES.find(([, x]) => x === c)![0];
 
-export const STYLES: Record<HairStyle, { name: string; min: number; max: number; emoji: string }> = {
-  loose: { name: 'loose', min: 0, max: 10, emoji: '💁' },
-  waves: { name: 'wavy', min: 2.5, max: 10, emoji: '🌊' },
-  curls: { name: 'curly', min: 1.5, max: 10, emoji: '🌀' },
-  sleek: { name: 'sleek and straight', min: 2.5, max: 10, emoji: '📏' },
-  braid: { name: 'in a braid', min: 4.5, max: 10, emoji: '🪢' },
-  bun: { name: 'in a bun', min: 4.5, max: 10, emoji: '🍩' },
-  ponytail: { name: 'in a ponytail', min: 4, max: 10, emoji: '🎀' },
-  spikes: { name: 'spiky', min: 0.5, max: 3, emoji: '⚡' },
-  puffs: { name: 'in two puffs', min: 2.5, max: 10, emoji: '☁️' },
+export const STYLES: Record<HairStyle, { name: string; min: number; max: number }> = {
+  loose: { name: 'loose', min: 0, max: 10 },
+  waves: { name: 'wavy', min: 2.5, max: 10 },
+  curls: { name: 'curly', min: 1.5, max: 10 },
+  sleek: { name: 'sleek and straight', min: 2.5, max: 10 },
+  braid: { name: 'in a braid', min: 4.5, max: 10 },
+  bun: { name: 'in a bun', min: 4.5, max: 10 },
+  ponytail: { name: 'in a ponytail', min: 4, max: 10 },
+  spikes: { name: 'spiky', min: 0.5, max: 3 },
+  puffs: { name: 'in two puffs', min: 2.5, max: 10 },
 };
 export const styleFits = (s: HairStyle, length: number) => length >= STYLES[s].min && length <= STYLES[s].max;
 
-export const ACCS: Record<AccId, { name: string; emoji: string }> = {
-  bow: { name: 'a bow', emoji: '🎀' }, flower: { name: 'a flower', emoji: '🌸' }, clips: { name: 'sparkly clips', emoji: '✨' },
-  band: { name: 'a headband', emoji: '👑' }, glitter: { name: 'glitter', emoji: '💫' },
+export const ACCS: Record<AccId, { name: string }> = {
+  bow: { name: 'a bow' }, flower: { name: 'a flower' }, clips: { name: 'sparkly clips' },
+  band: { name: 'a headband' }, glitter: { name: 'glitter' },
 };
-export const ARTS: Record<NailArt, { name: string; emoji: string }> = { dots: { name: 'dots', emoji: '⚪' }, stars: { name: 'stars', emoji: '⭐' }, hearts: { name: 'hearts', emoji: '💗' } };
+export const ARTS: Record<NailArt, { name: string }> = { dots: { name: 'dots' }, stars: { name: 'stars' }, hearts: { name: 'hearts' } };
 
 /** Lengths customers ask for, by name. */
 export const LENGTHS: { at: number; name: string }[] = [

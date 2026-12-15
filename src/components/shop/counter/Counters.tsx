@@ -45,7 +45,7 @@ function Bag({ items, open = true }: { items: readonly ProductId[]; open?: boole
 
 export function BakeryCounter({ api, onLeave, leaveLabel, takeaway }: Props) {
   const def: ShopDef<ProductId[]> = {
-    theme: 'bakery', name: 'Bakery Bay', emoji: '🥐', keeper: ROSA,
+    theme: 'bakery', name: 'Bakery Bay', keeper: ROSA,
     hello: 'Good morning! Everything in the case came out of the oven this morning. What would you like?',
     scene: <><div className="cv-awning" /><SeaView /></>,
     menu: (done) => <BakeryMenu done={done} />,
@@ -58,7 +58,7 @@ export function BakeryCounter({ api, onLeave, leaveLabel, takeaway }: Props) {
     ],
     enjoy: (b, bites) => {
       const left = Math.ceil(b.length * (1 - bites / BITES));
-      return <div className="cv-plate">{b.slice(0, left).map((id, i) => <BakeIcon key={i} id={id} size={54} className={i === left - 1 && bites ? 'cv-bitten' : ''} />)}{!left && <span className="cv-crumbs">· · ✨ · ·</span>}</div>;
+      return <div className="cv-plate">{b.slice(0, left).map((id, i) => <BakeIcon key={i} id={id} size={54} className={i === left - 1 && bites ? 'cv-bitten' : ''} />)}{!left && <span className="cv-crumbs">· · · ·</span>}</div>;
     },
     eat: { n: BITES, verb: 'Take a bite', done: 'Yum! All gone. There are crumbs everywhere!' },
     takeaway,
@@ -93,6 +93,17 @@ function BakeryMenu({ done }: { done: (b: ProductId[]) => void }) {
 
 const VESSEL = { cone: 'sugar', waffle: 'waffle', cup: 'cup' } as const;
 
+/** A little picture of each topping. */
+function TopArt({ t }: { t: TopId }) {
+  return (
+    <svg viewBox="0 0 40 40" width="40" height="40">
+      {t === 'sprinkles' && [['#E84F6B', 8, 12], ['#3FA7D6', 20, 8], ['#F2C230', 30, 16], ['#5AAE5E', 12, 26], ['#B57EDC', 26, 28], ['#F28C28', 18, 19]].map(([c, x, y], i) => <rect key={i} x={x as number} y={y as number} width="8" height="3" rx="1.5" fill={c as string} transform={`rotate(${i * 37} ${(x as number) + 4} ${(y as number) + 1.5})`} />)}
+      {t === 'sauce' && <path d="M6 12q14-8 28 0v4q-3 0-3 6q0 3-2 3t-2-3q0-5-3-5t-3 8q0 3-2 3t-2-3q0-8-4-8t-3 4q0 2-2 2t-2-4z" fill="#6B3A1F" />}
+      {t === 'cherry' && <><path d="M20 22q2-12 10-16" stroke="#4E7A2A" strokeWidth="2" fill="none" /><circle cx="18" cy="26" r="9" fill="#D7263D" /><circle cx="15" cy="23" r="2.5" fill="#FFFFFF" opacity=".6" /></>}
+    </svg>
+  );
+}
+
 function ConeArt({ c, licks = 0, size = 150 }: { c: Cone; licks?: number; size?: number }) {
   const shrink = 1 - licks / (BITES + 1);
   const scoops = c.scoops.map((id) => ({ f: FLAVOUR_BY[id], size: 1 }));
@@ -111,7 +122,7 @@ function ConeArt({ c, licks = 0, size = 150 }: { c: Cone; licks?: number; size?:
 export function IceCounter({ api, onLeave, leaveLabel, takeaway }: Props) {
   const m = COUNTERS.IceCream.keeper;
   const def: ShopDef<Cone> = {
-    theme: 'ice', name: 'Sundae Shore', emoji: '🍨', keeper: m,
+    theme: 'ice', name: 'Sundae Shore', keeper: m,
     hello: 'Ciao! Cone or cup? Then pick up to three scoops, and anything on top!',
     scene: <ShoreScene sun={0.35} />,
     menu: (done) => <IceMenu done={done} />,
@@ -123,7 +134,7 @@ export function IceCounter({ api, onLeave, leaveLabel, takeaway }: Props) {
       ...(c.tops.length ? [{ say: `And ${c.tops.map((t) => TOPS[t].name.toLowerCase()).join(' and ')} on top!`, view: <ConeArt c={c} /> }] : []),
       { say: 'Ecco! Quick, before it melts!', view: <ConeArt c={c} /> },
     ],
-    enjoy: (c, licks) => (licks >= BITES ? <span className="cv-crumbs">{c.holder === 'cup' ? '🥣 empty!' : '😋 crunch!'}</span> : <ConeArt c={c} licks={licks} />),
+    enjoy: (c, licks) => (licks >= BITES ? <span className="cv-crumbs">{c.holder === 'cup' ? 'empty!' : 'crunch!'}</span> : <ConeArt c={c} licks={licks} />),
     eat: { n: BITES, verb: 'Lick', done: 'Mmm! Cold, creamy, and all gone. Brain freeze!' },
     takeaway,
     front: <div className="cv-glass ice">{SCOOP_FLAVOURS.map((f) => <span key={f.id} className="cv-ftub"><i style={{ background: f.color }} /></span>)}</div>,
@@ -139,7 +150,7 @@ function IceMenu({ done }: { done: (c: Cone) => void }) {
       <div className="cv-build-art"><ConeArt c={c} size={110} /><b>{fmt(conePrice(c))}</b></div>
       <div>
         <h3 className="cv-h">1 · Cone or cup?</h3>
-        <div className="cv-picks">{(Object.keys(HOLDERS) as Holder[]).map((h, i) => <Pick key={h} first={i === 0} on={c.holder === h} onClick={() => setC((x) => ({ ...x, holder: h }))} pic={HOLDERS[h].emoji} name={HOLDERS[h].name} price={fmt(HOLDERS[h].price)} />)}</div>
+        <div className="cv-picks">{(Object.keys(HOLDERS) as Holder[]).map((h, i) => <Pick key={h} first={i === 0} on={c.holder === h} onClick={() => setC((x) => ({ ...x, holder: h }))} pic={<ConeArt c={{ holder: h, scoops: [], tops: [] }} size={64} />} name={HOLDERS[h].name} price={fmt(HOLDERS[h].price)} />)}</div>
         <h3 className="cv-h">2 · Scoops ({c.scoops.length}/{MAX_SCOOPS}) · {fmt(1.25)} each</h3>
         <div className="cv-tubs">
           {SCOOP_FLAVOURS.map((f) => (
@@ -148,9 +159,9 @@ function IceMenu({ done }: { done: (c: Cone) => void }) {
             </button>
           ))}
         </div>
-        {c.scoops.length > 0 && <button type="button" className="cv-btn sm" onClick={() => setC((x) => ({ ...x, scoops: x.scoops.slice(0, -1) }))}>↩ Take the top scoop off</button>}
+        {c.scoops.length > 0 && <button type="button" className="cv-btn sm" onClick={() => setC((x) => ({ ...x, scoops: x.scoops.slice(0, -1) }))}>↶ Take the top scoop off</button>}
         <h3 className="cv-h">3 · On top?</h3>
-        <div className="cv-picks">{(Object.keys(TOPS) as TopId[]).map((t) => <Pick key={t} on={c.tops.includes(t)} onClick={() => tog(t)} pic={TOPS[t].emoji} name={TOPS[t].name} price={fmt(TOPS[t].price)} />)}</div>
+        <div className="cv-picks">{(Object.keys(TOPS) as TopId[]).map((t) => <Pick key={t} on={c.tops.includes(t)} onClick={() => tog(t)} pic={<TopArt t={t} />} name={TOPS[t].name} price={fmt(TOPS[t].price)} />)}</div>
         <button type="button" className="cv-btn go" disabled={!c.scoops.length} onClick={() => done(c)}>That’s my ice cream! · {fmt(conePrice(c))}</button>
       </div>
     </div>
@@ -191,7 +202,7 @@ function CupArt({ cup, fill = 1, art = true, sips = 0 }: { cup: Cup; fill?: numb
 export function CafeCounter({ api, onLeave, leaveLabel, takeaway }: Props) {
   const t = COUNTERS.Cafe.keeper;
   const def: ShopDef<Cup> = {
-    theme: 'cafe', name: 'Latte Lagoon', emoji: '☕', keeper: t,
+    theme: 'cafe', name: 'Latte Lagoon', keeper: t,
     hello: 'Morning! The machine’s warmed up. Have a look at the board: what can I make you?',
     scene: <CafeScene season="summer" />,
     menu: (done) => <CafeMenu done={done} />,
@@ -201,7 +212,7 @@ export function CafeCounter({ api, onLeave, leaveLabel, takeaway }: Props) {
       const words = cupSteps(c);
       return words.map((say, i) => ({ say, view: <CupArt cup={c} fill={i / (words.length - 1)} art={i >= words.length - 2} /> }));
     },
-    enjoy: (c, sips) => (sips >= BITES ? <span className="cv-crumbs">☕ empty cup!</span> : <CupArt cup={c} sips={sips} />),
+    enjoy: (c, sips) => (sips >= BITES ? <span className="cv-crumbs">empty cup!</span> : <CupArt cup={c} sips={sips} />),
     eat: { n: BITES, verb: 'Sip', done: 'Ahh. That hit the spot! Not a drop left.' },
     takeaway,
     front: <div className="cv-glass cafe"><span className="cv-stand"><BakeIcon id="croissant" size={44} /><BakeIcon id="cookie" size={36} /></span><span className="cv-stand"><BakeIcon id="cupcake" size={44} /><BakeIcon id="cupcake" size={44} /></span><span className="cv-jar">TIPS</span></div>,
@@ -219,15 +230,15 @@ function CafeMenu({ done }: { done: (c: Cup) => void }) {
           <h3>~ Today ~</h3>
           <ul>{DRINK_IDS.map((id, i) => (
             <li key={id}><button type="button" className={c.drink === id ? 'on' : ''} aria-pressed={c.drink === id} data-first={i === 0 || undefined} onClick={() => setC((x) => ({ ...x, drink: id }))}>
-              <span aria-hidden="true">{DRINKS[id].emoji}</span> {DRINKS[id].name} <i>{fmt(DRINKS[id].price)}</i>
+              {DRINKS[id].name} <i>{fmt(DRINKS[id].price)}</i>
             </button></li>
           ))}</ul>
         </div>
         <h3 className="cv-h">Size</h3>
-        <div className="cv-picks">{(Object.keys(SIZES) as Size[]).map((s) => <Pick key={s} on={c.size === s} onClick={() => setC((x) => ({ ...x, size: s }))} pic={<span style={{ fontSize: 14 + SIZE_W[s] * 14 }}>☕</span>} name={SIZES[s].name} price={SIZES[s].add ? `+${fmt(SIZES[s].add)}` : undefined} />)}</div>
+        <div className="cv-picks">{(Object.keys(SIZES) as Size[]).map((s) => <Pick key={s} on={c.size === s} onClick={() => setC((x) => ({ ...x, size: s }))} pic={<span style={{ display: 'inline-block', width: 14 + SIZE_W[s] * 12, height: 18 + SIZE_W[s] * 14, borderRadius: '3px 3px 8px 8px', background: '#F5EBDD', border: '3px solid #8A5A3A' }} />} name={SIZES[s].name} price={SIZES[s].add ? `+${fmt(SIZES[s].add)}` : undefined} />)}</div>
         {canArt(c.drink) && <>
           <h3 className="cv-h">Latte art</h3>
-          <div className="cv-picks">{(['heart', 'leaf', 'none'] as Art[]).map((a) => <Pick key={a} on={c.art === a} onClick={() => setC((x) => ({ ...x, art: a }))} pic={a === 'heart' ? '🤍' : a === 'leaf' ? '🌿' : '⭕'} name={a === 'none' ? 'Plain' : a === 'heart' ? 'A heart' : 'A leaf'} />)}</div>
+          <div className="cv-picks">{(['heart', 'leaf', 'none'] as Art[]).map((a) => <Pick key={a} on={c.art === a} onClick={() => setC((x) => ({ ...x, art: a }))} name={a === 'none' ? 'Plain' : a === 'heart' ? 'A heart' : 'A leaf'} />)}</div>
         </>}
         <button type="button" className="cv-btn go" onClick={() => done(c)}>Yes please! · {fmt(cupPrice(c))}</button>
       </div>
@@ -245,7 +256,7 @@ export function SalonCounter({ api, onLeave, leaveLabel, takeaway }: Props) {
   const before = useMemo(() => hairBefore(nearestColour(me.hair)), [me.hair]);
   const [kept, setKept] = useState(false);
   const def: ShopDef<HairOrder> = {
-    theme: 'salon', name: 'Snip Lagoon', emoji: '💇', keeper: j,
+    theme: 'salon', name: 'Snip Lagoon', keeper: j,
     hello: 'Welcome to Snip Lagoon! Hop in the chair. What are we doing today?',
     scene: <SalonScene decor={[]} theme="blush" season="summer" />,
     menu: (done) => <SalonMenu done={done} before={before} skin={me.skin} />,
@@ -262,15 +273,15 @@ export function SalonCounter({ api, onLeave, leaveLabel, takeaway }: Props) {
     seated: true,
     after: (o) => {
       const c = o.jobs.includes('colour') ? o.colour : null;
-      if (!c) return <p className="cv-msg">✨ Looking fabulous! Everyone in town is going to notice.</p>;
-      return kept ? <p className="cv-msg">🌟 Your new {COLOURS[c].name.toLowerCase()} hair is yours: everyone in town sees it now.</p> : (
+      if (!c) return <p className="cv-msg">Looking fabulous! Everyone in town is going to notice.</p>;
+      return kept ? <p className="cv-msg">Your new {COLOURS[c].name.toLowerCase()} hair is yours: everyone in town sees it now.</p> : (
         <div className="cv-keep">
           <p>Keep your new <b>{COLOURS[c].name.toLowerCase()}</b> hair? You’ll have it everywhere: in town, at school and with friends.</p>
           <button type="button" className="cv-btn go" data-first onClick={() => {
             const l = { ...playerLook(), hair: COLOURS[c].hex };
             lsSet(LOOK_KEY, JSON.stringify({ ...JSON.parse(lsGet(LOOK_KEY) || '{}'), ...l }));
             setKept(true); api.sfx('fanfare'); api.say(`You kept your new ${COLOURS[c].name} hair.`);
-          }}>💇 Keep it!</button>
+          }}>Keep it!</button>
         </div>
       );
     },
@@ -291,8 +302,8 @@ function SalonMenu({ done, before, skin }: { done: (o: HairOrder) => void; befor
       <div className="cv-build-art cv-mirror sm"><SalonHead h={preview} skin={skin} mood="happy" className="cv-head" /><b>{fmt(hairPrice(o))}</b></div>
       <div>
         <h3 className="cv-h">What would you like?</h3>
-        <div className="cv-picks">{(Object.keys(JOBS) as Job[]).map((x, i) => <Pick key={x} first={i === 0} on={has(x)} onClick={() => tog(x)} pic={JOBS[x].emoji} name={JOBS[x].name} price={fmt(JOBS[x].price)} />)}</div>
-        {has('style') && <><h3 className="cv-h">Which style?</h3><div className="cv-chips">{styles.map((s) => <button key={s} type="button" className={'cv-chip' + (o.style === s ? ' on' : '')} aria-pressed={o.style === s} onClick={() => setO((p) => ({ ...p, style: s }))}>{STYLES[s].emoji} {STYLES[s].name}</button>)}</div></>}
+        <div className="cv-picks">{(Object.keys(JOBS) as Job[]).map((x, i) => <Pick key={x} first={i === 0} on={has(x)} onClick={() => tog(x)} name={JOBS[x].name} price={fmt(JOBS[x].price)} />)}</div>
+        {has('style') && <><h3 className="cv-h">Which style?</h3><div className="cv-chips">{styles.map((s) => <button key={s} type="button" className={'cv-chip' + (o.style === s ? ' on' : '')} aria-pressed={o.style === s} onClick={() => setO((p) => ({ ...p, style: s }))}>{STYLES[s].name}</button>)}</div></>}
         {has('colour') && <><h3 className="cv-h">Which colour?</h3><Swatches value={o.colour} onPick={(c) => setO((p) => ({ ...p, colour: c }))} ids={[...NATURAL, ...FUN]} /></>}
         {has('streak') && <><h3 className="cv-h">Streak colour</h3><Swatches value={o.streak} onPick={(c) => setO((p) => ({ ...p, streak: c }))} ids={FUN} /></>}
         <button type="button" className="cv-btn go" disabled={!o.jobs.length} onClick={() => done(o)}>Sit in the chair · {fmt(hairPrice(o))}</button>

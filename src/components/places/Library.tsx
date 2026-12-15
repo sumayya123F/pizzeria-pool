@@ -31,8 +31,8 @@ export function Library({ api }: { api: PlaceApi }) {
     saveShelf(r.shelf);
     api.sfx(r.cost > 0 ? 'chaching' : 'pop');
     tell(r.free === 'card'
-      ? `🎉 “${b.title}” is yours, free with your library card! Read it on the bookshelf in your room.`
-      : `📚 “${b.title}” is yours! Read it on the bookshelf in your room.`);
+      ? `“${b.title}” is yours, free with your library card! Read it on the bookshelf in your room.`
+      : `“${b.title}” is yours! Read it on the bookshelf in your room.`);
   };
 
   return (
@@ -79,7 +79,7 @@ export function Library({ api }: { api: PlaceApi }) {
 
       {!shelf.card ? (
         <Card className="lib-card">
-          <div className="pl-row"><span className="lib-card-e" aria-hidden="true">🪪</span><h2>Your library card comes with a free book</h2></div>
+          <div className="pl-row"><h2>Your library card comes with a free book</h2></div>
           <Says who="Ms Juniper">Welcome to Willow Lane Library! Here’s your library card. Pick any book you like from the shelf below, and the first one is free. You can read it at home, on the bookshelf in your room.</Says>
           <p className="pl-note">Bought books at the old bookshop? Those weren’t kept, sorry! This free book is our way of saying welcome.</p>
         </Card>
@@ -88,7 +88,7 @@ export function Library({ api }: { api: PlaceApi }) {
           <Says who="Ms Juniper">{shelf.owned.length >= BOOKS.length
             ? 'You’ve got every book we have! New ones come in all the time, so pop back soon.'
             : 'Hello again! Every book here is yours to keep once you’ve bought it. Read them on the bookshelf in your room.'}</Says>
-          <p className="pl-note">📖 Read a book to the very end for the first time and you earn chef points.</p>
+          <p className="pl-note">Read a book to the very end for the first time and you earn chef points.</p>
         </Card>
       )}
 
@@ -110,7 +110,7 @@ export function Library({ api }: { api: PlaceApi }) {
                       <>
                         <span className="lib-price">{free ? 'Free' : fmt(b.price)}</span>
                         <button type="button" className="pl-btn go sm" onClick={() => buy(b.id)} aria-label={`${free ? 'Take' : 'Buy'} ${b.title}${free ? ', free' : ` for ${fmt(b.price)}`}`}>
-                          {b.price === 0 ? '📗 Take it' : !shelf.card ? '🪪 Take it free' : '🛒 Buy'}
+                          {b.price === 0 ? 'Take it' : !shelf.card ? 'Take it free' : 'Buy'}
                         </button>
                       </>
                     )}

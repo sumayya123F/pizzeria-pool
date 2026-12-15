@@ -5,6 +5,7 @@ import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef, 
 import { HOUSES, TOWN, type Pt } from '../../game/drive';
 import { PLACES, type Place } from '../../game/places';
 import { TownGround } from '../drive/DriveMap';
+import { initialsOf } from '../ui/Initials';
 
 export interface PhoneMapHandle {
   /** Fly (or jump, with reduced motion) so all the points fit, with `pad` screen pixels round them. */
@@ -251,14 +252,13 @@ export const PhoneMap = forwardRef<PhoneMapHandle, Props>(function PhoneMap({ ca
         {MARKERS.map((p) => (
           <g key={p.id} className={'sm-marker' + (pin?.id === p.id ? ' sel' : '')} transform={`translate(${r1(p.at.x)} ${r1(p.at.y)}) scale(${Math.round(px(s < fit * 1.6 ? 0.72 : 1) * 1000) / 1000})`}>
             <circle r={13} />
-            <text textAnchor="middle" dominantBaseline="central" fontSize={14}>{p.icon}</text>
+            <text textAnchor="middle" dominantBaseline="central" fontSize={10.5} fontWeight={800}>{initialsOf(p.name)}</text>
             {s >= 0.5 && <text className="sm-marker-name" y={24} textAnchor="middle" fontSize={11.5}>{p.name}</text>}
           </g>
         ))}
         {players.map((p) => (
           <g key={p.id} className={'sm-home' + (pin?.id === p.id ? ' sel' : '')} transform={`translate(${r1(p.at.x)} ${r1(p.at.y)}) scale(${Math.round(px(1) * 1000) / 1000})`}>
             <path d="M0-17 13-5H9V8H-9V-5h-4z" />
-            <text textAnchor="middle" y={4} fontSize={11}>🙂</text>
             <text className="sm-home-name" y={22} textAnchor="middle" fontSize={12}>{p.name.replace(/’s house$/, '')}</text>
           </g>
         ))}
@@ -273,7 +273,7 @@ export const PhoneMap = forwardRef<PhoneMapHandle, Props>(function PhoneMap({ ca
             <ellipse rx={7} ry={3} className="sm-pin-shadow" />
             <g className="sm-pin-body">
               <path d="M0 0C-2-6-14-12-14-24a14 14 0 0 1 28 0C14-12 2-6 0 0z" />
-              <text y={-24} textAnchor="middle" dominantBaseline="central" fontSize={13}>{pin.icon}</text>
+              <text y={-24} textAnchor="middle" dominantBaseline="central" fontSize={10.5} fontWeight={800} fill="#FFFFFF">{initialsOf(pin.name)}</text>
             </g>
           </g>
         )}

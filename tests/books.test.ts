@@ -25,12 +25,10 @@ describe('the library’s books', () => {
       expect(b.title.trim(), b.id).toBeTruthy();
       expect(b.author.trim(), b.id).toBeTruthy();
       expect(b.blurb.trim(), b.id).toBeTruthy();
-      expect(b.emoji, b.id).toBeTruthy();
       expect(b.cover, b.id).toMatch(/^#[0-9a-f]{6}$/i);
       expect(b.pages.length, b.id).toBeGreaterThanOrEqual(4);
       expect(b.pages.length, b.id).toBeLessThanOrEqual(8);
       for (const p of b.pages) {
-        expect(p.pic, b.id).toBeTruthy();
         expect(p.text.trim().length, b.id).toBeGreaterThan(10);
         expect(p.text.length, b.id).toBeLessThan(240);
       }

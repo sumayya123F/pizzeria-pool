@@ -27,16 +27,15 @@ import './salon.css';
 
 type StationId = 'wash' | 'cut' | 'colour' | 'style' | 'nails' | 'extras';
 const STATIONS: { id: StationId; label: string; needs: Service }[] = [
-  { id: 'wash', label: '🫧 Wash', needs: 'wash' },
-  { id: 'cut', label: '✂️ Cut', needs: 'cut' },
-  { id: 'colour', label: '🎨 Colour', needs: 'colour' },
-  { id: 'style', label: '💨 Style', needs: 'wash' }, // brush and dryer are there from level 1
-  { id: 'nails', label: '💅 Nails', needs: 'nails' },
-  { id: 'extras', label: '🎀 Extras', needs: 'extras' },
+  { id: 'wash', label: 'Wash', needs: 'wash' },
+  { id: 'cut', label: 'Cut', needs: 'cut' },
+  { id: 'colour', label: 'Colour', needs: 'colour' },
+  { id: 'style', label: 'Style', needs: 'wash' }, // brush and dryer are there from level 1
+  { id: 'nails', label: 'Nails', needs: 'nails' },
+  { id: 'extras', label: 'Extras', needs: 'extras' },
 ];
-const SERVICE_ICON: Record<Service, string> = { wash: '🫧', cut: '✂️', colour: '🎨', streaks: '🌈', style: '💨', nails: '💅', extras: '🎀' };
 const SERVICE_NAME: Record<Service, string> = { wash: 'Wash', cut: 'Cut', colour: 'Colour', streaks: 'Streaks', style: 'Style', nails: 'Nails', extras: 'Extras' };
-const KIND_BADGE: Partial<Record<NonNullable<SalonCustomer['kind']>, string>> = { regular: '👋 Regular', critic: '📰 Critic', influencer: '📱 Influencer', bride: '💐 Wedding party', family: '👨‍👧 Family' };
+const KIND_BADGE: Partial<Record<NonNullable<SalonCustomer['kind']>, string>> = { regular: 'Regular', critic: 'Critic', influencer: 'Influencer', bride: 'Wedding party', family: 'Family' };
 
 type Mode = { kind: 'day' } | { kind: 'challenge'; def: ChallengeDef; seed: number; daily?: string };
 interface Chair { c: SalonCustomer; hair: HairLook; sat: number; nails: NailWork; station: StationId; ouch: boolean; hot: boolean; peeked: boolean; calmUntil: number }
@@ -137,7 +136,7 @@ export default function Salon(b: BusinessBridge) {
       lvl = level.n;
     } else {
       arrivals = challengeArrivals(mode.def, mode.seed);
-      event = { id: 'none', title: mode.def.title, emoji: mode.def.emoji, blurb: mode.def.blurb, payMult: 1, extra: 0 };
+      event = { id: 'none', title: mode.def.title, blurb: mode.def.blurb, payMult: 1, extra: 0 };
       lvl = mode.def.kit;
     }
     const groups: Record<number, Group> = {};
@@ -183,7 +182,7 @@ export default function Salon(b: BusinessBridge) {
       upd(() => ({ ...d, queue, arrivals, dryer, jamAt: jammed ? -1 : d.jamAt, served, groups, rushLost: d.rushLost || gone.some((c) => c.rush), t: d.t + 1 }));
       if (came) sfx('bell');
       if (came >= 3) say('Rush hour! Everyone at once!');
-      if (jammed) { sfx('alarm'); say('Uh-oh, the dryer jammed! Fix it with the 🔧 button.'); }
+      if (jammed) { sfx('alarm'); say('Uh-oh, the dryer jammed! Fix it with the button.'); }
       if (gone.length) {
         sfx('aww');
         if (d.mode.kind === 'day') {
@@ -249,7 +248,7 @@ export default function Salon(b: BusinessBridge) {
     const d = dayRef.current;
     if (!d || d.dryer.broken) return;
     const heat = Math.max(0, Math.min(1, d.dryer.heat + (n > 0 ? n * up.dryerHeat : n)));
-    if (heat >= 1) { upd((x) => ({ ...x, dryer: { heat: 1, broken: 'hot' } })); sfx('alarm'); say('The dryer overheated! Fix it with the 🔧 button.'); return; }
+    if (heat >= 1) { upd((x) => ({ ...x, dryer: { heat: 1, broken: 'hot' } })); sfx('alarm'); say('The dryer overheated! Fix it with the button.'); return; }
     upd((x) => ({ ...x, dryer: { ...x.dryer, heat } }));
   }, [upd, up.dryerHeat, sfx, say]);
 
@@ -435,11 +434,11 @@ export default function Salon(b: BusinessBridge) {
   return (
     <div className={'sl-root' + (reduced ? ' sl-reduced' : '')}>
       <header className="sl-bar">
-        <span className="sl-logo"><span aria-hidden="true">💇</span> Snip Lagoon</span>
-        <span className="sl-day">{ch ? `${ch.def.emoji} ${ch.def.title}` : `Day ${phase === 'results' && paid ? save.day - 1 : save.day}`}</span>
+        <span className="sl-logo">Snip Lagoon</span>
+        <span className="sl-day">{ch ? `${ch.def.title}` : `Day ${phase === 'results' && paid ? save.day - 1 : save.day}`}</span>
         <span className="sl-lvl" title={`${save.xp} XP`}>Lv {level.n}</span>
-        <span className="sl-wallet" aria-label={`Wallet ${fmt(b.wallet)}`}>🪙 {fmt(b.wallet)}</span>
-        <button type="button" className="sl-btn sm" onClick={exit}><span aria-hidden="true">🏠</span> Home</button>
+        <span className="sl-wallet" aria-label={`Wallet ${fmt(b.wallet)}`}>{fmt(b.wallet)}</span>
+        <button type="button" className="sl-btn sm" onClick={exit}>Home</button>
       </header>
 
       <main className="sl-main">
@@ -448,41 +447,41 @@ export default function Salon(b: BusinessBridge) {
             <section className="sl-hero">
               <SalonScene decor={save.decor} theme={save.theme} season={season} />
               <div className="sl-hero-txt">
-                <p className="sl-eyebrow">Good morning! · Day {save.day}{season !== 'none' ? ` · ${SEASON_BY[season].emoji} ${SEASON_BY[season].label}` : ''}</p>
+                <p className="sl-eyebrow">Good morning! · Day {save.day}{season !== 'none' ? ` · ${SEASON_BY[season].label}` : ''}</p>
                 <h1>Snip Lagoon</h1>
                 <XpBar xp={save.xp} />
-                {morningEvent.id !== 'none' && <p className="sl-event"><strong>{morningEvent.emoji} {morningEvent.title}!</strong> {morningEvent.blurb}</p>}
-                <p className="sl-special"><strong>📋 Today’s special:</strong> {SERVICE_ICON[dailySpecial(save.day, level.n)]} {SERVICE_NAME[dailySpecial(save.day, level.n)]} pays {fmt(3)} extra.
-                  {season !== 'none' && <> <strong>{SEASON_BY[season].emoji} Season’s look:</strong> {SEASON_BY[season].look} (+{fmt(2)}).</>}</p>
-                {save.viral && <p className="sl-new">📱 You went viral! One more customer is coming today.</p>}
-                {emptyShelf.length > 0 && <p className="sl-warn">⚠️ Empty on the shelf: {emptyShelf.map((s) => SUPPLIES[s].name).join(', ')}. You’ll need to refill during the day.</p>}
+                {morningEvent.id !== 'none' && <p className="sl-event"><strong>{morningEvent.title}!</strong> {morningEvent.blurb}</p>}
+                <p className="sl-special"><strong>Today’s special:</strong> {SERVICE_NAME[dailySpecial(save.day, level.n)]} pays {fmt(3)} extra.
+                  {season !== 'none' && <> <strong>Season’s look:</strong> {SEASON_BY[season].look} (+{fmt(2)}).</>}</p>
+                {save.viral && <p className="sl-new">You went viral! One more customer is coming today.</p>}
+                {emptyShelf.length > 0 && <p className="sl-warn">Empty on the shelf: {emptyShelf.map((s) => SUPPLIES[s].name).join(', ')}. You’ll need to refill during the day.</p>}
                 <div className="sl-row start">
-                  <button type="button" className="sl-btn go big" onClick={() => begin({ kind: 'day' })}>✂️ Open the salon</button>
-                  <button type="button" className="sl-btn" onClick={() => setPhase('challenges')} disabled={!perks.challenges} title={perks.challenges ? undefined : 'Opens at level 3'}>🏆 Challenges{perks.challenges ? '' : ' (level 3)'}</button>
-                  <button type="button" className="sl-btn" onClick={() => setBook(true)}>📒 Salon book</button>
-                  <button type="button" className="sl-btn" onClick={() => setDeco(true)}>🪄 Decorate</button>
+                  <button type="button" className="sl-btn go big" onClick={() => begin({ kind: 'day' })}>Open the salon</button>
+                  <button type="button" className="sl-btn" onClick={() => setPhase('challenges')} disabled={!perks.challenges} title={perks.challenges ? undefined : 'Opens at level 3'}>Challenges{perks.challenges ? '' : ' (level 3)'}</button>
+                  <button type="button" className="sl-btn" onClick={() => setBook(true)}>Salon book</button>
+                  <button type="button" className="sl-btn" onClick={() => setDeco(true)}>Decorate</button>
                 </div>
                 {save.best > 0 && <p className="sl-stat">Best day <strong>{fmt(save.best)}</strong> · Earned here <strong>{fmt(save.earned)}</strong> · Perfect looks <strong>{save.perfect}</strong> · Stickers <strong>{save.stickers.length}</strong></p>}
                 <ul className="sl-prices" aria-label="Price list">
-                  {(Object.keys(PRICES) as Service[]).filter((s) => unlocked(level.n).has(s)).map((s) => <li key={s}><span aria-hidden="true">{SERVICE_ICON[s]}</span> {SERVICE_NAME[s]} <strong>{fmt(PRICES[s])}</strong></li>)}
+                  {(Object.keys(PRICES) as Service[]).filter((s) => unlocked(level.n).has(s)).map((s) => <li key={s}>{SERVICE_NAME[s]} <strong>{fmt(PRICES[s])}</strong></li>)}
                 </ul>
               </div>
             </section>
             {msg && <p className="sl-hint" role="status">{msg}</p>}
             <div className="sl-two">
               <Cupboard save={save} buy={buySupply} />
-              <section className="sl-panel" aria-labelledby="sl-rev-h"><h3 id="sl-rev-h">📰 Reviews wall</h3><Reviews save={save} few={4} /></section>
+              <section className="sl-panel" aria-labelledby="sl-rev-h"><h3 id="sl-rev-h">Reviews wall</h3><Reviews save={save} few={4} /></section>
             </div>
           </>
         )}
 
         {phase === 'challenges' && (
           <section className="sl-challenges" aria-labelledby="sl-ch-h">
-            <div className="sl-book-top"><h1 id="sl-ch-h">🏆 Salon challenges</h1><button type="button" className="sl-btn sm" onClick={() => setPhase('morning')}>← Back</button></div>
+            <div className="sl-book-top"><h1 id="sl-ch-h">Salon challenges</h1><button type="button" className="sl-btn sm" onClick={() => setPhase('morning')}>← Back</button></div>
             <div className="sl-ch-card daily">
               <div>
                 <p className="sl-eyebrow">Daily challenge · {daily.key}</p>
-                <h2>{daily.def.emoji} {daily.def.title}</h2>
+                <h2>{daily.def.title}</h2>
                 <p>{daily.def.blurb} Everyone gets the same customers today.</p>
                 {save.daily?.date === daily.key && <p className="sl-stat">Today’s best: <strong>{save.daily.best} {daily.def.unit}</strong> <span className="sl-stars">{'★'.repeat(save.daily.stars)}{'☆'.repeat(3 - save.daily.stars)}</span></p>}
               </div>
@@ -495,11 +494,11 @@ export default function Salon(b: BusinessBridge) {
                 return (
                   <li key={c.id} className={'sl-ch-card' + (open ? '' : ' locked')}>
                     <div>
-                      <h2>{c.emoji} {c.title}</h2>
+                      <h2>{c.title}</h2>
                       <p>{c.blurb}</p>
                       <p className="sl-stat"><span className="sl-stars" aria-label={`${st} of 3 stars`}>{'★'.repeat(st)}{'☆'.repeat(3 - st)}</span> {save.challengeBest[c.id] != null ? <>Best: <strong>{save.challengeBest[c.id]} {c.unit}</strong></> : 'Not played yet'} · ★ {c.stars.join(' / ')} {c.unit}</p>
                     </div>
-                    <button type="button" className="sl-btn go" disabled={!open} onClick={() => begin({ kind: 'challenge', def: c, seed: Math.floor(Math.random() * 1e9) })}>{open ? 'Play' : `🔒 Level ${c.level}`}</button>
+                    <button type="button" className="sl-btn go" disabled={!open} onClick={() => begin({ kind: 'challenge', def: c, seed: Math.floor(Math.random() * 1e9) })}>{open ? 'Play' : `Level ${c.level}`}</button>
                   </li>
                 );
               })}
@@ -510,16 +509,16 @@ export default function Salon(b: BusinessBridge) {
         {phase === 'open' && day && (
           <>
             <div className="sl-status">
-              <span className="sl-clock" aria-label="Time">{ch ? (ch.def.limit ? `⏱️ ${Math.max(0, ch.def.limit - day.t)}s left` : `⏱️ ${day.t}s`) : `🕘 ${clock(day.t / day.end)}`}</span>
+              <span className="sl-clock" aria-label="Time">{ch ? (ch.def.limit ? `${Math.max(0, ch.def.limit - day.t)}s left` : `${day.t}s`) : `${clock(day.t / day.end)}`}</span>
               {ch && <span className="sl-chip on">Score: {chScore} {ch.def.unit}</span>}
-              {day.event.id !== 'none' && !ch && <span className="sl-chip">{day.event.emoji} {day.event.title}</span>}
-              {day.special && <span className="sl-chip">📋 {SERVICE_NAME[day.special]} special</span>}
-              {day.rushAt >= 0 && day.t >= day.rushAt && day.t < day.rushAt + 60 && <span className="sl-chip rush" role="status">🏃 Rush hour!</span>}
+              {day.event.id !== 'none' && !ch && <span className="sl-chip">{day.event.title}</span>}
+              {day.special && <span className="sl-chip">{SERVICE_NAME[day.special]} special</span>}
+              {day.rushAt >= 0 && day.t >= day.rushAt && day.t < day.rushAt + 60 && <span className="sl-chip rush" role="status">Rush hour!</span>}
               <span className="sl-chores" role="group" aria-label="Chores">
-                <button type="button" className={'sl-chore-btn' + (day.floor >= 5 ? ' warn' : '')} onClick={() => setChore({ kind: 'sweep' })} disabled={day.floor === 0} aria-label={`Sweep the floor: ${day.floor} clumps of hair`}>🧹 {day.floor}</button>
-                <button type="button" className={'sl-chore-btn' + (day.dryer.broken ? ' warn' : '')} onClick={() => setChore({ kind: 'fix' })} disabled={!day.dryer.broken} aria-label={day.dryer.broken ? 'Fix the dryer' : 'The dryer is working'}>🔧 {day.dryer.broken ? 'Fix!' : `${Math.round(day.dryer.heat * 100)}°`}</button>
+                <button type="button" className={'sl-chore-btn' + (day.floor >= 5 ? ' warn' : '')} onClick={() => setChore({ kind: 'sweep' })} disabled={day.floor === 0} aria-label={`Sweep the floor: ${day.floor} clumps of hair`}>Sweep · {day.floor}</button>
+                <button type="button" className={'sl-chore-btn' + (day.dryer.broken ? ' warn' : '')} onClick={() => setChore({ kind: 'fix' })} disabled={!day.dryer.broken} aria-label={day.dryer.broken ? 'Fix the dryer' : 'The dryer is working'}>{day.dryer.broken ? 'Fix the dryer!' : `Dryer · ${Math.round(day.dryer.heat * 100)}°`}</button>
                 {day.mode.kind === 'day' && SUPPLY_IDS.map((s) => (
-                  <button key={s} type="button" className={'sl-chore-btn' + (save.shelf[s] <= 0 ? ' warn' : '')} onClick={() => setChore({ kind: 'refill', s })} disabled={save.shelf[s] > 0} aria-label={`${SUPPLIES[s].name}: ${save.shelf[s]} uses left${save.shelf[s] <= 0 ? ', refill it' : ''}`}>{SUPPLIES[s].emoji} {save.shelf[s]}</button>
+                  <button key={s} type="button" className={'sl-chore-btn' + (save.shelf[s] <= 0 ? ' warn' : '')} onClick={() => setChore({ kind: 'refill', s })} disabled={save.shelf[s] > 0} aria-label={`${SUPPLIES[s].name}: ${save.shelf[s]} uses left${save.shelf[s] <= 0 ? ', refill it' : ''}`}>{SUPPLIES[s].name} · {save.shelf[s]}</button>
                 ))}
               </span>
             </div>
@@ -532,14 +531,14 @@ export default function Salon(b: BusinessBridge) {
                   return (
                     <button key={c.id} type="button" className={'sl-wait' + (p < 0.3 ? ' cross' : '') + (c.kind && c.kind !== 'normal' ? ' special' : '')} onClick={() => seat(c)} aria-label={`${c.name}${c.kind && KIND_BADGE[c.kind] ? ' (' + KIND_BADGE[c.kind] + ')' : ''}: ${p < 0.3 ? 'getting cross. ' : ''}Tap to seat them.`}>
                       <SalonHead h={c.start} skin={c.look.skin} mood={m} seed={c.id} cape={c.look.shirt} className="sl-wait-head" />
-                      <span className="sl-wait-name">{c.name.replace(/^The bride, /, '👰 ')}</span>
+                      <span className="sl-wait-name">{c.name.replace(/^The bride, /, '')}</span>
                       {c.kind && KIND_BADGE[c.kind] && <span className="sl-badge">{KIND_BADGE[c.kind]!.split(' ')[0]}</span>}
-                      {c.wriggly && <span className="sl-badge l" title="Can’t sit still">🌀</span>}
+                      {c.wriggly && <span className="sl-badge l" title="Can’t sit still">!</span>}
                       <span className="sl-pat" aria-hidden="true"><i style={{ width: `${p * 100}%` }} /></span>
                     </button>
                   );
                 })}
-                {Array.from({ length: Math.max(0, (day.mode.kind === 'day' ? up.seats : 6) - day.queue.length) }, (_, i) => <span key={'e' + i} className="sl-wait empty" aria-hidden="true">🪑</span>)}
+                {Array.from({ length: Math.max(0, (day.mode.kind === 'day' ? up.seats : 6) - day.queue.length) }, (_, i) => <span key={'e' + i} className="sl-wait empty" aria-hidden="true"></span>)}
               </div>
             </section>
 
@@ -549,7 +548,7 @@ export default function Salon(b: BusinessBridge) {
                   <div className="sl-ticket-who">
                     <strong>{chair.c.name}</strong>
                     {chair.c.kind && KIND_BADGE[chair.c.kind] && <span className="sl-badge in">{KIND_BADGE[chair.c.kind]}</span>}
-                    <button type="button" className="sl-btn go sm sl-mirror-btn" onClick={showMirror}>🪞 Mirror: all done</button>
+                    <button type="button" className="sl-btn go sm sl-mirror-btn" onClick={showMirror}>Mirror: all done</button>
                     <span className="sl-pat big" role="progressbar" aria-label="Time in the chair" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(chairLeft * 100)}><i style={{ width: `${chairLeft * 100}%` }} /></span>
                   </div>
                   {chair.c.picture ? (
@@ -560,15 +559,15 @@ export default function Salon(b: BusinessBridge) {
                       <p className="sl-says">“{chair.c.says}” <small>(They show you a picture. Match it!)</small></p>
                     </div>
                   ) : hideOrder ? (
-                    <p className="sl-says">“{chair.c.says}” <button type="button" className="sl-link" onClick={() => upd((d) => (d.chair ? { ...d, chair: { ...d.chair, peeked: true } } : d))}>📒 Peek at the book (no remember bonus)</button></p>
+                    <p className="sl-says">“{chair.c.says}” <button type="button" className="sl-link" onClick={() => upd((d) => (d.chair ? { ...d, chair: { ...d.chair, peeked: true } } : d))}>Peek at the book (no remember bonus)</button></p>
                   ) : <p className="sl-says">“{chair.c.says}”</p>}
-                  {!hideOrder && !chair.c.picture && <ul className="sl-jobs">{chair.c.services.map((s) => <li key={s}><span aria-hidden="true">{SERVICE_ICON[s]}</span> {SERVICE_NAME[s]}</li>)}</ul>}
+                  {!hideOrder && !chair.c.picture && <ul className="sl-jobs">{chair.c.services.map((s) => <li key={s}>{SERVICE_NAME[s]}</li>)}</ul>}
                   {(chair.c.wriggly || chair.c.delicate) && (
                     <div className="sl-row start">
                       {chair.c.wriggly && (wriggle
-                        ? <button type="button" className="sl-btn sm" onClick={() => { upd((d) => (d.chair ? { ...d, chair: { ...d.chair, calmUntil: d.t + 30 } } : d)); sfx('pop'); react('happy'); say('Mmm, a lolly! They’re sitting still now.'); }}>🍭 Give a lolly (they can’t sit still!)</button>
-                        : <span className="sl-chip">🍭 Sitting still for {Math.max(0, chair.calmUntil - day.t)}s</span>)}
-                      {chair.c.delicate && <span className="sl-chip">🪶 Delicate hair: low heat</span>}
+                        ? <button type="button" className="sl-btn sm" onClick={() => { upd((d) => (d.chair ? { ...d, chair: { ...d.chair, calmUntil: d.t + 30 } } : d)); sfx('pop'); react('happy'); say('Mmm, a lolly! They’re sitting still now.'); }}>Give a lolly (they can’t sit still!)</button>
+                        : <span className="sl-chip">Sitting still for {Math.max(0, chair.calmUntil - day.t)}s</span>)}
+                      {chair.c.delicate && <span className="sl-chip">Delicate hair: low heat</span>}
                     </div>
                   )}
                 </div>
@@ -600,10 +599,10 @@ export default function Salon(b: BusinessBridge) {
           <section className="sl-results">
             {ch ? (
               <>
-                <h1>{ch.def.emoji} {ch.def.title}: done!</h1>
+                <h1>{ch.def.title}: done!</h1>
                 <p className="sl-total">Score: <strong>{chScore} {ch.def.unit}</strong>{!chFinished && ' (not finished)'}</p>
                 <p className="sl-stars big" aria-label={`${chStars} out of 3 stars`}>{'★'.repeat(chStars)}{'☆'.repeat(3 - chStars)}</p>
-                {newBest && <p className="sl-new">🏅 New best score!</p>}
+                {newBest && <p className="sl-new">New best score!</p>}
                 <p className="sl-hint">★ {ch.def.stars.join(' / ')} {ch.def.unit}{lowerIsBetter(ch.def) ? ' (lower is better)' : ''} · +{challengeXp(chStars)} XP</p>
               </>
             ) : (
@@ -621,27 +620,27 @@ export default function Salon(b: BusinessBridge) {
                   <li><strong>{day.refills}</strong> refills</li>
                   <li><strong>+{day.xp + dayStars(dayStarList) * 5}</strong> XP</li>
                 </ul>
-                {day.hadRush && <p className={day.rushLost ? 'sl-warn' : 'sl-new'}>{day.rushLost ? '🏃 Someone walked out in the rush.' : '🏃 You survived the rush hour!'}</p>}
-                {day.bonus.map((x, i) => <p key={i} className="sl-new">🎉 {x.label}: +{fmt(x.amount)}</p>)}
+                {day.hadRush && <p className={day.rushLost ? 'sl-warn' : 'sl-new'}>{day.rushLost ? 'Someone walked out in the rush.' : 'You survived the rush hour!'}</p>}
+                {day.bonus.map((x, i) => <p key={i} className="sl-new">{x.label}: +{fmt(x.amount)}</p>)}
               </>
             )}
             <ul className="sl-served">
               {day.served.map((s) => (
                 <li key={s.id + (s.left ? 'x' : '')}>
                   <span>{s.name}</span>
-                  <span className="sl-stars" aria-label={s.left ? 'walked out' : `${s.stars} stars`}>{s.left ? '🚪 walked out' : '★'.repeat(s.stars) + '☆'.repeat(3 - s.stars)}</span>
+                  <span className="sl-stars" aria-label={s.left ? 'walked out' : `${s.stars} stars`}>{s.left ? 'walked out' : '★'.repeat(s.stars) + '☆'.repeat(3 - s.stars)}</span>
                   <span>{ch ? (s.mistakes ? `${s.mistakes} slip${s.mistakes > 1 ? 's' : ''}` : '') : fmt(s.total)}</span>
                 </li>
               ))}
             </ul>
-            {day.stickers.length > 0 && <p className="sl-new">⭐ New stickers: {day.stickers.map((id) => STICKER_BY[id]?.emoji + ' ' + STICKER_BY[id]?.title).join(', ')}</p>}
+            {day.stickers.length > 0 && <p className="sl-new">★ New stickers: {day.stickers.map((id) => STICKER_BY[id]?.title).join(', ')}</p>}
             <XpBar xp={save.xp} />
-            {!ch && <p className="sl-hint">Tomorrow: {(() => { const e = eventFor(save.day, level.n); return e.id !== 'none' ? `${e.emoji} ${e.title}. ` : ''; })()}Special: {SERVICE_NAME[dailySpecial(save.day, level.n)]}.</p>}
+            {!ch && <p className="sl-hint">Tomorrow: {(() => { const e = eventFor(save.day, level.n); return e.id !== 'none' ? `${e.title}. ` : ''; })()}Special: {SERVICE_NAME[dailySpecial(save.day, level.n)]}.</p>}
             <div className="sl-row">
               {ch
-                ? <button type="button" className="sl-btn go big" onClick={() => { setPhase('challenges'); setDay(null); }}>🏆 Back to challenges</button>
-                : <button type="button" className="sl-btn go big" onClick={() => { setPhase('morning'); setDay(null); }}>☀️ Next day</button>}
-              <button type="button" className="sl-btn" onClick={b.onExit}>🏠 Home</button>
+                ? <button type="button" className="sl-btn go big" onClick={() => { setPhase('challenges'); setDay(null); }}>Back to challenges</button>
+                : <button type="button" className="sl-btn go big" onClick={() => { setPhase('morning'); setDay(null); }}>Next day</button>}
+              <button type="button" className="sl-btn" onClick={b.onExit}>Home</button>
             </div>
           </section>
         )}
@@ -651,18 +650,18 @@ export default function Salon(b: BusinessBridge) {
         <div className="sl-modal" role="dialog" aria-modal="true" aria-labelledby="sl-mirror-h">
           {mirror.g.stars === 3 && <Confetti reduced={reduced} />}
           <div className="sl-card sl-mirror">
-            <h2 id="sl-mirror-h">🪞 {mirror.c.name} takes a look…</h2>
+            <h2 id="sl-mirror-h">{mirror.c.name} takes a look…</h2>
             <div className="sl-compare">
               <figure><SalonHead h={mirror.c.start} skin={mirror.c.look.skin} mood="waiting" seed={mirror.c.id} /><figcaption>Before</figcaption></figure>
               <figure className="after"><SalonHead h={{ ...mirror.hair, dirty: 0, lather: 0 }} skin={mirror.c.look.skin} mood={mirror.g.stars === 3 ? 'wow' : mirror.g.stars === 2 ? 'happy' : mirror.g.stars === 1 ? 'ok' : 'upset'} seed={mirror.c.id} cape={mirror.c.look.shirt} /><figcaption>After</figcaption></figure>
               <figure className="wanted"><SalonHead h={wantedLook(mirror.c)} skin={mirror.c.look.skin} mood="happy" seed={mirror.c.id} cape={mirror.c.look.shirt} /><figcaption>What they wanted</figcaption></figure>
             </div>
             <p className="sl-stars big" aria-label={`${mirror.g.stars} out of 3 stars`}>{'★'.repeat(mirror.g.stars)}{'☆'.repeat(3 - mirror.g.stars)}</p>
-            <ul className="sl-marks">{mirror.g.marks.map((m, i) => <li key={i} className={m.ok ? 'ok' : 'no'}><span aria-hidden="true">{m.ok ? '✅' : m.part > 0 ? '🤏' : '❌'}</span> {m.note}</li>)}</ul>
+            <ul className="sl-marks">{mirror.g.marks.map((m, i) => <li key={i} className={m.ok ? 'ok' : 'no'}><span aria-hidden="true">{m.ok ? '✓' : m.part > 0 ? '' : '✕'}</span> {m.note}</li>)}</ul>
             {mirror.lines.length > 0 && <ul className="sl-bill">{mirror.lines.map((l, i) => <li key={i} className={l.amount < 0 ? 'minus' : ''}><span>{l.label}</span><strong>{l.amount < 0 ? '−' + fmt(-l.amount) : fmt(l.amount)}</strong></li>)}</ul>}
             <p className="sl-total">{day?.mode.kind === 'day' ? fmt(mirror.total) : ''} {mirror.xp > 0 && <small>+{mirror.xp} XP</small>}</p>
-            {mirror.remembered && mirror.g.stars === 3 && <p className="sl-new">🧠 You remembered the usual!</p>}
-            <button type="button" className="sl-btn go big" onClick={goodbye} autoFocus>👋 Say goodbye</button>
+            {mirror.remembered && mirror.g.stars === 3 && <p className="sl-new">You remembered the usual!</p>}
+            <button type="button" className="sl-btn go big" onClick={goodbye} autoFocus>Say goodbye</button>
           </div>
         </div>
       )}

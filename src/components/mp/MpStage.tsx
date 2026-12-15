@@ -20,7 +20,7 @@ import './mp-stage.css';
 export interface SayLine { key: number; from: string; text: string; at: number }
 
 const BUBBLE_MS = 5500;
-const QUICK = ['Hi! 👋', 'Hey! You’re my neighbor!', 'Thank you!', 'Yum! 😋', 'Coming right up!', 'Take your time!'];
+const QUICK = ['Hi!', 'Hey! You’re my neighbor!', 'Thank you!', 'Yum!', 'Coming right up!', 'Take your time!'];
 
 const BOARD: BoardItem[] = PRESETS.map((p) => ({
   name: p.name,
@@ -82,7 +82,7 @@ export function ChefStage({ state, roster, me, focus, says }: { state: RoomState
   return (
     <div className="mps mps-chef">
       <FirstPersonScene
-        t={t} waiting={waiting} mood={served ? 'happy' : 'waiting'} anim={served && ft?.rating && ft.rating >= 4 ? ' dance' : ''} thought="🍕"
+        t={t} waiting={waiting} mood={served ? 'happy' : 'waiting'} anim={served && ft?.rating && ft.rating >= 4 ? ' dance' : ''} thought="Pizza!"
         served={served} collected={ft?.stage === 'rated'} walkedOut={false} gifted={false} menu={BOARD}
         empty={!front} box={<PizzaBox size={120} />}
         aside={numbered && ft!.stage !== 'queued'} called={mineFront ? ft!.called ?? null : null} nowServing={state.nowServing ?? null}
@@ -99,7 +99,7 @@ function ChefsLine({ roster, me, bubbles }: { roster: RosterPlayer[]; me: string
   const chefs = roster.filter((p) => p.role === 'chef');
   return (
     <div className="mps-team" aria-label="Chefs in the kitchen">
-      <span className="mps-team-h">👩‍🍳 In the kitchen:</span>
+      <span className="mps-team-h">In the kitchen:</span>
       {chefs.map((c) => (
         <div key={c.id} className="mps-teammate">
           <span className="mps-who">
@@ -143,7 +143,7 @@ export function CustomerStage({ state, roster, me, says, onHere }: { state: Room
             <strong>Menu</strong>
             {BOARD.slice(0, 5).map((b) => <span key={b.name}><em>{b.name}</em><b>{b.price}</b></span>)}
           </div>
-          <div className="cpov-shelf"><span>🍅</span><span>🧀</span><span>🌿</span><span>🫒</span></div>
+          <div className="cpov-shelf"></div>
           <div className={'cpov-now' + (calledMe ? ' me' : '')} key={state.nowServing ?? 'none'}><small>NOW SERVING</small><b>{state.nowServing ?? '--'}</b></div>
         </div>
         <div className="cpov-floor" aria-hidden="true" />
@@ -160,7 +160,7 @@ export function CustomerStage({ state, roster, me, says, onHere }: { state: Room
         {cur && (
           <div className={'cpov-mine' + (cur.stage === 'served' || cur.stage === 'rated' || cur.stage === 'delivering' ? '' : ' flat')} aria-hidden="true">
             {cur.stage === 'served' || cur.stage === 'rated' ? <PizzaBox size={140} />
-              : cur.stage === 'delivering' ? <span className="cpov-away">🚗 On its way to your house!</span>
+              : cur.stage === 'delivering' ? <span className="cpov-away">On its way to your house!</span>
                 : <BakedPizza pizza={cur.pizza} heat={cur.bakeHeat === undefined ? null : cur.bakeHeat * 100} cuts={cutsFor(cur.slices?.count)} label="" />}
           </div>
         )}
@@ -175,8 +175,8 @@ export function CustomerStage({ state, roster, me, says, onHere }: { state: Room
         )}
         {calledMe && onHere && (
           <div className="cpov-call">
-            <p>📣 “Number {cur!.no}!”</p>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => onHere(cur!)}>🙋 That’s me!</button>
+            <p>“Number {cur!.no}!”</p>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => onHere(cur!)}>That’s me!</button>
           </div>
         )}
         {bubbles.get(me) && <div className="cpov-me"><span className="mps-name you">You</span><span className="mps-say">{bubbles.get(me)}</span></div>}

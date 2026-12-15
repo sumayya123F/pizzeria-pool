@@ -34,6 +34,7 @@ import { ChurnStation } from './stations/ChurnStation';
 import { StationView } from './stations/StationView';
 import './icecream.css';
 import './depth.css';
+import { Initials } from '../components/ui/Initials';
 
 /** What Sundae Shore needs from the rest of the game: the shared wallet, sounds and a way home. */
 export type Bridge = BusinessBridge;
@@ -180,7 +181,7 @@ export default function SundaeShore(b: Bridge) {
           if (!chal) setSave((s) => recordWalk(s, e.guest.order, d.day));
         }
       }
-      if (!inRush(d) && inRush(next) && !chal) { pop('🏃 Rush hour! A crowd is coming up the pier!'); sfx('alarm'); }
+      if (!inRush(d) && inRush(next) && !chal) { pop('Rush hour! A crowd is coming up the pier!'); sfx('alarm'); }
       const fz = choresRef.current.freezer;
       if (fz !== undefined && !spoiled.current && next.clock - fz > FREEZER_GRACE) {
         spoiled.current = true;
@@ -441,11 +442,11 @@ export default function SundaeShore(b: Bridge) {
 
   const hdr = (
     <header className="ic-bar">
-      <span className="ic-logo"><span aria-hidden="true">🍦</span> <span className="ic-logo-t">Sundae Shore</span></span>
+      <span className="ic-logo"><span className="ic-logo-t">Sundae Shore</span></span>
       <span className="ic-day">{chal ? chal.def.name : `Day ${phase === 'results' ? save.day - 1 : save.day}`}</span>
       <button type="button" className="ic-lv-chip btn" onClick={() => setBook('levels')} aria-label={`Level ${level}. Open the Shore Book`}>Lv {level}</button>
       <span className="ic-wallet" aria-label={`Wallet ${fmt(b.wallet)}`}><Coin size={18} /> {fmt(b.wallet)}</span>
-      <button type="button" className="ic-btn sm home" onClick={exit}><span aria-hidden="true">🏠</span> Home</button>
+      <button type="button" className="ic-btn sm home" onClick={exit}>Home</button>
     </header>
   );
   const low = lowSupplies(save.supplies).filter((id) => save.supplies[id] === 0);
@@ -470,14 +471,14 @@ export default function SundaeShore(b: Bridge) {
               onHand={handOver} allMade={allMade} onCollect={collect} onClose={closeEarly} melt={meltNow} hearts={save.hearts}
               hide={!!order && ((!!order.usual && !peeked) || (!!chal?.def.memory && day.clock - frontAt.current > 6))} canPeek={!!order?.usual && !peeked} onPeek={() => setPeeked(true)}
               scene={<ShoreScene sun={Math.min(1, day.served.length / Math.max(1, day.guests.length))} theme={save.theme} decor={shown(save)} season={chal ? undefined : season} heat={shift?.event === 'heatwave' || (chal?.def.melt ?? 0) > 1} />}
-              banner={chal ? `${chal.def.emoji} ${chal.def.name}${chal.def.time ? ` · ⏱ ${Math.max(0, Math.ceil(chal.def.time - day.clock))}s` : ''}` : `${ev?.emoji ?? ''} ${inRush(day) ? 'Rush hour!' : ev?.id !== 'none' ? ev?.title : 'Open'}`}
+              banner={chal ? `${chal.def.name}${chal.def.time ? ` · ${Math.max(0, Math.ceil(chal.def.time - day.clock))}s` : ''}` : `${inRush(day) ? 'Rush hour!' : ev?.id !== 'none' ? ev?.title : 'Open'}`}
               rush={inRush(day)} special={shift?.special} remakes={remakes} challenge={!!chal} />
             <div className="ic-work" ref={workRef}>
               {!chal && (
                 <div className="ic-quick">
-                  <button type="button" className={'ic-btn sm' + (work?.kind === 'churn' ? ' on' : '')} onClick={() => setWork({ kind: 'churn' })}>❄️ Churn a tub</button>
-                  {(Object.keys(chores) as ChoreId[]).map((id) => <button key={id} type="button" className="ic-btn sm ic-chore-btn" onClick={() => setWork({ kind: 'chore', id })}>{CHORES[id].emoji} {CHORES[id].name}</button>)}
-                  {low.map((id) => <button key={id} type="button" className="ic-btn sm alt" onClick={() => rushRestock(id)}>🚚 Rush restock {SUPPLY_BY[id].name.toLowerCase()} · {fmt(SUPPLY_BY[id].price * RUSH_RESTOCK_MULT)}</button>)}
+                  <button type="button" className={'ic-btn sm' + (work?.kind === 'churn' ? ' on' : '')} onClick={() => setWork({ kind: 'churn' })}>Churn a tub</button>
+                  {(Object.keys(chores) as ChoreId[]).map((id) => <button key={id} type="button" className="ic-btn sm ic-chore-btn" onClick={() => setWork({ kind: 'chore', id })}>{CHORES[id].name}</button>)}
+                  {low.map((id) => <button key={id} type="button" className="ic-btn sm alt" onClick={() => rushRestock(id)}>Rush restock {SUPPLY_BY[id].name.toLowerCase()} · {fmt(SUPPLY_BY[id].price * RUSH_RESTOCK_MULT)}</button>)}
                   <span className="ic-freezer-mini" aria-label="Freezer">
                     {menu.flavours.map((f) => <span key={f.id} className={'ic-fm' + ((tubs[f.id] ?? 0) <= 2 ? ' low' : '')} title={`${f.name}: ${tubs[f.id] ?? 0}`} style={{ background: f.color }}>{tubs[f.id] ?? 0}</span>)}
                   </span>
@@ -537,24 +538,24 @@ function Morning({ save, tab, setTab, ctx, work, setWork, onOpen, onChurned, onI
           <h1>Sundae Shore</h1>
           <LevelBar xp={save.xp} />
           <ul className="ic-chips" aria-label="Today">
-            <li>{ev.emoji} {ev.title}{ev.blurb ? `: ${ev.blurb}` : ''}</li>
-            {sp && <li>⭐ Special: <strong>{sp.name}</strong> (+{fmt(SPECIAL_BONUS)} each)</li>}
-            <li>{SEASON_BY[season].emoji} {SEASON_BY[season].label}</li>
+            <li>{ev.title}{ev.blurb ? `: ${ev.blurb}` : ''}</li>
+            {sp && <li>★ Special: <strong>{sp.name}</strong> (+{fmt(SPECIAL_BONUS)} each)</li>}
+            <li>{SEASON_BY[season].label}</li>
           </ul>
           <p>{total ? `${total} servings in the freezer.` : 'The freezer is empty: churn a tub or two first!'}{out.length ? ` Low on ${out.map((id) => SUPPLY_BY[id].name.toLowerCase()).join(', ')}!` : ''}</p>
           <div className="ic-row">
-            <button type="button" className="ic-btn go big" onClick={onOpen}>☀️ Open the shop</button>
-            {onVan && <button type="button" className="ic-btn alt ic-van-btn" disabled={!total} onClick={onVan} title={total ? undefined : 'Churn some tubs first'}>🚐 Take the van out</button>}
+            <button type="button" className="ic-btn go big" onClick={onOpen}>Open the shop</button>
+            {onVan && <button type="button" className="ic-btn alt ic-van-btn" disabled={!total} onClick={onVan} title={total ? undefined : 'Churn some tubs first'}>Take the van out</button>}
           </div>
           <div className="ic-row">
-            <button type="button" className="ic-btn" onClick={onBook}>📖 Shore Book</button>
-            <button type="button" className="ic-btn" onClick={onChallenges}>🏆 Challenges</button>
+            <button type="button" className="ic-btn" onClick={onBook}>Shore Book</button>
+            <button type="button" className="ic-btn" onClick={onChallenges}>Challenges</button>
           </div>
           {save.best > 0 && <p className="ic-stat">Best day <strong>{fmt(save.best)}</strong> · Earned here <strong>{fmt(save.earned)}</strong> · Served <strong>{save.served}</strong></p>}
         </div>
       </section>
       <div className="ic-tabs big" role="tablist" aria-label="Morning jobs">
-        {([['freezer', '❄️ Freezer'], ['lab', '🧪 Lab'], ['shop', '⭐ Upgrades'], ['supplies', '📦 Supplies'], ['decor', '🎨 Decorate']] as const).map(([id, l]) => <button key={id} role="tab" aria-selected={tab === id} type="button" className={'ic-tab' + (tab === id ? ' on' : '') + (id === 'supplies' && out.length ? ' warn' : '')} onClick={() => setTab(id)}>{l}</button>)}
+        {([['freezer', 'Freezer'], ['lab', 'Lab'], ['shop', '★ Upgrades'], ['supplies', 'Supplies'], ['decor', 'Decorate']] as const).map(([id, l]) => <button key={id} role="tab" aria-selected={tab === id} type="button" className={'ic-tab' + (tab === id ? ' on' : '') + (id === 'supplies' && out.length ? ' warn' : '')} onClick={() => setTab(id)}>{l}</button>)}
       </div>
       {tab === 'freezer' && (
         <section className="ic-panel">
@@ -562,7 +563,7 @@ function Morning({ save, tab, setTab, ctx, work, setWork, onOpen, onChurned, onI
             {ctx.menu.flavours.map((f) => (
               <div key={f.id} className="ic-tubcard">
                 <TubArt f={f} n={ctx.tubs[f.id] ?? 0} size={70} />
-                <strong>{f.name}{f.season ? ' ' + SEASON_BY[f.season as Season].emoji : f.level ? ' ✨' : ''}</strong>
+                <strong>{f.name}{f.season ? ' · seasonal' : ''}</strong>
                 <small>{ctx.tubs[f.id] ? `${ctx.tubs[f.id]} servings${save.tubs[f.id]?.tex !== 'creamy' ? ` · ${save.tubs[f.id]?.tex}` : ''}` : 'Empty'}</small>
                 <button type="button" className="ic-btn sm" onClick={() => setWork({ kind: 'churn', flavour: f.id })}>Churn</button>
               </div>
@@ -572,7 +573,7 @@ function Morning({ save, tab, setTab, ctx, work, setWork, onOpen, onChurned, onI
           <ul className="ic-stations">
             {stations.map((s) => {
               const on = stationOpen(save, s.id);
-              return <li key={s.id} className={on ? '' : 'locked'}><span aria-hidden="true">{s.emoji}</span><span><strong>{s.name}</strong><small>{on ? s.blurb : `Opens on day ${s.day}`}</small></span></li>;
+              return <li key={s.id} className={on ? '' : 'locked'}><span><strong>{s.name}</strong><small>{on ? s.blurb : `Opens on day ${s.day}`}</small></span></li>;
             })}
           </ul>
         </section>
@@ -588,11 +589,11 @@ function Morning({ save, tab, setTab, ctx, work, setWork, onOpen, onChurned, onI
           <ul className="ic-shop">
             {UPGRADES.map((u) => {
               const owned = hasUpgrade(save, u.id);
-              return <li key={u.id}><span className="ic-shop-e" aria-hidden="true">{u.emoji}</span><span><strong>{u.name}</strong><small>{u.blurb}</small></span>
+              return <li key={u.id}><Initials className="ic-shop-e" name={u.name} /><span><strong>{u.name}</strong><small>{u.blurb}</small></span>
                 {owned ? <span className="ic-owned">✓ Yours</span> : <button type="button" className="ic-btn sm" disabled={wallet < u.price} onClick={() => onBuy('up:' + u.id, u.name)}>{fmt(u.price)}</button>}</li>;
             })}
             {stations.filter((s) => !stationOpen(save, s.id)).map((s) => (
-              <li key={s.id}><span className="ic-shop-e" aria-hidden="true">{s.emoji}</span><span><strong>Open {s.name} now</strong><small>{s.blurb} (Free on day {s.day}.)</small></span>
+              <li key={s.id}><Initials className="ic-shop-e" name={s.name} /><span><strong>Open {s.name} now</strong><small>{s.blurb} (Free on day {s.day}.)</small></span>
                 <button type="button" className="ic-btn sm" disabled={wallet < s.price} onClick={() => onBuy('st:' + s.id, s.name)}>{fmt(s.price)}</button></li>
             ))}
           </ul>
@@ -601,7 +602,7 @@ function Morning({ save, tab, setTab, ctx, work, setWork, onOpen, onChurned, onI
       {tab === 'supplies' && <SuppliesShelf save={save} wallet={wallet} onBuy={onSupply} />}
       {tab === 'decor' && <DecorShelf save={save} wallet={wallet} level={level} onBuy={onDecor} onTheme={onTheme} onToggle={onToggle} />}
       <section className="ic-panel">
-        <h3 className="ic-sub">📝 What people are saying</h3>
+        <h3 className="ic-sub">What people are saying</h3>
         <ReviewList reviews={save.reviews} max={3} />
       </section>
     </div>
@@ -646,8 +647,8 @@ function Counter({ day, order, inv, made, reaction, onPick, active, onHand, allM
             <div key={g.order.id} className={'ic-front walkin' + (frac < 0.25 ? ' tap' : '')}>
               {g.order.party?.slice(0, 4).map((l, i) => <span key={i} className="ic-party"><Customer look={l} mood="waiting" size={52} /></span>)}
               <Customer look={g.order.look} mood={mood} size={g.order.who === 'kid' ? 82 : 100} />
-              {frac < 0.25 && <span className="ic-fume" aria-hidden="true">💢</span>}
-              {g.order.critic && <span className="ic-fume" aria-hidden="true">🎩</span>}
+              {frac < 0.25 && <span className="ic-fume" aria-hidden="true">!</span>}
+              {g.order.critic && <span className="ic-fume" aria-hidden="true">!</span>}
             </div>
           )}
         </div>
@@ -660,7 +661,7 @@ function Counter({ day, order, inv, made, reaction, onPick, active, onHand, allM
             <p className="ic-who">{reaction.order.name}</p>
             <p className={'ic-say mood-' + reaction.stars}>“{reaction.text}”</p>
             <Stars n={reaction.stars} />
-            {reaction.chapter && <p className="ic-chapter">📖 {reaction.chapter}</p>}
+            {reaction.chapter && <p className="ic-chapter">{reaction.chapter}</p>}
             {(reaction.bonus.length > 0 || reaction.waste > 0) && (
               <ul className="ic-bonus">
                 {reaction.bonus.map((x) => <li key={x.label}>+{fmt(x.amount)} {x.label}</li>)}
@@ -671,7 +672,7 @@ function Counter({ day, order, inv, made, reaction, onPick, active, onHand, allM
           </>
         ) : g ? (
           <>
-            <p className="ic-who">{g.order.name}{g.order.critic ? ' · food critic 🎩' : g.order.big === 'party' ? ` · party of ${g.order.items.length}!` : g.order.big === 'tower' ? ' · sundae tower!' : g.order.who === 'kid' ? ' · kid' : g.order.who === 'family' ? ` · family of ${g.order.items.length}` : g.order.regular ? ' · regular' : ''}{g.order.regular && <> <Hearts n={hearts[g.order.regular] ?? 0} /></>}{g.order.fan ? ' · fan of your flavour!' : ''}</p>
+            <p className="ic-who">{g.order.name}{g.order.critic ? ' · food critic' : g.order.big === 'party' ? ` · party of ${g.order.items.length}!` : g.order.big === 'tower' ? ' · sundae tower!' : g.order.who === 'kid' ? ' · kid' : g.order.who === 'family' ? ` · family of ${g.order.items.length}` : g.order.regular ? ' · regular' : ''}{g.order.regular && <> <Hearts n={hearts[g.order.regular] ?? 0} /></>}{g.order.fan ? ' · fan of your flavour!' : ''}</p>
             <p className="ic-say">“{hide && !g.order.usual ? '…(you have to remember!)' : g.order.critic ? `I am ${CRITIC_NAME}. ${orderSpeech(g.order, inv)} Impress me.` : orderSpeech(g.order, inv)}”</p>
             <div className="ic-pbar" role="progressbar" aria-label={`${g.order.name}’s patience`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(frac * 100)}>
               <span style={{ width: `${frac * 100}%`, background: frac > 0.5 ? '#3E9B55' : frac > 0.25 ? '#E0A000' : '#D9334A' }} />
@@ -684,7 +685,7 @@ function Counter({ day, order, inv, made, reaction, onPick, active, onHand, allM
       {order && !reaction && (
         <div className="ic-ticket">
           <h2><span>Order · {order.name}</span><span>{order.items.filter((it) => made[it.id]).length}/{order.items.length}</span></h2>
-          {order.usual && (canPeek ? <p className="ic-usual">“The usual!” Remember what {order.name} has? Make it from memory for a {fmt(REMEMBER_BONUS)} bonus. <button type="button" className="ic-btn sm alt" onClick={onPeek}>Remind me</button></p> : <p className="ic-usual">“The usual” for {order.name}: here’s what that is ♥</p>)}
+          {order.usual && (canPeek ? <p className="ic-usual">“The usual!” Remember what {order.name} has? Make it from memory for a {fmt(REMEMBER_BONUS)} bonus. <button type="button" className="ic-btn sm alt" onClick={onPeek}>Remind me</button></p> : <p className="ic-usual">“The usual” for {order.name}: here’s what that is ♥︎</p>)}
           {remakes > 0 && <p className="ic-usual">Remakes: {remakes} (−{fmt(remakes * REMAKE_COST)})</p>}
           <ul>
             {order.items.map((it) => {
@@ -693,9 +694,9 @@ function Counter({ day, order, inv, made, reaction, onPick, active, onHand, allM
               return (
                 <li key={it.id} className={(r ? 'done' : '') + (active === it.id ? ' active' : '')}>
                   <button type="button" onClick={() => onPick(it.id)} aria-pressed={active === it.id}>
-                    <span className="ic-tk-st" aria-hidden="true">{STATION_BY[it.kind as ServeStation].emoji}</span>
+                    <Initials className="ic-tk-st" name={STATION_BY[it.kind as ServeStation].name} />
                     <span className="ic-tk-t">
-                      <strong>{hide ? STATION_BY[it.kind as ServeStation].name : cap(itemTitle(it, inv))}{special && itemHas(it, special) && !hide ? ' ⭐' : ''}</strong>
+                      <strong>{hide ? STATION_BY[it.kind as ServeStation].name : cap(itemTitle(it, inv))}{special && itemHas(it, special) && !hide ? ' ★' : ''}</strong>
                       <small>{hide ? '???' : itemDetails(it, inv).join(' · ')}</small>
                       {r && r.grade.note && <em>{r.grade.note}</em>}
                       {r && <span className={'ic-melt' + (m >= 1 ? ' drip' : m > 0.4 ? ' soft' : '')} role="meter" aria-label="Melting" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(m * 100)}><span style={{ width: `${m * 100}%` }} /><b>{m >= 1 ? 'Dripping!' : m > 0.4 ? 'Melting…' : 'Cold'}</b></span>}
@@ -760,12 +761,12 @@ function Results({ save, day, extra, reduced, onNext, onHome, onBook }: { save: 
       </div>
       {extra && (
         <ul className="ic-res-extra">
-          <li>✨ <strong>+{extra.xp} XP</strong></li>
-          <li>{extra.rushOk ? '🏃 Rush hour survived: nobody walked out!' : '🏃 Rush hour: some customers gave up.'}</li>
-          {extra.specials > 0 && <li>⭐ {extra.specials} special{extra.specials > 1 ? 's' : ''} served</li>}
-          {extra.remembered > 0 && <li>🧠 {extra.remembered} usual{extra.remembered > 1 ? 's' : ''} from memory</li>}
-          {(extra.fixes > 0 || extra.sweeps > 0) && <li>🔧 {extra.fixes} fix{extra.fixes === 1 ? '' : 'es'} · 🧹 {extra.sweeps} sweep{extra.sweeps === 1 ? '' : 's'}</li>}
-          <li>{extra.bonus > 0 ? `🧽 Tidy-shop bonus: +${fmt(extra.bonus)}` : '🧽 No tidy-shop bonus (chores left, or someone walked out).'}</li>
+          <li><strong>+{extra.xp} XP</strong></li>
+          <li>{extra.rushOk ? 'Rush hour survived: nobody walked out!' : 'Rush hour: some customers gave up.'}</li>
+          {extra.specials > 0 && <li>★ {extra.specials} special{extra.specials > 1 ? 's' : ''} served</li>}
+          {extra.remembered > 0 && <li>{extra.remembered} usual{extra.remembered > 1 ? 's' : ''} from memory</li>}
+          {(extra.fixes > 0 || extra.sweeps > 0) && <li>{extra.fixes} fix{extra.fixes === 1 ? '' : 'es'} · {extra.sweeps} sweep{extra.sweeps === 1 ? '' : 's'}</li>}
+          <li>{extra.bonus > 0 ? `Tidy-shop bonus: +${fmt(extra.bonus)}` : 'No tidy-shop bonus (chores left, or someone walked out).'}</li>
         </ul>
       )}
       <LevelBar xp={save.xp} />
@@ -784,17 +785,17 @@ function Results({ save, day, extra, reduced, onNext, onHome, onBook }: { save: 
       <div className="ic-unlock">
         <h2>Tomorrow</h2>
         <ul>
-          <li><span aria-hidden="true">{tomorrow.emoji}</span> {tomorrow.title}{tomorrow.blurb ? `: ${tomorrow.blurb}` : ''}</li>
-          {fresh.stations.map((s) => <li key={s.id}><span aria-hidden="true">{s.emoji}</span> {s.name}: {s.blurb}</li>)}
-          {fresh.flavours.map((f) => <li key={f.id}><span aria-hidden="true">🍨</span> New flavour: {f.name}</li>)}
-          {fresh.extras.length > 0 && <li><span aria-hidden="true">✨</span> {fresh.extras.map((x) => x.name).join(', ')}</li>}
-          {lowSupplies(save.supplies).length > 0 && <li><span aria-hidden="true">📦</span> Restock: {lowSupplies(save.supplies).map((id) => SUPPLY_BY[id].name.toLowerCase()).join(', ')} running low.</li>}
+          <li>{tomorrow.title}{tomorrow.blurb ? `: ${tomorrow.blurb}` : ''}</li>
+          {fresh.stations.map((s) => <li key={s.id}>{s.name}: {s.blurb}</li>)}
+          {fresh.flavours.map((f) => <li key={f.id}>New flavour: {f.name}</li>)}
+          {fresh.extras.length > 0 && <li>{fresh.extras.map((x) => x.name).join(', ')}</li>}
+          {lowSupplies(save.supplies).length > 0 && <li>Restock: {lowSupplies(save.supplies).map((id) => SUPPLY_BY[id].name.toLowerCase()).join(', ')} running low.</li>}
         </ul>
       </div>
       <div className="ic-row center">
         <button type="button" className="ic-btn go big" onClick={onNext}>Next day: Day {save.day} →</button>
-        <button type="button" className="ic-btn" onClick={onBook}>📖 Shore Book</button>
-        <button type="button" className="ic-btn alt" onClick={onHome}>🏠 Home</button>
+        <button type="button" className="ic-btn" onClick={onBook}>Shore Book</button>
+        <button type="button" className="ic-btn alt" onClick={onHome}>Home</button>
       </div>
     </section>
   );

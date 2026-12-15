@@ -84,7 +84,7 @@ export function SwirlStation({ item, ctx, onDone }: StationProps<'swirl'>) {
   );
   const neat = swirlNeat(sw);
   return (
-    <StationFrame title="Swirl Tap" emoji="🍦" item={item} ctx={ctx} stage={stage}
+    <StationFrame title="Swirl Tap" item={item} ctx={ctx} stage={stage}
       hint={ready ? 'Press and hold on the machine, then move round in circles to turn the cone. One ring per circle. (Keyboard: hold Space, tap ← →.)' : 'Pick the mix and a cone or cup.'}>
       <Pick label="Mix" list={ctx.menu.soft} value={mix} onPick={(m) => { if (!sw.flow) { setMix(m); ctx.sfx('pop'); } }} render={(m) => <Dot color={m.color} />} />
       <Pick label="Cone or cup" list={[{ id: 'cone', name: 'Cone' }, { id: 'cup', name: 'Cup' }]} value={vessel} onPick={(v) => { if (!sw.flow) { setVessel(v as 'cone' | 'cup'); ctx.sfx('pop'); } }} />
