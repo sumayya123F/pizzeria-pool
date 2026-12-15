@@ -15,7 +15,7 @@ import {
   DECOR, DIAL_ZONE, JAM_WIGGLES, SEASONS, SUPPLIES, dialAt, inZone, wiggle, type ChoreId, type Decor, type Review, type Season,
 } from './shopdays';
 import { CHALLENGES, type ChallengeDef } from './challenges';
-import { Initials } from '../components/ui/Initials';
+import { Pic } from '../components/ui/Pic';
 
 /* ---------- the seaside scene ---------- */
 
@@ -105,7 +105,7 @@ export function StickerToast({ s, onDone }: { s: Sticker; onDone: () => void }) 
   useEffect(() => { const t = window.setTimeout(onDone, 3200); return () => window.clearTimeout(t); }, [s.id, onDone]);
   return (
     <div className="ic-sticker-toast" role="status">
-      <Initials className="ic-stk-art" name={s.title} />
+      <Pic className="ic-stk-art" name={s.title} />
       <span><small>Sticker earned!</small><strong>{s.title}</strong></span>
       <button type="button" className="ic-x" aria-label="Dismiss" onClick={onDone}>×</button>
     </div>
@@ -197,7 +197,7 @@ function StickersPage({ save }: { save: IceSave }) {
       <ul className="ic-stickers">
         {STICKERS.map((s) => {
           const got = s.id in save.stickers;
-          return <li key={s.id} className={got ? 'got' : ''}><Initials className="ic-stk-art" name={s.title} locked={!got} /><strong>{s.title}</strong><small>{s.desc}</small><span className="vh">{got ? 'Earned' : 'Not yet'}</span></li>;
+          return <li key={s.id} className={got ? 'got' : ''}><Pic className="ic-stk-art" name={s.title} locked={!got} /><strong>{s.title}</strong><small>{s.desc}</small><span className="vh">{got ? 'Earned' : 'Not yet'}</span></li>;
         })}
       </ul>
     </>
@@ -220,7 +220,7 @@ function CollectionPage({ save }: { save: IceSave }) {
               return (
                 <li key={c.id} className={have ? 'got' : ''}>
                   {f ? <svg width="44" height="44" viewBox="0 0 60 60" aria-hidden="true"><Scoop x={30} y={30} r={22} f={have ? f : { color: '#CFC6D6' }} seed={4} /></svg>
-                    : <span className="ic-col-e" aria-hidden="true"><Initials name={c.name} locked={!have} /></span>}
+                    : <span className="ic-col-e" aria-hidden="true"><Pic name={c.name} locked={!have} /></span>}
                   <small>{have ? c.name : '???'}</small>
                 </li>
               );
@@ -296,7 +296,7 @@ function Sweep({ sfx, onDone }: { sfx: (s: 'whoosh' | 'ding') => void; onDone: (
   };
   return (
     <>
-      <header className="ic-st-h"><Initials className="ic-st-emoji" name="Sweep" /><div><h2>Sweep the sprinkles <small>· {gone.length}/{PILES.length}</small></h2></div></header>
+      <header className="ic-st-h"><Pic className="ic-st-emoji" name="Sweep" /><div><h2>Sweep the sprinkles <small>· {gone.length}/{PILES.length}</small></h2></div></header>
       <div className="ic-floor" onPointerDown={() => { down.current = true; }} onPointerUp={() => { down.current = false; }} onPointerLeave={() => { down.current = false; }}>
         {PILES.map((p, i) => !gone.includes(i) && (
           <button key={i} type="button" className="ic-pile" style={{ left: `${p.x}%`, top: `${p.y}%`, ['--c' as string]: p.c }} aria-label={`Sweep pile ${i + 1}`}
@@ -323,7 +323,7 @@ function Unjam({ sfx, onDone }: { sfx: (s: 'tap' | 'ding' | 'aww') => void; onDo
   };
   return (
     <>
-      <header className="ic-st-h"><Initials className="ic-st-emoji" name="Unjam" /><div><h2>Unjam the scooper <small>· {n}/{JAM_WIGGLES}</small></h2></div></header>
+      <header className="ic-st-h"><Pic className="ic-st-emoji" name="Unjam" /><div><h2>Unjam the scooper <small>· {n}/{JAM_WIGGLES}</small></h2></div></header>
       <div className="ic-st-stage" onKeyDown={(e) => { if (e.key === 'ArrowLeft') go('l'); if (e.key === 'ArrowRight') go('r'); }}>
         <svg viewBox="0 0 200 140" className="ic-svg" role="img" aria-label={`Scooper wiggled ${n} of ${JAM_WIGGLES} times`}>
           <g transform={`translate(100 110) rotate(${last === 'l' ? -18 : last === 'r' ? 18 : 0})`} style={{ transition: 'transform .12s' }}>
@@ -358,7 +358,7 @@ function FreezerFix({ sfx, reduced, onDone }: { sfx: (s: 'tap' | 'ding' | 'aww')
   const [x1, y1] = pt(za, 80), [x2, y2] = pt(zb, 80);
   return (
     <>
-      <header className="ic-st-h"><Initials className="ic-st-emoji" name="Fix" /><div><h2>Fix the freezer <small>· {hits}/3</small></h2></div></header>
+      <header className="ic-st-h"><Pic className="ic-st-emoji" name="Fix" /><div><h2>Fix the freezer <small>· {hits}/3</small></h2></div></header>
       <div className="ic-st-stage">
         <svg viewBox="0 0 200 130" className="ic-svg" role="img" aria-label={inZone(v) ? 'Needle in the blue zone: press Stop now!' : 'Needle swinging'}>
           <path d="M20 110a80 80 0 0 1 160 0" fill="none" stroke="#FFB3C0" strokeWidth="14" />
@@ -383,7 +383,7 @@ export function SuppliesShelf({ save, wallet, onBuy }: { save: IceSave; wallet: 
         {SUPPLIES.map((u) => {
           const n = save.supplies[u.id];
           return (
-            <li key={u.id}><Initials className="ic-shop-e" name={u.name} />
+            <li key={u.id}><Pic className="ic-shop-e" name={u.name} />
               <span><strong>{u.name}: {n}</strong><small className={n <= 3 ? 'ic-warn' : ''}>{n === 0 ? 'All gone!' : n <= 3 ? 'Running low' : 'Plenty'} · a pack is {u.pack}</small></span>
               <button type="button" className="ic-btn sm" disabled={wallet < u.price} onClick={() => onBuy(u.id)}>+{u.pack} · {fmt(u.price)}</button></li>
           );
@@ -401,7 +401,7 @@ export function DecorShelf({ save, wallet, level, onBuy, onTheme, onToggle }: { 
           const own = save.decor.includes(d.id);
           const locked = d.level > level;
           return (
-            <li key={d.id} className={locked ? 'locked' : ''}><Initials className="ic-shop-e" name={d.name} />
+            <li key={d.id} className={locked ? 'locked' : ''}><Pic className="ic-shop-e" name={d.name} />
               <span><strong>{d.name}{d.set ? ' · Pier set' : ''}</strong><small>{d.blurb}</small></span>
               {locked ? <span className="ic-owned muted">Level {d.level}</span>
                 : !own ? <button type="button" className="ic-btn sm" disabled={wallet < d.price} onClick={() => onBuy(d)}>{fmt(d.price)}</button>
@@ -428,7 +428,7 @@ export function ChallengeList({ save, daily, onPlay, onBack }: { save: IceSave; 
       <h1 ref={h} tabIndex={-1}>Shore Challenges</h1>
       <p className="ic-note">Short shifts with every station open and bottomless tubs. Score 1 to 3 stars and beat your best.</p>
       <div className="ic-daily">
-        <Initials className="ic-chal-e" name="Daily" />
+        <Pic className="ic-chal-e" name="Daily" />
         <span><small className="ic-eyebrow">Daily challenge · {daily.date}</small><strong>{daily.def.name}</strong><small>{daily.def.blurb} Same orders for everyone today!</small>
           {today && <small>Today’s best: {fmtScore(daily.def, today.best)} · <Stars n={today.stars} /></small>}</span>
         <button type="button" className="ic-btn go" onClick={() => onPlay(daily.def.id, true)}>Play daily</button>
@@ -438,7 +438,7 @@ export function ChallengeList({ save, daily, onPlay, onBack }: { save: IceSave; 
           const b = save.challenges[c.id];
           return (
             <li key={c.id}>
-              <Initials className="ic-chal-e" name={c.name} />
+              <Pic className="ic-chal-e" name={c.name} />
               <span><strong>{c.name}</strong><small>{c.blurb}</small>
                 <small>★ {fmtScore(c, c.stars[0])} · ★★ {fmtScore(c, c.stars[1])} · ★★★ {fmtScore(c, c.stars[2])}</small>
                 {b ? <small className="ic-best">Best {fmtScore(c, b.best)} <Stars n={b.stars} /></small> : <small>Not played yet</small>}</span>

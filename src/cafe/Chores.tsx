@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import type { Sfx } from '../lib/sound';
 import { seeded } from '../lib/svg';
 import { BREAKS, CHORES, type BreakId, type ChoreId } from './day';
-import { Initials } from '../components/ui/Initials';
+import { Pic } from '../components/ui/Pic';
 
 const SPOT: Record<ChoreId, { label: string; colour: string }> = {
   tables: { label: 'Crumbs', colour: '#C9935A' }, spill: { label: 'Puddle', colour: '#8A5A3A' }, bin: { label: 'Old coffee puck', colour: '#4A2F22' }, cups: { label: 'Dirty mug', colour: '#E8DCCB' },
@@ -47,7 +47,7 @@ export function FixGame({ kind, seed, sfx, onDone, onClose }: { kind: BreakId; s
         <h2 id="cf-fix-h">{BREAKS[kind].name}</h2>
         <p className="cf-hint">Tighten the bolts in order: 1, 2, 3, 4. {oops ? 'Oops! Wrong bolt, start again.' : ''}</p>
         <div className={'cf-fixfield' + (oops ? ' oops' : '')}>
-          <Initials className="cf-fixpart" name={BREAKS[kind].name} />
+          <Pic className="cf-fixpart" name={BREAKS[kind].name} />
           {bolts.map((b) => (
             <button key={b.n} type="button" className={'cf-bolt' + (b.n <= done ? ' tight' : '')} style={{ left: `${b.x}%`, top: `${b.y}%` }} aria-label={`Bolt ${b.n}${b.n <= done ? ', tight' : ''}`} disabled={fixed}
               onClick={() => {

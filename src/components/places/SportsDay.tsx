@@ -7,7 +7,7 @@ import { didDeed } from '../../state/today';
 import { fmt } from '../../lib/svg';
 import type { PlaceApi } from './Civic';
 import { Card, Says } from './kit';
-import { Initials } from '../ui/Initials';
+import { Pic } from '../ui/Pic';
 
 type Run = {
   race: RaceId;
@@ -105,7 +105,7 @@ export function SportsDay({ api, onBack }: { api: PlaceApi; onBack: () => void }
           {RACES.map((r) => (
             <li key={r.id}>
               <button type="button" className="sc-subject" onClick={() => start(r.id)}>
-                <Initials className="sc-subject-e" name={r.name} />
+                <Pic className="sc-subject-e" name={r.name} />
                 <strong>{r.name}</strong>
                 <small>{r.blurb}</small>
               </button>

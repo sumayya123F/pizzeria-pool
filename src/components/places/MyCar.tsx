@@ -8,6 +8,7 @@ import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { trapFocus } from '../checkout/ReviewDialog';
 import { CarSide } from './kit';
 import './places.css';
+import { Pic } from '../ui/Pic';
 
 const COLOUR_NAMES: Record<string, string> = {
   '#C42F20': 'Red', '#F2C230': 'Yellow', '#F08A24': 'Orange', '#2F8F46': 'Green', '#2A8C88': 'Teal', '#3B6FB6': 'Blue', '#8E4FA3': 'Purple',
@@ -90,7 +91,7 @@ export function MyCar({ onClose }: { onClose: () => void }) {
             {WORKS.map((w) => (
               <button key={w.id} type="button" role="radio" aria-checked={g.work === w.id} className={'pl-chip' + (g.work === w.id ? ' on' : '')}
                 onClick={() => { updateGarage((x) => working(x, w.id as Work)); store.sfx('pop'); }}>
-                {w.name}{w.id === 'auto' ? ` (${WORKS.find((x) => x.id === workOf('auto'))?.name})` : ''}
+                <Pic name={w.name} /> {w.name}{w.id === 'auto' ? ` (${WORKS.find((x) => x.id === workOf('auto'))?.name})` : ''}
               </button>
             ))}
           </div>

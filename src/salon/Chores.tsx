@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type R
 import type { Sfx } from '../lib/sound';
 import type { Level, Sticker, Supply } from './progress';
 import { SUPPLIES } from './progress';
-import { Initials } from '../components/ui/Initials';
+import { Pic } from '../components/ui/Pic';
 
 function Modal({ title, children, onClose, id }: { title: string; id: string; children: ReactNode; onClose?: () => void }) {
   useEffect(() => {
@@ -190,7 +190,7 @@ export function StickerToast({ s, onDone }: { s: Sticker; onDone: () => void }) 
   }, [s, onDone]);
   return (
     <button type="button" className="sl-toast" role="status" onClick={onDone}>
-      <Initials className="sl-toast-emoji" name={s.title} />
+      <Pic className="sl-toast-emoji" name={s.title} />
       <span><strong>New sticker: {s.title}</strong><br /><small>{s.desc}</small></span>
     </button>
   );

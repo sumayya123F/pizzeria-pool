@@ -8,7 +8,7 @@ import { gradeItem, type ItemGrade, type Made } from './grade';
 import type { ChurnTexture } from './mechanics';
 import type { ItemKind, ItemOf, Menu, OrderItem } from './orders';
 import { itemSpeech } from './orders';
-import { Initials } from '../components/ui/Initials';
+import { Pic } from '../components/ui/Pic';
 
 /** What a station can reach: sounds, the freezer and the menu. */
 export interface StationCtx {
@@ -106,7 +106,7 @@ export function StationFrame({ title, item, ctx, hint, stage, children, step }: 
   return (
     <section className="ic-station" aria-label={title}>
       <header className="ic-st-h">
-        <Initials className="ic-st-emoji" name={title} />
+        <Pic className="ic-st-emoji" name={title} />
         <div>
           <h2>{title}{step && <small> · {step}</small>}</h2>
           {item && <p className="ic-st-ask">“{cap(itemSpeech(item, inventions(ctx)))}”</p>}

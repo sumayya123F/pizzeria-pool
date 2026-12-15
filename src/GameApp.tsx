@@ -36,7 +36,7 @@ import { BUSINESSES, BUSINESS_BY, NO_WORK, hasNoWork, lastBusiness, rememberBusi
 import { NO_WEBGL_REASON, WORLD_STYLE_LABEL, effectiveWorldStyle, loadWorldStyle, otherWorldStyle, saveWorldStyle, webglAvailable } from './components/drive/worldStyle';
 import { onTownNews } from './state/townlife';
 import { MyCarButton } from './components/places/MyCar';
-import { Initials } from './components/ui/Initials';
+import { Pic } from './components/ui/Pic';
 
 const MultiplayerHub = lazy(() => import('./components/mp/Multiplayer').then((m) => ({ default: m.MultiplayerHub })));
 
@@ -84,14 +84,14 @@ function TitleScreen({ onRun }: { onRun: (id: string) => void }) {
         {BUSINESSES.map((b) => (
           <button key={b.id} type="button" role="radio" aria-checked={biz === b.id} className={'title-biz-b' + (biz === b.id ? ' on' : '')}
             onClick={() => { setBiz(b.id); rememberBusiness(b.id); store.sfx('pop'); }}>
-            <Initials className="title-biz-i" name={b.name} />
+            <Pic className="title-biz-i" name={b.name} />
             <strong>{b.name}</strong>
             <small>{b.tagline} · Day {b.day()}</small>
           </button>
         ))}
         <button type="button" role="radio" aria-checked={none} className={'title-biz-b' + (none ? ' on' : '')}
           onClick={() => { setBiz(NO_WORK); rememberBusiness(NO_WORK); store.sfx('pop'); }}>
-          <Initials className="title-biz-i" name="None" />
+          <Pic className="title-biz-i" name="None" />
           <strong>None</strong>
           <small>No job: explore town, school and friends</small>
         </button>

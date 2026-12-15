@@ -2,7 +2,7 @@
 // address ("bakery-bay.crust"). Every page is about Slice Street and made from the game's data (game/crustWeb.ts).
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { TLD, asAddr, crustPages, pageAt, searchCrust, type CrustPage } from '../../game/crustWeb';
-import { Initials } from '../ui/Initials';
+import { Pic } from '../ui/Pic';
 
 const HOME = `slice-street${TLD}`;
 const POPULAR = [HOME, `bakery-bay${TLD}`, `pizzeria-pool${TLD}`, `slice-street-school${TLD}`, `weather${TLD}`, `whats-on${TLD}`, `recipes${TLD}`, `green-basket-market${TLD}`];
@@ -48,7 +48,7 @@ export default function SearchApp({ onClose, onFind }: { onClose: () => void; on
   return (
     <div className="hm-app se-app">
       <div className="hm-head">
-        <span className="hm-logo se-logo" aria-hidden="true">S</span>
+        <span className="hm-logo se-logo" aria-hidden="true"><Pic id="magnifier" size="1em" /></span>
         <h2>Search</h2>
         <button type="button" className="sm-icon-btn" onClick={onClose} aria-label="Close the phone">✕</button>
       </div>
@@ -92,7 +92,7 @@ export default function SearchApp({ onClose, onFind }: { onClose: () => void; on
 function Result({ p, onOpen }: { p: CrustPage; onOpen: (a: string) => void }) {
   return (
     <button type="button" className="se-res" onClick={() => onOpen(p.addr)}>
-      <Initials className="se-res-e" name={p.title} />
+      <Pic className="se-res-e" name={p.title} />
       <span className="se-res-t">
         <span className="se-res-a">{p.addr}</span>
         <strong>{p.title}</strong>
@@ -106,7 +106,7 @@ function Page({ p, onOpen, onFind }: { p: CrustPage; onOpen: (a: string) => void
   return (
     <article className="se-page" aria-label={p.title}>
       <header className="se-hero" style={{ background: p.colour }}>
-        <Initials className="se-hero-e" name={p.title} />
+        <Pic className="se-hero-e" name={p.title} />
         <div>
           <h3>{p.title}</h3>
           <p>{p.tagline}</p>

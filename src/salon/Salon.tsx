@@ -24,6 +24,7 @@ import { Cupboard, Decorate } from './Shop';
 import { SalonScene } from './Scene';
 import { Confetti, FixDryer, LevelUp, Refill, StickerToast, Sweep } from './Chores';
 import './salon.css';
+import { Pic } from '../components/ui/Pic';
 
 type StationId = 'wash' | 'cut' | 'colour' | 'style' | 'nails' | 'extras';
 const STATIONS: { id: StationId; label: string; needs: Service }[] = [
@@ -463,7 +464,7 @@ export default function Salon(b: BusinessBridge) {
                 </div>
                 {save.best > 0 && <p className="sl-stat">Best day <strong>{fmt(save.best)}</strong> · Earned here <strong>{fmt(save.earned)}</strong> · Perfect looks <strong>{save.perfect}</strong> · Stickers <strong>{save.stickers.length}</strong></p>}
                 <ul className="sl-prices" aria-label="Price list">
-                  {(Object.keys(PRICES) as Service[]).filter((s) => unlocked(level.n).has(s)).map((s) => <li key={s}>{SERVICE_NAME[s]} <strong>{fmt(PRICES[s])}</strong></li>)}
+                  {(Object.keys(PRICES) as Service[]).filter((s) => unlocked(level.n).has(s)).map((s) => <li key={s}><Pic name={s} /> {SERVICE_NAME[s]} <strong>{fmt(PRICES[s])}</strong></li>)}
                 </ul>
               </div>
             </section>
@@ -561,7 +562,7 @@ export default function Salon(b: BusinessBridge) {
                   ) : hideOrder ? (
                     <p className="sl-says">“{chair.c.says}” <button type="button" className="sl-link" onClick={() => upd((d) => (d.chair ? { ...d, chair: { ...d.chair, peeked: true } } : d))}>Peek at the book (no remember bonus)</button></p>
                   ) : <p className="sl-says">“{chair.c.says}”</p>}
-                  {!hideOrder && !chair.c.picture && <ul className="sl-jobs">{chair.c.services.map((s) => <li key={s}>{SERVICE_NAME[s]}</li>)}</ul>}
+                  {!hideOrder && !chair.c.picture && <ul className="sl-jobs">{chair.c.services.map((s) => <li key={s}><Pic name={s} /> {SERVICE_NAME[s]}</li>)}</ul>}
                   {(chair.c.wriggly || chair.c.delicate) && (
                     <div className="sl-row start">
                       {chair.c.wriggly && (wriggle

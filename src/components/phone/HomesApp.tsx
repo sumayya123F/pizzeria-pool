@@ -13,6 +13,7 @@ import { paidForHouse, useHome } from '../../state/myHome';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { leftHouse } from '../house/HouseWalk';
 import { FloorPlan, HouseFront } from './houseArt';
+import { Pic } from '../ui/Pic';
 
 type Filter = 'all' | PlanId | 'sea';
 const FILTERS: [Filter, string][] = [['all', 'All'], ['cottage', 'Cottages'], ['bungalow', 'Bungalows'], ['townhouse', 'Townhouses'], ['loft', 'Lofts'], ['villa', 'Villas'], ['sea', 'Near the sea']];
@@ -162,7 +163,7 @@ export function HomesApp({ onClose, sel, setSel, onTour, driving, askBuy = false
 function Head({ title, onBack, onClose }: { title: string; onBack?(): void; onClose(): void }) {
   return (
     <div className="hm-head">
-      {onBack ? <button type="button" className="sm-icon-btn" onClick={onBack} aria-label="Back to the houses">‹</button> : <span className="hm-logo" aria-hidden="true">H</span>}
+      {onBack ? <button type="button" className="sm-icon-btn" onClick={onBack} aria-label="Back to the houses">‹</button> : <span className="hm-logo" aria-hidden="true"><Pic id="house" size="1em" /></span>}
       <h2>{title}</h2>
       <button type="button" className="sm-icon-btn" onClick={onClose} aria-label="Close the phone">✕</button>
     </div>

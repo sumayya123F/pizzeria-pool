@@ -38,7 +38,7 @@ import { InviteNearby, JoinNearby, useNearbyCount } from './Nearby';
 import './mp.css';
 import { myCar } from '../../state/garage';
 import { DriveCard, RoamDrive, WithTogether, useDriving, type DriveRoom } from './DriveTogether';
-import { Initials } from '../ui/Initials';
+import { Pic } from '../ui/Pic';
 
 interface Joined { code: string; role: Role; name: string; at: number }
 
@@ -243,10 +243,10 @@ function Lobby({ onJoin, onClose, invite }: { onJoin: (j: Joined) => void; onClo
       <p className="mp-label" id="mp-role">I want to be a…</p>
       <div className="mp-roles" role="radiogroup" aria-labelledby="mp-role">
         <button type="button" role="radio" aria-checked={role === 'chef'} className={'mp-role' + (role === 'chef' ? ' on' : '')} onClick={() => setRole('chef')}>
-          <Initials className="mp-role-e" name="Chef" /><strong>Chef</strong><span>Make pizzas together with the other chefs.</span>
+          <Pic className="mp-role-e" name="Chef" /><strong>Chef</strong><span>Make pizzas together with the other chefs.</span>
         </button>
         <button type="button" role="radio" aria-checked={role === 'customer'} className={'mp-role' + (role === 'customer' ? ' on' : '')} onClick={() => setRole('customer')}>
-          <Initials className="mp-role-e" name="Customer" /><strong>Customer</strong><span>Order exactly what you want, then rate it.</span>
+          <Pic className="mp-role-e" name="Customer" /><strong>Customer</strong><span>Order exactly what you want, then rate it.</span>
         </button>
       </div>
 

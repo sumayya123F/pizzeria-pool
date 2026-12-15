@@ -9,7 +9,7 @@ import { COOKED_KEY } from '../../state/store';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { lsGet } from '../../lib/storage';
 import { GrocIcon } from '../market/GrocIcon';
-import { Initials } from '../ui/Initials';
+import { Pic } from '../ui/Pic';
 
 const DO: Record<StepKind, string> = {
   add: 'Add it', chop: 'Chop chop!', crack: 'Crack!', mix: 'Stir', knead: 'Knead', roll: 'Roll it out', pour: 'Pour',
@@ -65,7 +65,7 @@ export function Cooking({ mode, onClose, onShop, visitor }: { mode: 'book' | 'pa
   if (done) {
     body = (
       <div className="ck-done" role="status">
-        <Initials className="ck-big" name={done.r.name} />
+        <Pic className="ck-big" name={done.r.name} />
         <h4>You made {done.r.name.toLowerCase()}!</h4>
         <p>It smells amazing. <strong>+{done.pts} chef points</strong>{done.pts === COOK_FIRST ? ' for cooking it the first time.' : '.'}</p>
         <p className="ck-lunch">A portion went in your lunchbox: eat it at school at lunchtime!</p>
@@ -85,7 +85,7 @@ export function Cooking({ mode, onClose, onShop, visitor }: { mode: 'book' | 'pa
           {cooking.r.steps.map((x, i) => <li key={i} className={i < cooking.step ? 'did' : i === cooking.step ? 'now' : ''} aria-current={i === cooking.step ? 'step' : undefined}><span aria-hidden="true">{i < cooking.step ? '✓' : i + 1}</span><span className="vh">{x.text}</span></li>)}
         </ol>
         <div className={'ck-stage k-' + st.kind + (cooking.wait > 0 ? ' busy' : '')}>
-          <Initials className="ck-big" name={st.text} />
+          <Pic className="ck-big" name={st.text} />
           <p className="ck-text">Step {cooking.step + 1} of {cooking.r.steps.length}: <strong>{st.text}</strong></p>
           {cooking.wait > 0 && w && <div className="ck-timer" role="progressbar" aria-label="Cooking" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(100 - (cooking.wait / w) * 100)}><span style={{ width: `${100 - (cooking.wait / w) * 100}%` }} /></div>}
         </div>
@@ -100,7 +100,7 @@ export function Cooking({ mode, onClose, onShop, visitor }: { mode: 'book' | 'pa
     body = (
       <div className="ck-recipe">
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(null)}>← All recipes</button>
-        <h4>{open.name}</h4>
+        <h4><Pic name={open.name} /> {open.name}</h4>
         <p className="muted">{open.blurb}</p>
         <h5>You need</h5>
         <ul className="ck-needs">
@@ -117,7 +117,7 @@ export function Cooking({ mode, onClose, onShop, visitor }: { mode: 'book' | 'pa
           })}
         </ul>
         <h5>Steps</h5>
-        <ol className="ck-list">{open.steps.map((x, i) => <li key={i}>{x.text}</li>)}</ol>
+        <ol className="ck-list">{open.steps.map((x, i) => <li key={i}><Pic name={x.text} /> {x.text}</li>)}</ol>
         {visitor ? <p className="muted">This is {visitor}’s recipe book. Cook it at your own house!</p> : ok ? (
           <button type="button" className="btn btn-primary btn-lg ck-first" onClick={() => start(open)}>Cook it!</button>
         ) : (
@@ -138,7 +138,7 @@ export function Cooking({ mode, onClose, onShop, visitor }: { mode: 'book' | 'pa
             return (
               <li key={r.id}>
                 <button type="button" className={'ck-card' + (i === 0 ? ' ck-first' : '')} onClick={() => setOpen(r)} aria-label={`${r.name}. ${r.shop === 'all' ? 'Everyday recipe' : 'From your shop'}. ${miss ? `${miss} things missing` : 'You have everything'}.${cooked[r.id] ? ` Cooked ${cooked[r.id]} times.` : ''}`}>
-                  <Initials className="ck-e" name={r.name} />
+                  <Pic className="ck-e" name={r.name} />
                   <span className="ck-n">{r.name}</span>
                   <small>{r.shop === 'all' ? 'Everyday' : 'Your shop'}</small>
                   <span className={'ck-have' + (miss ? '' : ' ok')}>{miss ? `${miss} missing` : '✓ Ready to cook'}</span>

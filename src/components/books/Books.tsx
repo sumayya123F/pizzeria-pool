@@ -4,12 +4,13 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as R
 import type { Book } from '../../game/books';
 import { trapFocus } from '../checkout/ReviewDialog';
 import './books.css';
-import { Initials } from '../ui/Initials';
+import { Pic } from '../ui/Pic';
 
 /** A book seen from the front: its colour, a big picture, the title and who wrote it. */
 export function BookCover({ book, size = 'md' }: { book: Book; size?: 'sm' | 'md' }) {
   return (
     <span className={'bk-cover ' + size} style={{ ['--bk-c' as string]: book.cover }} aria-hidden="true">
+      <Pic className="bk-cover-e" name={book.title} size="1.1em" />
       <span className="bk-cover-t">{book.title}</span>
       <span className="bk-cover-a">{book.author}</span>
     </span>
@@ -63,7 +64,7 @@ export function BookReader({ book, onClose, onFinish }: { book: Book; onClose: (
     <div className="bk-read-bd" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="bk-read" role="dialog" aria-modal="true" aria-labelledby="bk-read-h" onKeyDown={onKey} ref={box} style={{ ['--bk-c' as string]: book.cover }}>
         <header className="bk-read-top">
-          <Initials className="bk-read-e" name={book.title} />
+          <Pic className="bk-read-e" name={book.title} />
           <div className="bk-read-title">
             <h3 id="bk-read-h">{book.title}</h3>
             <p>by {book.author}</p>
@@ -72,6 +73,7 @@ export function BookReader({ book, onClose, onFinish }: { book: Book; onClose: (
         </header>
         <div className="bk-page" onPointerDown={down} onPointerUp={up} onPointerCancel={() => { swipe.current = null; }}>
           <div className="bk-page-in" key={at} aria-live="polite">
+            <p className="bk-pic" aria-hidden="true"><Pic name={page.text} size="1.1em" /></p>
             <p className="bk-text">{page.text}</p>
             {last && <p className="bk-end">The End</p>}
           </div>

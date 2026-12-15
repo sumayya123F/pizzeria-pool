@@ -14,7 +14,7 @@ import {
   Chef, type ChallengeId, Intro, loadCabinet, loadName, PizzaArt, recordResult, saveName, Standings, ToppingIcon, useFrame, Verdict,
 } from './ui';
 import './challenges-extra.css';
-import { Initials } from '../components/ui/Initials';
+import { Pic } from '../components/ui/Pic';
 
 // playing with friends loads only when asked for (it brings the room code)
 const ChallengeParty = lazy(() => import('./Party').then((m) => ({ default: m.ChallengeParty })));
@@ -670,7 +670,7 @@ export function ChallengesHub({ onClose }: { onClose: () => void }) {
               {GAMES.map((g) => (
                 <li key={g.id}>
                   <button type="button" className="ch-card" onClick={() => play(g.id)}>
-                    <Initials className="ch-emoji" name={g.title} />
+                    <Pic className="ch-emoji" name={g.title} />
                     <b>{g.title}</b>
                     <small>{g.blurb}</small>
                     <em>{cab.wins[g.id] ? `${cab.wins[g.id]} · ` : ''}{cab.best[g.id] != null ? `Best ${cab.best[g.id]} · ${cab.played[g.id] ?? 0} played` : 'Not played yet'}</em>

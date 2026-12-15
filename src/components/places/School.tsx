@@ -25,7 +25,7 @@ import type { PlaceApi } from './Civic';
 import { Card, L, Room, Says, Stage } from './kit';
 import { SportsDay } from './SportsDay';
 import type { ClassroomScene, DeskThing } from './school/classroom3d';
-import { Initials } from '../ui/Initials';
+import { Pic } from '../ui/Pic';
 
 const SpeedMaths = lazy(() => import('./school/SpeedMaths').then((m) => ({ default: m.SpeedMaths })));
 const ArtClass = lazy(() => import('./school/ArtClass').then((m) => ({ default: m.ArtClass })));
@@ -249,7 +249,7 @@ export function School({ api }: { api: PlaceApi }) {
             {CLASSES.map((c) => (
               <li key={c.id}>
                 <button type="button" className={'sc-subject' + (mine.cls === c.id ? ' on' : '')} onClick={() => pick(c.id)} style={{ background: c.wall, borderColor: c.trim }}>
-                  <Initials className="sc-subject-e" name={c.name} />
+                  <Pic className="sc-subject-e" name={c.name} />
                   <strong>{c.name}</strong>
                   <small>{c.blurb}</small>
                   <span className="sc-subject-t">Teacher: {c.teacher}</span>
@@ -333,14 +333,14 @@ export function School({ api }: { api: PlaceApi }) {
           <ul className="sc-bag-list">
             {BAG.map((b) => (
               <li key={b.id}>
-                <Initials className="sc-bag-e" name={b.name} />
+                <Pic className="sc-bag-e" name={b.name} />
                 <span><strong>{b.name}</strong><small>{b.id === 'lunchbox' ? (box.length ? `Inside: ${box.map((id) => RECIPE_BY[id]?.name).join(', ')}` : 'Empty! Cook something at home and a portion goes in.') : b.blurb}</small></span>
                 <button type="button" className="pl-btn" aria-pressed={onDesk.includes(b.id)} onClick={() => toggleDesk(b.id)}>{onDesk.includes(b.id) ? 'Put it away' : 'Take it out'}</button>
               </li>
             ))}
             {myBooks.map((b) => (
               <li key={b.id}>
-                <Initials className="sc-bag-e" name={b.title} />
+                <Pic className="sc-bag-e" name={b.title} />
                 <span><strong>{b.title}</strong><small>Your book from the library, by {b.author}.</small></span>
                 <button type="button" className="pl-btn" aria-pressed={reading === b.id} onClick={() => { api.sfx('plop'); setReading(reading === b.id ? null : b.id); scene.current?.lookAt('desk'); }}>{reading === b.id ? 'Put it away' : 'Take it out'}</button>
               </li>
@@ -364,7 +364,7 @@ export function School({ api }: { api: PlaceApi }) {
                 <ul className="sc-bag-list">
                   {box.map((id, i) => (
                     <li key={id + i}>
-                      <Initials className="sc-bag-e" name={RECIPE_BY[id].name} />
+                      <Pic className="sc-bag-e" name={RECIPE_BY[id].name} />
                       <span><strong>{RECIPE_BY[id].name}</strong><small>You cooked this at home.</small></span>
                       <button type="button" className="pl-btn go" onClick={() => startEating({ name: RECIPE_BY[id].name, from: i })}>Eat it</button>
                     </li>
@@ -374,7 +374,7 @@ export function School({ api }: { api: PlaceApi }) {
               <ul className="sc-bag-list">
                 {CANTEEN.map((d) => (
                   <li key={d.name}>
-                    <Initials className="sc-bag-e" name={d.name} />
+                    <Pic className="sc-bag-e" name={d.name} />
                     <span><strong>{d.name}</strong><small>School dinner from the canteen</small></span>
                     <button type="button" className="pl-btn" onClick={() => buyDinner(d)}>{fmt(d.price)}</button>
                   </li>
@@ -400,7 +400,7 @@ export function School({ api }: { api: PlaceApi }) {
               {SUBJECTS.map((s) => (
                 <li key={s.id}>
                   <button type="button" className="sc-subject" onClick={() => startLesson(s.id)}>
-                    <Initials className="sc-subject-e" name={s.name} />
+                    <Pic className="sc-subject-e" name={s.name} />
                     <strong>{s.name}</strong>
                     <small>{s.blurb}</small>
                     <span className="sc-stars" aria-label={`${card.stars[s.id] ?? 0} gold stars`}>{(card.stars[s.id] ?? 0) > 0 ? `× ${card.stars[s.id]}` : 'No stars yet'}</span>
@@ -414,7 +414,7 @@ export function School({ api }: { api: PlaceApi }) {
               {CLASS_GAMES.map((g) => (
                 <li key={g.id}>
                   <button type="button" className="sc-subject" onClick={() => playGame(g.id)}>
-                    <Initials className="sc-subject-e" name={g.name} />
+                    <Pic className="sc-subject-e" name={g.name} />
                     <strong>{g.name}</strong>
                     <small>{g.blurb}</small>
                     <span className="sc-stars">{bestText(g.id, games.best[g.id])}</span>

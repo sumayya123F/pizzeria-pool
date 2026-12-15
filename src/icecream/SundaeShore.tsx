@@ -34,7 +34,7 @@ import { ChurnStation } from './stations/ChurnStation';
 import { StationView } from './stations/StationView';
 import './icecream.css';
 import './depth.css';
-import { Initials } from '../components/ui/Initials';
+import { Pic } from '../components/ui/Pic';
 
 /** What Sundae Shore needs from the rest of the game: the shared wallet, sounds and a way home. */
 export type Bridge = BusinessBridge;
@@ -589,11 +589,11 @@ function Morning({ save, tab, setTab, ctx, work, setWork, onOpen, onChurned, onI
           <ul className="ic-shop">
             {UPGRADES.map((u) => {
               const owned = hasUpgrade(save, u.id);
-              return <li key={u.id}><Initials className="ic-shop-e" name={u.name} /><span><strong>{u.name}</strong><small>{u.blurb}</small></span>
+              return <li key={u.id}><Pic className="ic-shop-e" name={u.name} /><span><strong>{u.name}</strong><small>{u.blurb}</small></span>
                 {owned ? <span className="ic-owned">✓ Yours</span> : <button type="button" className="ic-btn sm" disabled={wallet < u.price} onClick={() => onBuy('up:' + u.id, u.name)}>{fmt(u.price)}</button>}</li>;
             })}
             {stations.filter((s) => !stationOpen(save, s.id)).map((s) => (
-              <li key={s.id}><Initials className="ic-shop-e" name={s.name} /><span><strong>Open {s.name} now</strong><small>{s.blurb} (Free on day {s.day}.)</small></span>
+              <li key={s.id}><Pic className="ic-shop-e" name={s.name} /><span><strong>Open {s.name} now</strong><small>{s.blurb} (Free on day {s.day}.)</small></span>
                 <button type="button" className="ic-btn sm" disabled={wallet < s.price} onClick={() => onBuy('st:' + s.id, s.name)}>{fmt(s.price)}</button></li>
             ))}
           </ul>
@@ -694,7 +694,7 @@ function Counter({ day, order, inv, made, reaction, onPick, active, onHand, allM
               return (
                 <li key={it.id} className={(r ? 'done' : '') + (active === it.id ? ' active' : '')}>
                   <button type="button" onClick={() => onPick(it.id)} aria-pressed={active === it.id}>
-                    <Initials className="ic-tk-st" name={STATION_BY[it.kind as ServeStation].name} />
+                    <Pic className="ic-tk-st" name={STATION_BY[it.kind as ServeStation].name} />
                     <span className="ic-tk-t">
                       <strong>{hide ? STATION_BY[it.kind as ServeStation].name : cap(itemTitle(it, inv))}{special && itemHas(it, special) && !hide ? ' ★' : ''}</strong>
                       <small>{hide ? '???' : itemDetails(it, inv).join(' · ')}</small>

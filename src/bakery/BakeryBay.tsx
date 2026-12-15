@@ -30,7 +30,7 @@ import { DecorateStation, FillStation, GlazeStation, MixStation, ShapeStation, t
 import { carFor } from '../state/garage';
 import './bakery.css';
 import './depth.css';
-import { Initials } from '../components/ui/Initials';
+import { Pic } from '../components/ui/Pic';
 
 type HandStation = Exclude<StationId, 'oven' | 'proof'>;
 interface Toast { id: number; text: string; tone?: 'good' | 'bad' | 'info' }
@@ -448,7 +448,7 @@ export default function BakeryBay({ onExit, wallet, earn, spend, sfx: bridgeSfx,
         <div className="bb-station-bd">
           <div className="bb-station" role="dialog" aria-modal="true" aria-label={`${STATION_NAMES[station.kind].name}: ${PRODUCTS[stBatch.product].plural}`}>
             <header className="bb-st-head">
-              <Initials className="bb-st-ic" name={STATION_NAMES[station.kind].name} />
+              <Pic className="bb-st-ic" name={STATION_NAMES[station.kind].name} />
               <div><strong>{STATION_NAMES[station.kind].name}</strong><small>{PRODUCTS[stBatch.product].plural}{stSpec ? (stSp?.kind === 'wedding' ? ` · tier ${(stSp.tiersMade?.length ?? 0) + 1} for ${stSp.name}` : ` · for ${stSpec.name}`) : ''}</small></div>
               <button type="button" className="bb-x" onClick={() => setStation(null)} aria-label="Leave this station (start the step again later)">✕</button>
             </header>
@@ -796,12 +796,12 @@ function BenchCard({ b, d, onGo, onBin }: { b: Batch; d: DayState; onGo: (id: st
       <div className="bb-batch-t">
         <b>{p.plural}{sp ? ` · ${sp.cake?.name}` : ''}</b>
         <ol className="bb-trail" aria-label="Steps">
-          {p.steps.map((x, i) => <li key={x} className={i < b.step ? 'bb-done' : i === b.step ? 'on' : ''} title={STATION_NAMES[x].name}>{i + 1}</li>)}
+          {p.steps.map((x, i) => <li key={x} className={i < b.step ? 'bb-done' : i === b.step ? 'on' : ''} title={STATION_NAMES[x].name}><Pic name={x} /></li>)}
         </ol>
         {b.note && <small>{b.note}</small>}
       </div>
       <div className="bb-batch-a">
-        <button type="button" className="bb-btn sm" disabled={full} onClick={() => onGo(b.id)}>{full ? 'Full' : label}</button>
+        <button type="button" className="bb-btn sm" disabled={full} onClick={() => onGo(b.id)}>{!full && <Pic name={st} />} {full ? 'Full' : label}</button>
         <button type="button" className="bb-bin" onClick={() => onBin(b.id)} aria-label={`Bin the ${p.plural}`}>✕</button>
       </div>
     </div>
@@ -930,7 +930,7 @@ function Upgrades({ save, wallet, persist, spend, sfx }: Shop) {
           const own = save.upgrades.includes(u.id);
           return (
             <div key={u.id} className={'bb-up' + (own ? ' own' : '')}>
-              <Initials className="bb-up-e" name={u.name} />
+              <Pic className="bb-up-e" name={u.name} />
               <div><b>{u.name}</b><small>{u.desc}</small></div>
               <button type="button" className="bb-btn sm" disabled={own || wallet < u.price} onClick={() => {
                 if (spend(u.price, u.name.toLowerCase())) { persist({ ...save, upgrades: [...save.upgrades, u.id] }); sfx('chaching'); }
@@ -1042,7 +1042,7 @@ function Results({ r, reduced, onNext, onExit, ...p }: Shop & { r: DayEnd & { sa
           {sum.weddings > 0 && <div><dt>Wedding cakes</dt><dd>{sum.weddings}</dd></div>}
           {sum.burnt > 0 && <div><dt>Burnt trays</dt><dd>{sum.burnt}</dd></div>}
         </dl>
-        {r.stickers.length > 0 && <div className="bb-new-stk"><h2 className="bb-h">New stickers</h2><ul>{r.stickers.map((x) => <li key={x.id}><Initials className="bb-stk" name={x.name} /><b>{x.name}</b><small>{x.desc}</small></li>)}</ul></div>}
+        {r.stickers.length > 0 && <div className="bb-new-stk"><h2 className="bb-h">New stickers</h2><ul>{r.stickers.map((x) => <li key={x.id}><Pic className="bb-stk" name={x.name} /><b>{x.name}</b><small>{x.desc}</small></li>)}</ul></div>}
         <ul className="bb-faces" aria-label="Today’s customers">
           {r.sales.slice(-24).map((x) => (
             <li key={x.id} title={`${x.name}: ${x.note}`}><Customer look={x.look} mood={x.walked ? 'upset' : x.stars >= 2 ? 'happy' : x.stars === 1 ? 'ok' : 'upset'} size={34} /><Stars n={x.stars} /></li>

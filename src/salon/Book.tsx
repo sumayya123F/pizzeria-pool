@@ -6,7 +6,7 @@ import { COLOURS, freshLook } from './look';
 import { MAX_HEARTS, REGULARS, servicesFor } from './people';
 import { BOOK, LEVELS, STICKERS, levelOf, levelProgress, nextLevel, rating, type SalonSave } from './progress';
 import { speech } from './look';
-import { Initials } from '../components/ui/Initials';
+import { Pic } from '../components/ui/Pic';
 
 type Tab = 'levels' | 'stickers' | 'styles' | 'regulars' | 'reviews';
 const TABS: { id: Tab; label: string }[] = [
@@ -48,7 +48,7 @@ export function SalonBook({ save, onClose, start = 'levels' }: { save: SalonSave
               <ul className="sl-stickers">
                 {STICKERS.map((s) => {
                   const have = save.stickers.includes(s.id);
-                  return <li key={s.id} className={have ? 'have' : ''}><Initials className="sl-sticker" name={s.title} locked={!have} /><strong>{s.title}</strong><small>{s.desc}</small>{!have && <span className="sl-sr">not earned yet</span>}</li>;
+                  return <li key={s.id} className={have ? 'have' : ''}><Pic className="sl-sticker" name={s.title} locked={!have} /><strong>{s.title}</strong><small>{s.desc}</small>{!have && <span className="sl-sr">not earned yet</span>}</li>;
                 })}
               </ul>
             </>

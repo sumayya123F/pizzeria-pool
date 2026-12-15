@@ -8,7 +8,7 @@ import type { CounterApi, TakeAway } from '../shop/counter/CounterShell';
 import { didDeed } from '../../state/today';
 import type { PlaceApi } from './Civic';
 import { Card, L, OWN_INFO, Room, Says, Stage, soonInfo } from './kit';
-import { Initials } from '../ui/Initials';
+import { Pic } from '../ui/Pic';
 
 const ShopCounter = lazy(() => import('../shop/counter/Counters').then((m) => ({ default: m.ShopCounter })));
 
@@ -34,13 +34,13 @@ export function OwnShop({ kind, api, run }: { kind: string; api: PlaceApi; run: 
         <Says who={counter?.keeper.name ?? 'You'}>{counter ? `Hi boss! Are you working today, or just popping in for a treat?` : 'Shall I open up?'}</Says>
         <div className="ow-opts">
           <button type="button" className="ow-opt" onClick={run}>
-            <Initials className="ow-opt-e" name="Work shift" />
+            <Pic className="ow-opt-e" name="Work shift" />
             <strong>Work a shift</strong>
             <span>{day > 1 ? `Open up for day ${day}` : 'Open up for the very first time'}: serve customers and keep what you earn. Close up to get back to your car.</span>
           </button>
           {counter && (
             <button type="button" className="ow-opt" onClick={() => { setMode('customer'); api.sfx('bell'); api.say(`${counter.keeper.name} says: ${counter.hello}`); }}>
-              <Initials className="ow-opt-e" name="Be customer" />
+              <Pic className="ow-opt-e" name="Be customer" />
               <strong>Be a customer</strong>
               <span>{counter.keeper.name} is on the counter today. Buy {counter.treats.slice(0, 3).map((t) => t.name.toLowerCase()).join(', ')} and more with your wallet.</span>
             </button>

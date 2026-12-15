@@ -8,7 +8,7 @@ import { fmt, r2 } from '../../../lib/svg';
 import { usePizzaBuilder } from '../../../state/usePizzaBuilder';
 import { Customer } from '../Customer';
 import { CoinIcon } from '../ShopCounter';
-import { Initials } from '../../ui/Initials';
+import { Pic } from '../../ui/Pic';
 
 type Basket = Record<string, number>;
 type Phase = 'browse' | 'till' | 'paid';
@@ -82,7 +82,7 @@ export function StorePage({ kind, name, brand, onWork }: { kind: string; name: s
               <div className="st-keeper"><Customer look={shop.keeper.look} mood={short && done && phase === 'till' ? 'ok' : 'happy'} size={104} /></div>
               <p className="st-bubble" aria-live="polite">“{say}”</p>
               <div className="st-belt" aria-hidden="true">
-                {rl.slice(0, phase === 'paid' ? rl.length : scanned).map((l) => <span key={l.g.id} className="st-belt-x"><Initials name={l.g.name} />{l.n > 1 && <small>×{l.n}</small>}</span>)}
+                {rl.slice(0, phase === 'paid' ? rl.length : scanned).map((l) => <span key={l.g.id} className="st-belt-x"><Pic name={l.g.name} />{l.n > 1 && <small>×{l.n}</small>}</span>)}
               </div>
             </div>
           </div>
@@ -137,7 +137,7 @@ export function StorePage({ kind, name, brand, onWork }: { kind: string; name: s
               const once = oncePerTrip(g);
               return (
                 <li key={g.id} className={'st-card' + (why ? ' got' : '')}>
-                  <div className={'st-pic v' + (i % 4)} aria-hidden="true"><Initials name={g.name} /></div>
+                  <div className={'st-pic v' + (i % 4)} aria-hidden="true"><Pic name={g.name} /></div>
                   <div className="st-body">
                     <h2 className="st-name">{g.name}</h2>
                     <p className="st-desc">{g.desc}</p>
