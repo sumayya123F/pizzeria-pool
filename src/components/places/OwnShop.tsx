@@ -1,13 +1,15 @@
 // One of your own shops in town (Sundae Shore, Snip Lagoon, Latte Lagoon), from a drive: work a shift (open up and
 // run it), or be a customer (somebody else is on the counter today: buy a treat with your wallet).
-import { useRef, useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { BUSINESS_BY } from '../../businesses';
 import { OWN_SHOPS } from '../../game/town';
-import { COUNTERS, giftOf, type CounterShop, type Treat } from '../../game/treats';
-import { fmt } from '../../lib/svg';
+import { COUNTERS, giftOf, type CounterShop } from '../../game/treats';
+import type { CounterApi, TakeAway } from '../shop/counter/CounterShell';
 import { didDeed } from '../../state/today';
 import type { PlaceApi } from './Civic';
 import { Card, L, OWN_INFO, Room, Says, Stage, soonInfo } from './kit';
+
+const ShopCounter = lazy(() => import('../shop/counter/Counters').then((m) => ({ default: m.ShopCounter })));
 
 const ME = L('#F2CBA8', '#6B3A1E', 1, '#E0812B');
 
@@ -23,7 +25,7 @@ export function OwnShop({ kind, api, run }: { kind: string; api: PlaceApi; run: 
       <Says who="Sign on the door">Sorry, we’re still getting ready. Come back soon!</Says>
     </Card>
   );
-  if (mode === 'customer' && counter) return <Customer shop={counter} name={info.name} colour={info.colour} api={api} back={() => setMode('choose')} />;
+  if (mode === 'customer' && counter) return <Customer shop={counter} api={api} back={() => setMode('choose')} />;
   const day = biz.day();
   return (
     <>
@@ -49,53 +51,17 @@ export function OwnShop({ kind, api, run }: { kind: string; api: PlaceApi; run: 
   );
 }
 
-/** At the counter as a customer. */
-function Customer({ shop, name, colour, api, back }: { shop: CounterShop; name: string; colour: string; api: PlaceApi; back: () => void }) {
-  const had = useRef(new Set<string>());
-  const [msg, setMsg] = useState<{ text: string; bad?: boolean }>({ text: '' });
-  const [last, setLast] = useState<Treat | null>(null);
-  const tell = (text: string, bad = false) => { setMsg({ text, bad }); api.say(text); };
-  const buy = (t: Treat) => {
-    if (api.wallet < t.price || !api.spend(t.price, t.name)) {
-      tell(`${t.name} costs ${fmt(t.price)}. You need ${fmt(Math.round((t.price - api.wallet) * 100) / 100)} more.`, true);
-      api.sfx('aww');
-      return;
-    }
-    const g = giftOf(t, had.current.has(t.id));
-    had.current.add(t.id);
-    didDeed({ kind: 'customer' });
-    if (g) api.gift(g);
-    api.sfx('chaching');
-    setLast(t);
-    tell(`${t.emoji} ${t.yum}${g ? (g.kind === 'rep' ? ` +${g.n} chef point${g.n > 1 ? 's' : ''}.` : ` +${g.n} treats to give waiting customers.`) : ''}`);
-  };
+/** At the counter as a customer: the shop in its own look, from the other side of the counter. */
+function Customer({ shop, api, back }: { shop: CounterShop; api: PlaceApi; back: () => void }) {
+  const takeaway: TakeAway[] = shop.treats.filter((t) => t.gift?.kind === 'candies').map((t) => ({
+    id: t.id, name: t.name, emoji: t.emoji, price: t.price, desc: t.desc,
+    buy: () => { if (!api.spend(t.price, t.name)) return false; const g = giftOf(t, false); if (g) api.gift(g); didDeed({ kind: 'customer' }); return true; },
+  }));
+  const capi: CounterApi = { wallet: api.wallet, spend: api.spend, rep: (n) => api.gift({ kind: 'rep', n }), sfx: api.sfx, say: api.say };
   return (
-    <>
-      <ShopFront kind={shop.kind} colour={colour} label={`At the counter in ${name}`}
-        people={[{ look: shop.keeper.look, x: 30, size: 62, label: shop.keeper.name, mood: last ? 'happy' : 'waiting' }, { look: ME, x: 72, size: 52, label: 'You', mood: last ? 'happy' : 'waiting' }]}
-        holding={last?.emoji} />
-      <Card title={`🛍️ Buying at ${name}`}>
-        <Says who={shop.keeper.name}>{last ? `Enjoy your ${last.name.toLowerCase()}! Anything else?` : shop.hello}</Says>
-        <p className={'hs-msg' + (msg.bad ? ' bad' : '')} role="status">{msg.text}</p>
-        <ul className="ow-treats">
-          {shop.treats.map((t) => (
-            <li key={t.id} className="ow-treat">
-              <span className="ow-treat-e" aria-hidden="true">{t.emoji}</span>
-              <div>
-                <h3>{t.name}</h3>
-                <p>{t.desc}</p>
-                <p className="ow-gift">{t.gift ? (t.gift.kind === 'rep' ? `⭐ +${t.gift.n} chef point${t.gift.n > 1 ? 's' : ''} (once a visit)` : `🍬 +${t.gift.n} to give away`) : '😋 Just for you'}</p>
-                <div className="hs-buy">
-                  <span className="hs-price">{fmt(t.price)}</span>
-                  <button type="button" className="pl-btn go sm" onClick={() => buy(t)} disabled={api.wallet < t.price} aria-label={`Buy ${t.name} for ${fmt(t.price)}`}>🛒 Buy</button>
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <div className="pl-row ow-back"><button type="button" className="pl-btn" onClick={back}>◀ Work a shift instead</button></div>
-      </Card>
-    </>
+    <Suspense fallback={<p className="pl-note" role="status">Going in…</p>}>
+      <ShopCounter kind={shop.kind} api={capi} onLeave={back} leaveLabel="◀ Done" takeaway={takeaway} />
+    </Suspense>
   );
 }
 
