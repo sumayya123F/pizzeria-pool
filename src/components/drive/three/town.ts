@@ -16,6 +16,7 @@ import { LAMPS, PAL, bayBox, bayOutline, bayPt, guardRails, offset, trimmed } fr
 import { parkedCarGeometry } from './car';
 import { signalsOf } from '../../../game/lights';
 import { houseStyle } from '../../../game/houseStyle';
+import { planFor } from '../../../game/home';
 import { FONT, LabelAtlas, Merge, S, SHAPES, V, blob, fitText, hashStr, mix, rng, roundBox, softDot, sweep, toon } from './kit';
 
 /** Ground heights (m): the whole town is flat (pavements and grass at road level, round kerbs between them). */
@@ -508,12 +509,80 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     const F = frameOf(h), r = rng(hashStr(h.id));
     const m = tileAt(F.cx, F.cz);
     const W = F.hw * 2 * 0.96, D = F.hd * 2 * 0.96;
-    const two = r() < 0.45, H = two ? 5.4 : 3.3;
-    const style = Math.min(W, D) > 7.4 && Math.abs(W - D) < 2.4 && r() < 0.3 ? 2 : r() < 0.55 ? 0 : 1;
+    // the same kind of house as you walk round inside: a tall block of flats, an L, a U, or a plain box
+    const plan = planFor(h.id);
+    const two = plan.floors > 1 || r() < 0.2, H = two ? 5.4 : 3.3;
+    const style = plan.id === 'flat' ? 3 : plan.id === 'family' ? 4 : plan.id === 'manor' ? 5 : Math.min(W, D) > 7.4 && Math.abs(W - D) < 2.4 && plan.floors === 1 && r() < 0.5 ? 2 : r() < 0.55 ? 0 : 1;
     const door = F.local(h.door).lx, doorC = (r(), mix(houseStyle(h.id).door, '#3A2E2A', 0.2));   // the same door as when you walk up to it
     let roofTop = H;
     let front = D / 2;
-    if (style === 2) {
+    // round windows with cream frames
+    const win = (lx: number, y: number, lz: number, side: 0 | 1 | -1) => {
+      const rx = side ? 0 : Math.PI / 2, rz = side ? Math.PI / 2 : 0;
+      const sx = side ? side : 0;
+      F.add(m, lowPower ? SHAPES.cyl12 : SHAPES.cyl16, lx + sx * -0.05, y, lz - (side ? 0 : 0.05), 1.15, 0.16, 1.15, KERB, 0, rx, rz);
+      F.add(glass, lowPower ? SHAPES.cyl12 : SHAPES.cyl16, lx, y, lz, 0.86, 0.2, 0.86, glassC, 0, rx, rz);
+    };
+    // a loaf roof (half a cylinder) over a block
+    const loafOver = (lx: number, lz: number, w: number, d: number, y: number) => {
+      const rh = Math.min(2.2, d * 0.36);
+      F.add(m, SHAPES.loaf, lx, y - 0.05, lz, w * 1.06, rh * 2, d * 1.12, h.color);
+      return y + rh;
+    };
+    if (style === 3) {
+      // a block of flats: floors of square windows, a few balconies, a flat roof, glass doors at the bottom
+      const storeys = plan.flat?.storeys ?? 4, fh = 2.7, top = storeys * fh + 0.3;
+      F.add(m, roundBox(W, top, D, 0.3, 2), 0, 0, 0, 1, 1, 1, h.wall);
+      F.add(m, roundBox(W * 1.03, 0.4, D * 1.03, 0.15, 1), 0, top - 0.05, 0, 1, 1, 1, h.color);
+      F.add(m, SHAPES.box, W * 0.25, top + 0.3, -D * 0.15, 1.8, 1.0, 1.8, KERB);
+      const n = Math.max(2, Math.floor(W / 2.3)), step = W / n;
+      for (let k = 0; k < storeys; k++) {
+        const y = k * fh;
+        if (k) F.add(m, SHAPES.box, 0, y - 0.08, D / 2 + 0.02, W * 1.0, 0.16, 0.1, h.trim);
+        for (let i = 0; i < n; i++) {
+          const lx = -W / 2 + (i + 0.5) * step;
+          if (!k && Math.abs(lx - door) < 1.4) continue;
+          F.add(m, SHAPES.box, lx, y + 0.85, D / 2, 1.2, 1.3, 0.12, KERB);
+          F.add(glass, SHAPES.box, lx, y + 0.95, D / 2 + 0.04, 0.95, 1.1, 0.1, glassC);
+          if (k && (i * 7 + k * 3 + hashStr(h.id)) % 4 === 0) {
+            F.add(m, SHAPES.box, lx, y - 0.02, D / 2 + 0.45, 1.8, 0.14, 0.9, KERB);
+            F.add(glass, SHAPES.box, lx, y + 0.12, D / 2 + 0.88, 1.8, 0.8, 0.06, glassC);
+          }
+        }
+        if (!lowPower) for (const sd of [-1, 1]) F.add(glass, SHAPES.box, sd * (W / 2 + 0.03), y + 0.95, 0, 0.08, 1.1, 0.95, glassC);
+      }
+      // glass doors under a canopy
+      F.add(m, roundBox(2.2, 2.6, 0.2, 0.1, 1), door, 0, D / 2, 1, 1, 1, KERB);
+      F.add(glass, roundBox(1.9, 2.4, 0.24, 0.08, 1), door, 0, D / 2, 1, 1, 1, glassC);
+      F.add(m, roundBox(3, 0.18, 1.4, 0.08, 1), door, 2.7, D / 2 + 0.6, 1, 1, 1, h.color);
+      roofTop = top + 1.3;
+    } else if (style === 4 || style === 5) {
+      // an L (a two-floor house and a one-floor wing set back) or a U (two wings and a middle set back)
+      const parts: { x0: number; x1: number; d: number; h: number }[] = [];
+      if (style === 4) {
+        const wm = W * 0.62, left = door - (-W / 2) < wm - 0.8;
+        const mx0 = left ? -W / 2 : W / 2 - wm;
+        parts.push({ x0: mx0, x1: mx0 + wm, d: D, h: 5.4 }, left ? { x0: mx0 + wm, x1: W / 2, d: D * 0.62, h: 3.3 } : { x0: -W / 2, x1: mx0, d: D * 0.62, h: 3.3 });
+      } else {
+        const ww = W * 0.3;
+        parts.push({ x0: -W / 2, x1: -W / 2 + ww, d: D, h: 5.6 }, { x0: -W / 2 + ww, x1: W / 2 - ww, d: D * 0.72, h: 5.6 }, { x0: W / 2 - ww, x1: W / 2, d: D, h: 5.6 });
+      }
+      let top = 0;
+      for (const p of parts) {
+        const w = p.x1 - p.x0, lx = (p.x0 + p.x1) / 2, lz = -D / 2 + p.d / 2, fz = -D / 2 + p.d;
+        F.add(m, roundBox(w, p.h, p.d, 0.45, 2), lx, 0, lz, 1, 1, 1, h.wall);
+        top = Math.max(top, loafOver(lx, lz, w, p.d, p.h));
+        const nw = w > 4.5 ? [-w * 0.24, w * 0.24] : [0];
+        for (const dx of nw) {
+          if (Math.abs(lx + dx - door) > 1.3) win(lx + dx, 1.55, fz - 0.02, 0);
+          if (p.h > 4) win(lx + dx, 3.9, fz - 0.02, 0);
+        }
+        if (door >= p.x0 && door <= p.x1) front = fz;
+      }
+      // a U: a little round pond in the courtyard
+      if (style === 5) F.add(m, SHAPES.cyl16, door > 0 ? door - 1.8 : door + 1.8, 0, D / 2 - D * 0.14, 1.4, 0.3, 1.4, '#7FD6FF');
+      roofTop = top;
+    } else if (style === 2) {
       // a round cottage with a cone roof
       const rad = Math.min(W, D) / 2;
       front = rad;
@@ -538,22 +607,20 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
       F.add(m, SHAPES.cyl12, W * 0.28, H, -D * 0.14, 0.7, roofTop - H + 0.5, 0.7, h.trim);
       F.add(m, SHAPES.cyl12, W * 0.28, roofTop + 0.45, -D * 0.14, 0.86, 0.22, 0.86, KERB);
     }
-    // a door with a round top, a knob and a step
-    F.add(m, roundBox(1.1, 1.9, 0.2, 0.08, 1), door, 0, front, 1, 1, 1, doorC);
-    F.add(m, SHAPES.cyl16, door, 1.9, front - 0.1, 1.1, 0.2, 1.1, doorC, 0, Math.PI / 2);
-    F.add(m, BALL_TINY, door + 0.32, 1.0, front + 0.12, 0.07, 0.07, 0.07, '#FFD45C');
-    F.add(m, roundBox(1.6, 0.14, 0.8, 0.06, 1), door, 0, front + 0.3, 1, 1, 1, KERB);
-    // round windows with cream frames, two on each floor at the front, one on each side
-    const win = (lx: number, y: number, lz: number, side: 0 | 1 | -1) => {
-      const rx = side ? 0 : Math.PI / 2, rz = side ? Math.PI / 2 : 0;
-      const sx = side ? side : 0;
-      F.add(m, lowPower ? SHAPES.cyl12 : SHAPES.cyl16, lx + sx * -0.05, y, lz - (side ? 0 : 0.05), 1.15, 0.16, 1.15, KERB, 0, rx, rz);
-      F.add(glass, lowPower ? SHAPES.cyl12 : SHAPES.cyl16, lx, y, lz, 0.86, 0.2, 0.86, glassC, 0, rx, rz);
-    };
+    // a door with a round top, a knob and a step (a block of flats has its glass doors)
+    if (style !== 3) {
+      F.add(m, roundBox(1.1, 1.9, 0.2, 0.08, 1), door, 0, front, 1, 1, 1, doorC);
+      F.add(m, SHAPES.cyl16, door, 1.9, front - 0.1, 1.1, 0.2, 1.1, doorC, 0, Math.PI / 2);
+      F.add(m, BALL_TINY, door + 0.32, 1.0, front + 0.12, 0.07, 0.07, 0.07, '#FFD45C');
+      F.add(m, roundBox(1.6, 0.14, 0.8, 0.06, 1), door, 0, front + 0.3, 1, 1, 1, KERB);
+    }
+    // two round windows on each floor at the front, one on each side
     const room = style === 2 ? Math.min(W, D) * 0.3 : W * 0.3;
-    for (const lx of [-room, room]) if (Math.abs(lx - door) > 1.3) win(lx, 1.55, front - 0.02, 0);
-    if (two && style !== 2) for (const lx of [-room, 0, room]) win(lx, 3.9, front - 0.02, 0);
-    if (style !== 2 && !lowPower) for (const s of [-1, 1] as const) { const x = s * (W / 2 - 0.02); win(x, 1.55, -0.2, s); if (two) win(x, 3.9, -0.2, s); }
+    if (style < 3) {
+      for (const lx of [-room, room]) if (Math.abs(lx - door) > 1.3) win(lx, 1.55, front - 0.02, 0);
+      if (two && style !== 2) for (const lx of [-room, 0, room]) win(lx, 3.9, front - 0.02, 0);
+      if (style !== 2 && !lowPower) for (const s of [-1, 1] as const) { const x = s * (W / 2 - 0.02); win(x, 1.55, -0.2, s); if (two) win(x, 3.9, -0.2, s); }
+    }
     // two round hedges by the door
     for (const s of [-1, 1]) {
       const lx = door + s * 1.4;

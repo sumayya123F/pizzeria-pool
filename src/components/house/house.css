@@ -3,6 +3,12 @@
 .hw .mw-top{border-bottom-color:#C8321F}
 .hw .mw-title h2{color:#B3291B}
 .hw-note{position:absolute;left:50%;top:132px;transform:translateX(-50%);margin:0;padding:10px 18px;border-radius:16px;background:#FFFDF7;border:2px solid #FFC94A;box-shadow:0 8px 22px rgba(0,0,0,.2);font-weight:800;z-index:3;text-align:center;max-width:calc(100% - 24px)}
+.hw-lift{position:absolute;right:16px;top:132px;margin:0;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:12px;background:#22252B;border:3px solid #9AA0A6;color:#FFC94A;font-family:ui-monospace,Menlo,monospace;box-shadow:0 8px 22px rgba(0,0,0,.3);z-index:3}
+.hw-lift b{font-size:30px;line-height:1;min-width:1.2ch;text-align:center}
+.hw-lift small{color:#E8E2D4;font-weight:700;font-family:inherit}
+.hw-lift-arrow{font-size:16px;animation:hw-lift 0.9s ease-in-out infinite}
+@keyframes hw-lift{50%{transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.hw-lift-arrow{animation:none}}
 .hw-room{position:absolute;left:14px;top:86px;margin:0;padding:4px 12px;border-radius:10px;background:rgba(255,253,247,.9);font:700 16px Fredoka,sans-serif;color:#2B2118;z-index:1;pointer-events:none}
 .hw-room small{font:700 12px Nunito,sans-serif;color:#6A5341}
 .hw-read .hw-read-body{overflow:auto;padding:12px}

@@ -1,14 +1,16 @@
-// Inside your house: its rooms, doors, stairs and furniture, to walk round as your chef. Houses come in five
+// Inside your house: its rooms, doors, stairs and furniture, to walk round as your chef. Houses come in eight
 // kinds (which one is yours depends on the house you chose in town): a one-floor cottage, a long bungalow, a town
-// house with stairs up to the bedroom and the library, a loft house with a long living room across the back, and a
-// big house with two floors and a room for everything. Half the houses have their plan the other way round (a mirror
-// image), so the kitchen can be on the left or the right.
-// Metres; x east, z south; the front door is in the middle of the south wall; floor 0 is the ground floor.
+// house with stairs up to the bedroom and the library, a loft house with a long living room across the back, a big
+// house with two floors and a room for everything, a villa shaped like a U round a courtyard with a round staircase
+// in its hall, an L-shaped family house with rooms for the children, and a flat in a block of flats (high up, you
+// ride the lift first). Half the houses have their plan the other way round (a mirror image), so the kitchen can be
+// on the left or the right.
+// Metres; x east, z south; the front door is at x = 0 in a south wall (frontZ); floor 0 is the ground floor.
 
 import { makeFloor, type Box, type P2, type WalkFloor } from './walkgrid';
 
-export type PlanId = 'cottage' | 'bungalow' | 'townhouse' | 'loft' | 'villa';
-export type RoomKind = 'hall' | 'landing' | 'kitchen' | 'living' | 'bedroom' | 'guest' | 'library' | 'bathroom' | 'games';
+export type PlanId = 'cottage' | 'bungalow' | 'townhouse' | 'loft' | 'villa' | 'manor' | 'family' | 'flat';
+export type RoomKind = 'hall' | 'landing' | 'kitchen' | 'living' | 'bedroom' | 'guest' | 'library' | 'bathroom' | 'games' | 'kids' | 'parents';
 /** Things you can do: each piece of furniture with a spot has a button when you stand in front of it. */
 export type SpotId =
   | 'out' | 'up' | 'down' | 'cook' | 'recipes' | 'pantry' | 'friends' | 'reviews' | 'menu' | 'photos' | 'challenges' | 'maps'
@@ -16,7 +18,7 @@ export type SpotId =
 export type FurnKind =
   | 'frontdoor' | 'stairs' | 'stove' | 'cupboard' | 'fridge' | 'counter' | 'table' | 'sofa' | 'tv' | 'corkboard' | 'chalkboard'
   | 'photowall' | 'trophies' | 'sidetable' | 'bed' | 'desk' | 'easel' | 'radio' | 'bookcase' | 'armchair' | 'bath' | 'toilet'
-  | 'basin' | 'plant' | 'coats' | 'wardrobe' | 'arcade' | 'rug';
+  | 'basin' | 'plant' | 'coats' | 'wardrobe' | 'arcade' | 'rug' | 'bunkbed' | 'toybox';
 
 export interface Room { id: string; kind: RoomKind; name: string; floor: number; x0: number; z0: number; x1: number; z1: number }
 /** A doorway in a wall: `along` is the way the wall runs. */
@@ -35,7 +37,14 @@ export interface Furn {
   /** a mirror image (stairs: the railing is on the other side) */
   flip?: boolean;
 }
-export interface Wall { floor: number; x0: number; z0: number; x1: number; z1: number; outer: boolean }
+export type Side = 'n' | 's' | 'e' | 'w';
+/** A wall; an outside wall knows which way is out (`face`). */
+export interface Wall { floor: number; x0: number; z0: number; x1: number; z1: number; outer: boolean; face?: Side }
+/** One block of the house as you see it from outside: a box on the ground and how many floors high. */
+export interface Wing { box: Box; floors: number }
+/** A round staircase: round a pole at (x, z), `r` across, starting at angle `from` (0 = south, then east…) and
+ *  going `turn` round (radians, + is south → east → north) by the top. */
+export interface RoundStairs { x: number; z: number; r: number; from: number; turn: number }
 
 export interface Plan {
   id: PlanId; name: string; blurb: string; floors: number;
@@ -48,7 +57,13 @@ export interface Plan {
   walls: Wall[];
   /** where you stand just inside the front door, and on each side of the stairs */
   inside: P2;
-  stairs?: { box: Box; bottom: P2; top: P2 };
+  stairs?: { box: Box; bottom: P2; top: P2; round?: RoundStairs };
+  /** the wall the front door is in (at x = 0): the south edge of the house, or further back in a house shaped like a U */
+  frontZ: number;
+  /** the blocks the house is made of, seen from outside (one for a plain box of a house; an L or a U is more) */
+  wings: Wing[];
+  /** a flat in a block of flats: which floor of the block it's on (0 = the ground floor) and how tall the block is */
+  flat?: { level: number; storeys: number };
 }
 
 const SPOT_LABEL: Record<SpotId, string> = {
@@ -62,10 +77,9 @@ export const spotLabel = (s: SpotId) => SPOT_LABEL[s];
 
 const ROOM_NAME: Record<RoomKind, string> = {
   hall: 'Hall', landing: 'Landing', kitchen: 'Kitchen', living: 'Living room', bedroom: 'Your bedroom', guest: 'Guest room',
-  library: 'Library', bathroom: 'Bathroom', games: 'Games room',
+  library: 'Library', bathroom: 'Bathroom', games: 'Games room', kids: 'Kids’ room', parents: 'Parents’ room',
 };
 
-type Side = 'n' | 's' | 'e' | 'w';
 const YAW: Record<Side, number> = { n: 0, s: Math.PI, w: Math.PI / 2, e: -Math.PI / 2 };
 const WALL_THING = new Set<FurnKind>(['corkboard', 'chalkboard', 'photowall', 'trophies']);
 
@@ -74,8 +88,8 @@ class Builder {
   doors: Doorway[] = [];
   furn: Furn[] = [];
   private n = 0;
-  room(kind: RoomKind, floor: number, x0: number, z0: number, x1: number, z1: number, id: string = kind) {
-    const r: Room = { id: `${id}${floor ? '-up' : ''}`, kind, name: ROOM_NAME[kind], floor, x0, z0, x1, z1 };
+  room(kind: RoomKind, floor: number, x0: number, z0: number, x1: number, z1: number, id: string = kind, name = ROOM_NAME[kind]) {
+    const r: Room = { id: `${id}${floor ? '-up' : ''}`, kind, name, floor, x0, z0, x1, z1 };
     this.rooms.push(r);
     return r;
   }
@@ -109,44 +123,59 @@ export function footprint(f: Furn): Box {
 /** Which way is "out of the front" of a piece of furniture. */
 export const frontOf = (f: Furn): P2 => ({ x: Math.sin(f.yaw), z: Math.cos(f.yaw) });
 
-/** Walls: every room's sides, shared sides once, with gaps for the doorways. */
-function wallsOf(b: Builder, bounds: Box, floors: number, frontDoor: { x: number; w: number }): Wall[] {
+/** Walls: every room's sides, shared sides once, with gaps for the doorways. A side only one room has is an
+ *  outside wall (whatever shape the house is), and knows which way is out. */
+function wallsOf(b: Builder, floors: number, frontZ: number): Wall[] {
   const out: Wall[] = [];
   const U = 0.25;
   for (let fl = 0; fl < floors; fl++) {
-    const pieces = new Map<string, { o: 'x' | 'z'; c: number; a: number }>();
+    const pieces = new Map<string, { o: 'x' | 'z'; c: number; a: number; n: number; face: Side }>();
     for (const r of b.rooms.filter((q) => q.floor === fl)) {
-      const add = (o: 'x' | 'z', c: number, a0: number, a1: number) => {
-        for (let a = a0; a < a1 - 1e-6; a += U) pieces.set(`${o}:${c.toFixed(2)}:${a.toFixed(2)}`, { o, c, a });
+      const add = (o: 'x' | 'z', c: number, a0: number, a1: number, face: Side) => {
+        for (let a = a0; a < a1 - 1e-6; a += U) {
+          const k = `${o}:${c.toFixed(2)}:${a.toFixed(2)}`, p = pieces.get(k);
+          if (p) p.n++; else pieces.set(k, { o, c, a, n: 1, face });
+        }
       };
-      add('x', r.z0, r.x0, r.x1); add('x', r.z1, r.x0, r.x1);
-      add('z', r.x0, r.z0, r.z1); add('z', r.x1, r.z0, r.z1);
+      add('x', r.z0, r.x0, r.x1, 'n'); add('x', r.z1, r.x0, r.x1, 's');
+      add('z', r.x0, r.z0, r.z1, 'w'); add('z', r.x1, r.z0, r.z1, 'e');
     }
     const gaps = b.doors.filter((d) => d.floor === fl).map((d) => ({ o: d.along, c: d.along === 'x' ? d.z : d.x, a0: (d.along === 'x' ? d.x : d.z) - d.w / 2, a1: (d.along === 'x' ? d.x : d.z) + d.w / 2 }));
-    if (fl === 0) gaps.push({ o: 'x', c: bounds.z1, a0: frontDoor.x - frontDoor.w / 2, a1: frontDoor.x + frontDoor.w / 2 });
+    if (fl === 0) gaps.push({ o: 'x', c: frontZ, a0: -0.6, a1: 0.6 });
     const keep = [...pieces.values()].filter((p) => !gaps.some((g) => g.o === p.o && Math.abs(g.c - p.c) < 1e-6 && p.a >= g.a0 - 1e-6 && p.a + U <= g.a1 + 1e-6));
-    // join the pieces back into runs
+    // join the pieces back into runs (an outside wall and an inside one, or two ways out, stay apart)
+    const tag = (p: { n: number; face: Side }) => (p.n > 1 ? 'in' : p.face);
     keep.sort((p, q) => (p.o < q.o ? -1 : p.o > q.o ? 1 : p.c - q.c || p.a - q.a));
-    let run: { o: 'x' | 'z'; c: number; a0: number; a1: number } | null = null;
+    let run: { o: 'x' | 'z'; c: number; a0: number; a1: number; tag: string } | null = null;
     const flush = () => {
       if (!run) return;
-      const outer = run.o === 'x' ? Math.abs(run.c - bounds.z0) < 1e-6 || Math.abs(run.c - bounds.z1) < 1e-6 : Math.abs(run.c - bounds.x0) < 1e-6 || Math.abs(run.c - bounds.x1) < 1e-6;
-      out.push(run.o === 'x' ? { floor: fl, x0: run.a0, z0: run.c, x1: run.a1, z1: run.c, outer } : { floor: fl, x0: run.c, z0: run.a0, x1: run.c, z1: run.a1, outer });
+      const outer = run.tag !== 'in', face = outer ? { face: run.tag as Side } : {};
+      out.push(run.o === 'x' ? { floor: fl, x0: run.a0, z0: run.c, x1: run.a1, z1: run.c, outer, ...face } : { floor: fl, x0: run.c, z0: run.a0, x1: run.c, z1: run.a1, outer, ...face });
       run = null;
     };
     for (const p of keep) {
-      if (run && run.o === p.o && Math.abs(run.c - p.c) < 1e-6 && Math.abs(run.a1 - p.a) < 1e-6) run.a1 = p.a + U;
-      else { flush(); run = { o: p.o, c: p.c, a0: p.a, a1: p.a + U }; }
+      if (run && run.o === p.o && Math.abs(run.c - p.c) < 1e-6 && Math.abs(run.a1 - p.a) < 1e-6 && run.tag === tag(p)) run.a1 = p.a + U;
+      else { flush(); run = { o: p.o, c: p.c, a0: p.a, a1: p.a + U, tag: tag(p) }; }
     }
     flush();
   }
   return out;
 }
 
-function finish(id: PlanId, name: string, blurb: string, floors: number, bounds: Box, b: Builder, stairs?: Box): Plan {
-  const walls = wallsOf(b, bounds, floors, { x: 0, w: 1.2 });
-  const plan: Plan = { id, name, blurb, floors, bounds, rooms: b.rooms, doors: b.doors, furn: b.furn, walls, inside: { x: 0, z: bounds.z1 - 0.9 } };
-  if (stairs) plan.stairs = { box: stairs, bottom: { x: (stairs.x0 + stairs.x1) / 2, z: stairs.z1 + 0.55 }, top: { x: (stairs.x0 + stairs.x1) / 2, z: stairs.z0 - 0.5 } };
+interface Extra { frontZ?: number; wings?: Wing[]; round?: RoundStairs }
+
+function finish(id: PlanId, name: string, blurb: string, floors: number, bounds: Box, b: Builder, stairs?: Box, x: Extra = {}): Plan {
+  const frontZ = x.frontZ ?? bounds.z1;
+  const walls = wallsOf(b, floors, frontZ);
+  const plan: Plan = {
+    id, name, blurb, floors, bounds, rooms: b.rooms, doors: b.doors, furn: b.furn, walls, inside: { x: 0, z: frontZ - 0.9 },
+    frontZ, wings: x.wings ?? [{ box: bounds, floors }],
+  };
+  if (stairs && x.round) {
+    const { x: cx, z: cz, r, from, turn } = x.round;
+    const at = (a: number, d: number): P2 => ({ x: cx + Math.sin(a) * d, z: cz + Math.cos(a) * d });
+    plan.stairs = { box: stairs, bottom: at(from, r + 0.55), top: at(from + turn, r + 0.5), round: x.round };
+  } else if (stairs) plan.stairs = { box: stairs, bottom: { x: (stairs.x0 + stairs.x1) / 2, z: stairs.z1 + 0.55 }, top: { x: (stairs.x0 + stairs.x1) / 2, z: stairs.z0 - 0.5 } };
   return plan;
 }
 
@@ -361,8 +390,154 @@ function loft(): Plan {
   return finish('loft', 'Loft house', 'Two floors: a long living room across the back, the kitchen and bathroom at the front; upstairs a big bedroom, the library, a games room and a guest room.', 2, { x0: -6, z0: -4.5, x1: 6, z1: 4.5 }, b, stairs);
 }
 
-export const PLANS: Record<PlanId, Plan> = { cottage: cottage(), bungalow: bungalow(), townhouse: townhouse(), loft: loft(), villa: villa() };
-const KINDS: PlanId[] = ['cottage', 'townhouse', 'villa', 'bungalow', 'loft'];
+function manor(): Plan {
+  const b = new Builder();
+  // a U round a little courtyard: the hall in the middle, set back, with a round staircase; a wing on each side
+  const H = b.room('hall', 0, -2.5, -5, 2.5, 2.5), K = b.room('kitchen', 0, -8, -1, -2.5, 5), Lb = b.room('library', 0, -8, -5, -2.5, -1);
+  const L = b.room('living', 0, 2.5, -5, 8, 1), G = b.room('games', 0, 2.5, 1, 8, 5);
+  const U = b.room('landing', 1, -2.5, -5, 2.5, 2.5), Bd = b.room('bedroom', 1, 2.5, -5, 8, 5), Ba = b.room('bathroom', 1, -8, 0.5, -2.5, 5), Gu = b.room('guest', 1, -8, -5, -2.5, 0.5);
+  b.door(0, -2.5, 1, 'z'); b.door(0, -2.5, -3, 'z'); b.door(0, 2.5, 0, 'z'); b.door(0, 5.25, 1, 'x');
+  b.door(1, 2.5, -0.5, 'z'); b.door(1, -2.5, 1.5, 'z', 1.2); b.door(1, -2.5, -3, 'z');
+  const round: RoundStairs = { x: 0, z: -1.75, r: 1.3, from: 0, turn: Math.PI * 1.5 };
+  const stairs: Box = { x0: -1.3, z0: -3.05, x1: 1.3, z1: -0.45 };
+  b.wall(H, 's', 0.5, 'frontdoor', 1.2, 0.1, 2.1, 'out');
+  b.wall(H, 'e', 0.9, 'coats', 0.7, 0.3, 1.7);
+  b.wall(H, 'e', 0.3, 'sidetable', 0.6, 0.4, 0.8, 'maps');
+  b.wall(H, 'w', 0.05, 'plant', 0.5, 0.5, 1.1);
+  b.wall(H, 'e', 0.05, 'plant', 0.5, 0.5, 1.1);
+  b.wall(K, 'w', 0.3, 'stove', 0.9, 0.7, 0.9, 'cook');
+  b.wall(K, 'w', 0.55, 'cupboard', 1, 0.6, 1.9, 'recipes');
+  b.wall(K, 'n', 0.3, 'fridge', 0.9, 0.7, 2, 'pantry');
+  b.wall(K, 'n', 0.7, 'counter', 1.8, 0.65, 0.9);
+  b.wall(K, 'w', 0.1, 'counter', 0.8, 0.65, 0.9);
+  b.mid(K, 0.62, 0.68, 'table', 2, 1, 0.75, 's');
+  b.wall(Lb, 'n', 0.28, 'bookcase', 1.4, 0.45, 2.1, 'books');
+  b.wall(Lb, 'n', 0.72, 'bookcase', 1.4, 0.45, 2.1, 'books');
+  b.wall(Lb, 'w', 0.5, 'bookcase', 1.4, 0.45, 2.1, 'books');
+  b.mid(Lb, 0.6, 0.6, 'armchair', 0.9, 0.85, 0.9, 'n', 'read');
+  b.mid(Lb, 0.6, 0.6, 'rug', 2.2, 1.6, 0.02, 'n', undefined, false);
+  b.wall(L, 'e', 0.45, 'tv', 1.4, 0.45, 1.1, 'friends');
+  b.mid(L, 0.42, 0.45, 'sofa', 2.2, 0.9, 0.8, 'e');
+  b.mid(L, 0.5, 0.45, 'rug', 3, 2.4, 0.02, 'n', undefined, false);
+  b.wall(L, 'n', 0.5, 'corkboard', 1.2, 0.1, 0.9, 'reviews', 1);
+  b.wall(L, 's', 0.15, 'chalkboard', 1, 0.1, 0.8, 'menu', 1);
+  b.wall(L, 'w', 0.3, 'photowall', 1.2, 0.1, 0.8, 'photos', 1);
+  b.wall(G, 'e', 0.4, 'trophies', 1, 0.1, 0.5, 'challenges', 1.3);
+  b.wall(G, 'n', 0.15, 'arcade', 0.8, 0.7, 1.7);
+  b.wall(G, 'e', 0.85, 'radio', 0.5, 0.4, 0.7, 'sound');
+  b.wall(G, 's', 0.5, 'sofa', 2, 0.9, 0.8);
+  b.wall(U, 'e', 0.9, 'plant', 0.5, 0.5, 1.1);
+  b.wall(U, 'w', 0.05, 'plant', 0.5, 0.5, 1.1);
+  b.wall(Bd, 'e', 0.35, 'bed', 1.8, 2.1, 0.55, 'sleep');
+  b.wall(Bd, 'n', 0.45, 'desk', 1.2, 0.6, 0.75, 'chefbook');
+  b.wall(Bd, 's', 0.55, 'wardrobe', 1.4, 0.6, 2);
+  b.mid(Bd, 0.3, 0.75, 'easel', 0.7, 0.5, 1.4, 'n', 'decor');
+  b.wall(Ba, 'n', 0.5, 'bath', 1.6, 0.75, 0.6);
+  b.wall(Ba, 'w', 0.5, 'basin', 0.6, 0.45, 0.85, 'mirror');
+  b.wall(Ba, 's', 0.25, 'toilet', 0.45, 0.65, 0.75);
+  b.wall(Gu, 'n', 0.5, 'bed', 1.4, 2, 0.55);
+  b.wall(Gu, 'w', 0.8, 'plant', 0.5, 0.5, 1.1);
+  for (const fl of [0, 1]) b.put(fl ? U : H, 'stairs', round.x, round.z, 2.6, 2.6, 2.8, 0, fl ? 'down' : 'up', 0, true);
+  return finish('manor', 'Villa', 'A villa shaped like a U round a courtyard, with a round staircase in the hall. Kitchen, library, living room and games room downstairs; your bedroom, a bathroom and a guest room up the stairs.', 2,
+    { x0: -8, z0: -5, x1: 8, z1: 5 }, b, stairs, {
+      frontZ: 2.5, round,
+      wings: [{ box: { x0: -8, z0: -5, x1: -2.5, z1: 5 }, floors: 2 }, { box: { x0: -2.5, z0: -5, x1: 2.5, z1: 2.5 }, floors: 2 }, { box: { x0: 2.5, z0: -5, x1: 8, z1: 5 }, floors: 2 }],
+    });
+}
+
+function family(): Plan {
+  const b = new Builder();
+  // an L: two floors in front, and the big kitchen in a wing at the back on one floor
+  const H = b.room('hall', 0, -2, 0, 2, 5), L = b.room('living', 0, -5, -5, 2, 0), Lb = b.room('library', 0, -5, 0, -2, 5);
+  const G = b.room('games', 0, 2, 0, 5, 5, 'games', 'Playroom'), K = b.room('kitchen', 0, 2, -5, 11, 0, 'kitchen', 'Kitchen and dining room');
+  const U = b.room('landing', 1, -2, 0, 2, 5), Kd = b.room('kids', 1, -5, -5, 0, 0), Bd = b.room('bedroom', 1, 0, -5, 5, 0), P = b.room('parents', 1, 2, 0, 5, 5), Ba = b.room('bathroom', 1, -5, 0, -2, 5);
+  b.door(0, 1, 0, 'x'); b.door(0, -3.5, 0, 'x'); b.door(0, 2, 2.5, 'z'); b.door(0, 2, -2.5, 'z'); b.door(0, 3.5, 0, 'x', 1.2);
+  b.door(1, -1, 0, 'x', 1); b.door(1, 1, 0, 'x', 1); b.door(1, 2, 2.5, 'z'); b.door(1, -2, 0.5, 'z', 1);
+  const stairs: Box = { x0: -2, z0: 1, x1: -0.9, z1: 4 };
+  b.wall(H, 's', 0.5, 'frontdoor', 1.2, 0.1, 2.1, 'out');
+  b.wall(H, 'e', 0.85, 'coats', 0.7, 0.3, 1.7);
+  b.wall(H, 'e', 0.2, 'sidetable', 0.6, 0.4, 0.8, 'maps');
+  b.wall(L, 'n', 0.5, 'tv', 1.4, 0.45, 1.1, 'friends');
+  b.mid(L, 0.5, 0.58, 'sofa', 2.4, 0.9, 0.8, 'n');
+  b.mid(L, 0.5, 0.58, 'rug', 3.4, 2, 0.02, 'n', undefined, false);
+  b.wall(L, 'w', 0.5, 'corkboard', 1.1, 0.1, 0.9, 'reviews', 1);
+  b.wall(L, 's', 0.4, 'photowall', 1.2, 0.1, 0.8, 'photos', 1);
+  b.wall(L, 'n', 0.12, 'trophies', 0.9, 0.1, 0.5, 'challenges', 1.3);
+  b.wall(L, 'n', 0.88, 'plant', 0.5, 0.5, 1.1);
+  b.wall(Lb, 'w', 0.3, 'bookcase', 1.4, 0.45, 2.1, 'books');
+  b.wall(Lb, 'w', 0.72, 'bookcase', 1.4, 0.45, 2.1, 'books');
+  b.mid(Lb, 0.6, 0.5, 'armchair', 0.9, 0.85, 0.9, 'w', 'read');
+  b.wall(G, 'e', 0.3, 'arcade', 0.8, 0.7, 1.7);
+  b.wall(G, 'e', 0.7, 'radio', 0.5, 0.4, 0.7, 'sound');
+  b.wall(G, 's', 0.3, 'toybox', 0.9, 0.5, 0.5);
+  b.mid(G, 0.45, 0.55, 'rug', 1.8, 1.6, 0.02, 'n', undefined, false);
+  b.wall(K, 'n', 0.32, 'counter', 1.8, 0.65, 0.9);
+  b.wall(K, 'n', 0.47, 'stove', 0.9, 0.7, 0.9, 'cook');
+  b.wall(K, 'n', 0.6, 'cupboard', 1, 0.6, 1.9, 'recipes');
+  b.wall(K, 'n', 0.73, 'fridge', 0.9, 0.7, 2, 'pantry');
+  b.wall(K, 'e', 0.5, 'counter', 1.6, 0.65, 0.9);
+  b.mid(K, 0.55, 0.66, 'table', 2.4, 1.1, 0.75, 's');
+  b.wall(K, 's', 0.8, 'chalkboard', 1, 0.1, 0.8, 'menu', 1);
+  b.wall(U, 'e', 0.08, 'plant', 0.5, 0.5, 1.1);
+  b.wall(Kd, 'n', 0.25, 'bunkbed', 1.0, 2.0, 1.7);
+  b.wall(Kd, 's', 0.2, 'toybox', 0.9, 0.5, 0.5);
+  b.wall(Kd, 'w', 0.75, 'wardrobe', 1.0, 0.55, 1.8);
+  b.mid(Kd, 0.6, 0.45, 'rug', 1.8, 1.4, 0.02, 'n', undefined, false);
+  b.wall(Bd, 'n', 0.6, 'bed', 1.4, 2.0, 0.55, 'sleep');
+  b.wall(Bd, 'e', 0.5, 'desk', 1.2, 0.6, 0.75, 'chefbook');
+  b.wall(Bd, 'w', 0.3, 'wardrobe', 1.0, 0.55, 1.8);
+  b.wall(Bd, 's', 0.8, 'easel', 0.7, 0.5, 1.4, 'decor');
+  b.wall(P, 'e', 0.5, 'bed', 1.8, 2.1, 0.55);
+  b.wall(P, 's', 0.2, 'plant', 0.5, 0.5, 1.1);
+  b.wall(Ba, 's', 0.5, 'bath', 1.6, 0.75, 0.6);
+  b.wall(Ba, 'w', 0.4, 'basin', 0.6, 0.45, 0.85, 'mirror');
+  b.wall(Ba, 'n', 0.3, 'toilet', 0.45, 0.65, 0.75);
+  for (const fl of [0, 1]) b.put(fl ? U : H, 'stairs', (stairs.x0 + stairs.x1) / 2, (stairs.z0 + stairs.z1) / 2, stairs.x1 - stairs.x0, stairs.z1 - stairs.z0, 2.8, 0, fl ? 'down' : 'up', 0, true);
+  return finish('family', 'Family house', 'A house shaped like an L, for a whole family: a big kitchen with a table for six, a living room, a library and a playroom; upstairs your bedroom, the kids’ room with a bunk bed, the parents’ room and the bathroom.', 2,
+    { x0: -5, z0: -5, x1: 11, z1: 5 }, b, stairs, {
+      wings: [{ box: { x0: -5, z0: -5, x1: 5, z1: 5 }, floors: 2 }, { box: { x0: 5, z0: -5, x1: 11, z1: 0 }, floors: 1 }],
+    });
+}
+
+function flat(): Plan {
+  const b = new Builder();
+  // one floor of a block of flats: the front door opens off the corridor
+  const H = b.room('hall', 0, -1.5, -1.5, 1.5, 4), Ba = b.room('bathroom', 0, -1.5, -4, 1.5, -1.5), K = b.room('kitchen', 0, -5.5, 1, -1.5, 4);
+  const Bd = b.room('bedroom', 0, -5.5, -4, -1.5, 1), L = b.room('living', 0, 1.5, -1, 5.5, 4), Lb = b.room('library', 0, 1.5, -4, 5.5, -1, 'library', 'Reading room');
+  b.door(0, 0, -1.5, 'x'); b.door(0, -1.5, 2.5, 'z', 1.2); b.door(0, -1.5, -0.25, 'z', 1.2); b.door(0, 1.5, 2.5, 'z'); b.door(0, 3.5, -1, 'x', 1.2);
+  b.wall(H, 's', 0.5, 'frontdoor', 1.2, 0.1, 2.1, 'out');
+  b.wall(H, 'e', 0.3, 'coats', 0.7, 0.3, 1.7);
+  b.wall(H, 'e', 0.07, 'sidetable', 0.6, 0.4, 0.8, 'maps');
+  b.wall(K, 'w', 0.5, 'stove', 0.9, 0.7, 0.9, 'cook');
+  b.wall(K, 'n', 0.25, 'cupboard', 1, 0.6, 1.9, 'recipes');
+  b.wall(K, 'n', 0.6, 'fridge', 0.9, 0.7, 2, 'pantry');
+  b.wall(K, 's', 0.4, 'counter', 1.6, 0.65, 0.9);
+  b.wall(L, 'e', 0.5, 'tv', 1.4, 0.45, 1.1, 'friends');
+  b.mid(L, 0.4, 0.5, 'sofa', 2, 0.9, 0.8, 'e');
+  b.mid(L, 0.5, 0.5, 'rug', 2.6, 2, 0.02, 'n', undefined, false);
+  b.wall(L, 'n', 0.15, 'corkboard', 1.1, 0.1, 0.9, 'reviews', 1);
+  b.wall(L, 'n', 0.85, 'trophies', 0.9, 0.1, 0.5, 'challenges', 1.3);
+  b.wall(L, 's', 0.3, 'chalkboard', 1, 0.1, 0.8, 'menu', 1);
+  b.wall(L, 's', 0.75, 'photowall', 1.2, 0.1, 0.8, 'photos', 1);
+  b.wall(L, 'e', 0.92, 'radio', 0.5, 0.4, 0.7, 'sound');
+  b.wall(Lb, 'n', 0.3, 'bookcase', 1.4, 0.45, 2.1, 'books');
+  b.wall(Lb, 'n', 0.75, 'bookcase', 1.4, 0.45, 2.1, 'books');
+  b.wall(Lb, 'e', 0.5, 'bookcase', 1.4, 0.45, 2.1, 'books');
+  b.mid(Lb, 0.4, 0.55, 'armchair', 0.9, 0.85, 0.9, 'n', 'read');
+  b.wall(Ba, 'n', 0.5, 'bath', 1.6, 0.75, 0.6);
+  b.wall(Ba, 'w', 0.55, 'basin', 0.6, 0.45, 0.85, 'mirror');
+  b.wall(Ba, 'e', 0.55, 'toilet', 0.45, 0.65, 0.75);
+  b.wall(Bd, 'n', 0.5, 'bed', 1.6, 2.1, 0.55, 'sleep');
+  b.wall(Bd, 'w', 0.75, 'desk', 1.2, 0.6, 0.75, 'chefbook');
+  b.wall(Bd, 'e', 0.25, 'wardrobe', 1.2, 0.6, 2);
+  b.wall(Bd, 's', 0.3, 'easel', 0.7, 0.5, 1.4, 'decor');
+  return finish('flat', 'Flat', 'A flat in a block of flats, all on one floor: kitchen, living room, a reading room, bedroom and bathroom. Higher up, you take the lift.', 1, { x0: -5.5, z0: -4, x1: 5.5, z1: 4 }, b);
+}
+
+export const PLANS: Record<PlanId, Plan> = {
+  cottage: cottage(), bungalow: bungalow(), townhouse: townhouse(), loft: loft(), villa: villa(), manor: manor(), family: family(), flat: flat(),
+};
+const KINDS: PlanId[] = ['cottage', 'townhouse', 'villa', 'bungalow', 'loft', 'flat', 'family', 'manor'];
 
 /** The same plan the other way round, left to right (a mirror image). The front door stays in the middle. */
 export function mirrored(p: Plan): Plan {
@@ -373,26 +548,53 @@ export function mirrored(p: Plan): Plan {
     rooms: p.rooms.map((r) => ({ ...r, x0: -r.x1, x1: -r.x0 })),
     doors: p.doors.map((d) => ({ ...d, x: -d.x })),
     furn: p.furn.map((f) => ({ ...f, x: -f.x, yaw: f.yaw ? -f.yaw : 0, flip: !f.flip })),
-    walls: p.walls.map((w) => ({ ...w, x0: -w.x1, x1: -w.x0 })),
+    walls: p.walls.map((w) => ({ ...w, x0: -w.x1, x1: -w.x0, ...(w.face === 'e' ? { face: 'w' as const } : w.face === 'w' ? { face: 'e' as const } : {}) })),
     inside: pt(p.inside),
-    ...(p.stairs ? { stairs: { box: box(p.stairs.box), bottom: pt(p.stairs.bottom), top: pt(p.stairs.top) } } : {}),
+    wings: p.wings.map((w) => ({ ...w, box: box(w.box) })),
+    ...(p.stairs ? { stairs: {
+      box: box(p.stairs.box), bottom: pt(p.stairs.bottom), top: pt(p.stairs.top),
+      ...(p.stairs.round ? { round: { ...p.stairs.round, x: -p.stairs.round.x, from: -p.stairs.round.from, turn: -p.stairs.round.turn } } : {}),
+    } } : {}),
   };
 }
 
 const variants = new Map<string, Plan>();
 /** Which kind of house a house in town is, and which way round (the same for everyone, every time). */
 export function planFor(houseId: string): Plan {
-  let h = 0;
-  for (let i = 0; i < houseId.length; i++) h = (h * 31 + houseId.charCodeAt(i)) >>> 0;
+  let h = (2166136261 ^ 3625) >>> 0;   // (this start spreads the kinds evenly over the houses in town)
+  for (let i = 0; i < houseId.length; i++) h = Math.imul(h ^ houseId.charCodeAt(i), 16777619) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; h = (h ^ (h >>> 16)) >>> 0;
   const kind = KINDS[h % KINDS.length], flip = ((h >>> 7) & 1) === 1;
-  const key = kind + (flip ? '-mirror' : '');
+  // a flat is on one of the floors of its block (on the ground floor now and then; higher up, there's a lift)
+  const level = kind === 'flat' ? (h >>> 9) % 5 : 0, storeys = Math.max(level + 1, 3 + ((h >>> 13) % 3));
+  const key = kind + (flip ? '-mirror' : '') + (kind === 'flat' ? `-${level}-${storeys}` : '');
   let p = variants.get(key);
-  if (!p) { p = flip ? mirrored(PLANS[kind]) : PLANS[kind]; variants.set(key, p); }
+  if (!p) {
+    p = flip ? mirrored(PLANS[kind]) : PLANS[kind];
+    if (kind === 'flat') p = { ...p, flat: { level, storeys } };
+    variants.set(key, p);
+  }
   return p;
 }
 
 /** Walls are this thick. */
 export const WALL_T = 0.14;
+
+/** The parts of the house's outline with no room on this floor (outside the L or the U, or over a wing with one
+ *  floor), as boxes, so you can't walk there. */
+function voids(plan: Plan, fl: number): Box[] {
+  const C = 0.25, B = plan.bounds, rooms = plan.rooms.filter((r) => r.floor === fl), out: Box[] = [];
+  for (let z = B.z0; z < B.z1 - 1e-6; z += C) {
+    let start: number | null = null;
+    for (let x = B.x0; x <= B.x1 + 1e-6; x += C) {
+      const cx = x + C / 2, cz = z + C / 2;
+      const empty = x < B.x1 - 1e-6 && !rooms.some((r) => cx > r.x0 && cx < r.x1 && cz > r.z0 && cz < r.z1);
+      if (empty && start === null) start = x;
+      if (!empty && start !== null) { out.push({ x0: start, z0: z, x1: x, z1: z + C }); start = null; }
+    }
+  }
+  return out;
+}
 
 const floorCache = new WeakMap<Plan, WalkFloor[]>();
 /** Walking on one floor of a house: walls and solid furniture are in the way. */
@@ -403,6 +605,7 @@ export function floorOf(plan: Plan, floor: number): WalkFloor {
       const boxes: Box[] = [
         ...plan.walls.filter((w) => w.floor === fl).map((w) => ({ x0: Math.min(w.x0, w.x1) - WALL_T / 2, z0: Math.min(w.z0, w.z1) - WALL_T / 2, x1: Math.max(w.x0, w.x1) + WALL_T / 2, z1: Math.max(w.z0, w.z1) + WALL_T / 2 })),
         ...plan.furn.filter((f) => f.floor === fl && f.solid).map(footprint),
+        ...voids(plan, fl),
       ];
       return makeFloor(plan.bounds, boxes);
     });

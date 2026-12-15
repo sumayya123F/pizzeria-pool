@@ -16,7 +16,10 @@ import { FloorPlan, HouseFront } from './houseArt';
 import { Pic } from '../ui/Pic';
 
 type Filter = 'all' | PlanId | 'sea';
-const FILTERS: [Filter, string][] = [['all', 'All'], ['cottage', 'Cottages'], ['bungalow', 'Bungalows'], ['townhouse', 'Townhouses'], ['loft', 'Lofts'], ['villa', 'Villas'], ['sea', 'Near the sea']];
+const FILTERS: [Filter, string][] = [
+  ['all', 'All'], ['flat', 'Flats'], ['cottage', 'Cottages'], ['bungalow', 'Bungalows'], ['townhouse', 'Townhouses'], ['family', 'Family houses'],
+  ['loft', 'Lofts'], ['villa', 'Big houses'], ['manor', 'Villas'], ['sea', 'Near the sea'],
+];
 
 export interface HomesAppProps {
   onClose(): void;
@@ -147,7 +150,7 @@ export function HomesApp({ onClose, sel, setSel, onTour, driving, askBuy = false
                   <HouseFront id={x.id} plan={x.plan} style={x.style} className="hm-front" />
                   <span className="hm-item-t">
                     <strong>{x.address.split(',')[0]}</strong>
-                    <small>{x.plan.name} · {x.features[0]}{x.seaView ? ' · near the sea' : ''}</small>
+                    <small>{x.plan.name}{x.plan.flat ? (x.plan.flat.level ? `, floor ${x.plan.flat.level}` : ', ground floor') : ''} · {x.features[0]}{x.seaView ? ' · near the sea' : ''}</small>
                     <span className="hm-item-p">{fmt(x.price)}{mine && pay !== x.price ? <small> · {pay >= 0 ? `you pay ${fmt(pay)}` : `you get ${fmt(-pay)} back`}</small> : null}</span>
                   </span>
                 </button>
