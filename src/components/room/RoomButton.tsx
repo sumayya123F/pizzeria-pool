@@ -17,7 +17,7 @@ export const DoorIcon = ({ size = 22 }: { size?: number }) => (
 );
 
 /**
- * “🚪 Room”: opens the shop's back room (reviews, market, photos, your menu, challenges…).
+ * “ Room”: opens the shop's back room (reviews, market, photos, your menu, challenges…).
  * Put it anywhere inside the StoreContext; the RoomHub itself is mounted once per app.
  */
 export function RoomButton({ size = 'sm', tab = 'hub', className = '', label = 'Room' }: { size?: 'sm' | 'lg'; tab?: RoomTab; className?: string; label?: string }) {
@@ -29,7 +29,7 @@ export function RoomButton({ size = 'sm', tab = 'hub', className = '', label = '
   );
 }
 
-/** “↩ Title”: back to the title screen (or the top of the website). Asks first if a customer is waiting. */
+/** “↶ Title”: back to the title screen (or the top of the website). Asks first if a customer is waiting. */
 export function HomeButton({ className = 'btn btn-soft btn-sm', label = 'Title screen' }: { className?: string; label?: string }) {
   const { s, store } = usePizzaBuilder();
   const [ask, setAsk] = useState<string | null>(null);
@@ -42,7 +42,7 @@ export function HomeButton({ className = 'btn btn-soft btn-sm', label = 'Title s
   return (
     <>
       <button ref={btn} type="button" className={className + ' home-btn'} onClick={go}>
-        <span aria-hidden="true">↩</span> {label}
+        <span aria-hidden="true">↶</span> {label}
       </button>
       {ask && <HomeConfirm text={ask} onStay={() => { setAsk(null); btn.current?.focus(); }} onGo={() => { setAsk(null); store.goHome(); }} />}
     </>
@@ -56,12 +56,12 @@ function HomeConfirm({ text, onStay, onGo }: { text: string; onStay: () => void;
   return createPortal(
     <div className="dlg-bd home-bd" onClick={(e) => { if (e.target === e.currentTarget) onStay(); }}>
       <div className="dlg home-dlg" role="alertdialog" aria-modal="true" aria-labelledby="home-h" aria-describedby="home-p" onKeyDown={onKey}>
-        <div className="home-art" aria-hidden="true">↩</div>
+        <div className="home-art" aria-hidden="true">↶</div>
         <h2 id="home-h">Back to the title screen?</h2>
         <p id="home-p">{text}</p>
         <div className="home-acts">
           <button ref={stay} type="button" className="btn btn-primary btn-lg" onClick={onStay}>Keep playing</button>
-          <button type="button" className="btn btn-ghost btn-lg" onClick={onGo}>↩ Title screen</button>
+          <button type="button" className="btn btn-ghost btn-lg" onClick={onGo}>↶ Title screen</button>
         </div>
       </div>
     </div>,

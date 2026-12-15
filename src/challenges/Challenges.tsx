@@ -14,6 +14,7 @@ import {
   Chef, type ChallengeId, Intro, loadCabinet, loadName, PizzaArt, recordResult, saveName, Standings, ToppingIcon, useFrame, Verdict,
 } from './ui';
 import './challenges-extra.css';
+import { Initials } from '../components/ui/Initials';
 
 // playing with friends loads only when asked for (it brings the room code)
 const ChallengeParty = lazy(() => import('./Party').then((m) => ({ default: m.ChallengeParty })));
@@ -84,7 +85,7 @@ function BakeGame({ name, onDone, onResult }: GameProps) {
   };
 
   if (phase === 'intro') {
-    return <Intro emoji="🍕" title="The Baking Contest" lead="Three chefs, one oven, seven hungry judges."
+    return <Intro title="The Baking Contest" lead="Three chefs, one oven, seven hungry judges."
       rules={[`Shop at the market with ${money(BUDGET)}. Premium goods taste better.`, 'Knead the dough: press when the marker is in the middle.', 'Take the pizza out when the crust is golden.', 'The judges vote for their favourite!']}
       cta="To the market!" onStart={() => setPhase('market')} />;
   }
@@ -95,7 +96,7 @@ function BakeGame({ name, onDone, onResult }: GameProps) {
         <p className="ch-purse" role="status">Budget left <strong>{money(left)}</strong> of {money(BUDGET)}</p>
         {SLOTS.map((sl) => (
           <fieldset key={sl.id} className="ch-aisle">
-            <legend>{sl.emoji} {sl.label}</legend>
+            <legend>{sl.label}</legend>
             <div className="ch-goods">
               {GOODS.filter((g) => g.slot === sl.id).map((g) => {
                 const on = basket.goods[sl.id] === g.id;
@@ -103,7 +104,7 @@ function BakeGame({ name, onDone, onResult }: GameProps) {
                 const cant = !on && g.price - cur > left;
                 return (
                   <button key={g.id} type="button" className={'ch-good' + (on ? ' on' : '')} aria-pressed={on} disabled={cant} onClick={() => buyGood(sl.id, g.id)}>
-                    <b>{g.name}</b><small>{g.note}</small><span>{money(g.price)}{g.tier === 2 && ' ⭐'}</span>
+                    <b>{g.name}</b><small>{g.note}</small><span>{money(g.price)}{g.tier === 2 && ' ★'}</span>
                   </button>
                 );
               })}
@@ -111,7 +112,7 @@ function BakeGame({ name, onDone, onResult }: GameProps) {
           </fieldset>
         ))}
         <fieldset className="ch-aisle">
-          <legend>🍄 Toppings ({basket.extras.length}/{MAX_TOPPINGS}), a few well-chosen ones are best</legend>
+          <legend>Toppings ({basket.extras.length}/{MAX_TOPPINGS}), a few well-chosen ones are best</legend>
           <div className="ch-goods tops">
             {EXTRAS.map((e) => {
               const on = basket.extras.includes(e.id);
@@ -203,7 +204,7 @@ function TossGame({ name, onDone, onResult }: GameProps) {
   };
 
   if (!started) {
-    return <Intro emoji="🌀" title="Dough Toss" lead="Spin that dough sky-high!"
+    return <Intro title="Dough Toss" lead="Spin that dough sky-high!"
       rules={[`${TOSSES} tosses, and the dough spins faster each time.`, 'Tap “Catch!” when the dough is flat and round.', 'Edge-on is a miss. Flat is a perfect catch.']}
       cta="Let’s toss" onStart={() => setStarted(true)} />;
   }
@@ -247,7 +248,7 @@ function TasteGame({ name, onDone, seed, onResult }: GameProps) {
   };
 
   if (!started) {
-    return <Intro emoji="🔍" title="Taste Detective" lead="Which ingredient is hiding in the clue?"
+    return <Intro title="Taste Detective" lead="Which ingredient is hiding in the clue?"
       rules={[`${QUESTIONS_PER_GAME} clues, ${QUESTION_SECONDS} seconds each.`, 'Faster right answers earn more points.', 'Wrong answers earn nothing, so think!']}
       cta="Start sniffing" onStart={() => setStarted(true)} />;
   }
@@ -264,7 +265,7 @@ function TasteGame({ name, onDone, seed, onResult }: GameProps) {
       </div>
       {picked !== null && (
         <>
-          <p className="ch-result" role="status">{picked === q.answer ? 'Correct! 🎉' : picked === '' ? `Time’s up! It was ${q.answer}.` : `Not quite. It was ${q.answer}.`}</p>
+          <p className="ch-result" role="status">{picked === q.answer ? 'Correct!' : picked === '' ? `Time’s up! It was ${q.answer}.` : `Not quite. It was ${q.answer}.`}</p>
           <button type="button" className="btn btn-primary btn-lg" onClick={next} autoFocus>{i + 1 >= quiz.length ? 'See results' : 'Next clue'}</button>
         </>
       )}
@@ -315,32 +316,32 @@ function DashGame({ name, onDone, seed, onResult }: GameProps) {
     if (started && over) {
       const survived = Math.min(t, DASH_SECONDS);
       const mine = dashScore(boxes, survived);
-      const id = setTimeout(() => (onResult ? onResult({ score: mine, extra: `📦 ${boxes}` }) : onDone(rank({ name, score: mine }, RIVALS, rnd, 30), mine)), 700);
+      const id = setTimeout(() => (onResult ? onResult({ score: mine, extra: `${boxes}` }) : onDone(rank({ name, score: mine }, RIVALS, rnd, 30), mine)), 700);
       return () => clearTimeout(id);
     }
   }, [started, over]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!started) {
-    return <Intro emoji="🛵" title="Delivery Dash" lead="Hot pizzas, busy streets."
-      rules={['Steer left and right: arrow keys, or tap a lane.', 'Grab the 📦 pizza boxes for points.', `Dodge the 🚧 cones. You have ${LIVES} lives.`, `Survive ${DASH_SECONDS} seconds!`]}
+    return <Intro title="Delivery Dash" lead="Hot pizzas, busy streets."
+      rules={['Steer left and right: arrow keys, or tap a lane.', 'Grab the pizza boxes for points.', `Dodge the cones. You have ${LIVES} lives.`, `Survive ${DASH_SECONDS} seconds!`]}
       cta="Start the scooter" onStart={() => setStarted(true)} />;
   }
   const visible = road.filter((th) => !handled.current.has(th.id) && th.at - t < REACH && th.at - t > -0.3);
   return (
     <div className="ch-stage center">
-      <p className="ch-hint" role="status">📦 {boxes} · {'❤️'.repeat(Math.max(0, lives))} · {Math.max(0, Math.ceil(DASH_SECONDS - t))}s</p>
+      <p className="ch-hint" role="status">{boxes} · {'♥︎'.repeat(Math.max(0, lives))} · {Math.max(0, Math.ceil(DASH_SECONDS - t))}s</p>
       <div className={'ch-road' + (bump ? ' bump' : '')}>
         {Array.from({ length: LANES }, (_, l) => (
           <button key={l} type="button" className="ch-lane" aria-label={`Move to lane ${l + 1}`} onClick={() => go(l)} />
         ))}
         {visible.map((th) => (
-          <span key={th.id} className="ch-thing" aria-hidden="true" style={{ left: ((th.lane + 0.5) / LANES) * 100 + '%', top: (1 - (th.at - t) / REACH) * 82 + '%' }}>{th.kind === 'box' ? '📦' : '🚧'}</span>
+          <span key={th.id} className={'ch-thing ' + (th.kind === 'box' ? 'box' : 'block')} aria-hidden="true" style={{ left: ((th.lane + 0.5) / LANES) * 100 + '%', top: (1 - (th.at - t) / REACH) * 82 + '%' }}></span>
         ))}
-        <span className="ch-scooter" aria-hidden="true" style={{ left: ((lane + 0.5) / LANES) * 100 + '%' }}>🛵</span>
+        <span className="ch-scooter" aria-hidden="true" style={{ left: ((lane + 0.5) / LANES) * 100 + '%' }}></span>
       </div>
       <div className="ch-steer">
-        <button type="button" className="btn btn-ghost btn-lg" onClick={() => go(lane - 1)} aria-label="Steer left">◀</button>
-        <button type="button" className="btn btn-ghost btn-lg" onClick={() => go(lane + 1)} aria-label="Steer right">▶</button>
+        <button type="button" className="btn btn-ghost btn-lg" onClick={() => go(lane - 1)} aria-label="Steer left">←</button>
+        <button type="button" className="btn btn-ghost btn-lg" onClick={() => go(lane + 1)} aria-label="Steer right">→</button>
       </div>
     </div>
   );
@@ -349,7 +350,7 @@ function DashGame({ name, onDone, seed, onResult }: GameProps) {
 /* ---------- 5. Mystery basket ---------- */
 
 type MysteryPhase = 'intro' | 'basket' | 'oven' | 'judge';
-const TASTE_TAG: Record<Taste, string> = { cheesy: '🧀 cheesy', spicy: '🌶️ spicy', fresh: '🌿 fresh', sweet: '🍯 sweet', crispy: '🥖 crispy' };
+const TASTE_TAG: Record<Taste, string> = { cheesy: 'cheesy', spicy: 'spicy', fresh: 'fresh', sweet: 'sweet', crispy: 'crispy' };
 const nameOf = (id: string) => EXTRA_BY[id].name;
 
 function PairList({ ids }: { ids: string[] }) {
@@ -358,7 +359,7 @@ function PairList({ ids }: { ids: string[] }) {
     <ul className="chx-pairs" aria-label="How the toppings get on">
       {pairs.map((p) => (
         <li key={p.a + p.b} className={p.score >= 1 ? 'good' : p.score < 0 ? 'bad' : ''}>
-          <span aria-hidden="true">{p.score >= 1 ? '👍' : p.score < 0 ? '👎' : '👌'}</span>
+          <span aria-hidden="true">{p.score >= 1 ? '✓' : p.score < 0 ? '✕' : '·'}</span>
           <span><b>{nameOf(p.a)} + {nameOf(p.b)}</b> <small>{p.note}{p.score < 0 && hasGlue(ids) ? ' (cheese helps)' : ''}</small></span>
         </li>
       ))}
@@ -398,7 +399,7 @@ function MysteryGame({ name, onDone, seed, onResult }: GameProps) {
   };
 
   if (phase === 'intro') {
-    return <Intro emoji="🧺" title="Mystery Basket" lead="Open the basket. Cook what’s inside. No excuses!"
+    return <Intro title="Mystery Basket" lead="Open the basket. Cook what’s inside. No excuses!"
       rules={[`Every chef gets the same ${MYSTERY_SIZE} mystery toppings, and you must use them all.`, `Add up to ${PANTRY_PICKS} more from the pantry, within ${money(PANTRY_BUDGET)}.`, 'Pick toppings that get on: some baskets are tricky!', 'Bake it golden, then the judges vote.']}
       cta="Open the basket" onStart={() => setPhase('basket')} />;
   }
@@ -422,7 +423,7 @@ function MysteryGame({ name, onDone, seed, onResult }: GameProps) {
         </div>
         <p className="ch-purse" role="status">Pantry: <strong>{money(left)}</strong> left of {money(PANTRY_BUDGET)} · {picks.length}/{PANTRY_PICKS} picks</p>
         <fieldset className="ch-aisle">
-          <legend>🥫 The pantry (optional)</legend>
+          <legend>The pantry (optional)</legend>
           <div className="ch-goods tops">
             {pantryFor(basket).map((e) => {
               const on = picks.includes(e.id);
@@ -463,7 +464,7 @@ function MysteryGame({ name, onDone, seed, onResult }: GameProps) {
       <h3 className="chx-center">The judges taste…</h3>
       <p className="ch-hint chx-center">Your harmony: <strong>{r.harmony}</strong>/100. {best.harmony > r.harmony
         ? <>Chef’s tip: {best.picks.length ? `picking ${best.picks.map(nameOf).join(' + ')}` : 'skipping the pantry'} would have scored {best.harmony}.</>
-        : <>That’s the best this basket can do. 👨‍🍳</>}</p>
+        : <>That’s the best this basket can do.</>}</p>
       <ul className="ch-votes">
         {r.votes.map((v) => (
           <li key={v.diner.id}>
@@ -479,14 +480,13 @@ function MysteryGame({ name, onDone, seed, onResult }: GameProps) {
 
 /* ---------- 6. Blind taste test ---------- */
 
-const TASTE_ICON: Record<Taste, string> = { cheesy: '🧀', spicy: '🌶️', fresh: '🌿', sweet: '🍯', crispy: '🥖' };
 const amount = (v: number) => (v < 0.05 ? 'none' : v < 0.3 ? 'a little' : v < 0.55 ? 'some' : v < 0.85 ? 'lots' : 'maximum');
 const comboName = (c: string[]) => c.map(nameOf).join(' + ');
 
 function Cloche({ open, combo }: { open: boolean; combo: string[] }) {
   return (
     <div className={'chx-cloche' + (open ? ' open' : '')}>
-      <div className="chx-slice">{open ? <PizzaArt extras={combo} seed={combo.length * 5 + 3} size={120} /> : <span aria-hidden="true">🙈</span>}</div>
+      <div className="chx-slice">{open ? <PizzaArt extras={combo} seed={combo.length * 5 + 3} size={120} /> : <span className="chx-cover" aria-hidden="true" />}</div>
       <svg className="chx-dome" viewBox="0 0 160 100" aria-hidden="true">
         <rect x="72" y="6" width="16" height="10" rx="5" fill="#B9BEC6" />
         <path d="M10 92a70 76 0 0 1 140 0z" fill="#D7DBE1" stroke="#9AA1AB" strokeWidth="3" />
@@ -538,7 +538,7 @@ function BlindGame({ name, onDone, seed, onResult }: GameProps) {
   };
 
   if (!started) {
-    return <Intro emoji="🙈" title="Blind Taste Test" lead="The slice is covered. Trust your taste buds!"
+    return <Intro title="Blind Taste Test" lead="The slice is covered. Trust your taste buds!"
       rules={[`${BLIND_ROUNDS} covered slices, ${BLIND_SECONDS} seconds each.`, 'Read the taste bars and the hint, then pick the topping combo.', 'Quick right answers earn the most. Tip: press 1 to 4.', 'The rival chefs are tasting too!']}
       cta="Lift the napkin" onStart={() => setStarted(true)} />;
   }
@@ -552,13 +552,13 @@ function BlindGame({ name, onDone, seed, onResult }: GameProps) {
         <ul className="chx-bars" aria-label="Taste profile of the covered slice">
           {TASTES.map((t) => (
             <li key={t}>
-              <span className="chx-tl"><span aria-hidden="true">{TASTE_ICON[t]}</span> {t[0].toUpperCase() + t.slice(1)}<span className="vh">: {amount(q.profile[t])}</span></span>
+              <span className="chx-tl">{t[0].toUpperCase() + t.slice(1)}<span className="vh">: {amount(q.profile[t])}</span></span>
               <span className="chx-track" aria-hidden="true"><i className={'t-' + t} style={{ width: q.profile[t] * 100 + '%' }} /></span>
             </li>
           ))}
         </ul>
       </div>
-      <p className="chx-sense">👃 {q.hint}</p>
+      <p className="chx-sense">{q.hint}</p>
       <div className="ch-opts chx-opts">
         {q.options.map((o, k) => {
           const state = picked === null ? '' : k === q.answer ? ' right' : k === picked ? ' wrong' : '';
@@ -573,7 +573,7 @@ function BlindGame({ name, onDone, seed, onResult }: GameProps) {
       </div>
       {picked !== null && (
         <>
-          <p className="ch-result" role="status">{picked === q.answer ? 'Correct! 🎉' : picked === -1 ? `Time’s up! It was ${comboName(real)}.` : `Not quite. It was ${comboName(real)}.`}</p>
+          <p className="ch-result" role="status">{picked === q.answer ? 'Correct!' : picked === -1 ? `Time’s up! It was ${comboName(real)}.` : `Not quite. It was ${comboName(real)}.`}</p>
           <ul className="chx-rivals" aria-label="Rival answers">
             {guesses.map((g) => (
               <li key={g.id} className={g.correct ? 'good' : 'bad'}>
@@ -590,13 +590,13 @@ function BlindGame({ name, onDone, seed, onResult }: GameProps) {
 
 /* ---------- the hub ---------- */
 
-export const GAMES: { id: ChallengeId; emoji: string; title: string; blurb: string; unit: string; Game: (p: GameProps) => JSX.Element }[] = [
-  { id: 'bake', emoji: '🍕', title: 'Baking Contest', blurb: 'Shop, knead, bake, win the votes.', unit: 'votes', Game: BakeGame },
-  { id: 'toss', emoji: '🌀', title: 'Dough Toss', blurb: 'Time your catch.', unit: 'pts', Game: TossGame },
-  { id: 'taste', emoji: '🔍', title: 'Taste Detective', blurb: 'Guess the ingredient.', unit: 'pts', Game: TasteGame },
-  { id: 'dash', emoji: '🛵', title: 'Delivery Dash', blurb: 'Dodge cones, grab boxes.', unit: 'pts', Game: DashGame },
-  { id: 'basket', emoji: '🧺', title: 'Mystery Basket', blurb: 'Cook with what you’re given.', unit: 'votes', Game: MysteryGame },
-  { id: 'blind', emoji: '🙈', title: 'Blind Taste Test', blurb: 'Name the combo by taste.', unit: 'pts', Game: BlindGame },
+export const GAMES: { id: ChallengeId; title: string; blurb: string; unit: string; Game: (p: GameProps) => JSX.Element }[] = [
+  { id: 'bake', title: 'Baking Contest', blurb: 'Shop, knead, bake, win the votes.', unit: 'votes', Game: BakeGame },
+  { id: 'toss', title: 'Dough Toss', blurb: 'Time your catch.', unit: 'pts', Game: TossGame },
+  { id: 'taste', title: 'Taste Detective', blurb: 'Guess the ingredient.', unit: 'pts', Game: TasteGame },
+  { id: 'dash', title: 'Delivery Dash', blurb: 'Dodge cones, grab boxes.', unit: 'pts', Game: DashGame },
+  { id: 'basket', title: 'Mystery Basket', blurb: 'Cook with what you’re given.', unit: 'votes', Game: MysteryGame },
+  { id: 'blind', title: 'Blind Taste Test', blurb: 'Name the combo by taste.', unit: 'pts', Game: BlindGame },
 ];
 
 export function ChallengesHub({ onClose }: { onClose: () => void }) {
@@ -664,16 +664,16 @@ export function ChallengesHub({ onClose }: { onClose: () => void }) {
                 <input value={name} maxLength={14} placeholder="You" onChange={(e) => setName(e.target.value)} onBlur={() => saveName(name)} />
               </label>
             </div>
-            <button type="button" className="btn btn-primary btn-lg chp-open" onClick={() => { saveName(name); setParty(true); }}>👥 Play with friends</button>
-            <p className="ch-trophies" aria-label="Trophies">🏆 {Object.values(cab.wins).reduce((a, b) => a + (b ?? 0), 0)} wins</p>
+            <button type="button" className="btn btn-primary btn-lg chp-open" onClick={() => { saveName(name); setParty(true); }}>Play with friends</button>
+            <p className="ch-trophies" aria-label="Trophies">{Object.values(cab.wins).reduce((a, b) => a + (b ?? 0), 0)} wins</p>
             <ul className="ch-cards">
               {GAMES.map((g) => (
                 <li key={g.id}>
                   <button type="button" className="ch-card" onClick={() => play(g.id)}>
-                    <span className="ch-emoji" aria-hidden="true">{g.emoji}</span>
+                    <Initials className="ch-emoji" name={g.title} />
                     <b>{g.title}</b>
                     <small>{g.blurb}</small>
-                    <em>{cab.wins[g.id] ? `🏆 ${cab.wins[g.id]} · ` : ''}{cab.best[g.id] != null ? `Best ${cab.best[g.id]} · ${cab.played[g.id] ?? 0} played` : 'Not played yet'}</em>
+                    <em>{cab.wins[g.id] ? `${cab.wins[g.id]} · ` : ''}{cab.best[g.id] != null ? `Best ${cab.best[g.id]} · ${cab.played[g.id] ?? 0} played` : 'Not played yet'}</em>
                   </button>
                 </li>
               ))}

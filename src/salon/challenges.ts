@@ -6,7 +6,7 @@ import { influencerCustomer, weddingParty, type Arrival } from './people';
 
 export type ScoreKind = 'stars' | 'combo' | 'flawless' | 'time';
 export interface ChallengeDef {
-  id: string; title: string; emoji: string; blurb: string;
+  id: string; title: string; blurb: string;
   /** salon level needed to play */
   level: number;
   /** the kit you get (customers ask for what this level opens) */
@@ -19,13 +19,13 @@ export interface ChallengeDef {
   unit: string;
 }
 export const CHALLENGES: ChallengeDef[] = [
-  { id: 'rush', title: 'Rush hour', emoji: '🏃', blurb: 'Six customers pour in at once and keep coming. Earn as many stars as you can in 4 minutes.', level: 3, kit: 2, score: 'stars', stars: [5, 9, 13], limit: 240, unit: 'stars' },
-  { id: 'flawless', title: 'No mistakes', emoji: '🎯', blurb: 'One mistake and it’s over! How many customers can you do without a single slip?', level: 3, kit: 3, score: 'flawless', stars: [1, 3, 5], unit: 'customers' },
-  { id: 'combo', title: 'Combo streak', emoji: '🔥', blurb: 'Every 2-star-or-better look raises your combo. Stars × combo = points. Don’t break the chain!', level: 3, kit: 3, score: 'combo', stars: [8, 18, 30], unit: 'points' },
-  { id: 'speed', title: 'Speed snip', emoji: '⏱️', blurb: 'Three quick wash-and-cuts. Finish fast! Each look under 2 stars adds 90 seconds.', level: 3, kit: 1, score: 'time', stars: [240, 160, 100], unit: 'seconds' },
-  { id: 'chain', title: 'Tricky order chain', emoji: '🧩', blurb: 'Four customers with picture orders and lots to do. Read the pictures carefully!', level: 5, kit: 5, score: 'stars', stars: [5, 8, 11], unit: 'stars' },
-  { id: 'wedding', title: 'Wedding party', emoji: '💐', blurb: 'The bride and three bridesmaids, all at once, all matching. 7 minutes till the ceremony!', level: 5, kit: 5, score: 'stars', stars: [5, 8, 11], limit: 420, unit: 'stars' },
-  { id: 'influencer', title: 'Picky influencers', emoji: '📱', blurb: 'Two influencers with pictures, who want exactly that and nothing extra.', level: 4, kit: 4, score: 'stars', stars: [2, 4, 6], unit: 'stars' },
+  { id: 'rush', title: 'Rush hour', blurb: 'Six customers pour in at once and keep coming. Earn as many stars as you can in 4 minutes.', level: 3, kit: 2, score: 'stars', stars: [5, 9, 13], limit: 240, unit: 'stars' },
+  { id: 'flawless', title: 'No mistakes', blurb: 'One mistake and it’s over! How many customers can you do without a single slip?', level: 3, kit: 3, score: 'flawless', stars: [1, 3, 5], unit: 'customers' },
+  { id: 'combo', title: 'Combo streak', blurb: 'Every 2-star-or-better look raises your combo. Stars × combo = points. Don’t break the chain!', level: 3, kit: 3, score: 'combo', stars: [8, 18, 30], unit: 'points' },
+  { id: 'speed', title: 'Speed snip', blurb: 'Three quick wash-and-cuts. Finish fast! Each look under 2 stars adds 90 seconds.', level: 3, kit: 1, score: 'time', stars: [240, 160, 100], unit: 'seconds' },
+  { id: 'chain', title: 'Tricky order chain', blurb: 'Four customers with picture orders and lots to do. Read the pictures carefully!', level: 5, kit: 5, score: 'stars', stars: [5, 8, 11], unit: 'stars' },
+  { id: 'wedding', title: 'Wedding party', blurb: 'The bride and three bridesmaids, all at once, all matching. 7 minutes till the ceremony!', level: 5, kit: 5, score: 'stars', stars: [5, 8, 11], limit: 420, unit: 'stars' },
+  { id: 'influencer', title: 'Picky influencers', blurb: 'Two influencers with pictures, who want exactly that and nothing extra.', level: 4, kit: 4, score: 'stars', stars: [2, 4, 6], unit: 'stars' },
 ];
 export const CHALLENGE_BY = Object.fromEntries(CHALLENGES.map((c) => [c.id, c])) as Record<string, ChallengeDef>;
 

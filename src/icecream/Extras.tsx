@@ -15,6 +15,7 @@ import {
   DECOR, DIAL_ZONE, JAM_WIGGLES, SEASONS, SUPPLIES, dialAt, inZone, wiggle, type ChoreId, type Decor, type Review, type Season,
 } from './shopdays';
 import { CHALLENGES, type ChallengeDef } from './challenges';
+import { Initials } from '../components/ui/Initials';
 
 /* ---------- the seaside scene ---------- */
 
@@ -94,7 +95,7 @@ export function LevelUp({ level, reduced, onClose }: { level: IceLevel; reduced:
         <p className="ic-eyebrow">Level up!</p>
         <h2 id="ic-lv-h">{level.name}</h2>
         <p className="ic-lv-unlock"><strong>Unlocked:</strong> {level.unlock}</p>
-        <button ref={ref} type="button" className="ic-btn go big" onClick={onClose}>Brilliant! ✨</button>
+        <button ref={ref} type="button" className="ic-btn go big" onClick={onClose}>Brilliant!</button>
       </div>
     </div>
   );
@@ -104,7 +105,7 @@ export function StickerToast({ s, onDone }: { s: Sticker; onDone: () => void }) 
   useEffect(() => { const t = window.setTimeout(onDone, 3200); return () => window.clearTimeout(t); }, [s.id, onDone]);
   return (
     <div className="ic-sticker-toast" role="status">
-      <span className="ic-stk-art" aria-hidden="true">{s.emoji}</span>
+      <Initials className="ic-stk-art" name={s.title} />
       <span><small>Sticker earned!</small><strong>{s.title}</strong></span>
       <button type="button" className="ic-x" aria-label="Dismiss" onClick={onDone}>×</button>
     </div>
@@ -131,7 +132,7 @@ export function LevelBar({ xp, compact }: { xp: number; compact?: boolean }) {
 /* ---------- the Shore Book ---------- */
 
 export type BookTab = 'levels' | 'stickers' | 'collection' | 'regulars' | 'reviews';
-const BOOK_TABS: [BookTab, string][] = [['levels', '🏅 Levels'], ['stickers', '⭐ Stickers'], ['collection', '🍨 Collection'], ['regulars', '👋 Regulars'], ['reviews', '📝 Reviews']];
+const BOOK_TABS: [BookTab, string][] = [['levels', 'Levels'], ['stickers', '★ Stickers'], ['collection', 'Collection'], ['regulars', 'Regulars'], ['reviews', 'Reviews']];
 
 export function Book({ save, tab, setTab, onClose, onSeason }: { save: IceSave; tab: BookTab; setTab: (t: BookTab) => void; onClose: () => void; onSeason: (s: IceSave['season']) => void }) {
   const close = useRef<HTMLButtonElement>(null);
@@ -148,7 +149,7 @@ export function Book({ save, tab, setTab, onClose, onSeason }: { save: IceSave; 
     <div className="ic-modal-bd" role="presentation" onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="ic-modal ic-book" role="dialog" aria-modal="true" aria-labelledby="ic-book-h">
         <header className="ic-book-h">
-          <h2 id="ic-book-h">📖 The Shore Book</h2>
+          <h2 id="ic-book-h">The Shore Book</h2>
           <button ref={close} type="button" className="ic-btn sm alt" onClick={onClose}>Close ✕</button>
         </header>
         <div className="ic-tabs" role="tablist" aria-label="Book pages" onKeyDown={tabKeys}>
@@ -179,9 +180,9 @@ function LevelsPage({ save, onSeason }: { save: IceSave; onSeason: (s: IceSave['
       </dl>
       <h3 className="ic-sub">Season theme</h3>
       <div className="ic-pick" role="radiogroup" aria-label="Season theme">
-        {[{ id: 'auto' as const, label: 'Follow the calendar', emoji: '📅' }, ...SEASONS].map((s) => (
+        {[{ id: 'auto' as const, label: 'Follow the calendar' }, ...SEASONS].map((s) => (
           <button key={s.id} type="button" role="radio" aria-checked={save.season === s.id} className={'ic-tile' + (save.season === s.id ? ' on' : '')} onClick={() => onSeason(s.id)}>
-            <span aria-hidden="true" style={{ fontSize: 24 }}>{s.emoji}</span><span className="ic-tile-n">{s.label}</span>
+            <span className="ic-tile-n">{s.label}</span>
           </button>
         ))}
       </div>
@@ -196,7 +197,7 @@ function StickersPage({ save }: { save: IceSave }) {
       <ul className="ic-stickers">
         {STICKERS.map((s) => {
           const got = s.id in save.stickers;
-          return <li key={s.id} className={got ? 'got' : ''}><span className="ic-stk-art" aria-hidden="true">{got ? s.emoji : '?'}</span><strong>{s.title}</strong><small>{s.desc}</small><span className="vh">{got ? 'Earned' : 'Not yet'}</span></li>;
+          return <li key={s.id} className={got ? 'got' : ''}><Initials className="ic-stk-art" name={s.title} locked={!got} /><strong>{s.title}</strong><small>{s.desc}</small><span className="vh">{got ? 'Earned' : 'Not yet'}</span></li>;
         })}
       </ul>
     </>
@@ -219,7 +220,7 @@ function CollectionPage({ save }: { save: IceSave }) {
               return (
                 <li key={c.id} className={have ? 'got' : ''}>
                   {f ? <svg width="44" height="44" viewBox="0 0 60 60" aria-hidden="true"><Scoop x={30} y={30} r={22} f={have ? f : { color: '#CFC6D6' }} seed={4} /></svg>
-                    : <span className="ic-col-e" aria-hidden="true">{have ? { 'k:scoop': '🍨', 'k:swirl': '🍦', 'k:sauce': '🌀', 'k:dip': '🍫', 'k:sundae': '🍧', 'k:shake': '🥤', 'k:lolly': '🍭', 'x:split': '🍌', 'x:tower': '🗼', 'x:party': '🎈', 'x:critic': '🎩' }[c.id] ?? '✨' : '?'}</span>}
+                    : <span className="ic-col-e" aria-hidden="true"><Initials name={c.name} locked={!have} /></span>}
                   <small>{have ? c.name : '???'}</small>
                 </li>
               );
@@ -231,7 +232,7 @@ function CollectionPage({ save }: { save: IceSave }) {
   );
 }
 export function Hearts({ n }: { n: number }) {
-  return <span className="ic-hearts" aria-label={`${n} of ${MAX_HEARTS} hearts`}>{Array.from({ length: MAX_HEARTS }, (_, i) => <span key={i} aria-hidden="true" className={i < n ? 'on' : ''}>♥</span>)}</span>;
+  return <span className="ic-hearts" aria-label={`${n} of ${MAX_HEARTS} hearts`}>{Array.from({ length: MAX_HEARTS }, (_, i) => <span key={i} aria-hidden="true" className={i < n ? 'on' : ''}>♥︎</span>)}</span>;
 }
 function RegularsPage({ save }: { save: IceSave }) {
   return (
@@ -263,7 +264,7 @@ export function ReviewList({ reviews, max }: { reviews: readonly Review[]; max?:
         <li key={i} className={r.critic ? 'critic' : ''}>
           <Stars n={r.stars} label={`${r.stars} of 3 stars`} />
           <p>{r.critic ? r.text : `“${r.text}”`}</p>
-          <small>{r.critic ? '🎩 ' : ''}{r.name} · day {r.day}</small>
+          <small>{r.name} · day {r.day}</small>
         </li>
       ))}
     </ul>
@@ -295,7 +296,7 @@ function Sweep({ sfx, onDone }: { sfx: (s: 'whoosh' | 'ding') => void; onDone: (
   };
   return (
     <>
-      <header className="ic-st-h"><span className="ic-st-emoji" aria-hidden="true">🧹</span><div><h2>Sweep the sprinkles <small>· {gone.length}/{PILES.length}</small></h2></div></header>
+      <header className="ic-st-h"><Initials className="ic-st-emoji" name="Sweep" /><div><h2>Sweep the sprinkles <small>· {gone.length}/{PILES.length}</small></h2></div></header>
       <div className="ic-floor" onPointerDown={() => { down.current = true; }} onPointerUp={() => { down.current = false; }} onPointerLeave={() => { down.current = false; }}>
         {PILES.map((p, i) => !gone.includes(i) && (
           <button key={i} type="button" className="ic-pile" style={{ left: `${p.x}%`, top: `${p.y}%`, ['--c' as string]: p.c }} aria-label={`Sweep pile ${i + 1}`}
@@ -322,7 +323,7 @@ function Unjam({ sfx, onDone }: { sfx: (s: 'tap' | 'ding' | 'aww') => void; onDo
   };
   return (
     <>
-      <header className="ic-st-h"><span className="ic-st-emoji" aria-hidden="true">🔧</span><div><h2>Unjam the scooper <small>· {n}/{JAM_WIGGLES}</small></h2></div></header>
+      <header className="ic-st-h"><Initials className="ic-st-emoji" name="Unjam" /><div><h2>Unjam the scooper <small>· {n}/{JAM_WIGGLES}</small></h2></div></header>
       <div className="ic-st-stage" onKeyDown={(e) => { if (e.key === 'ArrowLeft') go('l'); if (e.key === 'ArrowRight') go('r'); }}>
         <svg viewBox="0 0 200 140" className="ic-svg" role="img" aria-label={`Scooper wiggled ${n} of ${JAM_WIGGLES} times`}>
           <g transform={`translate(100 110) rotate(${last === 'l' ? -18 : last === 'r' ? 18 : 0})`} style={{ transition: 'transform .12s' }}>
@@ -334,8 +335,8 @@ function Unjam({ sfx, onDone }: { sfx: (s: 'tap' | 'ding' | 'aww') => void; onDo
       </div>
       <p className="ic-st-hint">Wiggle it left, then right, then left… ({JAM_WIGGLES} wiggles). Arrow keys work too.</p>
       <div className="ic-row center">
-        <button type="button" className="ic-btn big" onClick={() => go('l')}>◀ Left</button>
-        <button type="button" className="ic-btn big" onClick={() => go('r')}>Right ▶</button>
+        <button type="button" className="ic-btn big" onClick={() => go('l')}>← Left</button>
+        <button type="button" className="ic-btn big" onClick={() => go('r')}>Right →</button>
       </div>
     </>
   );
@@ -357,7 +358,7 @@ function FreezerFix({ sfx, reduced, onDone }: { sfx: (s: 'tap' | 'ding' | 'aww')
   const [x1, y1] = pt(za, 80), [x2, y2] = pt(zb, 80);
   return (
     <>
-      <header className="ic-st-h"><span className="ic-st-emoji" aria-hidden="true">❄️</span><div><h2>Fix the freezer <small>· {hits}/3</small></h2></div></header>
+      <header className="ic-st-h"><Initials className="ic-st-emoji" name="Fix" /><div><h2>Fix the freezer <small>· {hits}/3</small></h2></div></header>
       <div className="ic-st-stage">
         <svg viewBox="0 0 200 130" className="ic-svg" role="img" aria-label={inZone(v) ? 'Needle in the blue zone: press Stop now!' : 'Needle swinging'}>
           <path d="M20 110a80 80 0 0 1 160 0" fill="none" stroke="#FFB3C0" strokeWidth="14" />
@@ -367,7 +368,7 @@ function FreezerFix({ sfx, reduced, onDone }: { sfx: (s: 'tap' | 'ding' | 'aww')
         </svg>
       </div>
       <p className="ic-st-hint">Press Stop when the needle is in the blue zone. Three good stops fix it.</p>
-      <button type="button" className="ic-hold wide" onClick={stop} disabled={done}>Stop! ⏹</button>
+      <button type="button" className="ic-hold wide" onClick={stop} disabled={done}>Stop! ■</button>
     </>
   );
 }
@@ -382,7 +383,7 @@ export function SuppliesShelf({ save, wallet, onBuy }: { save: IceSave; wallet: 
         {SUPPLIES.map((u) => {
           const n = save.supplies[u.id];
           return (
-            <li key={u.id}><span className="ic-shop-e" aria-hidden="true">{u.emoji}</span>
+            <li key={u.id}><Initials className="ic-shop-e" name={u.name} />
               <span><strong>{u.name}: {n}</strong><small className={n <= 3 ? 'ic-warn' : ''}>{n === 0 ? 'All gone!' : n <= 3 ? 'Running low' : 'Plenty'} · a pack is {u.pack}</small></span>
               <button type="button" className="ic-btn sm" disabled={wallet < u.price} onClick={() => onBuy(u.id)}>+{u.pack} · {fmt(u.price)}</button></li>
           );
@@ -400,7 +401,7 @@ export function DecorShelf({ save, wallet, level, onBuy, onTheme, onToggle }: { 
           const own = save.decor.includes(d.id);
           const locked = d.level > level;
           return (
-            <li key={d.id} className={locked ? 'locked' : ''}><span className="ic-shop-e" aria-hidden="true">{d.emoji}</span>
+            <li key={d.id} className={locked ? 'locked' : ''}><Initials className="ic-shop-e" name={d.name} />
               <span><strong>{d.name}{d.set ? ' · Pier set' : ''}</strong><small>{d.blurb}</small></span>
               {locked ? <span className="ic-owned muted">Level {d.level}</span>
                 : !own ? <button type="button" className="ic-btn sm" disabled={wallet < d.price} onClick={() => onBuy(d)}>{fmt(d.price)}</button>
@@ -424,10 +425,10 @@ export function ChallengeList({ save, daily, onPlay, onBack }: { save: IceSave; 
   return (
     <section className="ic-panel ic-chal">
       <div className="ic-row"><button type="button" className="ic-btn alt sm" onClick={onBack}>← Parlour</button></div>
-      <h1 ref={h} tabIndex={-1}>🏆 Shore Challenges</h1>
+      <h1 ref={h} tabIndex={-1}>Shore Challenges</h1>
       <p className="ic-note">Short shifts with every station open and bottomless tubs. Score 1 to 3 stars and beat your best.</p>
       <div className="ic-daily">
-        <span className="ic-chal-e" aria-hidden="true">📆</span>
+        <Initials className="ic-chal-e" name="Daily" />
         <span><small className="ic-eyebrow">Daily challenge · {daily.date}</small><strong>{daily.def.name}</strong><small>{daily.def.blurb} Same orders for everyone today!</small>
           {today && <small>Today’s best: {fmtScore(daily.def, today.best)} · <Stars n={today.stars} /></small>}</span>
         <button type="button" className="ic-btn go" onClick={() => onPlay(daily.def.id, true)}>Play daily</button>
@@ -437,9 +438,9 @@ export function ChallengeList({ save, daily, onPlay, onBack }: { save: IceSave; 
           const b = save.challenges[c.id];
           return (
             <li key={c.id}>
-              <span className="ic-chal-e" aria-hidden="true">{c.emoji}</span>
+              <Initials className="ic-chal-e" name={c.name} />
               <span><strong>{c.name}</strong><small>{c.blurb}</small>
-                <small>⭐ {fmtScore(c, c.stars[0])} · ⭐⭐ {fmtScore(c, c.stars[1])} · ⭐⭐⭐ {fmtScore(c, c.stars[2])}</small>
+                <small>★ {fmtScore(c, c.stars[0])} · ★★ {fmtScore(c, c.stars[1])} · ★★★ {fmtScore(c, c.stars[2])}</small>
                 {b ? <small className="ic-best">Best {fmtScore(c, b.best)} <Stars n={b.stars} /></small> : <small>Not played yet</small>}</span>
               <button type="button" className="ic-btn" onClick={() => onPlay(c.id, false)} aria-label={`Play ${c.name}`}>Play</button>
             </li>

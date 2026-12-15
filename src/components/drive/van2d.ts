@@ -102,7 +102,7 @@ export function drawVanCalls(ctx: Ctx, v: VanView, t: number, reduced: boolean) 
     ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#2B2118'; ctx.lineWidth = 2;
     rr(ctx, -30, -14, 60, 28, 14); ctx.fill(); ctx.stroke();
     ctx.font = `700 14px ${FONT}`; ctx.fillStyle = c.left < 15 ? '#E63B2E' : '#2B2118'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(`☎ ${Math.ceil(c.left)}s`, 0, 1);
+    ctx.fillText(`${Math.ceil(c.left)}s`, 0, 1);
     ctx.restore();
   }
 }
@@ -145,7 +145,7 @@ export function drawVanMini(m: Ctx, v: VanView, ms: number, t: number, reduced: 
     m.fillStyle = '#FFC94A'; m.strokeStyle = '#3A2600'; m.lineWidth = 1.5;
     rr(m, -14, -18, 28, 13, 6.5); m.fill(); m.stroke();
     m.fillStyle = '#3A2600'; m.font = `700 9px ${FONT}`; m.textAlign = 'center'; m.textBaseline = 'middle';
-    m.fillText(`☎${Math.ceil(c.left)}`, 0, -11);
+    m.fillText(`${Math.ceil(c.left)}`, 0, -11);
     m.fillStyle = '#E63B2E'; m.beginPath(); m.arc(0, 0, 3.5, 0, TAU); m.fill();
     m.restore();
   }

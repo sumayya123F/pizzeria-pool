@@ -2,10 +2,10 @@
 // the egg is steady, or it falls off). You race three classmates; where you finish wins a medal and pocket money.
 
 export type RaceId = 'sprint' | 'egg';
-export interface Race { id: RaceId; emoji: string; name: string; /** in a sentence */ short: string; blurb: string }
+export interface Race { id: RaceId; name: string; /** in a sentence */ short: string; blurb: string }
 export const RACES: Race[] = [
-  { id: 'sprint', emoji: '🏃', name: 'The sprint', short: 'the sprint', blurb: 'Tap Run as fast as you can (or press the space bar). First to the tape wins!' },
-  { id: 'egg', emoji: '🥚', name: 'Egg and spoon', short: 'the egg-and-spoon race', blurb: 'Take a step only when the egg is steady, in the green. Step when it wobbles and it falls off!' },
+  { id: 'sprint', name: 'The sprint', short: 'the sprint', blurb: 'Tap Run as fast as you can (or press the space bar). First to the tape wins!' },
+  { id: 'egg', name: 'Egg and spoon', short: 'the egg-and-spoon race', blurb: 'Take a step only when the egg is steady, in the green. Step when it wobbles and it falls off!' },
 ];
 
 /** Taps to run the sprint. */
@@ -26,12 +26,12 @@ export function rivals(race: RaceId, r: () => number): Rival[] {
 /** Where you finish (1 is first) with your time against theirs. A tie goes to you. */
 export const placeOf = (secs: number, others: readonly Rival[]) => 1 + others.filter((o) => o.secs < secs).length;
 
-export interface Medal { emoji: string; name: string; pay: number }
+export interface Medal { name: string; pay: number }
 export function medalFor(place: number): Medal {
-  return place === 1 ? { emoji: '🥇', name: 'Gold', pay: 5 }
-    : place === 2 ? { emoji: '🥈', name: 'Silver', pay: 3 }
-    : place === 3 ? { emoji: '🥉', name: 'Bronze', pay: 2 }
-    : { emoji: '🎀', name: 'Well run', pay: 1 };
+  return place === 1 ? { name: 'Gold', pay: 5 }
+    : place === 2 ? { name: 'Silver', pay: 3 }
+    : place === 3 ? { name: 'Bronze', pay: 2 }
+    : { name: 'Well run', pay: 1 };
 }
 
 /** The egg's wobble at time t (seconds): -1 to 1. It sways at two speeds, so you can't just tap in a rhythm. */

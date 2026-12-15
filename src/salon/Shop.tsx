@@ -4,11 +4,12 @@ import { fmt } from '../lib/svg';
 import { SEASONS, type Season } from './people';
 import { DECOR, SUPPLIES, SUPPLY_IDS, type DecorKind, type SalonSave, type Supply } from './progress';
 import { SalonScene } from './Scene';
+import { Initials } from '../components/ui/Initials';
 
 export function Cupboard({ save, buy }: { save: SalonSave; buy: (s: Supply, n: number) => void }) {
   return (
     <section className="sl-panel" aria-labelledby="sl-cup-h">
-      <h3 id="sl-cup-h">🧴 Supply cupboard</h3>
+      <h3 id="sl-cup-h">Supply cupboard</h3>
       <p className="sl-hint">Bottles run out as you work. Keep the cupboard stocked so you can refill the shelf.</p>
       <ul className="sl-supplies">
         {SUPPLY_IDS.map((s) => {
@@ -16,7 +17,7 @@ export function Cupboard({ save, buy }: { save: SalonSave; buy: (s: Supply, n: n
           const low = save.stock[s] === 0;
           return (
             <li key={s} className={low ? 'low' : ''}>
-              <span><span aria-hidden="true">{x.emoji}</span> <strong>{x.name}</strong><small>{save.stock[s]} in the cupboard · shelf {save.shelf[s]}/{x.uses} uses{low ? ' · out!' : ''}</small></span>
+              <span><strong>{x.name}</strong><small>{save.stock[s]} in the cupboard · shelf {save.shelf[s]}/{x.uses} uses{low ? ' · out!' : ''}</small></span>
               <button type="button" className="sl-btn sm" onClick={() => buy(s, 1)}>+1 {fmt(x.price)}</button>
               <button type="button" className="sl-btn sm" onClick={() => buy(s, 3)}>+3 {fmt(x.price * 3)}</button>
             </li>
@@ -27,7 +28,7 @@ export function Cupboard({ save, buy }: { save: SalonSave; buy: (s: Supply, n: n
   );
 }
 
-const KIND_TITLE: Record<DecorKind, string> = { decor: '🪴 Decorations', theme: '🎨 Wall themes', upgrade: '💺 Chairs and stations' };
+const KIND_TITLE: Record<DecorKind, string> = { decor: 'Decorations', theme: 'Wall themes', upgrade: 'Chairs and stations' };
 
 export function Decorate({ save, season, buy, setTheme, setSeason, onClose }: {
   save: SalonSave; season: Season; buy: (id: string) => void; setTheme: (id: string) => void; setSeason: (s: SalonSave['season']) => void; onClose: () => void;
@@ -36,7 +37,7 @@ export function Decorate({ save, season, buy, setTheme, setSeason, onClose }: {
     <div className="sl-modal" role="dialog" aria-modal="true" aria-labelledby="sl-deco-h" onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
       <div className="sl-card sl-book">
         <div className="sl-book-top">
-          <h2 id="sl-deco-h">🪄 Decorate the salon</h2>
+          <h2 id="sl-deco-h">Decorate the salon</h2>
           <button type="button" className="sl-btn sm" onClick={onClose} autoFocus>Done</button>
         </div>
         <SalonScene decor={save.decor} theme={save.theme} season={season} />
@@ -49,7 +50,7 @@ export function Decorate({ save, season, buy, setTheme, setSeason, onClose }: {
                 const on = k === 'theme' && save.theme === d.id;
                 return (
                   <li key={d.id} className={own ? 'own' : ''}>
-                    <span className="sl-shop-emoji" aria-hidden="true">{d.emoji}</span>
+                    <Initials className="sl-shop-emoji" name={d.name} />
                     <span><strong>{d.name}</strong><small>{d.note}</small></span>
                     {!own ? <button type="button" className="sl-btn sm go" onClick={() => buy(d.id)}>Buy {fmt(d.price)}</button>
                       : k === 'theme' ? <button type="button" className={'sl-btn sm' + (on ? ' go' : '')} aria-pressed={on} onClick={() => setTheme(d.id)}>{on ? 'On the walls' : 'Use'}</button>
@@ -61,10 +62,10 @@ export function Decorate({ save, season, buy, setTheme, setSeason, onClose }: {
           </section>
         ))}
         <section>
-          <h3>🗓️ Season decor</h3>
+          <h3>Season decor</h3>
           <div className="sl-tools" role="radiogroup" aria-label="Season decor">
-            {[{ id: 'auto' as const, label: 'Match the calendar', emoji: '📅' }, ...SEASONS].map((s) => (
-              <button key={s.id} type="button" role="radio" aria-checked={save.season === s.id} className={'sl-tool' + (save.season === s.id ? ' on' : '')} onClick={() => setSeason(s.id)}>{s.emoji} {s.label}</button>
+            {[{ id: 'auto' as const, label: 'Match the calendar' }, ...SEASONS].map((s) => (
+              <button key={s.id} type="button" role="radio" aria-checked={save.season === s.id} className={'sl-tool' + (save.season === s.id ? ' on' : '')} onClick={() => setSeason(s.id)}>{s.label}</button>
             ))}
           </div>
         </section>

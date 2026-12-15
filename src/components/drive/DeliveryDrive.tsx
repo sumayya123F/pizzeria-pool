@@ -7,7 +7,7 @@ import {
 import { FINE, chaseOffence, policeNews, policeOut, startChase, stepChase, type Chase } from '../../game/police';
 import { Jail } from './Jail';
 import { lightClock, ranRed, stopAhead } from '../../game/lights';
-import { PART_EMOJI, clockLabel, dayPart, skyFor, townHour } from '../../game/clock';
+import { clockLabel, dayPart, skyFor, townHour } from '../../game/clock';
 import { seeded } from '../../lib/svg';
 import { CAR_BY, CRAWL_SPEED, FUEL_PER_UNIT, drove, fuelOf, getGarage, updateGarage } from '../../state/garage';
 import { recordDrive } from '../../state/townlife';
@@ -679,7 +679,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           setHintOnce(toDoor && speedOf(G.car) >= ARRIVE_SPEED ? 'Slow down and stop by the door!'
             : nearBay ? (nearBay.bay!.free ? `Park in the car park to go into ${placeName(nearBay)}` : `Park in the bay to visit ${placeName(nearBay)}`)
             : near ? `Stop here to visit ${placeName(near)}`
-            : G.out ? '⛽ Out of fuel! You can only crawl. Fill up at Pump Stop.' : '');
+            : G.out ? 'Out of fuel! You can only crawl. Fill up at Pump Stop.' : '');
         }
       } else if (G.phase === 'arrived') {
         // after walking into a shop the drive ends as soon as the walk is over
@@ -726,7 +726,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         const m = goal ? `${Math.round(Math.hypot(G.car.x - goal.x, G.car.y - goal.y) / 10)} m` : '–';
         if (timeRef.current) timeRef.current.textContent = fmtTime(G.time);
         if (bumpsRef.current) bumpsRef.current.textContent = String(G.car.bumps + G.reds);
-        if (clockRef.current) { const h = hourNow(); clockRef.current.textContent = `${PART_EMOJI[dayPart(h)]} ${clockLabel(h)}`; }
+        if (clockRef.current) { const h = hourNow(); clockRef.current.textContent = clockLabel(h); }
         if (distRef.current) distRef.current.textContent = m;
         if (fuelRef.current && !isVan) {
           const left = fuelLeft(G.dist);
@@ -831,7 +831,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           <div className="dv-title">
             <h2 id="dv-title">{words.title(customerName)}</h2>
             {!isVan && !roam && <p className="dv-addr"><PinIcon /> {house.label}</p>}
-            <p className="dv-clock" title="The time in town: a day here lasts 24 minutes">Town time <span ref={clockRef}>{`${PART_EMOJI[dayPart(hourNow())]} ${clockLabel(hourNow())}`}</span>{town.road && town.road.sky !== 'clear' && <span className="dv-wx"> · {town.road.snow ? '❄️ Snow: icy roads' : '🌧️ Rain: slippery roads'}</span>}{town.fireworks && <span className="dv-wx"> · 🎆 Fireworks tonight</span>}</p>
+            <p className="dv-clock" title="The time in town: a day here lasts 24 minutes">Town time <span ref={clockRef}>{`${clockLabel(hourNow())}`}</span>{town.road && town.road.sky !== 'clear' && <span className="dv-wx"> · {town.road.snow ? 'Snow: icy roads' : 'Rain: slippery roads'}</span>}{town.fireworks && <span className="dv-wx"> · Fireworks tonight</span>}</p>
           </div>
           {isVan ? van!.stats : (
             <dl className="dv-stats">
@@ -839,7 +839,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
               {!roam && <div><dt>Par</dt><dd>{fmtTime(par)}</dd></div>}
               <div><dt>Bumps</dt><dd><span ref={bumpsRef}>0</span></dd></div>
               <div className="dv-dist"><dt>{roam ? 'Friend' : 'To go'}</dt><dd><span ref={distRef}>–</span></dd></div>
-              <div className={'dv-fuel' + (fuel.current!.start / fuel.current!.tank < 0.2 ? ' low' : '')}><dt>⛽ Fuel</dt><dd><span ref={fuelRef}>{litres(fuel.current!.start)}</span></dd></div>
+              <div className={'dv-fuel' + (fuel.current!.start / fuel.current!.tank < 0.2 ? ' low' : '')}><dt>Fuel</dt><dd><span ref={fuelRef}>{litres(fuel.current!.start)}</span></dd></div>
             </dl>
           )}
           <button type="button" className="btn btn-sm dv-skip" onClick={isVan ? askSkip : skip} disabled={phase === 'arrived' || phase === 'result'}>{isVan ? 'End round' : roam ? 'Stop driving' : 'Skip drive'}</button>
@@ -863,7 +863,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
                   <button key={st} type="button" className={'dv-world-b' + (on ? ' on' : '')} aria-pressed={on} aria-disabled={off || undefined}
                     aria-label={WORLD_STYLE_LABEL[st].name} aria-describedby={off ? 'dv-world-why' : undefined} title={off ? noCartoon : `${WORLD_STYLE_LABEL[st].name} (V)`}
                     onClick={() => { if (!on && !off) toggleStyle(); }}>
-                    <span aria-hidden="true">{WORLD_STYLE_LABEL[st].icon}</span><span className="dv-world-t" aria-hidden="true">{WORLD_STYLE_LABEL[st].name}</span>
+                    <span className="dv-world-t" aria-hidden="true">{WORLD_STYLE_LABEL[st].name}</span>
                   </button>
                 );
               })}
@@ -880,17 +880,17 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
 
         {phase !== 'result' && phase !== 'arrived' && (
           <button type="button" className="dv-phone" onClick={openPhone} aria-haspopup="dialog" aria-label="Open Slice Maps on your phone: search the town and get directions (M)">
-            <span aria-hidden="true">📱</span><span>Maps</span>
+            <span>Maps</span>
           </button>
         )}
         {wp && phase === 'drive' && (
           <div className="dv-nav" role="group" aria-label="Directions">
-            <span aria-hidden="true">{wp.icon}</span>
+            
             <span><small>Directions to</small><b>{wp.name}</b></span>
             <button type="button" onClick={stopNav} aria-label="Stop directions"><span aria-hidden="true">✕</span> Stop<span className="dv-nav-long"> directions</span></button>
           </div>
         )}
-        {navDone && phase === 'drive' && <div className="dv-hint dv-navdone" aria-hidden="true">📍 You reached {navDone}!</div>}
+        {navDone && phase === 'drive' && <div className="dv-hint dv-navdone" aria-hidden="true">You reached {navDone}!</div>}
         {phone && (
           <SliceMapsLayer car={phone} destination={isVan ? null : { name: house.label, at: { x: house.cx, y: house.cy } }} navigating={wp}
             onNavigate={navigate} onStopNav={stopNav} onClose={closePhone} reducedMotion={reducedMotion} />
@@ -914,27 +914,27 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         {flash > 0 && !reducedMotion && <div key={flash} className="dv-flash" aria-hidden="true" />}
         {phase === 'drive' && !jailed && (cop === 'camera' || cop === 'coming' || cop === 'pullover'
           ? <div className={'dv-hint dv-cop' + (cop === 'pullover' ? ' now' : '')} aria-hidden="true">
-              {cop === 'camera' ? <>📸 Caught on camera! <small>You ran a red light. The police are coming.</small></>
-                : cop === 'coming' ? <>🚨 The police are after you <small>When they get behind you, pull over and stop.</small></>
-                : <>🚨 Pull over! <small>Stop the car now, or you’ll be arrested.</small></>}
+              {cop === 'camera' ? <>Caught on camera! <small>You ran a red light. The police are coming.</small></>
+                : cop === 'coming' ? <>The police are after you <small>When they get behind you, pull over and stop.</small></>
+                : <>Pull over! <small>Stop the car now, or you’ll be arrested.</small></>}
             </div>
           : cop === 'ticket'
-            ? <div className="dv-hint dv-ticket" aria-hidden="true">🎫 Ticket: ${ticket} fine <small>for running a red light. Paid from your wallet.</small></div>
-            : redFlash && <div className="dv-hint dv-red" aria-hidden="true">🚦 You ran a red light! <small>That counts as a bump.</small></div>)}
+            ? <div className="dv-hint dv-ticket" aria-hidden="true">Ticket: ${ticket} fine <small>for running a red light. Paid from your wallet.</small></div>
+            : redFlash && <div className="dv-hint dv-red" aria-hidden="true">You ran a red light! <small>That counts as a bump.</small></div>)}
         {jailed && <Jail reducedMotion={reducedMotion} onRelease={release} />}
         {parkedAt && phase === 'drive' && (parkedAt.bay
           ? <button type="button" className="dv-goin" onClick={goIn} aria-keyshortcuts="Enter E">
-              <span aria-hidden="true">🚶</span> Go into {placeName(parkedAt)}{!touch && <kbd aria-hidden="true">Enter</kbd>}
+              Go into {placeName(parkedAt)}{!touch && <kbd aria-hidden="true">Enter</kbd>}
             </button>
           : <div className="dv-ask" role="group" aria-label={doorAsk(parkedAt, purpose, house)}>
-              <p><span aria-hidden="true">🏠</span> {doorAsk(parkedAt, purpose, house)}</p>
+              <p>{doorAsk(parkedAt, purpose, house)}</p>
               <div>
                 <button type="button" className="dv-ask-yes" onClick={goIn} aria-keyshortcuts="Enter E">Go inside{!touch && <kbd aria-hidden="true">Enter</kbd>}</button>
                 <button type="button" className="dv-ask-no" onClick={notNow} aria-keyshortcuts="N">Not now{!touch && <kbd aria-hidden="true">N</kbd>}</button>
               </div>
             </div>)}
         {phase === 'arrived' && (walkingInto
-          ? <div className="dv-walking" aria-hidden="true">🚶 {walkingInto}</div>
+          ? <div className="dv-walking" aria-hidden="true">{walkingInto}</div>
           : <div className={'dv-delivered' + (reducedMotion ? '' : ' anim')} aria-hidden="true">{sideName || words.there}</div>)}
         {!touch && phase !== 'result' && (
           <p className="dv-keys" aria-hidden="true">
@@ -948,7 +948,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         {isVan && !touch && phase === 'drive' && !van!.busy && (
           <button type="button" className={'dv-vanhorn' + (pressed.horn ? ' on' : '')} aria-label="Beep the horn (Space): people nearby come out for ice cream"
             onPointerDown={press('horn', true)} onPointerUp={press('horn', false)} onPointerCancel={press('horn', false)} onLostPointerCapture={press('horn', false)}
-            onContextMenu={(e) => e.preventDefault()}><span aria-hidden="true">📯</span><small>Beep</small></button>
+            onContextMenu={(e) => e.preventDefault()}><small>Beep</small></button>
         )}
 
         {touch && phase !== 'result' && !(isVan && van!.busy) && (
@@ -959,7 +959,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
             </div>
             <div className="dv-pedals">
               <div className="dv-col">
-                {isVan ? pedal('horn', 'Beep the horn', 'dv-horn dv-horn-van', <span>📯</span>) : pedal('horn', 'Horn', 'dv-horn', <span>Beep</span>)}
+                {isVan ? pedal('horn', 'Beep the horn', 'dv-horn dv-horn-van', <span>Beep</span>) : pedal('horn', 'Horn', 'dv-horn', <span>Beep</span>)}
                 {pedal('down', 'Brake', 'dv-brake', <span>Brake</span>)}
               </div>
               {pedal('up', 'Gas', 'dv-gas', <span>Gas</span>)}

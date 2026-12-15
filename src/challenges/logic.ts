@@ -41,12 +41,12 @@ export const BUDGET = 24;
 export type Slot = 'flour' | 'salt' | 'yeast' | 'tomatoes' | 'cheese';
 export interface Good { id: string; slot: Slot; name: string; price: number; tier: 1 | 2; note: string }
 
-export const SLOTS: { id: Slot; label: string; emoji: string }[] = [
-  { id: 'flour', label: 'Flour', emoji: '🌾' },
-  { id: 'salt', label: 'Salt', emoji: '🧂' },
-  { id: 'yeast', label: 'Yeast', emoji: '🫧' },
-  { id: 'tomatoes', label: 'Tomatoes', emoji: '🍅' },
-  { id: 'cheese', label: 'Cheese', emoji: '🧀' },
+export const SLOTS: { id: Slot; label: string }[] = [
+  { id: 'flour', label: 'Flour' },
+  { id: 'salt', label: 'Salt' },
+  { id: 'yeast', label: 'Yeast' },
+  { id: 'tomatoes', label: 'Tomatoes' },
+  { id: 'cheese', label: 'Cheese' },
 ];
 
 export const GOODS: Good[] = [

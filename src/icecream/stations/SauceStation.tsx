@@ -92,7 +92,7 @@ export function SauceStation({ item, ctx, onDone }: StationProps<'sauce'>) {
   );
   const max = AMOUNT_BANDS.lots[1];
   return (
-    <StationFrame title="Sauce Spinner" emoji="🌀" item={item} ctx={ctx} stage={stage}
+    <StationFrame title="Sauce Spinner" item={item} ctx={ctx} stage={stage}
       hint={!flavour ? 'Tap a tub to put a scoop in the dish.' : !sauce ? 'Pick a sauce bottle.' : 'Press on the dish to drizzle. Stay still: rings. Slide out slowly: spiral. Wiggle in and out: zig-zag.'}>
       {!flavour ? (
         <div className="ic-pick ic-tubs" role="group" aria-label="Tubs">

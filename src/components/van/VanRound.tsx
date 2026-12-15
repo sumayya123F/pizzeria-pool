@@ -141,7 +141,7 @@ export function VanRound<O extends VanOrder = ScoopOrder>({ stock, onDone, order
       if (!r.rang.has(p.id)) {
         r.rang.add(p.id);
         const o = orderRef.current(p.orderSeed, s.stock);
-        toast(`☎ Ring ring! ${p.label.split(',')[0]} wants ${o.label}. Drive there and park!`, 'phone');
+        toast(`Ring ring! ${p.label.split(',')[0]} wants ${o.label}. Drive there and park!`, 'phone');
         cb.current.sfx?.('bell');
       } else if (!was) continue;
       else if (!was.done && p.done === 'delivered') { toast(`Phone order: they’re coming out of ${p.label.split(',')[0]}!`, 'good'); cb.current.sfx?.('ding'); }
@@ -178,7 +178,7 @@ export function VanRound<O extends VanOrder = ScoopOrder>({ stock, onDone, order
     if (res.came) {
       r.jingleAt = r.vs.t;
       cb.current.sfx?.('jingle');
-      toast(`🎵 ${res.came} ${res.came === 1 ? 'person' : 'people'} coming!${r.vs.parked ? '' : ' Stop so they can queue.'}`, 'good');
+      toast(`${res.came} ${res.came === 1 ? 'person' : 'people'} coming!${r.vs.parked ? '' : ' Stop so they can queue.'}`, 'good');
     } else if (res.why === 'too-soon') toast('Too soon: give them a moment!');
     else if (res.why === 'sold-out') toast('You’re sold out!', 'bad');
     else if (res.why === 'nobody') {
@@ -269,7 +269,7 @@ export function VanRound<O extends VanOrder = ScoopOrder>({ stock, onDone, order
         {toasts.map((t) => <p key={t.id} className={'vr-toast ' + t.tone + (reducedMotion ? '' : ' anim')}>{t.text}</p>)}
       </div>
       {serving && !showServe && (
-        <button type="button" className="vr-reopen btn btn-primary" onClick={() => setHidden(null)}>🍦 Serve ({s.queue.length} waiting)</button>
+        <button type="button" className="vr-reopen btn btn-primary" onClick={() => setHidden(null)}>Serve ({s.queue.length} waiting)</button>
       )}
       {showServe && serving && (
         <section className={'vr-serve' + (reducedMotion ? '' : ' anim')} aria-label="Serving hatch" key={serving.id}>
@@ -284,7 +284,6 @@ export function VanRound<O extends VanOrder = ScoopOrder>({ stock, onDone, order
         <div className="dv-layer">
           <div className="dv-card dv-result vr-result" role="group" aria-labelledby="vr-res-h">
             <h3 id="vr-res-h">{roundOver(s) ? 'Closing time!' : soldOut(s) ? 'Sold out!' : 'Round over'}</h3>
-            <p className="vr-cone" aria-hidden="true">🍦</p>
             <dl className="dv-res">
               <div><dt>Served</dt><dd>{s.served}</dd></div>
               <div><dt>Sad</dt><dd>{s.sad}</dd></div>
@@ -337,7 +336,7 @@ function ScoopServe({ ctx, done }: { ctx: ServeContext<ScoopOrder>; done: ServeD
       <div className="vr-who">
         <Customer look={look} mood={mood} size={84} />
         <span className="vr-patience" aria-label="Patience"><span style={{ width: `${Math.max(0, patience) * 100}%` }} /></span>
-        {walker.phone && <span className="vr-tag">☎ phone order</span>}
+        {walker.phone && <span className="vr-tag">phone order</span>}
       </div>
       <div className="vr-order">
         <p className="vr-bubble">

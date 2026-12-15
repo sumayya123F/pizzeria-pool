@@ -27,7 +27,6 @@ export function CafeScene({ decor = [], theme = 'lagoon', season, special, small
       <rect x="250" y="80" width="74" height="60" rx="6" fill="#2F3A36" stroke="#8B5E3C" strokeWidth="4" />
       <text x="287" y="98" textAnchor="middle" fontSize="10" fill="#FFF4E6" fontWeight="700">TODAY</text>
       <text x="287" y="114" textAnchor="middle" fontSize="11" fill="#FFE28A" fontWeight="800">{special ? DRINKS[special].name : 'Coffee'}</text>
-      <text x="287" y="130" textAnchor="middle" fontSize="16">{special ? DRINKS[special].emoji : '☕'}</text>
       {/* counter and machine */}
       <rect x="20" y="150" width="320" height="50" fill="#6B4226" />
       <rect x="20" y="146" width="320" height="8" rx="3" fill="#8B5E3C" />
@@ -74,7 +73,7 @@ export function CupView({ o, m, size = 150 }: { o: CafeOrder; m: Made; size?: nu
   return (
     <svg className="cf-cup" width={size} height={size} viewBox="0 0 120 120" aria-hidden="true">
       <ellipse cx="60" cy="114" rx="42" ry="5" fill="#00000022" />
-      {!m.cup ? <text x="60" y="70" textAnchor="middle" fontSize="34">🫙</text> : (
+      {!m.cup ? <rect x="30" y="40" width="60" height="62" rx="10" fill="none" stroke="#00000030" strokeWidth="3" strokeDasharray="7 6" /> : (
         <>
           {!toGo && <path d={`M${x + w - 2} ${top + 18 * k}q${20 * k} 0 ${18 * k} ${22 * k}t${-18 * k} ${20 * k}`} stroke="#E9E2D3" strokeWidth={7 * k} fill="none" />}
           <clipPath id={cid}><path d={toGo ? `M${x} ${top}h${w}l-${6 * k} ${h}h-${w - 12 * k}z` : `M${x} ${top}h${w}v${h - 8}q0 8-8 8h-${w - 16}q-8 0-8-8z`} /></clipPath>
@@ -95,7 +94,7 @@ export function CupView({ o, m, size = 150 }: { o: CafeOrder; m: Made; size?: nu
           {m.name && <text x="60" y={top + h * 0.3} textAnchor="middle" fontFamily="Caveat, cursive" fontSize="12" fill="#3A2A1A">{m.name}</text>}
         </>
       )}
-      {m.food && <text x="104" y="110" textAnchor="middle" fontSize="22">{m.food.item === 'toastie' ? '🥪' : m.food.item === 'croissant' ? '🥐' : m.food.item === 'muffin' ? '🧁' : m.food.item === 'cookie' ? '🍪' : '🌀'}</text>}
+      {m.food && <g><ellipse cx="104" cy="110" rx="14" ry="4" fill="#FFFFFF" stroke="#00000022" /><ellipse cx="104" cy="103" rx="10" ry="7" fill="#D9A45B" /></g>}
     </svg>
   );
 }

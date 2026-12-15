@@ -219,11 +219,11 @@ function buildShop(r: () => number) {
     signs.push(sp);
   }
   for (const [i, t] of TILLS.entries()) {
-    const sp = textSprite(`💳 Till ${i + 1}`, { bg: '#2B2118', fg: '#FFE29A', stroke: '#FFE29A', height: 0.4, px: 48, depthTest: true });
+    const sp = textSprite(`Till ${i + 1}`, { bg: '#2B2118', fg: '#FFE29A', stroke: '#FFE29A', height: 0.4, px: 48, depthTest: true });
     sp.position.set(t.x - 0.6, 2.3, t.z - 1.4);
     signs.push(sp);
   }
-  const way = textSprite('🚪 Way out', { bg: '#3E9A4E', fg: '#FFFFFF', stroke: '#FFFFFF', height: 0.4, px: 48, depthTest: true });
+  const way = textSprite('Way out', { bg: '#3E9A4E', fg: '#FFFFFF', stroke: '#FFFFFF', height: 0.4, px: 48, depthTest: true });
   way.position.set((DOOR.x0 + DOOR.x1) / 2, 2.1, DOOR.z - 0.3);
   signs.push(way);
   const name = textSprite('Green Basket Market', { bg: '#FFF8EA', fg: '#2F7A3C', stroke: '#2F7A3C', height: 0.8, px: 64, depthTest: true });

@@ -47,7 +47,6 @@ export function Garage({ api }: { api: PlaceApi }) {
       <Stage label="Inside the garage: a car up on a lift, tools on the wall and a bright showroom with new cars" people={[{ look: MECHANIC, x: 10, size: 64, label: 'Mo the mechanic' }, { look: SELLER, x: 82, size: 62, label: 'Sal' }]}>
         <Room wall="#FFF1DC" floor="#9AA1AD" />
         <rect x="0" y="0" width="380" height="236" fill="#E9E1D2" />
-        <g transform="translate(40 40)">{['🔧', '🪛', '🔨', '🪚'].map((t, i) => <text key={i} x={i * 50} y="30" fontSize="34">{t}</text>)}</g>
         <rect x="90" y="190" width="200" height="10" fill="#F2C230" /><rect x="100" y="200" width="12" height="36" fill="#7D838F" /><rect x="268" y="200" width="12" height="36" fill="#7D838F" />
         <g transform="translate(120 110) scale(0.7)"><path d="M18 72c0-10 6-16 16-18l22-4 18-20c4-4 8-6 14-6h40c6 0 10 2 14 6l18 22 16 4c8 2 12 8 12 16v14H18z" fill={paintOf(g)} /><circle cx="56" cy="92" r="15" fill="#2B2118" /><circle cx="154" cy="92" r="15" fill="#2B2118" /></g>
         <rect x="400" y="20" width="390" height="190" fill="#DFF3FF" stroke="#F08A24" strokeWidth="6" />
@@ -66,7 +65,7 @@ export function Garage({ api }: { api: PlaceApi }) {
           </div>
         </div>
         <div className="pl-row">
-          <button type="button" className="pl-btn go" disabled={perf.damage <= 0} onClick={repair}>🔧 {perf.damage > 0 ? `Mend the dents (${fmt(repairPrice(perf.damage))})` : 'No dents to mend'}</button>
+          <button type="button" className="pl-btn go" disabled={perf.damage <= 0} onClick={repair}>{perf.damage > 0 ? `Mend the dents (${fmt(repairPrice(perf.damage))})` : 'No dents to mend'}</button>
         </div>
         {perf.damage > 0.2 && <Says who="Mo">All those bumps have slowed your car down. I can knock the dents out for you.</Says>}
         <h3>New paint {REPAINT_PRICE > 0 ? `(${fmt(REPAINT_PRICE)})` : '(free)'}</h3>
@@ -115,7 +114,7 @@ export function Garage({ api }: { api: PlaceApi }) {
 
 const ATTENDANT = L('#7A4B2C', '#2B2118', 0, '#2F8F46');
 const FILL_RATE = 9; // litres a second
-const SNACKS = [{ id: 'gummies', emoji: '🍬', name: 'Bag of sweets', price: 2, candies: 3 }, { id: 'lolly', emoji: '🍭', name: 'Giant lolly', price: 3, candies: 5 }];
+const SNACKS = [{ id: 'gummies', name: 'Bag of sweets', price: 2, candies: 3 }, { id: 'lolly', name: 'Giant lolly', price: 3, candies: 5 }];
 
 export function GasStation({ api }: { api: PlaceApi }) {
   const g = useGarage();
@@ -174,7 +173,7 @@ export function GasStation({ api }: { api: PlaceApi }) {
         <g transform="translate(560 30)"><rect width="200" height="56" rx="6" fill="#1E1E24" /><text x="100" y="24" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="700">FUEL PRICE</text><text x="100" y="48" textAnchor="middle" fill="#FFD36E" fontSize="20" fontWeight="800">{fmt(PRICE_PER_LITRE)} a litre</text></g>
       </Stage>
 
-      <Card title="⛽ Fill up">
+      <Card title="Fill up">
         <div className="pl-pump">
           <div className="pl-gauge" role="meter" aria-label="Fuel in your tank" aria-valuemin={0} aria-valuemax={perf.tank} aria-valuenow={Math.round(shown)}>
             <svg viewBox="0 0 200 110" aria-hidden="true">
@@ -191,15 +190,15 @@ export function GasStation({ api }: { api: PlaceApi }) {
             <button type="button" className={'pl-btn go big pl-nozzle' + (filling ? ' on' : '')} disabled={room <= 0.05}
               onPointerDown={start} onPointerUp={stop} onPointerLeave={() => filling && stop()} onPointerCancel={stop}
               onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); start(); } }} onKeyUp={(e) => { if (e.key === 'Enter' || e.key === ' ') stop(); }}>
-              ⛽ {filling ? 'Filling…' : 'Hold to fill up'}
+              {filling ? 'Filling…' : 'Hold to fill up'}
             </button>
             <p className="pl-note">Your {CAR_BY[g.active].name} holds {perf.tank} litres. When the tank is empty the car can only crawl along.</p>
           </div>
         </div>
       </Card>
-      <Card title="🏪 The kiosk">
+      <Card title="The kiosk">
         <Says who="Gus">Fancy a treat for your customers?</Says>
-        <div className="pl-row">{SNACKS.map((x) => <button key={x.id} type="button" className="pl-btn" onClick={() => snack(x)}><span aria-hidden="true">{x.emoji}</span> {x.name} · {fmt(x.price)}</button>)}</div>
+        <div className="pl-row">{SNACKS.map((x) => <button key={x.id} type="button" className="pl-btn" onClick={() => snack(x)}>{x.name} · {fmt(x.price)}</button>)}</div>
       </Card>
     </>
   );

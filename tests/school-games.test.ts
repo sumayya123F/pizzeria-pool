@@ -44,8 +44,8 @@ describe('art, spelling, memory, music', () => {
     expect(w).toHaveLength(BEE_LEN);
     expect(new Set(w.map((x) => x.word)).size).toBe(BEE_LEN);
     for (let i = 1; i < w.length; i++) expect(w[i].level).toBeGreaterThanOrEqual(w[i - 1].level);
-    expect(spellRight('  TREE ', { word: 'tree', emoji: '🌳', clue: '', level: 1 })).toBe(true);
-    expect(hintOf({ word: 'tree', emoji: '🌳', clue: '', level: 1 })).toBe('t _ _ e');
+    expect(spellRight('  TREE ', { word: 'tree', clue: '', level: 1 })).toBe(true);
+    expect(hintOf({ word: 'tree', clue: '', level: 1 })).toBe('t _ _ e');
   });
   it('memory: every picture twice', () => {
     const d = memoryDeck(seeded(9));

@@ -1,4 +1,4 @@
-// 🎨 Art class: a drawing board with paints, brushes, stickers and a background fill. Hand it in and Ms Rivera
+// Art class: a drawing board with paints, brushes, stickers and a background fill. Hand it in and Ms Rivera
 // gives it stars; your pictures hang in your gallery (on this device), and you can pick your best one ever.
 
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
@@ -11,7 +11,7 @@ import { Card, Says } from '../kit';
 const W = 640, H = 440;
 const PAINTS = ['#1E1E24', '#E8304A', '#F28C1E', '#F2C230', '#5AAE5E', '#2F8F46', '#3BA7C9', '#3B6FB6', '#7D3F98', '#D94F9C', '#8B5A2B', '#F2CBA8'];
 const SIZES = [{ px: 5, name: 'Thin' }, { px: 12, name: 'Medium' }, { px: 26, name: 'Thick' }];
-const STICKERS = ['⭐', '❤️', '🌸', '🍕', '☀️', '🦋', '🌈', '🐱'];
+const STICKERS = ['★', '♥︎', '✿', '●', '▲', '♪', '☾', '✦'];
 type Tool = 'brush' | 'eraser' | 'fill' | 'sticker';
 
 export function ArtClass({ api, onBack, teacher = 'Mr Okafor' }: { api: PlaceApi; onBack: () => void; teacher?: string }) {
@@ -83,7 +83,7 @@ export function ArtClass({ api, onBack, teacher = 'Mr Okafor' }: { api: PlaceApi
     }
     if (tool === 'sticker') {
       c.globalCompositeOperation = 'source-over';
-      c.font = `${size * 3 + 20}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+      c.font = `${size * 3 + 20}px sans-serif`;
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText(sticker, p.x, p.y);
       strokes.current++; used.current.add('sticker:' + sticker);
@@ -123,7 +123,7 @@ export function ArtClass({ api, onBack, teacher = 'Mr Okafor' }: { api: PlaceApi
     const small = document.createElement('canvas');
     small.width = 320; small.height = 220;
     small.getContext('2d')!.drawImage(el, 0, 0, 320, 220);
-    hangArt({ prompt: prompt.text, emoji: prompt.emoji, stars: m.stars, img: small.toDataURL('image/jpeg', 0.78) });
+    hangArt({ prompt: prompt.text, stars: m.stars, img: small.toDataURL('image/jpeg', 0.78) });
     finishGame('art', m.stars);
     api.earn(pay);
     api.sfx(m.stars === 3 ? 'fanfare' : 'chaching');
@@ -138,8 +138,8 @@ export function ArtClass({ api, onBack, teacher = 'Mr Okafor' }: { api: PlaceApi
 
   return (
     <>
-      <Card title="🎨 Art class" className="cg-card">
-        <Says who={teacher}>Today’s picture: <b>{prompt.emoji} {prompt.text}</b>. Use lots of colours and fill the page!</Says>
+      <Card title="Art class" className="cg-card">
+        <Says who={teacher}>Today’s picture: <b>{prompt.text}</b>. Use lots of colours and fill the page!</Says>
         <div className="ar-tools" role="toolbar" aria-label="Paints and brushes">
           <div className="ar-paints" role="radiogroup" aria-label="Paint colour">
             {PAINTS.map((p) => <button key={p} type="button" role="radio" aria-checked={paint === p && tool !== 'eraser' && tool !== 'sticker'} aria-label={`Paint ${p}`} className={'ar-paint' + (paint === p && tool !== 'eraser' && tool !== 'sticker' ? ' on' : '')} style={{ background: p }} onClick={() => { setPaint(p); if (tool === 'eraser' || tool === 'sticker') setTool('brush'); }} />)}
@@ -148,12 +148,12 @@ export function ArtClass({ api, onBack, teacher = 'Mr Okafor' }: { api: PlaceApi
             {SIZES.map((s) => <button key={s.px} type="button" className={'ar-btn' + (size === s.px ? ' on' : '')} aria-pressed={size === s.px} onClick={() => setSize(s.px)}><span className="ar-dot" style={{ width: s.px * 0.8 + 4, height: s.px * 0.8 + 4 }} /> {s.name}</button>)}
           </div>
           <div className="ar-row">
-            <button type="button" className={'ar-btn' + (tool === 'brush' ? ' on' : '')} aria-pressed={tool === 'brush'} onClick={() => setTool('brush')}>🖌️ Brush</button>
-            <button type="button" className={'ar-btn' + (tool === 'fill' ? ' on' : '')} aria-pressed={tool === 'fill'} onClick={() => setTool('fill')}>🪣 Background</button>
-            <button type="button" className={'ar-btn' + (tool === 'eraser' ? ' on' : '')} aria-pressed={tool === 'eraser'} onClick={() => setTool('eraser')}>🧽 Rubber</button>
+            <button type="button" className={'ar-btn' + (tool === 'brush' ? ' on' : '')} aria-pressed={tool === 'brush'} onClick={() => setTool('brush')}>Brush</button>
+            <button type="button" className={'ar-btn' + (tool === 'fill' ? ' on' : '')} aria-pressed={tool === 'fill'} onClick={() => setTool('fill')}>Background</button>
+            <button type="button" className={'ar-btn' + (tool === 'eraser' ? ' on' : '')} aria-pressed={tool === 'eraser'} onClick={() => setTool('eraser')}>Rubber</button>
             <button type="button" className={'ar-btn' + (tool === 'sticker' ? ' on' : '')} aria-pressed={tool === 'sticker'} onClick={() => setTool('sticker')}>{sticker} Stickers</button>
-            <button type="button" className="ar-btn" onClick={back} disabled={!undo.current.length}>↩️ Undo</button>
-            <button type="button" className="ar-btn" onClick={() => { snap(); blank(); }}>🗑️ New page</button>
+            <button type="button" className="ar-btn" onClick={back} disabled={!undo.current.length}>↶ Undo</button>
+            <button type="button" className="ar-btn" onClick={() => { snap(); blank(); }}>New page</button>
           </div>
           {tool === 'sticker' && (
             <div className="ar-row" role="radiogroup" aria-label="Sticker">
@@ -164,34 +164,34 @@ export function ArtClass({ api, onBack, teacher = 'Mr Okafor' }: { api: PlaceApi
         <canvas ref={canvas} className={'ar-canvas ar-t-' + tool} width={W} height={H} aria-label={`Your drawing: ${prompt.text}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up} />
         {marks ? (
           <div className="ar-marks" role="status">
-            <p className="ar-stars" aria-label={`${marks.stars} stars out of 3`}>{'⭐'.repeat(marks.stars)}{'☆'.repeat(3 - marks.stars)}</p>
+            <p className="ar-stars" aria-label={`${marks.stars} stars out of 3`}>{'★'.repeat(marks.stars)}{'☆'.repeat(3 - marks.stars)}</p>
             <Says who={teacher}>{marks.says}</Says>
             <p className="sc-msg">It’s hanging in your gallery. You earned {fmt(marks.pay)} pocket money.</p>
             <div className="pl-row">
-              <button type="button" className="pl-btn go" onClick={again}>🎨 Draw another</button>
+              <button type="button" className="pl-btn go" onClick={again}>Draw another</button>
               <button type="button" className="pl-btn" onClick={onBack}>Other games</button>
             </div>
           </div>
         ) : (
           <div className="pl-row">
-            <button type="button" className="pl-btn go" onClick={handIn} disabled={strokes.current === 0}>🙋 Hand it in</button>
-            <button type="button" className="pl-btn" onClick={again}>🔀 A different picture</button>
+            <button type="button" className="pl-btn go" onClick={handIn} disabled={strokes.current === 0}>Hand it in</button>
+            <button type="button" className="pl-btn" onClick={again}>A different picture</button>
             <button type="button" className="pl-btn" onClick={onBack}>Other games</button>
           </div>
         )}
       </Card>
 
-      <Card title={`🖼️ Your gallery (${gallery.length}/${GALLERY_MAX})`} className="ar-gallery">
+      <Card title={`Your gallery (${gallery.length}/${GALLERY_MAX})`} className="ar-gallery">
         {gallery.length === 0 ? <p className="pl-note">Hand in a picture and it hangs here.</p> : (
           <ul>
             {gallery.map((a) => (
               <li key={a.id} className={a.fav ? 'fav' : ''}>
                 <img src={a.img} alt={`${a.prompt}: your drawing`} />
-                <p><span aria-hidden="true">{a.emoji}</span> {a.prompt}</p>
-                <p aria-label={`${a.stars} stars`}>{'⭐'.repeat(a.stars)}{a.fav && <b> · My best ever!</b>}</p>
+                <p>{a.prompt}</p>
+                <p aria-label={`${a.stars} stars`}>{'★'.repeat(a.stars)}{a.fav && <b> · My best ever!</b>}</p>
                 <div className="ar-row">
-                  <button type="button" className="ar-btn" aria-pressed={!!a.fav} onClick={() => setBestArt(a.id)}>{a.fav ? '🏆 Best ever' : '🏆 Make it my best'}</button>
-                  <button type="button" className="ar-btn" aria-label={`Take down ${a.prompt}`} onClick={() => dropArt(a.id)}>🗑️</button>
+                  <button type="button" className="ar-btn" aria-pressed={!!a.fav} onClick={() => setBestArt(a.id)}>{a.fav ? 'Best ever' : 'Make it my best'}</button>
+                  <button type="button" className="ar-btn" aria-label={`Take down ${a.prompt}`} onClick={() => dropArt(a.id)}>✕</button>
                 </div>
               </li>
             ))}

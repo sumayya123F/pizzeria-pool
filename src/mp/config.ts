@@ -73,7 +73,7 @@ export const EMOTE_COOLDOWN_MS = 1500;
 export const SAY_MAX = 120;
 export const SAY_COOLDOWN_MS = 800;
 /** Emotes anyone may send. */
-export const EMOTES = ['👋', '😀', '👍', '❤️', '🍕', '🔥', '😋', '👏'] as const;
+export const EMOTES = ['Hi!', 'Ha ha!', 'Nice!', 'Love it', 'Pizza!', 'On fire!', 'Yum!', 'Well done!'] as const;
 
 /** Pizza updates are packed into messages of about this many bytes (Realtime caps a message at 64 KB+). */
 export const MSG_BUDGET = 24_000;

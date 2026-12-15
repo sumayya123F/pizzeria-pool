@@ -2,11 +2,12 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { Sfx } from '../lib/sound';
 import type { Chore } from './day';
+import { Initials } from '../components/ui/Initials';
 
-const TITLES: Record<Chore, { name: string; emoji: string; tip: string }> = {
-  spill: { name: 'Sweep up the flour', emoji: '🧹', tip: 'Flour all over the floor! Customers slip and grumble (they lose patience faster). Tap every white patch to sweep it up.' },
-  grime: { name: 'Scrub the oven', emoji: '🧽', tip: 'The oven glass is grimy and trays bake unevenly. Rub back and forth over the door (or press Scrub) until it shines.' },
-  jam: { name: 'Fix the mixer', emoji: '🔧', tip: 'The mixer has jammed! Nothing can be mixed until it’s fixed. Turn the gears in the order shown. A wrong turn starts again.' },
+const TITLES: Record<Chore, { name: string; tip: string }> = {
+  spill: { name: 'Sweep up the flour', tip: 'Flour all over the floor! Customers slip and grumble (they lose patience faster). Tap every white patch to sweep it up.' },
+  grime: { name: 'Scrub the oven', tip: 'The oven glass is grimy and trays bake unevenly. Rub back and forth over the door (or press Scrub) until it shines.' },
+  jam: { name: 'Fix the mixer', tip: 'The mixer has jammed! Nothing can be mixed until it’s fixed. Turn the gears in the order shown. A wrong turn starts again.' },
 };
 
 export function ChoreModal({ kind, sfx, reduced, onDone, onClose }: { kind: Chore; sfx: (s: Sfx) => void; reduced: boolean; onDone: () => void; onClose: () => void }) {
@@ -17,7 +18,7 @@ export function ChoreModal({ kind, sfx, reduced, onDone, onClose }: { kind: Chor
     <div className="bb-station-bd" onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
       <div className="bb-station bb-chore" role="dialog" aria-modal="true" aria-label={t.name} ref={ref}>
         <header className="bb-st-head">
-          <span className="bb-st-ic" aria-hidden="true">{t.emoji}</span>
+          <Initials className="bb-st-ic" name={t.name} />
           <div><strong>{t.name}</strong><small>Upkeep</small></div>
           <button type="button" className="bb-x" onClick={onClose} aria-label="Leave it for now">✕</button>
         </header>
@@ -88,7 +89,7 @@ function Scrub({ sfx, reduced, onDone }: { sfx: (s: Sfx) => void; reduced: boole
           <rect x="60" y="100" width="80" height="8" rx="4" fill="#5B636C" /></svg>
       </div>
       <div className="bb-actions">
-        <button type="button" className="bb-btn" onClick={add}>🧽 Scrub</button>
+        <button type="button" className="bb-btn" onClick={add}>Scrub</button>
         <span className="bb-meta" aria-live="polite">{Math.round((n / SCRUBS) * 100)}% clean</span>
       </div>
     </div>

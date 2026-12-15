@@ -53,37 +53,37 @@ export const emptyStats = (): SalonStats => ({
   regulars: 0, remembered: 0, critic3: 0, viral: 0, wriggly3: 0, families: 0, weddings: 0, proms: 0, days: 0, challenges: 0, dailies: 0, seasonal: 0,
 });
 
-export interface Sticker { id: string; emoji: string; title: string; desc: string; test: (s: SalonSave) => boolean }
+export interface Sticker { id: string; title: string; desc: string; test: (s: SalonSave) => boolean }
 const has = (s: SalonSave, prefix: string, ids: readonly string[]) => ids.every((id) => s.book.includes(prefix + id));
 export const STICKERS: Sticker[] = [
-  { id: 'first', emoji: '✂️', title: 'First snip', desc: 'Finish your first customer.', test: (s) => s.stats.served >= 1 },
-  { id: 'perfect', emoji: '⭐', title: 'Picture perfect', desc: 'Get your first 3-star look.', test: (s) => s.stats.perfect >= 1 },
-  { id: 'perfect-10', emoji: '🌟', title: 'Star stylist', desc: 'Make 10 perfect looks.', test: (s) => s.stats.perfect >= 10 },
-  { id: 'perfect-50', emoji: '💫', title: 'Superstar stylist', desc: 'Make 50 perfect looks.', test: (s) => s.stats.perfect >= 50 },
-  { id: 'streak-5', emoji: '🔥', title: 'On a roll', desc: '5 perfect looks in a row.', test: (s) => s.stats.bestStreak >= 5 },
-  { id: 'streak-10', emoji: '🌋', title: 'Unstoppable', desc: '10 perfect looks in a row.', test: (s) => s.stats.bestStreak >= 10 },
-  { id: 'rush', emoji: '🏃', title: 'Rush survivor', desc: 'Get through a rush hour without anyone walking out.', test: (s) => s.stats.rushes >= 1 },
-  { id: 'sweep', emoji: '🧹', title: 'Clean sweep', desc: 'Sweep the floor 10 times.', test: (s) => s.stats.swept >= 10 },
-  { id: 'fixer', emoji: '🔧', title: 'Dryer doctor', desc: 'Fix the dryer 3 times.', test: (s) => s.stats.fixes >= 3 },
-  { id: 'refill', emoji: '🧴', title: 'Fully stocked', desc: 'Refill 5 bottles on the shelf.', test: (s) => s.stats.refills >= 5 },
-  { id: 'rainbow', emoji: '🌈', title: 'Rainbow maker', desc: 'Dye hair every colour in the style book.', test: (s) => has(s, 'colour:', Object.keys(COLOURS).filter((c) => c !== 'mud')) },
-  { id: 'styles', emoji: '💇', title: 'Every style', desc: 'Make every hairstyle in the style book.', test: (s) => has(s, 'style:', Object.keys(STYLES)) },
-  { id: 'nail-art', emoji: '💅', title: 'Nail artist', desc: 'Paint every kind of nail art.', test: (s) => has(s, 'art:', Object.keys(ARTS)) },
-  { id: 'regular', emoji: '👋', title: 'A familiar face', desc: 'Look after a regular.', test: (s) => s.stats.regulars >= 1 },
-  { id: 'remember', emoji: '🧠', title: 'I remember!', desc: 'Do a regular’s usual without peeking at the book.', test: (s) => s.stats.remembered >= 1 },
-  { id: 'friends', emoji: '💖', title: 'Best friends', desc: 'Get a regular to 5 hearts.', test: (s) => Object.values(s.regulars).some((r) => r.hearts >= MAX_HEARTS) },
-  { id: 'critic', emoji: '📰', title: 'Rave review', desc: 'Get 3 stars from the critic.', test: (s) => s.stats.critic3 >= 1 },
-  { id: 'viral', emoji: '📱', title: 'Gone viral', desc: 'Give an influencer a perfect look.', test: (s) => s.stats.viral >= 1 },
-  { id: 'wriggly', emoji: '🍭', title: 'Sit still, please!', desc: 'Give a wriggly kid a perfect look.', test: (s) => s.stats.wriggly3 >= 1 },
-  { id: 'family', emoji: '👨‍👧‍👦', title: 'Family day', desc: 'Do a whole family well.', test: (s) => s.stats.families >= 1 },
-  { id: 'wedding', emoji: '💐', title: 'Here comes the bride', desc: 'Do a whole wedding party well.', test: (s) => s.stats.weddings >= 1 },
-  { id: 'week', emoji: '📅', title: 'One whole week', desc: 'Work 7 days in the salon.', test: (s) => s.stats.days >= 7 },
-  { id: 'rich', emoji: '💰', title: 'Money maker', desc: 'Earn $300 in the salon.', test: (s) => s.earned >= 300 },
-  { id: 'decorator', emoji: '🪴', title: 'Interior designer', desc: 'Own 4 decorations.', test: (s) => s.decor.filter((d) => DECOR_BY[d]?.kind === 'decor').length >= 4 },
-  { id: 'challenger', emoji: '🏆', title: 'Challenge champ', desc: 'Get 3 stars in a challenge.', test: (s) => Object.values(s.challengeStars).some((v) => v >= 3) },
-  { id: 'daily', emoji: '🗓️', title: 'Daily snipper', desc: 'Play a daily challenge.', test: (s) => s.stats.dailies >= 1 },
-  { id: 'level-5', emoji: '🎖️', title: 'Updo artist', desc: 'Reach salon level 5.', test: (s) => levelOf(s.xp).n >= 5 },
-  { id: 'level-8', emoji: '👑', title: 'Salon legend', desc: 'Reach the top salon level.', test: (s) => levelOf(s.xp).n >= 8 },
+  { id: 'first', title: 'First snip', desc: 'Finish your first customer.', test: (s) => s.stats.served >= 1 },
+  { id: 'perfect', title: 'Picture perfect', desc: 'Get your first 3-star look.', test: (s) => s.stats.perfect >= 1 },
+  { id: 'perfect-10', title: 'Star stylist', desc: 'Make 10 perfect looks.', test: (s) => s.stats.perfect >= 10 },
+  { id: 'perfect-50', title: 'Superstar stylist', desc: 'Make 50 perfect looks.', test: (s) => s.stats.perfect >= 50 },
+  { id: 'streak-5', title: 'On a roll', desc: '5 perfect looks in a row.', test: (s) => s.stats.bestStreak >= 5 },
+  { id: 'streak-10', title: 'Unstoppable', desc: '10 perfect looks in a row.', test: (s) => s.stats.bestStreak >= 10 },
+  { id: 'rush', title: 'Rush survivor', desc: 'Get through a rush hour without anyone walking out.', test: (s) => s.stats.rushes >= 1 },
+  { id: 'sweep', title: 'Clean sweep', desc: 'Sweep the floor 10 times.', test: (s) => s.stats.swept >= 10 },
+  { id: 'fixer', title: 'Dryer doctor', desc: 'Fix the dryer 3 times.', test: (s) => s.stats.fixes >= 3 },
+  { id: 'refill', title: 'Fully stocked', desc: 'Refill 5 bottles on the shelf.', test: (s) => s.stats.refills >= 5 },
+  { id: 'rainbow', title: 'Rainbow maker', desc: 'Dye hair every colour in the style book.', test: (s) => has(s, 'colour:', Object.keys(COLOURS).filter((c) => c !== 'mud')) },
+  { id: 'styles', title: 'Every style', desc: 'Make every hairstyle in the style book.', test: (s) => has(s, 'style:', Object.keys(STYLES)) },
+  { id: 'nail-art', title: 'Nail artist', desc: 'Paint every kind of nail art.', test: (s) => has(s, 'art:', Object.keys(ARTS)) },
+  { id: 'regular', title: 'A familiar face', desc: 'Look after a regular.', test: (s) => s.stats.regulars >= 1 },
+  { id: 'remember', title: 'I remember!', desc: 'Do a regular’s usual without peeking at the book.', test: (s) => s.stats.remembered >= 1 },
+  { id: 'friends', title: 'Best friends', desc: 'Get a regular to 5 hearts.', test: (s) => Object.values(s.regulars).some((r) => r.hearts >= MAX_HEARTS) },
+  { id: 'critic', title: 'Rave review', desc: 'Get 3 stars from the critic.', test: (s) => s.stats.critic3 >= 1 },
+  { id: 'viral', title: 'Gone viral', desc: 'Give an influencer a perfect look.', test: (s) => s.stats.viral >= 1 },
+  { id: 'wriggly', title: 'Sit still, please!', desc: 'Give a wriggly kid a perfect look.', test: (s) => s.stats.wriggly3 >= 1 },
+  { id: 'family', title: 'Family day', desc: 'Do a whole family well.', test: (s) => s.stats.families >= 1 },
+  { id: 'wedding', title: 'Here comes the bride', desc: 'Do a whole wedding party well.', test: (s) => s.stats.weddings >= 1 },
+  { id: 'week', title: 'One whole week', desc: 'Work 7 days in the salon.', test: (s) => s.stats.days >= 7 },
+  { id: 'rich', title: 'Money maker', desc: 'Earn $300 in the salon.', test: (s) => s.earned >= 300 },
+  { id: 'decorator', title: 'Interior designer', desc: 'Own 4 decorations.', test: (s) => s.decor.filter((d) => DECOR_BY[d]?.kind === 'decor').length >= 4 },
+  { id: 'challenger', title: 'Challenge champ', desc: 'Get 3 stars in a challenge.', test: (s) => Object.values(s.challengeStars).some((v) => v >= 3) },
+  { id: 'daily', title: 'Daily snipper', desc: 'Play a daily challenge.', test: (s) => s.stats.dailies >= 1 },
+  { id: 'level-5', title: 'Updo artist', desc: 'Reach salon level 5.', test: (s) => levelOf(s.xp).n >= 5 },
+  { id: 'level-8', title: 'Salon legend', desc: 'Reach the top salon level.', test: (s) => levelOf(s.xp).n >= 8 },
 ];
 export const STICKER_BY = Object.fromEntries(STICKERS.map((s) => [s.id, s])) as Record<string, Sticker>;
 /** Stickers newly earned. */
@@ -137,22 +137,22 @@ export function rating(list: readonly Review[]): number {
 /* ---------- decorations, themes and upgrades ---------- */
 
 export type DecorKind = 'decor' | 'theme' | 'upgrade';
-export interface DecorItem { id: string; kind: DecorKind; name: string; emoji: string; price: number; note: string }
+export interface DecorItem { id: string; kind: DecorKind; name: string; price: number; note: string }
 export const DECOR: DecorItem[] = [
-  { id: 'plant', kind: 'decor', name: 'Potted palm', emoji: '🌴', price: 8, note: 'A bit of the lagoon indoors.' },
-  { id: 'lights', kind: 'decor', name: 'Star lights', emoji: '✨', price: 10, note: 'Twinkly lights over the mirror.' },
-  { id: 'neon', kind: 'decor', name: 'Neon “Snip!” sign', emoji: '💡', price: 15, note: 'Glows pink in the window.' },
-  { id: 'fish', kind: 'decor', name: 'Fish tank', emoji: '🐠', price: 20, note: 'Fish to watch while you wait.' },
-  { id: 'shell', kind: 'decor', name: 'Shell mirror', emoji: '🐚', price: 18, note: 'A mirror framed in seashells.' },
-  { id: 'disco', kind: 'decor', name: 'Disco ball', emoji: '🪩', price: 25, note: 'For prom nights (and every night).' },
-  { id: 'blush', kind: 'theme', name: 'Blush pink walls', emoji: '🩷', price: 0, note: 'The salon’s first coat of paint.' },
-  { id: 'ocean', kind: 'theme', name: 'Ocean blue walls', emoji: '🌊', price: 12, note: 'Waves on the wallpaper.' },
-  { id: 'mint', kind: 'theme', name: 'Mint stripes', emoji: '🍃', price: 12, note: 'Fresh mint stripes.' },
-  { id: 'sunset', kind: 'theme', name: 'Sunset glow', emoji: '🌅', price: 15, note: 'Warm orange and pink.' },
-  { id: 'comfy', kind: 'upgrade', name: 'Comfy chair', emoji: '💺', price: 25, note: 'People stay happy in the chair 25% longer.' },
-  { id: 'prodryer', kind: 'upgrade', name: 'Pro dryer', emoji: '🌬️', price: 30, note: 'Dries faster and heats up half as much.' },
-  { id: 'basin', kind: 'upgrade', name: 'Deluxe basin', emoji: '🛁', price: 20, note: 'Lather and rinse twice as fast.' },
-  { id: 'seat', kind: 'upgrade', name: 'Extra waiting seat', emoji: '🪑', price: 25, note: 'One more seat in the waiting area.' },
+  { id: 'plant', kind: 'decor', name: 'Potted palm', price: 8, note: 'A bit of the lagoon indoors.' },
+  { id: 'lights', kind: 'decor', name: 'Star lights', price: 10, note: 'Twinkly lights over the mirror.' },
+  { id: 'neon', kind: 'decor', name: 'Neon “Snip!” sign', price: 15, note: 'Glows pink in the window.' },
+  { id: 'fish', kind: 'decor', name: 'Fish tank', price: 20, note: 'Fish to watch while you wait.' },
+  { id: 'shell', kind: 'decor', name: 'Shell mirror', price: 18, note: 'A mirror framed in seashells.' },
+  { id: 'disco', kind: 'decor', name: 'Disco ball', price: 25, note: 'For prom nights (and every night).' },
+  { id: 'blush', kind: 'theme', name: 'Blush pink walls', price: 0, note: 'The salon’s first coat of paint.' },
+  { id: 'ocean', kind: 'theme', name: 'Ocean blue walls', price: 12, note: 'Waves on the wallpaper.' },
+  { id: 'mint', kind: 'theme', name: 'Mint stripes', price: 12, note: 'Fresh mint stripes.' },
+  { id: 'sunset', kind: 'theme', name: 'Sunset glow', price: 15, note: 'Warm orange and pink.' },
+  { id: 'comfy', kind: 'upgrade', name: 'Comfy chair', price: 25, note: 'People stay happy in the chair 25% longer.' },
+  { id: 'prodryer', kind: 'upgrade', name: 'Pro dryer', price: 30, note: 'Dries faster and heats up half as much.' },
+  { id: 'basin', kind: 'upgrade', name: 'Deluxe basin', price: 20, note: 'Lather and rinse twice as fast.' },
+  { id: 'seat', kind: 'upgrade', name: 'Extra waiting seat', price: 25, note: 'One more seat in the waiting area.' },
 ];
 export const DECOR_BY = Object.fromEntries(DECOR.map((d) => [d.id, d])) as Record<string, DecorItem>;
 export const upgradePerks = (owned: readonly string[]) => ({
@@ -166,11 +166,11 @@ export const upgradePerks = (owned: readonly string[]) => ({
 /* ---------- supplies ---------- */
 
 export type Supply = 'shampoo' | 'dye' | 'polish' | 'spray';
-export const SUPPLIES: Record<Supply, { name: string; emoji: string; uses: number; price: number; for: Service[] }> = {
-  shampoo: { name: 'Shampoo', emoji: '🧴', uses: 3, price: 2, for: ['wash'] },
-  dye: { name: 'Dye', emoji: '🎨', uses: 3, price: 3, for: ['colour', 'streaks'] },
-  polish: { name: 'Nail polish', emoji: '💅', uses: 4, price: 2, for: ['nails'] },
-  spray: { name: 'Hairspray', emoji: '💨', uses: 4, price: 2, for: ['style'] },
+export const SUPPLIES: Record<Supply, { name: string; uses: number; price: number; for: Service[] }> = {
+  shampoo: { name: 'Shampoo', uses: 3, price: 2, for: ['wash'] },
+  dye: { name: 'Dye', uses: 3, price: 3, for: ['colour', 'streaks'] },
+  polish: { name: 'Nail polish', uses: 4, price: 2, for: ['nails'] },
+  spray: { name: 'Hairspray', uses: 4, price: 2, for: ['style'] },
 };
 export const SUPPLY_IDS = Object.keys(SUPPLIES) as Supply[];
 /** An emergency bottle mid-day costs double. */

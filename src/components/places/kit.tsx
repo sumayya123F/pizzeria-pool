@@ -10,29 +10,29 @@ import { SHOP_NAMES } from '../../game/drive';
 import type { PlaceKind } from '../../game/town';
 export { PLACE_KINDS, isPlace, type PlaceKind } from '../../game/town';
 
-export const PLACE_INFO: Record<PlaceKind, { name: string; emoji: string; colour: string; tagline: string }> = {
-  Hospital: { name: SHOP_NAMES.Hospital, emoji: '🏥', colour: '#E2412F', tagline: 'Doctors and nurses, ready to help' },
-  Bank: { name: SHOP_NAMES.Bank, emoji: '🏦', colour: '#B8860B', tagline: 'Keep your money safe, and watch it grow' },
-  PostOffice: { name: SHOP_NAMES.PostOffice, emoji: '📮', colour: '#D93A2B', tagline: 'Parcels, letters and postcards' },
-  TownHall: { name: SHOP_NAMES.TownHall, emoji: '🏛️', colour: '#3B6FB6', tagline: 'Driving licences, and the mayor’s office' },
-  Office: { name: SHOP_NAMES.Office, emoji: '🏢', colour: '#2A8C88', tagline: 'Eight floors of busy offices' },
-  Garage: { name: SHOP_NAMES.Garage, emoji: '🔧', colour: '#F08A24', tagline: 'New cars, repairs and paint' },
-  Gas: { name: SHOP_NAMES.Gas, emoji: '⛽', colour: '#2F8F46', tagline: 'Fuel up, and grab a snack' },
-  Library: { name: SHOP_NAMES.Library, emoji: '📚', colour: '#6C4BB4', tagline: 'Books to buy, and to read at home' },
-  Homes: { name: SHOP_NAMES.Homes, emoji: '🛋️', colour: '#C2577A', tagline: 'Furniture, and houses for sale' },
-  School: { name: SHOP_NAMES.School, emoji: '🏫', colour: '#E0812B', tagline: 'Lessons, gold stars and a playground' },
+export const PLACE_INFO: Record<PlaceKind, { name: string; colour: string; tagline: string }> = {
+  Hospital: { name: SHOP_NAMES.Hospital, colour: '#E2412F', tagline: 'Doctors and nurses, ready to help' },
+  Bank: { name: SHOP_NAMES.Bank, colour: '#B8860B', tagline: 'Keep your money safe, and watch it grow' },
+  PostOffice: { name: SHOP_NAMES.PostOffice, colour: '#D93A2B', tagline: 'Parcels, letters and postcards' },
+  TownHall: { name: SHOP_NAMES.TownHall, colour: '#3B6FB6', tagline: 'Driving licences, and the mayor’s office' },
+  Office: { name: SHOP_NAMES.Office, colour: '#2A8C88', tagline: 'Eight floors of busy offices' },
+  Garage: { name: SHOP_NAMES.Garage, colour: '#F08A24', tagline: 'New cars, repairs and paint' },
+  Gas: { name: SHOP_NAMES.Gas, colour: '#2F8F46', tagline: 'Fuel up, and grab a snack' },
+  Library: { name: SHOP_NAMES.Library, colour: '#6C4BB4', tagline: 'Books to buy, and to read at home' },
+  Homes: { name: SHOP_NAMES.Homes, colour: '#C2577A', tagline: 'Furniture, and houses for sale' },
+  School: { name: SHOP_NAMES.School, colour: '#E0812B', tagline: 'Lessons, gold stars and a playground' },
 };
 /** Your own shops on the high street, as you see them from the pavement. */
-export const OWN_INFO: Record<string, { name: string; emoji: string; colour: string; tagline: string }> = {
-  IceCream: { name: SHOP_NAMES.IceCream, emoji: '🍨', colour: '#E0557F', tagline: 'Your ice cream parlour' },
-  Salon: { name: SHOP_NAMES.Salon, emoji: '💇', colour: '#1F9A94', tagline: 'Your hair salon' },
-  Cafe: { name: SHOP_NAMES.Cafe, emoji: '☕', colour: '#1F8A8A', tagline: 'Your seaside café' },
+export const OWN_INFO: Record<string, { name: string; colour: string; tagline: string }> = {
+  IceCream: { name: SHOP_NAMES.IceCream, colour: '#E0557F', tagline: 'Your ice cream parlour' },
+  Salon: { name: SHOP_NAMES.Salon, colour: '#1F9A94', tagline: 'Your hair salon' },
+  Cafe: { name: SHOP_NAMES.Cafe, colour: '#1F8A8A', tagline: 'Your seaside café' },
 };
 
 export const L = (skin: string, hair: string, hairStyle: 0 | 1 | 2 | 3, shirt: string): Look => ({ skin, hair, hairStyle, shirt });
 
 /** A building in town whose inside isn't ready yet: its name from the map, a shop sign. */
-export const soonInfo = (kind: string) => ({ name: (SHOP_NAMES as Record<string, string>)[kind] ?? 'This shop', emoji: '🏪', colour: '#7A4A2E', tagline: 'Opening soon' });
+export const soonInfo = (kind: string) => ({ name: (SHOP_NAMES as Record<string, string>)[kind] ?? 'This shop', colour: '#7A4A2E', tagline: 'Opening soon' });
 
 /** The frame round a place: its sign, your wallet and the way back to your car. */
 export function PlaceShell({ kind, wallet, onLeave, children }: { kind: string; wallet: number; onLeave: () => void; children: ReactNode }) {
@@ -40,9 +40,9 @@ export function PlaceShell({ kind, wallet, onLeave, children }: { kind: string; 
   return (
     <div className="pl-root" role="dialog" aria-modal="true" aria-labelledby="pl-h" style={{ ['--pl-c' as string]: p.colour }}>
       <header className="pl-bar">
-        <span className="pl-sign"><span aria-hidden="true">{p.emoji}</span> <span id="pl-h">{p.name}</span></span>
-        <span className="pl-wallet" aria-label={`Wallet ${fmt(wallet)}`}>🪙 {fmt(wallet)}</span>
-        <button type="button" className="pl-btn sm dark" onClick={onLeave} aria-label="Back to the car">🚗<span className="pl-long"> Back to the car</span><span className="pl-short" aria-hidden="true"> Car</span></button>
+        <span className="pl-sign"><span id="pl-h">{p.name}</span></span>
+        <span className="pl-wallet" aria-label={`Wallet ${fmt(wallet)}`}>{fmt(wallet)}</span>
+        <button type="button" className="pl-btn sm dark" onClick={onLeave} aria-label="Back to the car"><span className="pl-long"> Back to the car</span><span className="pl-short" aria-hidden="true"> Car</span></button>
       </header>
       <main className="pl-main">{children}</main>
     </div>
@@ -93,7 +93,7 @@ export function Room({ wall, floor, tiles = false }: { wall: string; floor: stri
 
 /** A side view of one of the town's cars, in any paint. */
 /** Each shop's logo for the side of a car: an emoji on a round badge, in the shop's colour. */
-const CAR_BADGE: Record<string, [string, string]> = { pizza: ['🍕', '#E8A45C'], icecream: ['🍨', '#FF9DB8'], bakery: ['🥐', '#C98236'], salon: ['✂️', '#1F9A94'], cafe: ['☕', '#1F8A8A'] };
+const CAR_BADGE: Record<string, [string, string]> = { pizza: ['P', '#E8A45C'], icecream: ['S', '#FF9DB8'], bakery: ['B', '#C98236'], salon: ['S', '#1F9A94'], cafe: ['L', '#1F8A8A'] };
 
 export function CarSide({ model, paint, size = 200, work, sign }: { model: CarId; paint: string; size?: number; /** whose logo is on the door */ work?: string; /** and on a roof sign */ sign?: boolean }) {
   const badge = work ? CAR_BADGE[work] : undefined;
@@ -115,7 +115,7 @@ export function CarSide({ model, paint, size = 200, work, sign }: { model: CarId
       <rect x="182" y="70" width="10" height="6" rx="2" fill="#FFE29A" />
       <rect x="16" y="70" width="8" height="6" rx="2" fill="#F26B5B" />
       {[56, 154].map((x) => <g key={x}><circle cx={x} cy="92" r="15" fill="#2B2118" /><circle cx={x} cy="92" r="6" fill="#C9CED3" /></g>)}
-      {badge && <g><circle cx="104" cy="70" r="12" fill="#FFF8EE" stroke={badge[1]} strokeWidth="3" /><text x="104" y="75" textAnchor="middle" fontSize="13">{badge[0]}</text></g>}
+      {badge && <g><circle cx="104" cy="70" r="12" fill="#FFF8EE" stroke={badge[1]} strokeWidth="3" /><text x="104" y="75" textAnchor="middle" fontSize="13" fontWeight="800" fill={badge[1]}>{badge[0]}</text></g>}
       {badge && sign && <g><rect x="102" y={roofY[model] - 10} width="4" height="10" fill="#3B3550" /><circle cx="104" cy={roofY[model] - 18} r="11" fill="#FFF8EE" stroke={badge[1]} strokeWidth="3" /><text x="104" y={roofY[model] - 13.5} textAnchor="middle" fontSize="12">{badge[0]}</text></g>}
     </svg>
   );

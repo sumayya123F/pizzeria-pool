@@ -42,7 +42,7 @@ export function LollyStation({ item, ctx, onDone }: StationProps<'lolly'>) {
   );
   const freezing = frost !== null;
   return (
-    <StationFrame title="Lolly Moulds" emoji="🍭" item={item} ctx={ctx} stage={stage}
+    <StationFrame title="Lolly Moulds" item={item} ctx={ctx} stage={stage}
       hint={!freezing ? 'Pick a juice and hold to pour. Stop at the red marks for even stripes, tip first.' : stick === null ? 'Freezing… push the stick in when it’s half frozen (green).' : frost! < 1 ? 'Nearly frozen…' : popped ? 'Lovely! Tap Done.' : 'Frozen! Pop it out.'}>
       {!freezing && <Pick label="Juice" list={ctx.menu.juices} value={juice} onPick={(j) => { setJuice(j); ctx.sfx('pop'); }} render={(j) => <Dot color={j.color} />} />}
       {freezing && <Gauge value={frost!} band={STICK_BAND} labels={['runny', 'stick in!', 'frozen']} max={1} />}
@@ -53,7 +53,7 @@ export function LollyStation({ item, ctx, onDone }: StationProps<'lolly'>) {
           setPouring(h);
         }} />}
         {!freezing && <button type="button" className="ic-btn alt" disabled={!stripes.length} onClick={() => { setStripes([]); ctx.sfx('whoosh'); }}>↶ Tip it out</button>}
-        {!freezing && <button type="button" className="ic-btn" disabled={!stripes.length || pouring} onClick={() => { t.current = 0; setFrost(0); ctx.sfx('whoosh'); }}>❄️ Freeze</button>}
+        {!freezing && <button type="button" className="ic-btn" disabled={!stripes.length || pouring} onClick={() => { t.current = 0; setFrost(0); ctx.sfx('whoosh'); }}>Freeze</button>}
         {freezing && stick === null && <button type="button" className="ic-btn go" onClick={() => { setStick(frost!); ctx.sfx('tap'); }}>Push the stick in!</button>}
         {freezing && stick !== null && !popped && <button type="button" className="ic-btn go" disabled={frost! < 1} onClick={() => { setPopped(true); ctx.sfx('pop'); }}>Pop it out!</button>}
         {popped && <button type="button" className="ic-btn go" onClick={() => onDone(finish(ctx, item, { kind: 'lolly', stripes, stick: stick ?? 0 }))}>Done ✓</button>}

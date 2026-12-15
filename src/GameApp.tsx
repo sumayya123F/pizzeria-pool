@@ -36,6 +36,7 @@ import { BUSINESSES, BUSINESS_BY, NO_WORK, hasNoWork, lastBusiness, rememberBusi
 import { NO_WEBGL_REASON, WORLD_STYLE_LABEL, effectiveWorldStyle, loadWorldStyle, otherWorldStyle, saveWorldStyle, webglAvailable } from './components/drive/worldStyle';
 import { onTownNews } from './state/townlife';
 import { MyCarButton } from './components/places/MyCar';
+import { Initials } from './components/ui/Initials';
 
 const MultiplayerHub = lazy(() => import('./components/mp/Multiplayer').then((m) => ({ default: m.MultiplayerHub })));
 
@@ -51,7 +52,7 @@ function WorldStyleButton({ onPick }: { onPick: () => void }) {
       <button type="button" className="btn btn-soft btn-sm" disabled={!gl} aria-describedby={gl ? undefined : 'title-world-why'}
         aria-label={`Town style when driving: ${L.name}. ${gl ? `Switch to ${WORLD_STYLE_LABEL[otherWorldStyle(style)].name}.` : ''}`}
         onClick={() => { const next = otherWorldStyle(style); setStyle(next); saveWorldStyle(next); onPick(); }}>
-        {L.icon} {L.name} town
+        {L.name} town
       </button>
       {!gl && <span id="title-world-why" className="title-why">{NO_WEBGL_REASON}</span>}
     </>
@@ -83,20 +84,20 @@ function TitleScreen({ onRun }: { onRun: (id: string) => void }) {
         {BUSINESSES.map((b) => (
           <button key={b.id} type="button" role="radio" aria-checked={biz === b.id} className={'title-biz-b' + (biz === b.id ? ' on' : '')}
             onClick={() => { setBiz(b.id); rememberBusiness(b.id); store.sfx('pop'); }}>
-            <span className="title-biz-i" aria-hidden="true">{b.icon}</span>
+            <Initials className="title-biz-i" name={b.name} />
             <strong>{b.name}</strong>
             <small>{b.tagline} · Day {b.day()}</small>
           </button>
         ))}
         <button type="button" role="radio" aria-checked={none} className={'title-biz-b' + (none ? ' on' : '')}
           onClick={() => { setBiz(NO_WORK); rememberBusiness(NO_WORK); store.sfx('pop'); }}>
-          <span className="title-biz-i" aria-hidden="true">🙅</span>
+          <Initials className="title-biz-i" name="None" />
           <strong>None</strong>
           <small>No job: explore town, school and friends</small>
         </button>
       </div>
       {none ? (
-        <MyHouseButton className="btn btn-primary btn-lg title-play">🏠 Go home and explore</MyHouseButton>
+        <MyHouseButton className="btn btn-primary btn-lg title-play">Go home and explore</MyHouseButton>
       ) : (
         <button type="button" className="btn btn-primary btn-lg title-play" onClick={() => (pick.component ? onRun(pick.id) : store.startShift(day))}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>
@@ -106,14 +107,14 @@ function TitleScreen({ onRun }: { onRun: (id: string) => void }) {
       <div className="title-duo">
         <MyHouseButton size="lg" />
         <MyCarButton />
-        <button type="button" className="btn btn-lg btn-drinks" onClick={() => setChallenges(true)}>🏆 Chef Challenges</button>
+        <button type="button" className="btn btn-lg btn-drinks" onClick={() => setChallenges(true)}>Chef Challenges</button>
       </div>
-      <button type="button" className="btn btn-ghost btn-lg title-order" onClick={() => setParty(true)}>👥 Play with friends</button>
+      <button type="button" className="btn btn-ghost btn-lg title-order" onClick={() => setParty(true)}>Play with friends</button>
       <div className="title-row">
-        <button type="button" className="btn btn-soft btn-sm" onClick={() => store.openBook('levels')}>📖 Chef’s book · Lv {levelOf(s.profile.rep).n}</button>
-        <button type="button" className="btn btn-soft btn-sm" onClick={store.openDecor}>🎨 Decorate</button>
+        <button type="button" className="btn btn-soft btn-sm" onClick={() => store.openBook('levels')}>Chef’s book · Lv {levelOf(s.profile.rep).n}</button>
+        <button type="button" className="btn btn-soft btn-sm" onClick={store.openDecor}>Decorate</button>
         <PhoneButton className="btn btn-soft btn-sm" label="Slice Maps" />
-        <button type="button" className="btn btn-soft btn-sm" onClick={store.toggleSound} aria-pressed={s.soundOn}>{s.soundOn ? '🔊 Sound on' : '🔇 Sound off'}</button>
+        <button type="button" className="btn btn-soft btn-sm" onClick={store.toggleSound} aria-pressed={s.soundOn}>{s.soundOn ? 'Sound on' : 'Sound off'}</button>
         <WorldStyleButton onPick={() => store.sfx('pop')} />
         <AccountButton />
         <FeedbackButton />
@@ -129,7 +130,7 @@ function TitleScreen({ onRun }: { onRun: (id: string) => void }) {
       )}
       <MenuBoard className="title-board" />
       <a className="btn btn-ghost btn-lg title-order" {...(IS_APP ? { href: WEBSITE_URL + PIZZERIA_PATH, target: '_blank', rel: 'noopener' } : { href: PIZZERIA_PATH, onClick: linkTo(PIZZERIA_PATH) })}>
-        🍕 Order a real pizza from Pizzeria Pool
+        Order a real pizza from Pizzeria Pool
       </a>
       <p className="title-foot">
         <a href={`${WEBSITE_URL}/privacy.html`} target="_blank" rel="noopener">Privacy</a> · <a href={`${WEBSITE_URL}/support.html`} target="_blank" rel="noopener">Help</a>
@@ -152,7 +153,7 @@ function Game() {
   // a shift in one of your shops counts on the jobs board (not a challenge run)
   useEffect(() => { if (run && !start) didDeed({ kind: 'shift', biz: run }); }, [run, start]);
   // a finished job: say so (collect the pay in the phone's Today app)
-  useEffect(() => { onJobFinished((j) => store.toast(`✅ Job done: ${j.text}! Collect your pay in the phone’s 📋 Today app.`)); return () => onJobFinished(null); }, [store]);
+  useEffect(() => { onJobFinished((j) => store.toast(`✓ Job done: ${j.text}! Collect your pay in the phone’s Today app.`)); return () => onJobFinished(null); }, [store]);
   // news from town after a drive (a parcel, a cold, a meeting at the office tower)
   useEffect(() => onTownNews((news) => store.toast(news)), [store]);
   // you parked outside one of your own shops on a drive and opened it: it runs on top, and closing it puts you

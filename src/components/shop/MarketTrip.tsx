@@ -170,7 +170,7 @@ export function MarketTrip() {
           <div>
             <p className="eyebrow">{s.tripFromRoom ? 'A quick shopping trip' : 'Your day off'}</p>
             <h2 id="mk-h">Green Basket Market</h2>
-            {isOn('market') && <p className="mk-sale">🛍️ Weekend market: {MARKET_OFF * 100}% off everything!</p>}
+            {isOn('market') && <p className="mk-sale">Weekend market: {MARKET_OFF * 100}% off everything!</p>}
           </div>
           <HomeButton className="btn btn-ghost btn-sm" />
           <span className="mk-wallet" aria-label={`You have ${fmt(s.wallet)} to spend`}><CoinIcon size={22} /> {fmt(s.wallet)}</span>
@@ -270,7 +270,7 @@ function Aisles({ onWalk }: { onWalk?: () => void }) {
 
   return (
     <div className="mk-body">
-      {onWalk && <button type="button" className="btn btn-soft btn-sm mk-walk-btn" onClick={onWalk}>🚶 Walk round the shop instead</button>}
+      {onWalk && <button type="button" className="btn btn-soft btn-sm mk-walk-btn" onClick={onWalk}>Walk round the shop instead</button>}
       <nav className="aisle-nav" aria-label="Market aisles">
         {DEPTS.map((a, i) => (
           <button key={a.id} type="button" className={'aisle-tab' + (i === ai ? ' on' : '')} style={{ ['--ac' as string]: a.color }} aria-current={i === ai} onClick={() => setAi(i)}>{a.sign}</button>
@@ -291,7 +291,7 @@ function Aisles({ onWalk }: { onWalk?: () => void }) {
                   <button key={p.key} type="button" className={'product' + (p.own ? ' own' : '') + (p.locked ? ' locked' : '')} onClick={() => store.addToCart(p.key)} title={p.desc}
                     aria-label={`${p.name}, ${fmt(p.price)}${p.note ? `, ${p.note}` : ''}${p.desc ? `. ${p.desc}` : ''}${p.own ? '. You own this.' : ''}${p.locked ? `. Locked until shop level ${p.locked}.` : '. Tap to put it in your trolley.'}`}>
                     <span className="product-art"><LineIcon k={p.key} size={small ? 44 : 56} /></span>
-                    <span className="price-tag"><strong>{p.own ? 'Yours' : p.locked ? `🔒 Level ${p.locked}` : fmt(p.price)}</strong>{p.name}{p.note && <small>{p.note}</small>}</span>
+                    <span className="price-tag"><strong>{p.own ? 'Yours' : p.locked ? `Level ${p.locked}` : fmt(p.price)}</strong>{p.name}{p.note && <small>{p.note}</small>}</span>
                     {inCart > 0 && <span className="tile-badge" aria-hidden="true">×{inCart}</span>}
                   </button>
                 );

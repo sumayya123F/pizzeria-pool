@@ -74,7 +74,7 @@ export function ChurnStation({ ctx, start, pro = false, big = false, onDone, onC
   );
   const texWord = { runny: 'Runny! You stopped too early.', creamy: 'Creamy! Perfect.', icy: 'Icy… you churned too long.' };
   return (
-    <StationFrame title="Churn Room" emoji="❄️" ctx={ctx} stage={stage} step={f ? f.name : undefined}
+    <StationFrame title="Churn Room" ctx={ctx} stage={stage} step={f ? f.name : undefined}
       hint={step === 'pick' ? 'Pick a flavour to churn a fresh tub.' : step === 'pour' ? `Hold to pour the ${BASE_POURS[pourIdx]?.name.toLowerCase()}: let go at its red line.` : step === 'add' ? 'Add what’s on the recipe card, then start churning.' : step === 'churn' ? 'It’s thickening… STOP in the creamy zone!' : 'Into the freezer it goes!'}>
       {step === 'pick' && (
         <div className="ic-pick ic-tubs" role="group" aria-label="Flavours">
@@ -96,7 +96,7 @@ export function ChurnStation({ ctx, start, pro = false, big = false, onDone, onC
               </button>
             ))}
           </div>
-          <button type="button" className="ic-btn go" disabled={!adds.length} onClick={() => { setT(0); setStep('churn'); ctx.hum(true, 70); }}>Start churning ▶</button>
+          <button type="button" className="ic-btn go" disabled={!adds.length} onClick={() => { setT(0); setStep('churn'); ctx.hum(true, 70); }}>Start churning →</button>
         </>
       )}
       {(step === 'churn' || step === 'done') && <Gauge value={step === 'done' ? churnGauge(t) : g} band={band} labels={['runny', 'creamy', 'icy']} max={1} />}

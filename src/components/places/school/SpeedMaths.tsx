@@ -1,4 +1,4 @@
-// ⚡ Speed maths: as many sums as you can in 45 seconds. On your own, or racing friends who are in town: whoever
+// Speed maths: as many sums as you can in 45 seconds. On your own, or racing friends who are in town: whoever
 // starts the race, everyone waiting in the classroom joins in and gets the same sums.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -105,7 +105,7 @@ export function SpeedMaths({ api, onBack, teacher = 'Mr Okafor' }: { api: PlaceA
     const pay = mathsPay(score);
     if (pay > 0) api.earn(pay);
     api.sfx(best || won ? 'fanfare' : 'chaching');
-    setResult(`${score} sum${score === 1 ? '' : 's'} right in ${MATHS_SECS} seconds!${best ? ' 🏆 A new best!' : ''} You earned ${fmt(pay)} pocket money.`);
+    setResult(`${score} sum${score === 1 ? '' : 's'} right in ${MATHS_SECS} seconds!${best ? ' A new best!' : ''} You earned ${fmt(pay)} pocket money.`);
     api.say(`Time’s up! ${score} right. You earned ${fmt(pay)}.`);
   });
 
@@ -136,14 +136,14 @@ export function SpeedMaths({ api, onBack, teacher = 'Mr Okafor' }: { api: PlaceA
 
   if (mode === 'menu') {
     return (
-      <Card title="⚡ Speed maths" className="cg-card">
+      <Card title="Speed maths" className="cg-card">
         <Says who={teacher}>How many sums can you do in {MATHS_SECS} seconds? Type the answer: it moves on by itself when you’re right. Your best: {save.best.maths ?? 0}.</Says>
         <div className="pl-row">
-          <button type="button" className="pl-btn go" onClick={solo}>✏️ Play on my own</button>
-          <button type="button" className="pl-btn go" onClick={() => setMode('lobby')}>👫 Race my friends</button>
+          <button type="button" className="pl-btn go" onClick={solo}>Play on my own</button>
+          <button type="button" className="pl-btn go" onClick={() => setMode('lobby')}>Race my friends</button>
           <button type="button" className="pl-btn" onClick={onBack}>Other games</button>
         </div>
-        {save.wins > 0 && <p className="pl-note">Races won against friends: {save.wins} 🏅</p>}
+        {save.wins > 0 && <p className="pl-note">Races won against friends: {save.wins}</p>}
       </Card>
     );
   }
@@ -151,7 +151,7 @@ export function SpeedMaths({ api, onBack, teacher = 'Mr Okafor' }: { api: PlaceA
   if (mode === 'lobby') {
     const waiting = mates.filter((m) => !m.race || m.done);
     return (
-      <Card title="👫 Race my friends" className="cg-card">
+      <Card title="Race my friends" className="cg-card">
         {status === 'hidden' ? (
           <>
             <p>To race friends you need to be seen in town.</p>
@@ -161,12 +161,12 @@ export function SpeedMaths({ api, onBack, teacher = 'Mr Okafor' }: { api: PlaceA
           <>
             <Says who={teacher}>{status === 'online' ? 'Everyone in the classroom races together. When you’re all here, press Start!' : 'Connecting to town…'}</Says>
             <ul className="cg-class" aria-label="In the classroom">
-              <li className="me">🙋 You</li>
-              {waiting.map((m) => <li key={m.id}>🙂 {m.name}</li>)}
+              <li className="me">You</li>
+              {waiting.map((m) => <li key={m.id}>{m.name}</li>)}
             </ul>
             {waiting.length === 0 && status === 'online' && <p className="pl-note">Nobody else is here yet. Ask a friend in town to come to Slice Street School and pick Speed maths → Race my friends.</p>}
             <div className="pl-row">
-              <button type="button" className="pl-btn go" onClick={startRace} disabled={status !== 'online'}>🏁 Start the race{waiting.length ? ` (${waiting.length + 1} racers)` : ''}</button>
+              <button type="button" className="pl-btn go" onClick={startRace} disabled={status !== 'online'}>Start the race{waiting.length ? ` (${waiting.length + 1} racers)` : ''}</button>
               <button type="button" className="pl-btn" onClick={() => setMode('menu')}>Back</button>
             </div>
           </>
@@ -178,7 +178,7 @@ export function SpeedMaths({ api, onBack, teacher = 'Mr Okafor' }: { api: PlaceA
   const board = (racers: { name: string; score: number; me?: boolean; done?: boolean }[]) => (
     <ol className="cg-board" aria-label="Scores">
       {[...racers].sort((a, b) => b.score - a.score).map((r, i) => (
-        <li key={r.name + i} className={r.me ? 'me' : ''}><span>{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} {r.name}</span><b>{r.score}</b></li>
+        <li key={r.name + i} className={r.me ? 'me' : ''}><span>{i + 1}. {r.name}</span><b>{r.score}</b></li>
       ))}
     </ol>
   );
@@ -188,10 +188,10 @@ export function SpeedMaths({ api, onBack, teacher = 'Mr Okafor' }: { api: PlaceA
 
   if (mode === 'play') {
     return (
-      <Card title={round?.together ? '⚡ Speed maths race' : '⚡ Speed maths'} className="cg-card">
+      <Card title={round?.together ? 'Speed maths race' : 'Speed maths'} className="cg-card">
         <div className="cg-top">
-          <span className="cg-time" aria-label={`${Math.ceil(left / 1000)} seconds left`}>⏱️ {counting > 0 ? MATHS_SECS : Math.ceil(left / 1000)}s</span>
-          <span className="cg-score">✅ {score}</span>
+          <span className="cg-time" aria-label={`${Math.ceil(left / 1000)} seconds left`}>{counting > 0 ? MATHS_SECS : Math.ceil(left / 1000)}s</span>
+          <span className="cg-score">✓ {score}</span>
         </div>
         <div className="cg-bar" aria-hidden="true"><span style={{ width: `${counting > 0 ? 100 : (left / (MATHS_SECS * 1000)) * 100}%` }} /></div>
         {counting > 0 ? (
@@ -208,7 +208,7 @@ export function SpeedMaths({ api, onBack, teacher = 'Mr Okafor' }: { api: PlaceA
           </>
         )}
         {round?.together && board([{ name: 'You', score, me: true }, ...raceMates.map((m) => ({ name: m.name, score: m.score }))])}
-        <div className="pl-row"><button type="button" className="pl-btn" onClick={() => { setRound(null); setMode(round?.together ? 'lobby' : 'menu'); }}>✖ Stop</button></div>
+        <div className="pl-row"><button type="button" className="pl-btn" onClick={() => { setRound(null); setMode(round?.together ? 'lobby' : 'menu'); }}>✕ Stop</button></div>
       </Card>
     );
   }
@@ -217,18 +217,18 @@ export function SpeedMaths({ api, onBack, teacher = 'Mr Okafor' }: { api: PlaceA
   const others = round?.together ? [...seen.current.values()] : [];
   const stillGoing = others.some((o) => !o.done);
   return (
-    <Card title="⚡ Time’s up!" className="cg-card">
-      <p className="cg-big">{score} ✅</p>
+    <Card title="Time’s up!" className="cg-card">
+      <p className="cg-big">{score} ✓</p>
       <p className="sc-msg" role="status">{result}</p>
       {round?.together && (
         <>
           {board([{ name: 'You', score, me: true }, ...others.map((m) => ({ name: m.name, score: m.score }))])}
           {stillGoing && <p className="pl-note">Waiting for the others to finish…</p>}
-          {!stillGoing && others.length > 0 && <p className="sc-msg">{others.every((o) => o.score < score) ? '🏆 You won the race!' : others.some((o) => o.score > score) ? `${[...others].sort((a, b) => b.score - a.score)[0].name} won this time. Race again!` : 'A draw!'}</p>}
+          {!stillGoing && others.length > 0 && <p className="sc-msg">{others.every((o) => o.score < score) ? 'You won the race!' : others.some((o) => o.score > score) ? `${[...others].sort((a, b) => b.score - a.score)[0].name} won this time. Race again!` : 'A draw!'}</p>}
         </>
       )}
       <div className="pl-row">
-        {round?.together ? <button type="button" className="pl-btn go" onClick={() => setMode('lobby')}>👫 Back to the classroom</button> : <button type="button" className="pl-btn go" onClick={solo}>⚡ Play again</button>}
+        {round?.together ? <button type="button" className="pl-btn go" onClick={() => setMode('lobby')}>Back to the classroom</button> : <button type="button" className="pl-btn go" onClick={solo}>Play again</button>}
         <button type="button" className="pl-btn" onClick={onBack}>Other games</button>
       </div>
     </Card>

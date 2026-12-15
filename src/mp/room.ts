@@ -262,7 +262,7 @@ function step(s: RoomState, msg: RequestMsg, from: Player, now: number): RoomSta
     if (!chef || typeof msg.on !== 'boolean' || !!s.botsOn === msg.on) return s;
     const who = sanitizeName(from.name);
     const out: RoomState = { ...s, botsOn: msg.on, botNextAt: msg.on ? now + 1500 : s.botNextAt };
-    return pushFeed(out, msg.on ? `${who} opened the doors to AI customers 🤖` : `${who} stopped letting AI customers in`, now);
+    return pushFeed(out, msg.on ? `${who} opened the doors to AI customers` : `${who} stopped letting AI customers in`, now);
   }
 
   const t = s.tickets.find((x) => x.id === msg.tid);

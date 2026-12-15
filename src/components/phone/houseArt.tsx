@@ -101,7 +101,6 @@ const ROOM_COLOURS: Record<RoomKind, string> = {
   hall: '#EDE3D2', landing: '#EDE3D2', kitchen: '#FFE29A', living: '#BFE3F2', bedroom: '#F7C8DC', guest: '#E8D3F2',
   library: '#D4E8C2', bathroom: '#C9F2EC', games: '#FFD2B3',
 };
-const ROOM_ICON: Partial<Record<RoomKind, string>> = { kitchen: '🍳', living: '🛋️', bedroom: '🛏️', guest: '🛏️', library: '📚', bathroom: '🛁', games: '🎮' };
 
 /** One floor of the house from above, the front door at the bottom. */
 export function FloorPlan({ plan, floor, className }: { plan: Plan; floor: number; className?: string }) {
@@ -120,7 +119,6 @@ export function FloorPlan({ plan, floor, className }: { plan: Plan; floor: numbe
             <rect x={r.x0} y={r.z0} width={w} height={d} fill={ROOM_COLOURS[r.kind]} stroke="#4A3A2A" strokeWidth=".12" />
             {r.kind !== 'hall' && r.kind !== 'landing' && (
               <>
-                <text x={r.x0 + w / 2} y={r.z0 + d / 2 - (small ? 0 : 0.25)} fontSize={small ? 0.62 : 0.85} textAnchor="middle" dominantBaseline="middle">{ROOM_ICON[r.kind]}</text>
                 {!small && <text x={r.x0 + w / 2} y={r.z0 + d / 2 + 0.75} fontSize=".5" textAnchor="middle" className="hm-plan-name">{r.name}</text>}
               </>
             )}

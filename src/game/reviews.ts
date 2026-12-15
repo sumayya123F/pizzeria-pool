@@ -53,7 +53,7 @@ export function reviewSummary(list: readonly Review[]): ReviewSummary {
 /** A friendly one-liner about the shop's rating. */
 export function ratingLine(sum: ReviewSummary): string {
   if (!sum.count) return 'No reviews yet. Serve some pizzas and your customers will tell you what they think!';
-  if (sum.avg >= 2.6) return 'Customers LOVE your shop! 🌟';
+  if (sum.avg >= 2.6) return 'Customers LOVE your shop!';
   if (sum.avg >= 2) return 'Customers are really happy with your pizzas.';
   if (sum.avg >= 1.2) return 'Not bad! Ask questions and bake it golden to get more stars.';
   return 'Uh-oh. Read the tickets carefully and don’t keep people waiting.';

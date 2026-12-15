@@ -39,17 +39,16 @@ export function SalonScene({ decor, theme, season, floor = 0, small, className }
       <path d="M232 70q22-26 44 0z" fill={own('prodryer') ? '#C9CED6' : '#F28DB2'} stroke="#7A6A80" strokeWidth="2" />
       <rect x="252" y="70" width="4" height="62" fill="#9AA1AD" />
       {own('basin') && <g><rect x="232" y="104" width="44" height="14" rx="7" fill="#FFFFFF" stroke="#9AA1AD" strokeWidth="2" /><circle cx="254" cy="104" r="4" fill="#7FC4F5" /></g>}
-      {own('seat') && <text x="96" y="160" fontSize="18" aria-hidden="true">🪑</text>}
-      {own('plant') && <text x="4" y="132" fontSize="30" aria-hidden="true">🌴</text>}
-      {own('fish') && <g><rect x="22" y="80" width="56" height="34" rx="6" fill="#8FD3FF" stroke="#3E7BEA" strokeWidth="2" /><text x="28" y="104" fontSize="14" className="sl-swim">🐠</text><text x="52" y="110" fontSize="11">🐟</text></g>}
+      {own('plant') && <g aria-hidden="true"><rect x="10" y="118" width="20" height="16" rx="3" fill="#C9784A" /><ellipse cx="14" cy="110" rx="7" ry="11" fill="#4FA35A" /><ellipse cx="26" cy="108" rx="7" ry="12" fill="#3E8A4A" /></g>}
+      {own('fish') && <g><rect x="22" y="80" width="56" height="34" rx="6" fill="#8FD3FF" stroke="#3E7BEA" strokeWidth="2" /><g className="sl-swim"><ellipse cx="36" cy="98" rx="7" ry="4" fill="#F28C28" /><path d="M43 98l5-4v8z" fill="#F28C28" /></g><ellipse cx="58" cy="106" rx="5" ry="3" fill="#FFD23F" /></g>}
       {own('neon') && <text x="214" y="30" fontSize="20" fontWeight="900" fill="#FF4FA3" className="sl-neon" fontFamily="Fredoka, sans-serif">Snip!</text>}
       {own('disco') && <g><path d="M300 0v14" stroke="#9AA1AD" /><circle cx="300" cy="24" r="11" fill="#D9DEE6" stroke="#9AA1AD" /><path d="M290 22h20M292 28h16M300 13v22" stroke="#fff" strokeWidth="1.5" /></g>}
       {/* the season */}
       {season === 'winter' && <g fill="#fff" stroke="#9AC7E8">{[[20, 14], [70, 30], [290, 60], [200, 20], [250, 100]].map(([x, y]) => <path key={x} d={`M${x - 5} ${y}h10M${x} ${y - 5}v10M${x - 4} ${y - 4}l8 8M${x + 4} ${y - 4}l-8 8`} strokeWidth="2" />)}</g>}
       {season === 'winter' && <path d="M0 4q40 14 80 0t80 0t80 0t80 0" stroke="#2F8F46" strokeWidth="5" fill="none" />}
       {season === 'spring' && <g>{[[18, 18], [60, 40], [210, 14], [280, 90], [300, 40]].map(([x, y]) => <g key={x}>{[0, 72, 144, 216, 288].map((a) => <circle key={a} cx={x + Math.cos((a * Math.PI) / 180) * 4} cy={y + Math.sin((a * Math.PI) / 180) * 4} r="3.5" fill="#FFB3D1" />)}<circle cx={x} cy={y} r="2.5" fill="#FFD23F" /></g>)}</g>}
-      {season === 'summer' && <g><text x="280" y="128" fontSize="22" aria-hidden="true">🏖️</text><circle cx="300" cy="20" r="12" fill="#FFD23F" /></g>}
-      {season === 'halloween' && <g><text x="282" y="130" fontSize="22" aria-hidden="true">🎃</text><path d="M200 0v18M196 18l8 0" stroke="#2B2118" /><text x="190" y="32" fontSize="14" aria-hidden="true">🕸️</text></g>}
+      {season === 'summer' && <g><circle cx="300" cy="20" r="12" fill="#FFD23F" /></g>}
+      {season === 'halloween' && <g><circle cx="292" cy="122" r="10" fill="#F28C28" /><path d="M292 112v-4" stroke="#3E8A4A" strokeWidth="2" /><path d="M200 0v18M196 18l8 0" stroke="#2B2118" /></g>}
       {/* hair on the floor */}
       {clumps.map((c, i) => <path key={i} d={`M${c.x} ${c.y}q6-6 12 0q-4 4-12 0`} fill="none" stroke="#6B4226" strokeWidth="3" strokeLinecap="round" transform={`rotate(${c.r} ${c.x} ${c.y})`} />)}
     </svg>

@@ -63,10 +63,10 @@ export function Lab({ bases, inventions, sold, onSave, onDrop, onChurn }: {
           <h3>5. Name it</h3>
           <div className="ic-row">
             <input className="ic-input" value={name} maxLength={INVENT_NAME_MAX} placeholder="e.g. Sea Foam Dream" aria-label="Flavour name" onChange={(e) => setName(e.target.value)} />
-            <button type="button" className="ic-btn alt" onClick={() => setName(nameIdea())}>🎲 Idea</button>
+            <button type="button" className="ic-btn alt" onClick={() => setName(nameIdea())}>Idea</button>
           </div>
           {tried && (problem || full) && <p className="ic-warn" role="alert">{full ? `Your board is full (${INVENT_MAX}). Take one off first.` : problem}</p>}
-          <button type="button" className="ic-btn go" onClick={save}>🧪 Put it on the board</button>
+          <button type="button" className="ic-btn go" onClick={save}>Put it on the board</button>
         </div>
       </div>
       {inventions.length > 0 && (

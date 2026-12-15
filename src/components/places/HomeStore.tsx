@@ -10,6 +10,7 @@ import { useMyHouse } from '../../state/house';
 import { PhoneButton } from '../phone/PhoneButton';
 import type { PlaceApi } from './Civic';
 import { Card, L, Room, Says, Stage, type Person } from './kit';
+import { Initials } from '../ui/Initials';
 
 const ROSA = L('#C68A5E', '#3A2418', 2, '#C2577A');
 const SHOPPERS = [L('#F2CBA8', '#B5652E', 1, '#3B6FB6'), L('#8D5A3B', '#1E1E24', 3, '#F2C230'), L('#FFE0C4', '#F2C230', 0, '#2F8F46'), L('#5C3A24', '#1E1E24', 2, '#E0508A'), L('#E8B48C', '#6B3A1E', 0, '#7D3F98'), L('#F2CBA8', '#9AA0A6', 1, '#1F8A8A')];
@@ -29,12 +30,12 @@ export function HomeStore({ api }: { api: PlaceApi }) {
   const tell = (text: string, bad = false) => { setMsg({ text, bad }); api.say(text); };
 
   const buy = (f: FurnItem) => {
-    if (owns(getHome(), f.id)) { putInHouse(f.id); api.sfx('pop'); tell(`${f.emoji} ${f.name}: it’s in your house now.`); return; }
+    if (owns(getHome(), f.id)) { putInHouse(f.id); api.sfx('pop'); tell(`${f.name}: it’s in your house now.`); return; }
     if (api.wallet < f.price) { api.sfx('aww'); tell(`${f.name} costs ${fmt(f.price)}. You need ${fmt(f.price - api.wallet)} more. Why not work a shift?`, true); return; }
     if (!api.spend(f.price, f.name)) { api.sfx('aww'); return; }
     buyFurniture(f.id);
     api.sfx('chaching');
-    tell(`🎉 ${f.name}: it’s yours! We’ve delivered it, so it’s in your house already.`);
+    tell(`${f.name}: it’s yours! We’ve delivered it, so it’s in your house already.`);
   };
 
   /* the job */
@@ -103,7 +104,7 @@ export function HomeStore({ api }: { api: PlaceApi }) {
           </ul>
           <p className={'hs-said' + (shift.done ? ' good' : shift.tries ? ' bad' : '')} role="status">{shift.said || 'Pick the one they want.'}</p>
           <div className="pl-row">
-            {shift.done && <button type="button" className="pl-btn go" onClick={after}>{shift.n + 1 < SHIFT_CUSTOMERS ? 'Next customer ▶' : 'Finish the shift'}</button>}
+            {shift.done && <button type="button" className="pl-btn go" onClick={after}>{shift.n + 1 < SHIFT_CUSTOMERS ? 'Next customer →' : 'Finish the shift'}</button>}
             <button type="button" className="pl-btn" onClick={() => { if (shift.earned > 0) { api.earn(shift.earned); tell(`You stopped early and earned ${fmt(shift.earned)}.`); } setShift(null); setMode('shop'); }}>Stop working</button>
           </div>
         </Card>
@@ -112,8 +113,8 @@ export function HomeStore({ api }: { api: PlaceApi }) {
           <Says who="Rosa">Welcome to Snug Harbour Homes! Everything here is delivered straight to your house, so it’s there the next time you go home. Need some coins? I could do with a hand on the shop floor.</Says>
           {!hasHouse && <p className="pl-note">Choose a house first, and what you buy goes in it.</p>}
           <div className="pl-row">
-            <button type="button" className={'pl-btn' + (mode === 'shop' ? ' go' : '')} aria-pressed={mode === 'shop'} onClick={() => setMode('shop')}>🛒 Shop</button>
-            <button type="button" className="pl-btn" onClick={startShift}>🧑‍💼 Work a shift (6 customers)</button>
+            <button type="button" className={'pl-btn' + (mode === 'shop' ? ' go' : '')} aria-pressed={mode === 'shop'} onClick={() => setMode('shop')}>Shop</button>
+            <button type="button" className="pl-btn" onClick={startShift}>Work a shift (6 customers)</button>
           </div>
           <p className={'hs-msg' + (msg.bad ? ' bad' : '')} role="status">{msg.text}</p>
         </Card>
@@ -124,7 +125,7 @@ export function HomeStore({ api }: { api: PlaceApi }) {
           <div className="hs-cats" role="tablist" aria-label="Kinds of things">
             {CATS.map((c) => (
               <button key={c.id} type="button" role="tab" aria-selected={cat === c.id} className={'hs-cat' + (cat === c.id ? ' on' : '')} onClick={() => setCat(c.id)}>
-                <span aria-hidden="true">{c.emoji}</span> {c.name}
+                {c.name}
               </button>
             ))}
           </div>
@@ -143,7 +144,7 @@ export function HomeStore({ api }: { api: PlaceApi }) {
                       ) : (
                         <>
                           <span className="hs-price">{fmt(f.price)}</span>
-                          <button type="button" className="pl-btn go sm" onClick={() => buy(f)} aria-label={`Buy the ${f.name} for ${fmt(f.price)}`}>🛒 Buy</button>
+                          <button type="button" className="pl-btn go sm" onClick={() => buy(f)} aria-label={`Buy the ${f.name} for ${fmt(f.price)}`}>Buy</button>
                         </>
                       )}
                     </div>
@@ -169,7 +170,7 @@ function Swatch({ f }: { f: FurnItem }) {
   const flat = f.cat === 'wallpaper' || f.cat === 'floor';
   return (
     <span className={'hs-sw' + (flat ? ' flat' : '')} style={{ ['--sw' as string]: f.color }} aria-hidden="true">
-      {flat ? (f.cat === 'floor' ? <i className="hs-boards" /> : <i className="hs-paper" />) : f.emoji}
+      {flat ? (f.cat === 'floor' ? <i className="hs-boards" /> : <i className="hs-paper" />) : <Initials name={f.name} />}
     </span>
   );
 }
@@ -211,7 +212,7 @@ function Showroom() {
       <g transform="translate(470 120)"><rect x="-3" y="0" width="6" height="120" fill="#2B2E33" /><path d="M-24 0h48l-12 -30h-24z" fill="#FFE29A" /><rect x="-18" y="118" width="36" height="6" rx="3" fill="#2B2E33" /></g>
       <g transform="translate(60 190)"><path d="M-22 0h44l-6 46h-32z" fill="#E8B45A" />{[-30, -10, 10, 30].map((a) => <path key={a} d={`M0 0q${a} -40 ${a * 1.4} -60`} stroke="#2F8F46" strokeWidth="9" fill="none" strokeLinecap="round" />)}</g>
       {/* price tags */}
-      <g transform="translate(700 210)"><rect width="56" height="26" rx="6" fill="#FFFFFF" stroke="#C2577A" strokeWidth="2" /><text x="28" y="18" textAnchor="middle" fontSize="14" fontWeight="800" fill="#C2577A">🪙 60</text></g>
+      <g transform="translate(700 210)"><rect width="56" height="26" rx="6" fill="#FFFFFF" stroke="#C2577A" strokeWidth="2" /><text x="28" y="18" textAnchor="middle" fontSize="14" fontWeight="800" fill="#C2577A">60</text></g>
     </>
   );
 }

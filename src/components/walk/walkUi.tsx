@@ -101,7 +101,7 @@ export function useWalkPresence() {
   };
 }
 
-/** "💬 Town chat": everyone out in town (driving, shopping, at home) can talk to each other. */
+/** "Town chat": everyone out in town (driving, shopping, at home) can talk to each other. */
 export function TownChat({ here, className = '' }: { here?: number; className?: string }) {
   useTownChange(2000);
   const t = town();
@@ -126,12 +126,12 @@ export function TownChat({ here, className = '' }: { here?: number; className?: 
         <p className="wk-chat-peek" aria-hidden="true"><strong>{latest.name}:</strong> {latest.text}</p>
       )}
       <button type="button" className="btn btn-soft btn-sm wk-chat-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-        💬 Town chat{unread > 0 && <span className="wk-chat-n" aria-label={`${unread} new`}>{unread}</span>}
+        Town chat{unread > 0 && <span className="wk-chat-n" aria-label={`${unread} new`}>{unread}</span>}
       </button>
       {open && (
         <section className="wk-chat-box" aria-label="Town chat">
           <header>
-            <strong>💬 Town chat</strong>
+            <strong>Town chat</strong>
             <span className="muted">{status === 'hidden' ? 'You’re hidden in town' : status !== 'online' ? 'Connecting…' : here !== undefined ? `${here} here · ${Math.max(here, t.count() + 1)} in town` : `${t.count() + 1} in town`}</span>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)} aria-label="Close the chat">✕</button>
           </header>

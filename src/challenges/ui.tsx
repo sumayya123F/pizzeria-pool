@@ -105,10 +105,9 @@ export function useFrame(cb: (t: number, dt: number) => void, active: boolean) {
 
 /* ---------- shared screens ---------- */
 
-export function Intro({ emoji, title, lead, rules, cta, onStart }: { emoji: string; title: string; lead: string; rules: string[]; cta: string; onStart: () => void }) {
+export function Intro({ title, lead, rules, cta, onStart }: { title: string; lead: string; rules: string[]; cta: string; onStart: () => void }) {
   return (
     <div className="ch-intro">
-      <p className="ch-emoji" aria-hidden="true">{emoji}</p>
       <h3>{title}</h3>
       <p className="ch-lead">{lead}</p>
       <ol className="ch-rules">{rules.map((r) => <li key={r}>{r}</li>)}</ol>
@@ -123,7 +122,7 @@ export function Confetti() {
   return <>{bits.map((b, i) => <span key={i} className="cf" aria-hidden="true" style={{ left: b.left + '%', animationDelay: b.delay + 's', background: b.color }} />)}</>;
 }
 
-const MEDALS = ['🥇', '🥈', '🥉', '4th'];
+const MEDALS = ['1st', '2nd', '3rd', '4th'];
 
 /** Final standings of every chef, with the player highlighted. */
 export function Standings({ list, unit = 'pts', note }: { list: Standing[]; unit?: string; note?: ReactNode }) {
@@ -149,7 +148,7 @@ export function Verdict({ list, name, won }: { list: Standing[]; name: string; w
   return (
     <div className="ch-verdict" role="status" aria-live="polite">
       {won && <Confetti />}
-      <p className="ch-emoji" aria-hidden="true">{won ? '🏆' : place === 2 ? '🥈' : '🍕'}</p>
+      <p className="ch-place" aria-hidden="true">{place === 1 ? '1st' : place === 2 ? '2nd' : place === 3 ? '3rd' : `${place}th`}</p>
       <h3>{won ? `${name}, you’re the champion!` : `${winner.name} wins this one`}</h3>
       <p className="ch-lead">{won ? 'The crowd goes wild. You are the best chef in the pool!' : place === 2 ? 'So close! You finished second. One more go?' : `You finished ${place === 3 ? '3rd' : '4th'}. Every great chef lost a few before winning.`}</p>
     </div>

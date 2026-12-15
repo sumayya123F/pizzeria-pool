@@ -38,6 +38,7 @@ import { InviteNearby, JoinNearby, useNearbyCount } from './Nearby';
 import './mp.css';
 import { myCar } from '../../state/garage';
 import { DriveCard, RoamDrive, WithTogether, useDriving, type DriveRoom } from './DriveTogether';
+import { Initials } from '../ui/Initials';
 
 interface Joined { code: string; role: Role; name: string; at: number }
 
@@ -109,7 +110,7 @@ function useRoom(j: Joined | null) {
   const [roster, setRoster] = useState<RosterPlayer[]>([]);
   const [status, setStatus] = useState<TransportStatus>('connecting');
   const [cars, setCars] = useState<Record<string, CarEvent>>({});
-  const [emotes, setEmotes] = useState<{ key: number; who: string; emoji: string }[]>([]);
+  const [emotes, setEmotes] = useState<{ key: number; who: string; text: string }[]>([]);
   const [says, setSays] = useState<SayLine[]>([]);
   const [links, setLinks] = useState<LinkStatus>(['connecting', 'connecting']);
   const session = useRef<RoomSession | null>(null);
@@ -135,7 +136,7 @@ function useRoom(j: Joined | null) {
       onDriver,
       onEmote: (e) => {
         const key = Math.random();
-        setEmotes((xs) => [...xs.slice(-5), { key, who: names.get(e.from) ?? '', emoji: e.emoji }]);
+        setEmotes((xs) => [...xs.slice(-5), { key, who: names.get(e.from) ?? '', text: e.text }]);
         setTimeout(() => setEmotes((xs) => xs.filter((x) => x.key !== key)), 2600);
       },
       onSay: (e) => {
@@ -148,7 +149,7 @@ function useRoom(j: Joined | null) {
 
   // AI customers the host plays: in the player list, and what they say pops up like anyone's chat
   const bots = state?.bots;
-  const allRoster = useMemo<RosterPlayer[]>(() => [...roster, ...(bots ?? []).map((b) => ({ ...b, shown: `${b.name} 🤖`, host: false, self: false, bot: true }))], [roster, bots]);
+  const allRoster = useMemo<RosterPlayer[]>(() => [...roster, ...(bots ?? []).map((b) => ({ ...b, shown: `${b.name}`, host: false, self: false, bot: true }))], [roster, bots]);
   const botSays = state?.botSays;
   const heardBots = useRef(new Set<string>());
   useEffect(() => {
@@ -228,12 +229,12 @@ function Lobby({ onJoin, onClose, invite }: { onJoin: (j: Joined) => void; onClo
   return (
     <div className="mp-lobby">
       <div className="mp-head">
-        <h2>👥 Pizza party</h2>
+        <h2>Pizza party</h2>
         <button type="button" className="btn btn-ghost" onClick={onClose}>✕ Close</button>
       </div>
       <p className="mp-intro">Play with friends! Chefs work together in one kitchen, and customers order pizza and rate it.</p>
       {invite && (
-        <p className="mp-note nb-invited">📶 A friend nearby invited you. Type your name, pick chef or customer, then tap <strong>Join my friend</strong> at the bottom.</p>
+        <p className="mp-note nb-invited">A friend nearby invited you. Type your name, pick chef or customer, then tap <strong>Join my friend</strong> at the bottom.</p>
       )}
 
       <label className="mp-label" htmlFor="mp-name">Your name</label>
@@ -242,16 +243,16 @@ function Lobby({ onJoin, onClose, invite }: { onJoin: (j: Joined) => void; onClo
       <p className="mp-label" id="mp-role">I want to be a…</p>
       <div className="mp-roles" role="radiogroup" aria-labelledby="mp-role">
         <button type="button" role="radio" aria-checked={role === 'chef'} className={'mp-role' + (role === 'chef' ? ' on' : '')} onClick={() => setRole('chef')}>
-          <span className="mp-role-e" aria-hidden="true">👩‍🍳</span><strong>Chef</strong><span>Make pizzas together with the other chefs.</span>
+          <Initials className="mp-role-e" name="Chef" /><strong>Chef</strong><span>Make pizzas together with the other chefs.</span>
         </button>
         <button type="button" role="radio" aria-checked={role === 'customer'} className={'mp-role' + (role === 'customer' ? ' on' : '')} onClick={() => setRole('customer')}>
-          <span className="mp-role-e" aria-hidden="true">🙋</span><strong>Customer</strong><span>Order exactly what you want, then rate it.</span>
+          <Initials className="mp-role-e" name="Customer" /><strong>Customer</strong><span>Order exactly what you want, then rate it.</span>
         </button>
       </div>
 
       <LookPicker looks={looks} role={role} onChange={changeLooks} />
 
-      <p className="mp-where muted">🌍 Friends on any phone or computer can join with the room code, and so can your other tabs on this device. No internet? Friends on the same wifi can join with <strong>📶 Join nearby</strong>.</p>
+      <p className="mp-where muted">Friends on any phone or computer can join with the room code, and so can your other tabs on this device. No internet? Friends on the same wifi can join with <strong>Join nearby</strong>.</p>
 
       {err && <p className="mp-err" role="alert">{err}</p>}
       <div className="mp-go">
@@ -265,12 +266,12 @@ function Lobby({ onJoin, onClose, invite }: { onJoin: (j: Joined) => void; onClo
       {canPlayNearby() && (
         <div className="nb-lobby">
           <button type="button" className={'btn btn-lg ' + (invite ? 'btn-primary' : 'btn-soft')} onClick={() => { if (ready()) setNearby(invite ? 'invite' : 'scan'); }}>
-            {invite ? '📶 Join my friend' : '📶 Join nearby (no internet)'}
+            {invite ? 'Join my friend' : 'Join nearby (no internet)'}
           </button>
           <span className="muted">Same wifi as a friend who is in a room? Scan their code to join, no internet needed.</span>
         </div>
       )}
-      {nearby && <JoinNearby invite={nearby === 'invite' ? invite ?? undefined : undefined} onClose={() => setNearby('')} onJoined={(room) => { setNearby(''); if (room.startsWith('C-')) setErr('That invite is for Chef Challenges. Open 🏆 Chef Challenges, then 👥 Play with friends, and join there.'); else go(room); }} />}
+      {nearby && <JoinNearby invite={nearby === 'invite' ? invite ?? undefined : undefined} onClose={() => setNearby('')} onJoined={(room) => { setNearby(''); if (room.startsWith('C-')) setErr('That invite is for Chef Challenges. Open Chef Challenges, then Play with friends, and join there.'); else go(room); }} />}
     </div>
   );
 }
@@ -298,7 +299,7 @@ function LookPicker({ looks, role, onChange }: { looks: MyLooks; role: Role; onC
       <div className="mp-look-opts">
         <div className="mp-look-h">
           <h3 id="mp-look-h">{chef ? 'Your chef look' : 'Your look'}</h3>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange({ ...randomLooks(), coat: chef ? pick(COATS) : looks.coat, shirt: chef ? looks.shirt : pick(SHIRTS) })}>🎲 Surprise me</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange({ ...randomLooks(), coat: chef ? pick(COATS) : looks.coat, shirt: chef ? looks.shirt : pick(SHIRTS) })}>Surprise me</button>
         </div>
         {swatches('Skin', SKINS, looks.skin, 'skin')}
         {swatches('Hair colour', HAIRS, looks.hair, 'hair', ['Black hair', 'Brown hair', 'Red hair', 'Blond hair', 'Grey hair', 'Blue hair'])}
@@ -354,8 +355,8 @@ function RoomScreen({ j, room, onLeave }: { j: Joined; room: Room; onLeave: () =
           <span className="muted">Room</span>
           <strong className="mp-code-big">{j.code}</strong>
           <button type="button" className="btn btn-soft btn-sm" onClick={copy}>{copied ? 'Copied!' : 'Copy code'}</button>
-          <span className={`mp-status st-${status}`}>{status === 'online' ? (net ? '🌍 Online' : nearbyN ? '📶 Nearby' : '💻 This device only') : STATUS_LABEL[status]}{nearbyN > 0 && net ? ' · 📶' : ''}</span>
-          {canPlayNearby() && <button type="button" className="btn btn-soft btn-sm" onClick={() => setInviting(true)}>📶 Add a friend nearby{nearbyN ? ` (${nearbyN})` : ''}</button>}
+          <span className={`mp-status st-${status}`}>{status === 'online' ? (net ? 'Online' : nearbyN ? 'Nearby' : 'This device only') : STATUS_LABEL[status]}{nearbyN > 0 && net ? ' ·' : ''}</span>
+          {canPlayNearby() && <button type="button" className="btn btn-soft btn-sm" onClick={() => setInviting(true)}>Add a friend nearby{nearbyN ? ` (${nearbyN})` : ''}</button>}
         </div>
         <button type="button" className="btn btn-ghost" onClick={onLeave}>Leave room</button>
       </div>
@@ -364,7 +365,7 @@ function RoomScreen({ j, room, onLeave }: { j: Joined; room: Room; onLeave: () =
       {status === 'full' && <p className="mp-err" role="alert">This room is full. Try another code.</p>}
       {status === 'offline' && <p className="mp-err" role="alert">Can’t reach the online server or your other tabs right now. Check your internet connection.</p>}
       {status === 'online' && !net && tabs && links[0] !== 'connecting' && (
-        <p className="mp-note">No internet right now, so friends can’t join with the code. Friends on the same wifi can still join: tap <strong>📶 Add a friend nearby</strong>.</p>
+        <p className="mp-note">No internet right now, so friends can’t join with the code. Friends on the same wifi can still join: tap <strong>Add a friend nearby</strong>.</p>
       )}
 
       <div className="mp-grid">
@@ -391,12 +392,12 @@ function RoomScreen({ j, room, onLeave }: { j: Joined; room: Room; onLeave: () =
                 <li key={p.id}>
                   <Customer look={p.look} mood="happy" size={30} />
                   <span>{p.shown}{p.self ? ' (you)' : ''}</span>
-                  <span className="mp-tag">{p.role === 'chef' ? '👩‍🍳 Chef' : p.bot ? '🤖 AI customer' : '🙋 Customer'}{p.host ? ' · 👑' : ''}</span>
+                  <span className="mp-tag">{p.role === 'chef' ? 'Chef' : p.bot ? 'AI customer' : 'Customer'}{p.host ? ' ·' : ''}</span>
                 </li>
               ))}
             </ul>
             <div className="mp-emotes" aria-label="Send an emote">
-              {EMOTES.map((e) => <button key={e} type="button" className="mp-emote" onClick={() => room.send({ k: 'emote', e })} aria-label={`Send ${e}`}>{e}</button>)}
+              {EMOTES.map((e) => <button key={e} type="button" className="mp-emote" onClick={() => room.send({ k: 'emote', e })}>{e}</button>)}
             </div>
           </section>
           <section className="mp-card">
@@ -410,7 +411,7 @@ function RoomScreen({ j, room, onLeave }: { j: Joined; room: Room; onLeave: () =
       </div>
       {roaming && <RoamDrive room={room.drive} car={myCar(s.owned)} sfx={store.sfx.bind(store)} reduced={store.reduced()} onClose={() => setRoaming(false)} />}
       <div className="mp-floaters" aria-live="polite">
-        {emotes.map((e) => <div key={e.key} className="mp-floater"><span>{e.emoji}</span><small>{e.who}</small></div>)}
+        {emotes.map((e) => <div key={e.key} className="mp-floater"><span>{e.text}</span><small>{e.who}</small></div>)}
       </div>
     </div>
   );
@@ -432,7 +433,7 @@ function CustomerView({ room, state }: { room: Room; state: RoomState }) {
   const [ordering, setOrdering] = useState(!mine.length);
   const chefs = room.roster.filter((p) => p.role === 'chef').length;
   const here = (t: RoomTicket) => {
-    if (room.send({ k: 'here', tid: t.id })) { room.say('That’s me! 🙋'); store.sfx('pop'); }
+    if (room.send({ k: 'here', tid: t.id })) { room.say('That’s me!'); store.sfx('pop'); }
   };
   const place = (spec: OrderSpec) => {
     if (room.send({ k: 'order', spec })) {
@@ -449,7 +450,7 @@ function CustomerView({ room, state }: { room: Room; state: RoomState }) {
       </div>
       {!chefs && <p className="mp-note">No chefs here yet. Share the room code with a friend who wants to cook!</p>}
       {ordering ? <OrderForm onPlace={place} onCancel={mine.length ? () => setOrdering(false) : undefined} />
-        : open < MAX_OPEN_PER_CUSTOMER && <button type="button" className="btn btn-primary btn-lg" onClick={() => setOrdering(true)}>🍕 Order another pizza</button>}
+        : open < MAX_OPEN_PER_CUSTOMER && <button type="button" className="btn btn-primary btn-lg" onClick={() => setOrdering(true)}>Order another pizza</button>}
       <div className="mp-orders">
         {[...mine].reverse().map((t) => <MyOrder key={t.id} t={t} room={room} onHere={() => here(t)} />)}
       </div>
@@ -521,7 +522,7 @@ function OrderForm({ onPlace, onCancel }: { onPlace: (s: OrderSpec) => void; onC
 
       {spec.kind === 'delivery' && (
         <div className="mp-field">
-          <p className="mp-label">Pick your house {spec.houseId && <strong className="mp-addr">📍 {HOUSE_BY[spec.houseId]?.label}</strong>}</p>
+          <p className="mp-label">Pick your house {spec.houseId && <strong className="mp-addr">{HOUSE_BY[spec.houseId]?.label}</strong>}</p>
           <div className="mp-map"><DriveMap houseId={spec.houseId} onPickHouse={(id) => set('houseId', id)} size={440} /></div>
         </div>
       )}
@@ -609,8 +610,8 @@ function MyOrder({ t, room, onHere }: { t: RoomTicket; room: Room; onHere: () =>
       <StageTrack t={t} />
       {calling && (
         <div className="mp-call" role="alert">
-          <p><span aria-hidden="true">📣 </span>“Number {t.no}!” That’s your order. {t.spec.kind === 'pickup' ? 'Come in and pick it up.' : 'Go up to the counter.'}</p>
-          <button type="button" className="btn btn-primary" onClick={onHere}>🙋 That’s me!</button>
+          <p>“Number {t.no}!” That’s your order. {t.spec.kind === 'pickup' ? 'Come in and pick it up.' : 'Go up to the counter.'}</p>
+          <button type="button" className="btn btn-primary" onClick={onHere}>That’s me!</button>
         </div>
       )}
       {isOpen(t) && t.called === 'here' && <p className="mp-note">You’re at the counter with ticket {t.no}. The chef is handing you your order…</p>}
@@ -707,7 +708,7 @@ function ChefView({ room, state }: { room: Room; state: RoomState }) {
           <h3>Order tickets ({open.length})</h3>
           <button type="button" className={'btn btn-sm ' + (state.botsOn ? 'btn-soft' : 'btn-primary')} aria-pressed={!!state.botsOn}
             onClick={() => room.send({ k: 'bots', on: !state.botsOn })}>
-            🤖 AI customers: {state.botsOn ? 'On' : 'Off'}
+            AI customers: {state.botsOn ? 'On' : 'Off'}
           </button>
         </div>
         {!open.length && <p className="muted">No orders yet. When a customer orders, their ticket pops up here.{!state.botsOn ? ' No friends around? Turn on AI customers and they’ll walk in and order.' : ' AI customers are on their way in…'}</p>}
@@ -718,7 +719,7 @@ function ChefView({ room, state }: { room: Room; state: RoomState }) {
               <div className="mp-q-t">
                 <strong>{x.no !== undefined && <span className="mp-no sm">{x.no}</span>}{x.customerName}</strong>
                 <span><KindIcon kind={x.spec.kind} /> {SIZES.find((z) => z.id === x.spec.size)?.name} · {x.called === 'coming' ? `Called (No. ${x.no})` : x.called === 'here' ? 'At the counter' : STAGE_LABEL[x.stage]}</span>
-                {x.chefs.length > 0 && <span className="muted">👩‍🍳 {x.chefs.map(name).join(', ')}</span>}
+                {x.chefs.length > 0 && <span className="muted">{x.chefs.map(name).join(', ')}</span>}
               </div>
               <button type="button" className={'btn btn-sm ' + (x.id === sel ? 'btn-soft' : 'btn-primary')} onClick={() => work(x)} aria-pressed={x.id === sel}>
                 {x.id === sel ? 'Working on it' : x.chefs.includes(me.id) ? 'Open' : x.chefs.length ? 'Help out' : 'Make it'}
@@ -826,11 +827,11 @@ function Workbench({ t, busyName, onEdit, onStation, onServe, onCall, onLeave }:
   const waited = since >= CALL_WAIT_MS + 500;
   const canServe = ready && (!calls || t.called === 'here' || (t.called === 'coming' && waited));
   const next = !baked ? 'oven' : !sliced ? 'slice' : delivery && !t.drive ? 'drive' : 'serve';
-  const serveLabel = delivery ? '🛎️ Ring the doorbell'
-    : !calls ? `✅ Serve ${t.customerName}`
-      : !t.called ? `📣 Call number ${t.no}`
-        : t.called === 'here' ? `🍕 Give order ${t.no} to ${t.customerName}`
-          : waited ? `🍕 Give order ${t.no} anyway` : `⏳ Waiting for ${t.customerName}…`;
+  const serveLabel = delivery ? 'Ring the doorbell'
+    : !calls ? `✓ Serve ${t.customerName}`
+      : !t.called ? `Call number ${t.no}`
+        : t.called === 'here' ? `Give order ${t.no} to ${t.customerName}`
+          : waited ? `Give order ${t.no} anyway` : `Waiting for ${t.customerName}…`;
   const onMain = calls && !t.called ? onCall : onServe;
   const mainOn = calls && !t.called ? ready : canServe;
 
@@ -845,15 +846,15 @@ function Workbench({ t, busyName, onEdit, onStation, onServe, onCall, onLeave }:
         <div className="mp-bench-pz">
           <BakedPizza pizza={p} heat={heatOf(t)} cuts={cutsFor(t.slices?.count)} label={`${t.customerName}’s pizza`} />
           <div className="mp-steps">
-            <button type="button" className={'btn ' + (next === 'oven' ? 'btn-primary' : 'btn-soft')} disabled={busy || baked} onClick={() => onStation('oven')}>🔥 {baked ? 'Baked' : 'Bake it'}</button>
-            <button type="button" className={'btn ' + (next === 'slice' ? 'btn-primary' : 'btn-soft')} disabled={busy || !baked || sliced} onClick={() => onStation('slice')}>🔪 {sliced ? `${t.slices!.count} slices` : `Slice (${t.spec.slices})`}</button>
-            {delivery && <button type="button" className={'btn ' + (next === 'drive' ? 'btn-primary' : 'btn-soft')} disabled={busy || !baked || !!t.drive} onClick={() => onStation('drive')}>🚗 {t.drive ? `Driven in ${Math.round(t.drive.seconds)}s` : 'Drive it'}</button>}
+            <button type="button" className={'btn ' + (next === 'oven' ? 'btn-primary' : 'btn-soft')} disabled={busy || baked} onClick={() => onStation('oven')}>{baked ? 'Baked' : 'Bake it'}</button>
+            <button type="button" className={'btn ' + (next === 'slice' ? 'btn-primary' : 'btn-soft')} disabled={busy || !baked || sliced} onClick={() => onStation('slice')}>{sliced ? `${t.slices!.count} slices` : `Slice (${t.spec.slices})`}</button>
+            {delivery && <button type="button" className={'btn ' + (next === 'drive' ? 'btn-primary' : 'btn-soft')} disabled={busy || !baked || !!t.drive} onClick={() => onStation('drive')}>{t.drive ? `Driven in ${Math.round(t.drive.seconds)}s` : 'Drive it'}</button>}
             <button type="button" className={'btn ' + (next === 'serve' ? 'btn-primary' : 'btn-soft')} disabled={busy || !mainOn} onClick={onMain}>
               {serveLabel}
             </button>
-            {calls && t.called === 'coming' && !waited && <button type="button" className="btn btn-ghost btn-sm" disabled={busy || since < 2500} onClick={onCall}>📣 Call again</button>}
+            {calls && t.called === 'coming' && !waited && <button type="button" className="btn btn-ghost btn-sm" disabled={busy || since < 2500} onClick={onCall}>Call again</button>}
           </div>
-          {t.spec.kind === 'delivery' && t.spec.houseId && <p className="muted mp-addr">📍 {HOUSE_BY[t.spec.houseId]?.label}</p>}
+          {t.spec.kind === 'delivery' && t.spec.houseId && <p className="muted mp-addr">{HOUSE_BY[t.spec.houseId]?.label}</p>}
         </div>
         <div>
           <ul className="shop-checks mp-checks">

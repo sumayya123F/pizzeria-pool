@@ -40,7 +40,7 @@ export function DrivePanel({ head, drivers, me, follow, onFollow, empty, extra, 
           {list.map((d) => (
             <li key={d.id}>
               <span className="dt-dot" style={{ background: d.color }} aria-hidden="true" />
-              <span className="dt-name">{d.pizza ? '🍕 ' : ''}{d.name}{d.place && <small> in {d.place}</small>}</span>
+              <span className="dt-name">{d.name}{d.place && <small> in {d.place}</small>}</span>
               <span className="dt-far">{me ? `${metres(d, me)} m` : ''}</span>
               <button type="button" className={'dt-follow' + (follow === d.id ? ' on' : '')} aria-pressed={follow === d.id} onClick={pick(d.id)}
                 aria-label={follow === d.id ? `Stop following ${d.name}` : `${d.place ? 'Go to' : 'Follow'} ${d.name}: the yellow arrow points to them`}>

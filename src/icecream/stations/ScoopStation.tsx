@@ -49,7 +49,7 @@ export function ScoopStation({ item, ctx, onDone }: StationProps<'scoop'>) {
     </svg>
   );
   return (
-    <StationFrame title="Scoop Bar" emoji="🍨" item={item} ctx={ctx} stage={stage}
+    <StationFrame title="Scoop Bar" item={item} ctx={ctx} stage={stage}
       hint={!vessel ? 'First pick a cone or a cup.' : !tub ? 'Tap a tub to dip your scooper in.' : 'Hold to scoop: let go when it’s just right. Stack in the order asked, bottom first.'}>
       <Pick label="Cone or cup" list={VESSELS} value={vessel} onPick={(v) => { if (!scoops.length) { setVessel(v as Vessel); ctx.sfx('pop'); } }} render={(v) => <svg width="40" height="44" viewBox="0 0 60 66" aria-hidden="true"><VesselArt x={30} y={8} w={v.id === 'cup' ? 46 : 36} kind={v.id} /></svg>} disabled={(v) => (scoops.length > 0 && v.id !== vessel ? true : false)} />
       <div className="ic-pick ic-tubs" role="group" aria-label="Tubs">

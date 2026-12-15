@@ -53,14 +53,14 @@ export const repairPrice = (damage: number) => Math.round(Math.max(0, Math.min(1
  * last ran; 'none' is a plain car.
  */
 export type Work = 'auto' | 'none' | 'pizza' | 'icecream' | 'bakery' | 'salon' | 'cafe';
-export const WORKS: { id: Work; name: string; icon: string }[] = [
-  { id: 'auto', name: 'The shop I run', icon: '🔁' },
-  { id: 'pizza', name: 'Pizzeria Pool', icon: '🍕' },
-  { id: 'icecream', name: 'Sundae Shore', icon: '🍨' },
-  { id: 'bakery', name: 'Bakery Bay', icon: '🥐' },
-  { id: 'salon', name: 'Snip Lagoon', icon: '💇' },
-  { id: 'cafe', name: 'Latte Lagoon', icon: '☕' },
-  { id: 'none', name: 'No logo', icon: '🚗' },
+export const WORKS: { id: Work; name: string }[] = [
+  { id: 'auto', name: 'The shop I run' },
+  { id: 'pizza', name: 'Pizzeria Pool' },
+  { id: 'icecream', name: 'Sundae Shore' },
+  { id: 'bakery', name: 'Bakery Bay' },
+  { id: 'salon', name: 'Snip Lagoon' },
+  { id: 'cafe', name: 'Latte Lagoon' },
+  { id: 'none', name: 'No logo' },
 ];
 const isWork = (x: unknown): x is Work => WORKS.some((w) => w.id === x);
 /** A business id (src/businesses.ts) → the logo for it. */

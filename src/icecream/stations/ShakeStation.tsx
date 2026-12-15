@@ -70,7 +70,7 @@ export function ShakeStation({ item, ctx, onDone }: StationProps<'shake'>) {
     </svg>
   );
   return (
-    <StationFrame title="Blender Bay" emoji="🥤" item={item} ctx={ctx} stage={stage}
+    <StationFrame title="Blender Bay" item={item} ctx={ctx} stage={stage}
       hint={scoops < 2 ? 'Tap a tub twice: two scoops in the blender.' : milk < 0.3 ? 'Hold to pour the milk up to the red line.' : !poured ? 'Add syrup if they asked, then hold Blend. Let go when it’s smooth: too long goes thin!' : 'Pop the toppings on, then Done.'}>
       {!poured && (
         <div className="ic-pick ic-tubs" role="group" aria-label="Tubs">

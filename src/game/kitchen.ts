@@ -96,12 +96,12 @@ export function dailySpecial(day: number): Preset {
 /* ---------- weekly events ---------- */
 
 export type EventId = 'none' | 'rain' | 'festival' | 'outage';
-export interface ShopEvent { id: EventId; title: string; emoji: string; blurb: string }
+export interface ShopEvent { id: EventId; title: string; blurb: string }
 export const EVENTS: Record<EventId, ShopEvent> = {
-  none: { id: 'none', title: 'A normal day', emoji: '☀️', blurb: '' },
-  rain: { id: 'rain', title: 'Rainy day', emoji: '🌧️', blurb: 'Nobody wants to go out: lots of delivery orders, and the roads are slippery.' },
-  festival: { id: 'festival', title: 'Pizza festival', emoji: '🎉', blurb: 'The whole town is hungry! More customers, and tips are 50% bigger.' },
-  outage: { id: 'outage', title: 'Power cut', emoji: '🕯️', blurb: 'The lights are out! The oven heats slowly, and deliveries happen in the dark.' },
+  none: { id: 'none', title: 'A normal day', blurb: '' },
+  rain: { id: 'rain', title: 'Rainy day', blurb: 'Nobody wants to go out: lots of delivery orders, and the roads are slippery.' },
+  festival: { id: 'festival', title: 'Pizza festival', blurb: 'The whole town is hungry! More customers, and tips are 50% bigger.' },
+  outage: { id: 'outage', title: 'Power cut', blurb: 'The lights are out! The oven heats slowly, and deliveries happen in the dark.' },
 };
 /** Every week has a rainy day (day 3), a festival (day 5) and a power cut (day 6). */
 export function eventFor(day: number): ShopEvent {
@@ -119,12 +119,12 @@ export const eventPerks = (id: EventId) => ({
 /* ---------- seasons ---------- */
 
 export type Season = 'none' | 'winter' | 'spring' | 'summer' | 'halloween';
-export const SEASONS: { id: Season; label: string; emoji: string }[] = [
-  { id: 'none', label: 'No theme', emoji: '🏠' },
-  { id: 'winter', label: 'Winter holidays', emoji: '❄️' },
-  { id: 'spring', label: 'Spring blossoms', emoji: '🌸' },
-  { id: 'summer', label: 'Summer by the pool', emoji: '🏖️' },
-  { id: 'halloween', label: 'Halloween', emoji: '🎃' },
+export const SEASONS: { id: Season; label: string }[] = [
+  { id: 'none', label: 'No theme' },
+  { id: 'winter', label: 'Winter holidays' },
+  { id: 'spring', label: 'Spring blossoms' },
+  { id: 'summer', label: 'Summer by the pool' },
+  { id: 'halloween', label: 'Halloween' },
 ];
 /** The theme that fits the calendar: Halloween in October, winter in December–February. */
 export function seasonOf(date: Date): Season {
@@ -205,38 +205,38 @@ export const emptyStats = (): Stats => ({
 
 /** Everything the profile knows when checking achievements. */
 export interface ProgressView { stats: Stats; rep: number; recipes: readonly string[]; hearts: Record<string, number>; owned: readonly string[] }
-export interface Achievement { id: string; emoji: string; title: string; desc: string; test: (p: ProgressView) => boolean }
+export interface Achievement { id: string; title: string; desc: string; test: (p: ProgressView) => boolean }
 
 export const ACHIEVEMENTS: Achievement[] = [
-  { id: 'first-pizza', emoji: '🍕', title: 'First slice', desc: 'Serve your first pizza.', test: (p) => p.stats.served >= 1 },
-  { id: 'perfect-10', emoji: '⭐', title: 'Perfect ten', desc: 'Serve 10 perfect 3-star pizzas.', test: (p) => p.stats.perfect >= 10 },
-  { id: 'perfect-50', emoji: '🌟', title: 'Star chef', desc: 'Serve 50 perfect pizzas.', test: (p) => p.stats.perfect >= 50 },
-  { id: 'streak-5', emoji: '🔥', title: 'On fire', desc: '5 perfect pizzas in a row.', test: (p) => p.stats.bestStreak >= 5 },
-  { id: 'golden-10', emoji: '🥖', title: 'Golden touch', desc: 'Take 10 pizzas out of the oven perfectly golden.', test: (p) => p.stats.goldenBakes >= 10 },
-  { id: 'burnt', emoji: '🧯', title: 'Oops, charcoal', desc: 'Burn a pizza. It happens to everyone!', test: (p) => p.stats.burnt >= 1 },
-  { id: 'slicer', emoji: '🔪', title: 'Slice master', desc: 'Cut 10 pizzas into perfect slices.', test: (p) => p.stats.perfectSlices >= 10 },
-  { id: 'driver', emoji: '🚗', title: 'Road trip', desc: 'Drive 5 deliveries.', test: (p) => p.stats.deliveries >= 5 },
-  { id: 'speedy', emoji: '🏁', title: 'Speedy delivery', desc: 'Make 5 deliveries with 3 stars.', test: (p) => p.stats.fastDeliveries >= 5 },
-  { id: 'rain', emoji: '☔', title: 'Rain or shine', desc: 'Deliver a pizza on a rainy day.', test: (p) => p.stats.rainDeliveries >= 1 },
-  { id: 'regular', emoji: '👋', title: 'The usual', desc: 'Serve a regular customer.', test: (p) => p.stats.regularsServed >= 1 },
-  { id: 'best-friends', emoji: '💖', title: 'Best friends', desc: 'Get a regular to 5 hearts.', test: (p) => Object.values(p.hearts).some((h) => h >= MAX_HEARTS) },
-  { id: 'special', emoji: '📋', title: 'Today’s special', desc: 'Serve 5 daily specials.', test: (p) => p.stats.specials >= 5 },
-  { id: 'festival', emoji: '🎉', title: 'Party time', desc: 'Work a pizza festival.', test: (p) => p.stats.festivalDays >= 1 },
-  { id: 'outage', emoji: '🕯️', title: 'Candlelight dinner', desc: 'Get through a power cut.', test: (p) => p.stats.outageDays >= 1 },
-  { id: 'week', emoji: '📅', title: 'One whole week', desc: 'Play 7 days.', test: (p) => p.stats.days >= 7 },
-  { id: 'rich', emoji: '💰', title: 'Money maker', desc: 'Earn $500 in the shop.', test: (p) => p.stats.earned >= 500 },
-  { id: 'level-3', emoji: '🏅', title: 'Local favourite', desc: 'Reach shop level 3.', test: (p) => levelOf(p.rep).n >= 3 },
-  { id: 'level-5', emoji: '🏆', title: 'Famous', desc: 'Reach shop level 5.', test: (p) => levelOf(p.rep).n >= 5 },
-  { id: 'combos', emoji: '📖', title: 'Combo collector', desc: 'Find every combo in the recipe book.', test: (p) => BADGES.every((b) => p.recipes.includes('combo:' + b.id)) },
-  { id: 'menu', emoji: '👩‍🍳', title: 'Whole menu', desc: 'Serve every menu pizza perfectly.', test: (p) => PRESETS.every((x) => p.recipes.includes('pizza:' + x.id)) },
-  { id: 'shakes', emoji: '🥤', title: 'Shake it up', desc: 'Serve 5 milkshakes.', test: (p) => p.stats.shakes >= 5 },
-  { id: 'desserts', emoji: '🍰', title: 'Sweet tooth', desc: 'Serve 5 desserts.', test: (p) => p.stats.desserts >= 5 },
-  { id: 'prep', emoji: '🥗', title: 'Prep pro', desc: 'Make 10 sides perfectly.', test: (p) => p.stats.perfectPreps >= 10 },
-  { id: 'photo', emoji: '📸', title: 'Food photographer', desc: 'Take a photo of a pizza.', test: (p) => p.stats.photos >= 1 },
-  { id: 'listener', emoji: '👂', title: 'Good listener', desc: 'Finish a day without asking a single question.', test: (p) => p.stats.noQuestionDays >= 1 },
-  { id: 'decorator', emoji: '🎨', title: 'Interior designer', desc: 'Own 4 decorations.', test: (p) => ['plants', 'lights', 'green-awning', 'neon', 'disco-ball'].filter((id) => p.owned.includes(id)).length >= 4 },
-  { id: 'team-chef', emoji: '🤝', title: 'Team kitchen', desc: 'Serve a pizza in a multiplayer kitchen.', test: (p) => p.stats.mpServed >= 1 },
-  { id: 'team-customer', emoji: '🙋', title: 'Hungry friend', desc: 'Order a pizza from a friend’s kitchen.', test: (p) => p.stats.mpOrders >= 1 },
+  { id: 'first-pizza', title: 'First slice', desc: 'Serve your first pizza.', test: (p) => p.stats.served >= 1 },
+  { id: 'perfect-10', title: 'Perfect ten', desc: 'Serve 10 perfect 3-star pizzas.', test: (p) => p.stats.perfect >= 10 },
+  { id: 'perfect-50', title: 'Star chef', desc: 'Serve 50 perfect pizzas.', test: (p) => p.stats.perfect >= 50 },
+  { id: 'streak-5', title: 'On fire', desc: '5 perfect pizzas in a row.', test: (p) => p.stats.bestStreak >= 5 },
+  { id: 'golden-10', title: 'Golden touch', desc: 'Take 10 pizzas out of the oven perfectly golden.', test: (p) => p.stats.goldenBakes >= 10 },
+  { id: 'burnt', title: 'Oops, charcoal', desc: 'Burn a pizza. It happens to everyone!', test: (p) => p.stats.burnt >= 1 },
+  { id: 'slicer', title: 'Slice master', desc: 'Cut 10 pizzas into perfect slices.', test: (p) => p.stats.perfectSlices >= 10 },
+  { id: 'driver', title: 'Road trip', desc: 'Drive 5 deliveries.', test: (p) => p.stats.deliveries >= 5 },
+  { id: 'speedy', title: 'Speedy delivery', desc: 'Make 5 deliveries with 3 stars.', test: (p) => p.stats.fastDeliveries >= 5 },
+  { id: 'rain', title: 'Rain or shine', desc: 'Deliver a pizza on a rainy day.', test: (p) => p.stats.rainDeliveries >= 1 },
+  { id: 'regular', title: 'The usual', desc: 'Serve a regular customer.', test: (p) => p.stats.regularsServed >= 1 },
+  { id: 'best-friends', title: 'Best friends', desc: 'Get a regular to 5 hearts.', test: (p) => Object.values(p.hearts).some((h) => h >= MAX_HEARTS) },
+  { id: 'special', title: 'Today’s special', desc: 'Serve 5 daily specials.', test: (p) => p.stats.specials >= 5 },
+  { id: 'festival', title: 'Party time', desc: 'Work a pizza festival.', test: (p) => p.stats.festivalDays >= 1 },
+  { id: 'outage', title: 'Candlelight dinner', desc: 'Get through a power cut.', test: (p) => p.stats.outageDays >= 1 },
+  { id: 'week', title: 'One whole week', desc: 'Play 7 days.', test: (p) => p.stats.days >= 7 },
+  { id: 'rich', title: 'Money maker', desc: 'Earn $500 in the shop.', test: (p) => p.stats.earned >= 500 },
+  { id: 'level-3', title: 'Local favourite', desc: 'Reach shop level 3.', test: (p) => levelOf(p.rep).n >= 3 },
+  { id: 'level-5', title: 'Famous', desc: 'Reach shop level 5.', test: (p) => levelOf(p.rep).n >= 5 },
+  { id: 'combos', title: 'Combo collector', desc: 'Find every combo in the recipe book.', test: (p) => BADGES.every((b) => p.recipes.includes('combo:' + b.id)) },
+  { id: 'menu', title: 'Whole menu', desc: 'Serve every menu pizza perfectly.', test: (p) => PRESETS.every((x) => p.recipes.includes('pizza:' + x.id)) },
+  { id: 'shakes', title: 'Shake it up', desc: 'Serve 5 milkshakes.', test: (p) => p.stats.shakes >= 5 },
+  { id: 'desserts', title: 'Sweet tooth', desc: 'Serve 5 desserts.', test: (p) => p.stats.desserts >= 5 },
+  { id: 'prep', title: 'Prep pro', desc: 'Make 10 sides perfectly.', test: (p) => p.stats.perfectPreps >= 10 },
+  { id: 'photo', title: 'Food photographer', desc: 'Take a photo of a pizza.', test: (p) => p.stats.photos >= 1 },
+  { id: 'listener', title: 'Good listener', desc: 'Finish a day without asking a single question.', test: (p) => p.stats.noQuestionDays >= 1 },
+  { id: 'decorator', title: 'Interior designer', desc: 'Own 4 decorations.', test: (p) => ['plants', 'lights', 'green-awning', 'neon', 'disco-ball'].filter((id) => p.owned.includes(id)).length >= 4 },
+  { id: 'team-chef', title: 'Team kitchen', desc: 'Serve a pizza in a multiplayer kitchen.', test: (p) => p.stats.mpServed >= 1 },
+  { id: 'team-customer', title: 'Hungry friend', desc: 'Order a pizza from a friend’s kitchen.', test: (p) => p.stats.mpOrders >= 1 },
 ];
 
 /** Achievements newly earned (not in `have`). */

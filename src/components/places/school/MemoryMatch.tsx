@@ -1,7 +1,7 @@
-// 🃏 Memory match: 16 cards face down; turn two at a time and find all eight pairs in as few goes as you can.
+// Memory match: 16 cards face down; turn two at a time and find all eight pairs in as few goes as you can.
 
 import { useEffect, useState } from 'react';
-import { MEMORY_PAIRS, memoryDeck, memoryPay, memoryStars } from '../../../game/classGames';
+import { MEMORY_FACES, MEMORY_PAIRS, memoryDeck, memoryPay, memoryStars } from '../../../game/classGames';
 import { finishGame, useClass } from '../../../state/classGames';
 import { fmt } from '../../../lib/svg';
 import type { PlaceApi } from '../Civic';
@@ -31,7 +31,7 @@ export function MemoryMatch({ api, onBack, teacher = 'Mr Okafor' }: { api: Place
         const pay = memoryPay(stars);
         api.earn(pay);
         api.sfx(stars === 3 ? 'fanfare' : 'chaching');
-        setMsg(`${'⭐'.repeat(stars)} All ${MEMORY_PAIRS} pairs in ${g.moves} goes!${best ? ' 🏆 A new best!' : ''} You earned ${fmt(pay)} pocket money.`);
+        setMsg(`${'★'.repeat(stars)} All ${MEMORY_PAIRS} pairs in ${g.moves} goes!${best ? ' A new best!' : ''} You earned ${fmt(pay)} pocket money.`);
         api.say(`All pairs found in ${g.moves} goes. You earned ${fmt(pay)}.`);
       }
     }, pair ? 350 : 800);
@@ -48,31 +48,31 @@ export function MemoryMatch({ api, onBack, teacher = 'Mr Okafor' }: { api: Place
 
   if (!g) {
     return (
-      <Card title="🃏 Memory match" className="cg-card">
+      <Card title="Memory match" className="cg-card">
         <Says who={teacher}>Turn over two cards. Same picture? They stay up. Find all {MEMORY_PAIRS} pairs in as few goes as you can! {save.best.memory !== undefined ? `Your best: ${save.best.memory} goes.` : ''}</Says>
         <div className="pl-row">
-          <button type="button" className="pl-btn go" onClick={start}>🃏 Deal the cards</button>
+          <button type="button" className="pl-btn go" onClick={start}>Deal the cards</button>
           <button type="button" className="pl-btn" onClick={onBack}>Other games</button>
         </div>
       </Card>
     );
   }
   return (
-    <Card title="🃏 Memory match" className="cg-card">
+    <Card title="Memory match" className="cg-card">
       <p className="pl-note">Goes: <b>{g.moves}</b> · Pairs found: <b>{g.found.size / 2}</b> of {MEMORY_PAIRS}</p>
       <div className="mm-grid" role="grid" aria-label="Cards">
         {g.deck.map((f, i) => {
           const up = g.open.includes(i) || g.found.has(i);
           return (
             <button key={i} type="button" className={'mm-card' + (up ? ' up' : '') + (g.found.has(i) ? ' found' : '')} onClick={() => flip(i)} aria-label={up ? f : `Card ${i + 1}, face down`} disabled={g.found.has(i)}>
-              <span aria-hidden="true">{up ? f : '?'}</span>
+              <span aria-hidden="true" style={up ? { color: `hsl(${MEMORY_FACES.indexOf(f) * 30} 70% 45%)` } : undefined}>{up ? f : '?'}</span>
             </button>
           );
         })}
       </div>
       {g.secs !== null && <p className="sc-msg" role="status">{msg}</p>}
       <div className="pl-row">
-        <button type="button" className="pl-btn go" onClick={start}>{g.secs !== null ? '🃏 Play again' : '🔀 Start again'}</button>
+        <button type="button" className="pl-btn go" onClick={start}>{g.secs !== null ? 'Play again' : 'Start again'}</button>
         <button type="button" className="pl-btn" onClick={onBack}>Other games</button>
       </div>
     </Card>

@@ -9,6 +9,7 @@ import { COOKED_KEY } from '../../state/store';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { lsGet } from '../../lib/storage';
 import { GrocIcon } from '../market/GrocIcon';
+import { Initials } from '../ui/Initials';
 
 const DO: Record<StepKind, string> = {
   add: 'Add it', chop: 'Chop chop!', crack: 'Crack!', mix: 'Stir', knead: 'Knead', roll: 'Roll it out', pour: 'Pour',
@@ -64,12 +65,12 @@ export function Cooking({ mode, onClose, onShop, visitor }: { mode: 'book' | 'pa
   if (done) {
     body = (
       <div className="ck-done" role="status">
-        <span className="ck-big" aria-hidden="true">{done.r.emoji}</span>
+        <Initials className="ck-big" name={done.r.name} />
         <h4>You made {done.r.name.toLowerCase()}!</h4>
         <p>It smells amazing. <strong>+{done.pts} chef points</strong>{done.pts === COOK_FIRST ? ' for cooking it the first time.' : '.'}</p>
-        <p className="ck-lunch">🍱 A portion went in your lunchbox: eat it at school at lunchtime!</p>
+        <p className="ck-lunch">A portion went in your lunchbox: eat it at school at lunchtime!</p>
         <div className="mk-actions">
-          <button type="button" className="btn btn-primary ck-first" onClick={() => setDone(null)}>📕 Back to the book</button>
+          <button type="button" className="btn btn-primary ck-first" onClick={() => setDone(null)}>Back to the book</button>
           <button type="button" className="btn btn-ghost" onClick={onClose}>Done</button>
         </div>
       </div>
@@ -81,15 +82,15 @@ export function Cooking({ mode, onClose, onShop, visitor }: { mode: 'book' | 'pa
     body = (
       <div className="ck-cook">
         <ol className="ck-steps" aria-label="Steps">
-          {cooking.r.steps.map((x, i) => <li key={i} className={i < cooking.step ? 'did' : i === cooking.step ? 'now' : ''} aria-current={i === cooking.step ? 'step' : undefined}><span aria-hidden="true">{i < cooking.step ? '✓' : x.emoji}</span><span className="vh">{x.text}</span></li>)}
+          {cooking.r.steps.map((x, i) => <li key={i} className={i < cooking.step ? 'did' : i === cooking.step ? 'now' : ''} aria-current={i === cooking.step ? 'step' : undefined}><span aria-hidden="true">{i < cooking.step ? '✓' : i + 1}</span><span className="vh">{x.text}</span></li>)}
         </ol>
         <div className={'ck-stage k-' + st.kind + (cooking.wait > 0 ? ' busy' : '')}>
-          <span className="ck-big" aria-hidden="true">{st.emoji}</span>
+          <Initials className="ck-big" name={st.text} />
           <p className="ck-text">Step {cooking.step + 1} of {cooking.r.steps.length}: <strong>{st.text}</strong></p>
           {cooking.wait > 0 && w && <div className="ck-timer" role="progressbar" aria-label="Cooking" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(100 - (cooking.wait / w) * 100)}><span style={{ width: `${100 - (cooking.wait / w) * 100}%` }} /></div>}
         </div>
         <button type="button" className="btn btn-primary btn-lg ck-first" onClick={next} disabled={cooking.wait > 0}>
-          {cooking.wait > 0 ? '⏲️ Wait for it…' : w && waited ? (cooking.step + 1 < cooking.r.steps.length ? 'Done! Next step →' : '🍽️ Finished!') : DO[st.kind]}
+          {cooking.wait > 0 ? 'Wait for it…' : w && waited ? (cooking.step + 1 < cooking.r.steps.length ? 'Done! Next step →' : 'Finished!') : DO[st.kind]}
         </button>
       </div>
     );
@@ -99,7 +100,7 @@ export function Cooking({ mode, onClose, onShop, visitor }: { mode: 'book' | 'pa
     body = (
       <div className="ck-recipe">
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(null)}>← All recipes</button>
-        <h4><span aria-hidden="true">{open.emoji}</span> {open.name}</h4>
+        <h4>{open.name}</h4>
         <p className="muted">{open.blurb}</p>
         <h5>You need</h5>
         <ul className="ck-needs">
@@ -116,13 +117,13 @@ export function Cooking({ mode, onClose, onShop, visitor }: { mode: 'book' | 'pa
           })}
         </ul>
         <h5>Steps</h5>
-        <ol className="ck-list">{open.steps.map((x, i) => <li key={i}><span aria-hidden="true">{x.emoji}</span> {x.text}</li>)}</ol>
+        <ol className="ck-list">{open.steps.map((x, i) => <li key={i}>{x.text}</li>)}</ol>
         {visitor ? <p className="muted">This is {visitor}’s recipe book. Cook it at your own house!</p> : ok ? (
-          <button type="button" className="btn btn-primary btn-lg ck-first" onClick={() => start(open)}>🍳 Cook it!</button>
+          <button type="button" className="btn btn-primary btn-lg ck-first" onClick={() => start(open)}>Cook it!</button>
         ) : (
           <div className="ck-miss">
             <p>You need {Object.entries(miss).map(([id, n]) => `${n} ${groceryName(id).toLowerCase()}`).join(', ')}. Get them at Green Basket Market.</p>
-            <button type="button" className="btn btn-primary ck-first" onClick={onShop}>🛒 Go shopping</button>
+            <button type="button" className="btn btn-primary ck-first" onClick={onShop}>Go shopping</button>
           </div>
         )}
       </div>
@@ -130,18 +131,18 @@ export function Cooking({ mode, onClose, onShop, visitor }: { mode: 'book' | 'pa
   } else if (tab === 'book') {
     body = (
       <>
-        <p className="ck-intro">{biz ? <>A {biz.name} chef’s recipe book, with {biz.icon} recipes from your shop at the front.</> : 'Your recipe book.'} Buy what a recipe needs at the market, then cook it here.</p>
+        <p className="ck-intro">{biz ? <>A {biz.name} chef’s recipe book, with recipes from your shop at the front.</> : 'Your recipe book.'} Buy what a recipe needs at the market, then cook it here.</p>
         <ul className="ck-book">
           {book.map((r, i) => {
             const miss = Object.keys(missingFor(r, s.pantry)).length;
             return (
               <li key={r.id}>
                 <button type="button" className={'ck-card' + (i === 0 ? ' ck-first' : '')} onClick={() => setOpen(r)} aria-label={`${r.name}. ${r.shop === 'all' ? 'Everyday recipe' : 'From your shop'}. ${miss ? `${miss} things missing` : 'You have everything'}.${cooked[r.id] ? ` Cooked ${cooked[r.id]} times.` : ''}`}>
-                  <span className="ck-e" aria-hidden="true">{r.emoji}</span>
+                  <Initials className="ck-e" name={r.name} />
                   <span className="ck-n">{r.name}</span>
-                  <small>{r.shop === 'all' ? 'Everyday' : `${biz?.icon ?? ''} Your shop`}</small>
+                  <small>{r.shop === 'all' ? 'Everyday' : 'Your shop'}</small>
                   <span className={'ck-have' + (miss ? '' : ' ok')}>{miss ? `${miss} missing` : '✓ Ready to cook'}</span>
-                  {cooked[r.id] > 0 && <span className="ck-star" aria-hidden="true">⭐ ×{cooked[r.id]}</span>}
+                  {cooked[r.id] > 0 && <span className="ck-star" aria-hidden="true">★ ×{cooked[r.id]}</span>}
                 </button>
               </li>
             );
@@ -160,7 +161,7 @@ export function Cooking({ mode, onClose, onShop, visitor }: { mode: 'book' | 'pa
     ) : (
       <div className="ck-empty">
         <p>The fridge and cupboards are empty! Buy food at Green Basket Market: it comes home with you.</p>
-        {!visitor && <button type="button" className="btn btn-primary ck-first" onClick={onShop}>🛒 Go shopping</button>}
+        {!visitor && <button type="button" className="btn btn-primary ck-first" onClick={onShop}>Go shopping</button>}
       </div>
     );
   }
@@ -168,11 +169,11 @@ export function Cooking({ mode, onClose, onShop, visitor }: { mode: 'book' | 'pa
   return (
     <section ref={box} className="mw-panel ck" role="dialog" aria-label={tab === 'book' ? 'The recipe book' : 'The fridge and cupboards'} style={{ ['--ac' as string]: '#C8321F' }}>
       <div className="mw-panel-h">
-        <h3>{cooking ? `${cooking.r.emoji} Cooking ${cooking.r.name.toLowerCase()}` : tab === 'book' ? '📕 Recipe book' : '🧊 Fridge & cupboards'}</h3>
+        <h3>{cooking ? `Cooking ${cooking.r.name.toLowerCase()}` : tab === 'book' ? 'Recipe book' : 'Fridge & cupboards'}</h3>
         {!cooking && !done && (
           <div className="ck-tabs" role="group" aria-label="Show">
-            <button type="button" aria-pressed={tab === 'book'} onClick={() => { setTab('book'); setOpen(null); }}>📕 Recipes</button>
-            <button type="button" aria-pressed={tab === 'pantry'} onClick={() => setTab('pantry')}>🧊 Food ({pantry.reduce((a, [, n]) => a + n, 0)})</button>
+            <button type="button" aria-pressed={tab === 'book'} onClick={() => { setTab('book'); setOpen(null); }}>Recipes</button>
+            <button type="button" aria-pressed={tab === 'pantry'} onClick={() => setTab('pantry')}>Food ({pantry.reduce((a, [, n]) => a + n, 0)})</button>
           </div>
         )}
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => { if (cooking && !confirm('Stop cooking? Nothing gets used up.')) return; onClose(); }} aria-label="Close">✕ Close</button>

@@ -125,8 +125,8 @@ export function useDriveTogether(room: DriveRoom, o: { car: MyCar; tid?: string;
 
   const n = room.drivers.length;
   const hud = (
-    <DrivePanel head={<><span aria-hidden="true">🚗</span> {n ? `${n} driving with you` : 'Nobody else driving yet'}</>}
-      drivers={room.drivers} me={mine.current} follow={follow} onFollow={setFollow} empty="Tell your friends to tap 🚗 Drive around town!" />
+    <DrivePanel head={<>{n ? `${n} driving with you` : 'Nobody else driving yet'}</>}
+      drivers={room.drivers} me={mine.current} follow={follow} onFollow={setFollow} empty="Tell your friends to tap Drive around town!" />
   );
   // on a delivery the panel only shows once someone else is out driving
   return { ...base, hud: o.tid && !n ? null : hud };
@@ -156,12 +156,12 @@ export function WithTogether({ room, car, tid, sfx, children }: {
 export function DriveCard({ drivers, onDrive }: { drivers: RoomDriver[]; onDrive: () => void }) {
   return (
     <section className="mp-card dt-card">
-      <h3>🚗 Drive together</h3>
-      <button type="button" className="btn btn-primary dt-go" onClick={onDrive}>🚗 Drive around town</button>
+      <h3>Drive together</h3>
+      <button type="button" className="btn btn-primary dt-go" onClick={onDrive}>Drive around town</button>
       {drivers.length ? (
         <>
           <ul className="dt-who">
-            {drivers.map((d) => <li key={d.id}><span className="dt-dot" style={{ background: d.color }} aria-hidden="true" />{d.pizza ? '🍕 ' : ''}{d.name}{d.pizza ? ' (delivering)' : ''}</li>)}
+            {drivers.map((d) => <li key={d.id}><span className="dt-dot" style={{ background: d.color }} aria-hidden="true" />{d.name}{d.pizza ? ' (delivering)' : ''}</li>)}
           </ul>
           <div className="mp-map"><DriveMap others={drivers} size={264} /></div>
         </>

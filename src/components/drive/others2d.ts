@@ -7,7 +7,7 @@ import { FONT, drawCarTop, rr } from './paint2d';
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
 const near = (c: OtherCar, v: Rect, pad = 60) => c.x > v.x - pad && c.x < v.x + v.w + pad && c.y > v.y - pad && c.y < v.y + v.h + pad;
-const label = (c: OtherCar) => (c.police ? '🚨 Police' : c.home ? `🏠 ${c.name} is home` : c.place ? `${c.name} is in ${c.place}` : c.pizza ? `🍕 ${c.name}` : c.name);
+const label = (c: OtherCar) => (c.police ? 'Police' : c.home ? `${c.name} is home` : c.place ? `${c.name} is in ${c.place}` : c.pizza ? `${c.name}` : c.name);
 
 /** The cars themselves (world transform set; drawn with the traffic, under the night shade). */
 export function drawOtherCars(ctx: Ctx, cars: readonly OtherCar[], view: Rect, t = 0) {

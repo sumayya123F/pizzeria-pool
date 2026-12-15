@@ -1,7 +1,7 @@
-/* The 📱 Maps button and the "directions to…" chip in the drive's HUD, and the buttons that open Slice Maps elsewhere.
+/* The Maps button and the "directions to…" chip in the drive's HUD, and the buttons that open Slice Maps elsewhere.
    (Loaded with the drive; the app's own styles, phone.css, load with the app.) */
 
-/* the 📱 button that opens the app (drive HUD, title screen, your house) */
+/* the button that opens the app (drive HUD, title screen, your house) */
 .sm-open{display:inline-flex;align-items:center;gap:8px}
 .sm-open .sm-open-i{font-size:1.15em;line-height:1}
 .dv-phone{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(100px + 158px + 10px + env(safe-area-inset-top));display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 10px;border:0;border-radius:999px;background:rgba(255,255,255,.9);color:var(--charcoal);font:800 14px Nunito,sans-serif;box-shadow:0 4px 0 rgba(0,0,0,.25);cursor:pointer;-webkit-tap-highlight-color:transparent}

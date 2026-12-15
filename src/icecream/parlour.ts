@@ -16,13 +16,13 @@ export const INVENT_MIXINS_MAX = 3;
 
 export interface Tub { n: number; tex: ChurnTexture }
 
-export interface Upgrade { id: string; name: string; emoji: string; price: number; blurb: string }
+export interface Upgrade { id: string; name: string; price: number; blurb: string }
 export const UPGRADES: Upgrade[] = [
-  { id: 'parasols', name: 'Beach parasols', emoji: '⛱️', price: 20, blurb: 'Shade by the counter: customers wait 15% longer.' },
-  { id: 'tipjar', name: 'Seashell tip jar', emoji: '🐚', price: 15, blurb: 'Tips are 25% bigger.' },
-  { id: 'paddle', name: 'Pro churn paddle', emoji: '🥄', price: 25, blurb: 'A wider sweet spot when you churn.' },
-  { id: 'bigtubs', name: 'Big tubs', emoji: '🪣', price: 30, blurb: 'Every tub holds 4 more servings.' },
-  { id: 'radio', name: 'Beach radio', emoji: '📻', price: 35, blurb: 'Music draws a crowd: 2 more customers a day.' },
+  { id: 'parasols', name: 'Beach parasols', price: 20, blurb: 'Shade by the counter: customers wait 15% longer.' },
+  { id: 'tipjar', name: 'Seashell tip jar', price: 15, blurb: 'Tips are 25% bigger.' },
+  { id: 'paddle', name: 'Pro churn paddle', price: 25, blurb: 'A wider sweet spot when you churn.' },
+  { id: 'bigtubs', name: 'Big tubs', price: 30, blurb: 'Every tub holds 4 more servings.' },
+  { id: 'radio', name: 'Beach radio', price: 35, blurb: 'Music draws a crowd: 2 more customers a day.' },
 ];
 export const UPGRADE_BY = Object.fromEntries(UPGRADES.map((u) => [u.id, u])) as Record<string, Upgrade>;
 

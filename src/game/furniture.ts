@@ -8,7 +8,6 @@ export interface FurnItem {
   id: string;
   cat: FurnCat;
   name: string;
-  emoji: string;
   price: number;
   desc: string;
   /** its main colour (the swatch in the shop; wallpaper and floors: the colour itself) */
@@ -17,67 +16,67 @@ export interface FurnItem {
   ask: string;
 }
 
-export const CATS: { id: FurnCat; name: string; emoji: string }[] = [
-  { id: 'bed', name: 'Beds', emoji: '🛏️' },
-  { id: 'sofa', name: 'Sofas', emoji: '🛋️' },
-  { id: 'armchair', name: 'Reading chairs', emoji: '💺' },
-  { id: 'rug', name: 'Rugs', emoji: '🟫' },
-  { id: 'tv', name: 'TVs', emoji: '📺' },
-  { id: 'plant', name: 'Plants', emoji: '🪴' },
-  { id: 'lamp', name: 'Lights', emoji: '💡' },
-  { id: 'wallpaper', name: 'Wallpaper', emoji: '🎨' },
-  { id: 'floor', name: 'Floors', emoji: '🪵' },
+export const CATS: { id: FurnCat; name: string }[] = [
+  { id: 'bed', name: 'Beds' },
+  { id: 'sofa', name: 'Sofas' },
+  { id: 'armchair', name: 'Reading chairs' },
+  { id: 'rug', name: 'Rugs' },
+  { id: 'tv', name: 'TVs' },
+  { id: 'plant', name: 'Plants' },
+  { id: 'lamp', name: 'Lights' },
+  { id: 'wallpaper', name: 'Wallpaper' },
+  { id: 'floor', name: 'Floors' },
 ];
 
 export const FURNITURE: FurnItem[] = [
   // beds
-  { id: 'bed-classic', cat: 'bed', name: 'Comfy bed', emoji: '🛏️', price: 0, color: '#3B6FB6', desc: 'The bed your house came with. Comfy!', ask: 'Just a normal comfy bed, please.' },
-  { id: 'bed-canopy', cat: 'bed', name: 'Canopy bed', emoji: '👑', price: 60, color: '#F7A6C8', desc: 'Four tall posts and soft pink curtains, fit for royalty.', ask: 'My daughter wants a bed fit for a princess, with curtains round it!' },
-  { id: 'bed-car', cat: 'bed', name: 'Race-car bed', emoji: '🏎️', price: 75, color: '#E0302B', desc: 'A bright red racing car with real-looking wheels. Vroom to sleep!', ask: 'My son loves racing. Have you got a bed that looks like a car?' },
-  { id: 'bed-cloud', cat: 'bed', name: 'Cloud bed', emoji: '☁️', price: 55, color: '#FFFFFF', desc: 'Puffy white clouds all round. Like sleeping in the sky.', ask: 'I’d love a bed so soft it feels like sleeping on a cloud.' },
-  { id: 'bed-log', cat: 'bed', name: 'Log cabin bed', emoji: '🪵', price: 45, color: '#8B5A2B', desc: 'Chunky wooden logs and a cosy checked blanket.', ask: 'Something woody and cosy, like a bed in a log cabin.' },
+  { id: 'bed-classic', cat: 'bed', name: 'Comfy bed', price: 0, color: '#3B6FB6', desc: 'The bed your house came with. Comfy!', ask: 'Just a normal comfy bed, please.' },
+  { id: 'bed-canopy', cat: 'bed', name: 'Canopy bed', price: 60, color: '#F7A6C8', desc: 'Four tall posts and soft pink curtains, fit for royalty.', ask: 'My daughter wants a bed fit for a princess, with curtains round it!' },
+  { id: 'bed-car', cat: 'bed', name: 'Race-car bed', price: 75, color: '#E0302B', desc: 'A bright red racing car with real-looking wheels. Vroom to sleep!', ask: 'My son loves racing. Have you got a bed that looks like a car?' },
+  { id: 'bed-cloud', cat: 'bed', name: 'Cloud bed', price: 55, color: '#FFFFFF', desc: 'Puffy white clouds all round. Like sleeping in the sky.', ask: 'I’d love a bed so soft it feels like sleeping on a cloud.' },
+  { id: 'bed-log', cat: 'bed', name: 'Log cabin bed', price: 45, color: '#8B5A2B', desc: 'Chunky wooden logs and a cosy checked blanket.', ask: 'Something woody and cosy, like a bed in a log cabin.' },
   // sofas
-  { id: 'sofa-classic', cat: 'sofa', name: 'Family sofa', emoji: '🛋️', price: 0, color: '#5A6A9A', desc: 'The sofa your house came with.', ask: 'Just a plain sofa for the family, please.' },
-  { id: 'sofa-velvet', cat: 'sofa', name: 'Purple velvet sofa', emoji: '💜', price: 50, color: '#7D3F98', desc: 'Soft velvet with buttons, in royal purple.', ask: 'Have you got a sofa in purple? Velvet, if you have it!' },
-  { id: 'sofa-leather', cat: 'sofa', name: 'Brown leather sofa', emoji: '🤎', price: 55, color: '#7A4A2E', desc: 'Big, squashy and brown. Gets comfier every year.', ask: 'I want a big brown leather sofa to sink into.' },
-  { id: 'sofa-sunny', cat: 'sofa', name: 'Sunshine sofa', emoji: '🌻', price: 40, color: '#F2C230', desc: 'A happy yellow sofa with white cushions.', ask: 'A bright yellow sofa, please. Something sunny!' },
-  { id: 'sofa-beanbags', cat: 'sofa', name: 'Beanbag pile', emoji: '🫘', price: 30, color: '#E0508A', desc: 'Three squishy beanbags instead of a sofa. Flop!', ask: 'The kids want beanbags to flop on instead of a sofa.' },
+  { id: 'sofa-classic', cat: 'sofa', name: 'Family sofa', price: 0, color: '#5A6A9A', desc: 'The sofa your house came with.', ask: 'Just a plain sofa for the family, please.' },
+  { id: 'sofa-velvet', cat: 'sofa', name: 'Purple velvet sofa', price: 50, color: '#7D3F98', desc: 'Soft velvet with buttons, in royal purple.', ask: 'Have you got a sofa in purple? Velvet, if you have it!' },
+  { id: 'sofa-leather', cat: 'sofa', name: 'Brown leather sofa', price: 55, color: '#7A4A2E', desc: 'Big, squashy and brown. Gets comfier every year.', ask: 'I want a big brown leather sofa to sink into.' },
+  { id: 'sofa-sunny', cat: 'sofa', name: 'Sunshine sofa', price: 40, color: '#F2C230', desc: 'A happy yellow sofa with white cushions.', ask: 'A bright yellow sofa, please. Something sunny!' },
+  { id: 'sofa-beanbags', cat: 'sofa', name: 'Beanbag pile', price: 30, color: '#E0508A', desc: 'Three squishy beanbags instead of a sofa. Flop!', ask: 'The kids want beanbags to flop on instead of a sofa.' },
   // reading chairs
-  { id: 'armchair-classic', cat: 'armchair', name: 'Green armchair', emoji: '💺', price: 0, color: '#2F8F46', desc: 'The reading chair your house came with, with its lamp.', ask: 'A plain green armchair for reading.' },
-  { id: 'armchair-egg', cat: 'armchair', name: 'Egg chair', emoji: '🥚', price: 45, color: '#F4F4F4', desc: 'A round white chair you curl up inside, like a chick in an egg.', ask: 'Do you sell those round chairs shaped like an egg?' },
-  { id: 'armchair-rocker', cat: 'armchair', name: 'Rocking chair', emoji: '🪑', price: 35, color: '#B07A45', desc: 'A wooden chair that rocks gently back and forth.', ask: 'Grandpa would love a wooden chair that rocks.' },
+  { id: 'armchair-classic', cat: 'armchair', name: 'Green armchair', price: 0, color: '#2F8F46', desc: 'The reading chair your house came with, with its lamp.', ask: 'A plain green armchair for reading.' },
+  { id: 'armchair-egg', cat: 'armchair', name: 'Egg chair', price: 45, color: '#F4F4F4', desc: 'A round white chair you curl up inside, like a chick in an egg.', ask: 'Do you sell those round chairs shaped like an egg?' },
+  { id: 'armchair-rocker', cat: 'armchair', name: 'Rocking chair', price: 35, color: '#B07A45', desc: 'A wooden chair that rocks gently back and forth.', ask: 'Grandpa would love a wooden chair that rocks.' },
   // rugs
-  { id: 'rug-classic', cat: 'rug', name: 'Square rug', emoji: '🟫', price: 0, color: '#C8321F', desc: 'The rug your house came with.', ask: 'Just a plain square rug.' },
-  { id: 'rug-round', cat: 'rug', name: 'Round blue rug', emoji: '🔵', price: 20, color: '#3B6FB6', desc: 'A big round rug, blue as the sea.', ask: 'I need a round rug, in blue like the sea.' },
-  { id: 'rug-rainbow', cat: 'rug', name: 'Rainbow rug', emoji: '🌈', price: 25, color: '#F2C230', desc: 'Stripes in every colour of the rainbow.', ask: 'A rug with all the colours of the rainbow on it!' },
-  { id: 'rug-pizza', cat: 'rug', name: 'Pizza rug', emoji: '🍕', price: 30, color: '#E8A45C', desc: 'A giant pepperoni pizza for your floor. Don’t eat it.', ask: 'Is there a rug that looks like a big pizza? I love pizza!' },
+  { id: 'rug-classic', cat: 'rug', name: 'Square rug', price: 0, color: '#C8321F', desc: 'The rug your house came with.', ask: 'Just a plain square rug.' },
+  { id: 'rug-round', cat: 'rug', name: 'Round blue rug', price: 20, color: '#3B6FB6', desc: 'A big round rug, blue as the sea.', ask: 'I need a round rug, in blue like the sea.' },
+  { id: 'rug-rainbow', cat: 'rug', name: 'Rainbow rug', price: 25, color: '#F2C230', desc: 'Stripes in every colour of the rainbow.', ask: 'A rug with all the colours of the rainbow on it!' },
+  { id: 'rug-pizza', cat: 'rug', name: 'Pizza rug', price: 30, color: '#E8A45C', desc: 'A giant pepperoni pizza for your floor. Don’t eat it.', ask: 'Is there a rug that looks like a big pizza? I love pizza!' },
   // TVs
-  { id: 'tv-classic', cat: 'tv', name: 'Flat TV', emoji: '📺', price: 0, color: '#1E1E24', desc: 'The TV your house came with.', ask: 'Just a normal TV.' },
-  { id: 'tv-big', cat: 'tv', name: 'Giant TV', emoji: '🖥️', price: 80, color: '#2B2E33', desc: 'A huge screen for games night with friends.', ask: 'I want the biggest TV you’ve got, for games night!' },
-  { id: 'tv-retro', cat: 'tv', name: 'Retro TV', emoji: '📼', price: 40, color: '#A0652A', desc: 'An old-fashioned wooden TV with knobs and an aerial.', ask: 'An old-fashioned TV with knobs and an aerial, like my nan had.' },
+  { id: 'tv-classic', cat: 'tv', name: 'Flat TV', price: 0, color: '#1E1E24', desc: 'The TV your house came with.', ask: 'Just a normal TV.' },
+  { id: 'tv-big', cat: 'tv', name: 'Giant TV', price: 80, color: '#2B2E33', desc: 'A huge screen for games night with friends.', ask: 'I want the biggest TV you’ve got, for games night!' },
+  { id: 'tv-retro', cat: 'tv', name: 'Retro TV', price: 40, color: '#A0652A', desc: 'An old-fashioned wooden TV with knobs and an aerial.', ask: 'An old-fashioned TV with knobs and an aerial, like my nan had.' },
   // plants
-  { id: 'plant-classic', cat: 'plant', name: 'Leafy plant', emoji: '🪴', price: 0, color: '#2F8F46', desc: 'The plants your house came with.', ask: 'A plain leafy plant in a pot.' },
-  { id: 'plant-palm', cat: 'plant', name: 'Palm tree', emoji: '🌴', price: 25, color: '#3E9A4E', desc: 'A little indoor palm. Holiday feeling all year.', ask: 'A palm tree for indoors, so it feels like a holiday.' },
-  { id: 'plant-cactus', cat: 'plant', name: 'Cactus', emoji: '🌵', price: 15, color: '#5AAE5E', desc: 'Prickly and happy. Hardly needs watering.', ask: 'Something prickly that hardly needs watering.' },
-  { id: 'plant-sunflowers', cat: 'plant', name: 'Sunflowers', emoji: '🌻', price: 20, color: '#F2C230', desc: 'Tall sunflowers in a blue pot.', ask: 'Tall yellow flowers in a pot, please. Sunflowers!' },
+  { id: 'plant-classic', cat: 'plant', name: 'Leafy plant', price: 0, color: '#2F8F46', desc: 'The plants your house came with.', ask: 'A plain leafy plant in a pot.' },
+  { id: 'plant-palm', cat: 'plant', name: 'Palm tree', price: 25, color: '#3E9A4E', desc: 'A little indoor palm. Holiday feeling all year.', ask: 'A palm tree for indoors, so it feels like a holiday.' },
+  { id: 'plant-cactus', cat: 'plant', name: 'Cactus', price: 15, color: '#5AAE5E', desc: 'Prickly and happy. Hardly needs watering.', ask: 'Something prickly that hardly needs watering.' },
+  { id: 'plant-sunflowers', cat: 'plant', name: 'Sunflowers', price: 20, color: '#F2C230', desc: 'Tall sunflowers in a blue pot.', ask: 'Tall yellow flowers in a pot, please. Sunflowers!' },
   // lights
-  { id: 'lamp-none', cat: 'lamp', name: 'Ceiling lights', emoji: '💡', price: 0, color: '#FFE29A', desc: 'Just the lights your house came with.', ask: 'Just the normal lights.' },
-  { id: 'lamp-floor', cat: 'lamp', name: 'Tall floor lamp', emoji: '🛋️', price: 20, color: '#FFE29A', desc: 'A tall lamp beside the sofa, for cosy evenings.', ask: 'A tall lamp to stand next to my sofa.' },
-  { id: 'lamp-fairy', cat: 'lamp', name: 'Fairy lights', emoji: '✨', price: 25, color: '#F7A6C8', desc: 'Strings of tiny coloured lights along the walls.', ask: 'Twinkly little coloured lights to hang along the walls!' },
-  { id: 'lamp-lava', cat: 'lamp', name: 'Lava lamp', emoji: '🫧', price: 18, color: '#E0508A', desc: 'A glowing lamp with blobs floating up and down, by the TV.', ask: 'One of those glowing lamps with blobs that float up and down.' },
+  { id: 'lamp-none', cat: 'lamp', name: 'Ceiling lights', price: 0, color: '#FFE29A', desc: 'Just the lights your house came with.', ask: 'Just the normal lights.' },
+  { id: 'lamp-floor', cat: 'lamp', name: 'Tall floor lamp', price: 20, color: '#FFE29A', desc: 'A tall lamp beside the sofa, for cosy evenings.', ask: 'A tall lamp to stand next to my sofa.' },
+  { id: 'lamp-fairy', cat: 'lamp', name: 'Fairy lights', price: 25, color: '#F7A6C8', desc: 'Strings of tiny coloured lights along the walls.', ask: 'Twinkly little coloured lights to hang along the walls!' },
+  { id: 'lamp-lava', cat: 'lamp', name: 'Lava lamp', price: 18, color: '#E0508A', desc: 'A glowing lamp with blobs floating up and down, by the TV.', ask: 'One of those glowing lamps with blobs that float up and down.' },
   // wallpaper
-  { id: 'wall-house', cat: 'wallpaper', name: 'As it came', emoji: '🏠', price: 0, color: '#FFF6E6', desc: 'The walls your house came with.', ask: 'Just the walls as they are.' },
-  { id: 'wall-mint', cat: 'wallpaper', name: 'Mint green', emoji: '🍃', price: 30, color: '#D6F2E0', desc: 'Fresh, cool mint on every wall.', ask: 'Paint for my walls in a fresh mint green.' },
-  { id: 'wall-peach', cat: 'wallpaper', name: 'Peach', emoji: '🍑', price: 30, color: '#FFDCC8', desc: 'Warm, soft peach on every wall.', ask: 'I want my walls a warm peach colour.' },
-  { id: 'wall-sky', cat: 'wallpaper', name: 'Sky blue', emoji: '☁️', price: 30, color: '#D3ECFA', desc: 'Pale blue like a summer sky.', ask: 'Wallpaper as blue as the sky, please.' },
-  { id: 'wall-lilac', cat: 'wallpaper', name: 'Lilac', emoji: '💐', price: 30, color: '#E8DAF5', desc: 'A gentle purple, like lilac flowers.', ask: 'Lilac walls, a gentle purple.' },
-  { id: 'wall-lemon', cat: 'wallpaper', name: 'Lemon', emoji: '🍋', price: 30, color: '#FFF3B8', desc: 'Sunny lemon yellow everywhere.', ask: 'Lemon yellow walls to cheer the house up!' },
+  { id: 'wall-house', cat: 'wallpaper', name: 'As it came', price: 0, color: '#FFF6E6', desc: 'The walls your house came with.', ask: 'Just the walls as they are.' },
+  { id: 'wall-mint', cat: 'wallpaper', name: 'Mint green', price: 30, color: '#D6F2E0', desc: 'Fresh, cool mint on every wall.', ask: 'Paint for my walls in a fresh mint green.' },
+  { id: 'wall-peach', cat: 'wallpaper', name: 'Peach', price: 30, color: '#FFDCC8', desc: 'Warm, soft peach on every wall.', ask: 'I want my walls a warm peach colour.' },
+  { id: 'wall-sky', cat: 'wallpaper', name: 'Sky blue', price: 30, color: '#D3ECFA', desc: 'Pale blue like a summer sky.', ask: 'Wallpaper as blue as the sky, please.' },
+  { id: 'wall-lilac', cat: 'wallpaper', name: 'Lilac', price: 30, color: '#E8DAF5', desc: 'A gentle purple, like lilac flowers.', ask: 'Lilac walls, a gentle purple.' },
+  { id: 'wall-lemon', cat: 'wallpaper', name: 'Lemon', price: 30, color: '#FFF3B8', desc: 'Sunny lemon yellow everywhere.', ask: 'Lemon yellow walls to cheer the house up!' },
   // floors
-  { id: 'floor-house', cat: 'floor', name: 'As it came', emoji: '🏠', price: 0, color: '#C99A66', desc: 'The wooden floors your house came with.', ask: 'Just the floors as they are.' },
-  { id: 'floor-oak', cat: 'floor', name: 'Honey oak', emoji: '🍯', price: 35, color: '#D9AE72', desc: 'Light honey-coloured oak boards.', ask: 'Light wooden floorboards, honey coloured.' },
-  { id: 'floor-walnut', cat: 'floor', name: 'Dark walnut', emoji: '🌰', price: 35, color: '#6D482A', desc: 'Rich dark walnut boards.', ask: 'Dark wooden floors, like walnut.' },
-  { id: 'floor-white', cat: 'floor', name: 'Whitewashed', emoji: '🐚', price: 35, color: '#EDE6DA', desc: 'Pale boards, like a beach house.', ask: 'Pale whitewashed floors, like a beach house.' },
-  { id: 'floor-cherry', cat: 'floor', name: 'Cherry red', emoji: '🍒', price: 35, color: '#9C4A3A', desc: 'Reddish cherry wood boards.', ask: 'Reddish wooden floors. Cherry wood!' },
+  { id: 'floor-house', cat: 'floor', name: 'As it came', price: 0, color: '#C99A66', desc: 'The wooden floors your house came with.', ask: 'Just the floors as they are.' },
+  { id: 'floor-oak', cat: 'floor', name: 'Honey oak', price: 35, color: '#D9AE72', desc: 'Light honey-coloured oak boards.', ask: 'Light wooden floorboards, honey coloured.' },
+  { id: 'floor-walnut', cat: 'floor', name: 'Dark walnut', price: 35, color: '#6D482A', desc: 'Rich dark walnut boards.', ask: 'Dark wooden floors, like walnut.' },
+  { id: 'floor-white', cat: 'floor', name: 'Whitewashed', price: 35, color: '#EDE6DA', desc: 'Pale boards, like a beach house.', ask: 'Pale whitewashed floors, like a beach house.' },
+  { id: 'floor-cherry', cat: 'floor', name: 'Cherry red', price: 35, color: '#9C4A3A', desc: 'Reddish cherry wood boards.', ask: 'Reddish wooden floors. Cherry wood!' },
 ];
 
 export const FURN_BY: Record<string, FurnItem> = Object.fromEntries(FURNITURE.map((f) => [f.id, f]));

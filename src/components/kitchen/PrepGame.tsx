@@ -103,7 +103,7 @@ export function PrepGame({ side, sfx, onDone }: { side: Side; sfx?: (s: Sfx) => 
         )}
         {kind === 'toss' && (
           <div className="prep-toss" aria-hidden="true">
-            <span className="prep-bowl" style={{ transform: `rotate(${(taps % 2 ? 1 : -1) * Math.min(12, taps * 2)}deg)` }}>🥗</span>
+            <span className="prep-bowl" style={{ transform: `rotate(${(taps % 2 ? 1 : -1) * Math.min(12, taps * 2)}deg)` }}><svg width="84" height="60" viewBox="0 0 84 60"><ellipse cx="42" cy="14" rx="38" ry="10" fill="#5AAE5E" /><circle cx="26" cy="12" r="5" fill="#D7263D" /><circle cx="52" cy="10" r="5" fill="#F2C230" /><path d="M4 14q4 44 38 44t38-44z" fill="#E9E2D6" /></svg></span>
             <span className="prep-count">{taps}/{TOSS_GOAL} · {left.toFixed(1)}s</span>
           </div>
         )}

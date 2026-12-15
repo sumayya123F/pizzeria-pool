@@ -201,7 +201,7 @@ describe('Directions along the roads', () => {
   });
 
   it('knows when you reached a waypoint', () => {
-    const w: Waypoint = { id: bank.id, name: bank.name, icon: bank.icon, goal: bank.goal, pin: bank.at };
+    const w: Waypoint = { id: bank.id, name: bank.name, goal: bank.goal, pin: bank.at };
     expect(reachedWaypoint(bank.goal.pt, w)).toBe(true);
     expect(reachedWaypoint({ x: bank.goal.pt.x + WAYPOINT_REACHED + 5, y: bank.goal.pt.y }, w)).toBe(false);
     expect(reachedWaypoint(TOWN.start, w)).toBe(false);

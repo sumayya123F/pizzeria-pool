@@ -31,7 +31,7 @@ export interface ServeResult { need: Record<string, number>; pay: number; stars:
 export type OrderFor<O extends VanOrder = VanOrder> = (seed: number, stock: Record<string, number>) => O;
 
 /** The flavours the van knows how to show. Unknown ids get a colour from their name. */
-export const FLAVOURS: Record<string, { name: string; color: string; dark: string; emoji?: string }> = {
+export const FLAVOURS: Record<string, { name: string; color: string; dark: string }> = {
   vanilla: { name: 'Vanilla', color: '#FFF1C9', dark: '#E2C98A' },
   strawberry: { name: 'Strawberry', color: '#FFB3C7', dark: '#E57A98' },
   chocolate: { name: 'Chocolate', color: '#A8684A', dark: '#7A452E' },

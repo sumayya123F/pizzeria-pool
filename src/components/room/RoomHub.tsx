@@ -27,6 +27,7 @@ import { lsGet, lsSet } from '../../lib/storage';
 import { leftHouse } from '../house/HouseWalk';
 import type { SpotId } from '../../game/home';
 import './room.css';
+import { Initials } from '../ui/Initials';
 
 const HouseWalk = lazy(() => import('../house/HouseWalk'));
 /** 'list' to see your house as the old list of tiles instead of walking round it. */
@@ -34,12 +35,12 @@ export const HOUSE_VIEW_KEY = 'pp-house-view';
 
 const MultiplayerHub = lazy(() => import('../mp/Multiplayer').then((m) => ({ default: m.MultiplayerHub })));
 
-const PAGES: Record<Exclude<RoomTab, 'hub'>, { title: string; emoji: string; blurb: string }> = {
-  reviews: { title: 'Customer reviews', emoji: '⭐', blurb: 'What people said about their visit' },
-  photos: { title: 'Photo album', emoji: '📸', blurb: 'Every photo you took in Photo mode' },
-  menu: { title: 'Write a new menu', emoji: '✏️', blurb: 'Your own pizzas, on the menu board' },
-  books: { title: 'My books', emoji: '📚', blurb: 'Books from the library, to read at home' },
-  challenges: { title: 'Challenges', emoji: '🏆', blurb: 'Your best scores, shop by shop' },
+const PAGES: Record<Exclude<RoomTab, 'hub'>, { title: string; blurb: string }> = {
+  reviews: { title: 'Customer reviews', blurb: 'What people said about their visit' },
+  photos: { title: 'Photo album', blurb: 'Every photo you took in Photo mode' },
+  menu: { title: 'Write a new menu', blurb: 'Your own pizzas, on the menu board' },
+  books: { title: 'My books', blurb: 'Books from the library, to read at home' },
+  challenges: { title: 'Challenges', blurb: 'Your best scores, shop by shop' },
 };
 
 /** How many photos are in the album (for the tile), kept up to date. */
@@ -60,10 +61,10 @@ function usePhotoCount(active: boolean) {
   return n;
 }
 
-function Tile({ emoji, title, sub, onClick, tone, pressed, id }: { emoji: string; title: string; sub?: ReactNode; onClick: () => void; tone: string; pressed?: boolean; id?: string }) {
+function Tile({ title, sub, onClick, tone, pressed, id }: { title: string; sub?: ReactNode; onClick: () => void; tone: string; pressed?: boolean; id?: string }) {
   return (
     <button type="button" className={'rm-tile ' + tone} onClick={onClick} aria-pressed={pressed} data-tile={id}>
-      <span className="rm-tile-e" aria-hidden="true">{emoji}</span>
+      <Initials className="rm-tile-e" name={title} />
       <span className="rm-tile-t">{title}</span>
       {sub && <span className="rm-tile-s">{sub}</span>}
     </button>
@@ -157,7 +158,7 @@ export function RoomHub() {
       case 'maps': setMaps(true); return;
       case 'chefbook': store.openBook('levels'); return;
       case 'decor': store.openDecor(); return;
-      case 'sound': store.toggleSound(); store.toast(s.soundOn ? '🔇 Sound off' : '🔊 Sound on'); return;
+      case 'sound': store.toggleSound(); store.toast(s.soundOn ? 'Sound off' : 'Sound on'); return;
     }
   };
 
@@ -169,7 +170,7 @@ export function RoomHub() {
             <button type="button" className="btn btn-soft btn-sm rm-back" onClick={back}>
               ← {tab !== 'hub' ? (house ? 'House' : 'Room') : inShop ? 'Back to the shop' : 'Back'}
             </button>
-            <span className="rm-wallet" aria-label={`You have ${fmt(s.wallet)}`}>🪙 {fmt(s.wallet)}</span>
+            <span className="rm-wallet" aria-label={`You have ${fmt(s.wallet)}`}>{fmt(s.wallet)}</span>
             <HomeButton className="btn btn-ghost btn-sm" />
           </div>}
 
@@ -183,10 +184,10 @@ export function RoomHub() {
               <div className="rm-title">
                 {house ? (
                   <>
-                    <p className="eyebrow">🏠 {house.label}</p>
+                    <p className="eyebrow">{house.label}</p>
                     <h2 id="rm-h" ref={heading} tabIndex={-1}>Your house</h2>
                     <button type="button" className="btn btn-soft btn-sm rm-move" onClick={() => setMoving(true)}>Move house</button>
-                    {webglAvailable() && <button type="button" className="btn btn-primary btn-sm rm-move" onClick={() => pickView(true)}>🚶 Walk round your house</button>}
+                    {webglAvailable() && <button type="button" className="btn btn-primary btn-sm rm-move" onClick={() => pickView(true)}>Walk round your house</button>}
                   </>
                 ) : (
                   <>
@@ -194,31 +195,31 @@ export function RoomHub() {
                     <h2 id="rm-h" ref={heading} tabIndex={-1}>The back room</h2>
                   </>
                 )}
-                {inShop && <p className="rm-paused" role="note">⏸️ The shop clock is paused while you’re in here.</p>}
+                {inShop && <p className="rm-paused" role="note">The shop clock is paused while you’re in here.</p>}
               </div>
               <RoomScene onSpot={(k) => spots[k]()} reviews={s.profile.reviews.length} menu={s.profile.menu} />
               <nav className="rm-tiles" aria-label={house ? "Your house" : "Back room"}>
-                <Tile id="reviews" tone="t-cork" emoji="⭐" title="Reviews" onClick={() => goto('reviews')}
-                  sub={shop !== 'pizzeria' ? `${BUSINESS_BY[shop]?.icon ?? ''} ${BUSINESS_BY[shop]?.name ?? ''}` : sum.count ? `${sum.avg.toFixed(1)} ★ · ${sum.count} ${sum.count === 1 ? 'review' : 'reviews'}` : 'See what people say'} />
-                <Tile id="market" tone="t-market" emoji="🚗" title="Drive out" onClick={spots.market} sub={`To the market and town · ${fmt(s.wallet)}`} />
-                <Tile id="photos" tone="t-photo" emoji="📸" title="Photos" onClick={() => goto('photos')}
+                <Tile id="reviews" tone="t-cork" title="Reviews" onClick={() => goto('reviews')}
+                  sub={shop !== 'pizzeria' ? BUSINESS_BY[shop]?.name ?? '' : sum.count ? `${sum.avg.toFixed(1)} ★ · ${sum.count} ${sum.count === 1 ? 'review' : 'reviews'}` : 'See what people say'} />
+                <Tile id="market" tone="t-market" title="Drive out" onClick={spots.market} sub={`To the market and town · ${fmt(s.wallet)}`} />
+                <Tile id="photos" tone="t-photo" title="Photos" onClick={() => goto('photos')}
                   sub={photos === null ? 'Your photo album' : photos ? `${photos} ${photos === 1 ? 'photo' : 'photos'}` : 'No photos yet'} />
-                <Tile id="menu" tone="t-chalk" emoji="✏️" title="Write a new menu" onClick={() => goto('menu')}
+                <Tile id="menu" tone="t-chalk" title="Write a new menu" onClick={() => goto('menu')}
                   sub={s.profile.menu.length ? `${s.profile.menu.length} of your pizzas` : 'Invent your own pizza'} />
-                <Tile id="books" tone="t-shelf" emoji="📚" title="My books" onClick={() => goto('books')}
+                <Tile id="books" tone="t-shelf" title="My books" onClick={() => goto('books')}
                   sub={shelf.owned.length ? `${shelf.owned.length} ${shelf.owned.length === 1 ? 'book' : 'books'} to read` : 'Get books at the library'} />
-                <Tile id="challenges" tone="t-gold" emoji="🏆" title="Challenges" onClick={() => goto('challenges')} sub={`${BUSINESS_BY[shop]?.icon ?? ''} ${BUSINESS_BY[shop]?.name ?? ''}`} />
-                <Tile id="book" tone="t-book" emoji="📖" title="Chef’s book" onClick={fromTile('book', () => store.openBook('levels'))} sub={`Level ${levelOf(s.profile.rep).n} · stickers`} />
-                <Tile id="decor" tone="t-paint" emoji="🎨" title="Decorate" onClick={fromTile('decor', store.openDecor)} sub="Themes & toys" />
-                <Tile id="friends" tone="t-friends" emoji="👥" title="Play with friends" onClick={fromTile('friends', () => setParty(true))} sub="Cook together" />
-                <Tile id="maps" tone="t-maps" emoji="📱" title="Slice Maps" onClick={fromTile('maps', () => setMaps(true))} sub="Find anywhere in town" />
-                <Tile id="sound" tone="t-sound" emoji={s.soundOn ? '🔊' : '🔇'} title={s.soundOn ? 'Sound on' : 'Sound off'} onClick={fromTile('sound', store.toggleSound)} pressed={s.soundOn} sub="Tap to switch" />
+                <Tile id="challenges" tone="t-gold" title="Challenges" onClick={() => goto('challenges')} sub={BUSINESS_BY[shop]?.name ?? ''} />
+                <Tile id="book" tone="t-book" title="Chef’s book" onClick={fromTile('book', () => store.openBook('levels'))} sub={`Level ${levelOf(s.profile.rep).n} · stickers`} />
+                <Tile id="decor" tone="t-paint" title="Decorate" onClick={fromTile('decor', store.openDecor)} sub="Themes & toys" />
+                <Tile id="friends" tone="t-friends" title="Play with friends" onClick={fromTile('friends', () => setParty(true))} sub="Cook together" />
+                <Tile id="maps" tone="t-maps" title="Slice Maps" onClick={fromTile('maps', () => setMaps(true))} sub="Find anywhere in town" />
+                <Tile id="sound" tone="t-sound" title={s.soundOn ? 'Sound on' : 'Sound off'} onClick={fromTile('sound', store.toggleSound)} pressed={s.soundOn} sub="Tap to switch" />
               </nav>
             </>
           ) : (
             <>
               <div className="rm-title rm-title-sub">
-                <span className="rm-title-e" aria-hidden="true">{sub!.emoji}</span>
+                <Initials className="rm-title-e" name={sub!.title} />
                 <div>
                   <h2 id="rm-h" ref={heading} tabIndex={-1}>{sub!.title}</h2>
                   <p className="muted">{sub!.blurb}</p>

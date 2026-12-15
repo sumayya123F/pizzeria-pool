@@ -63,9 +63,9 @@ export function MenuStrip() {
   return (
     <section className="ms" aria-labelledby="ms-h">
       <div className="ms-head">
-        <h3 id="ms-h">📋 On the menu</h3>
+        <h3 id="ms-h">On the menu</h3>
         {inShop ? <span className="ms-sub">What customers can order</span> : <span className="ms-sub">Tap one to put it on your pizza</span>}
-        {!mine.length && <button type="button" className="btn btn-soft btn-sm ms-write" onClick={() => store.openRoom('menu')}>✏️ Add your own</button>}
+        {!mine.length && <button type="button" className="btn btn-soft btn-sm ms-write" onClick={() => store.openRoom('menu')}>Add your own</button>}
       </div>
       <ul className="ms-list">
         {lines.map((l, i) => {

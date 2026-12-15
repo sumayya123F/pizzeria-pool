@@ -52,11 +52,11 @@ export interface Plan {
 }
 
 const SPOT_LABEL: Record<SpotId, string> = {
-  out: '🚗 Go out to your car', up: '⬆️ Go upstairs', down: '⬇️ Go downstairs', cook: '🍳 Cook something', recipes: '📕 Read the recipe book',
-  pantry: '🧊 Open the fridge', friends: '🎮 Play with friends', reviews: '⭐ Read your reviews', menu: '✏️ Write a new menu',
-  photos: '📸 Look at your photos', challenges: '🏆 Chef Challenges', maps: '📱 Slice Maps', sleep: '😴 Have a nap',
-  chefbook: '📖 Your Chef’s book', decor: '🎨 Decorate your shop', sound: '📻 Radio: sound on or off', books: '📚 Your bookshelf',
-  read: '🛋️ Sit and read', mirror: '🪞 Look in the mirror',
+  out: 'Go out to your car', up: '↑ Go upstairs', down: '↓ Go downstairs', cook: 'Cook something', recipes: 'Read the recipe book',
+  pantry: 'Open the fridge', friends: 'Play with friends', reviews: '★ Read your reviews', menu: 'Write a new menu',
+  photos: 'Look at your photos', challenges: 'Chef Challenges', maps: 'Slice Maps', sleep: 'Have a nap',
+  chefbook: 'Your Chef’s book', decor: 'Decorate your shop', sound: 'Radio: sound on or off', books: 'Your bookshelf',
+  read: 'Sit and read', mirror: 'Look in the mirror',
 };
 export const spotLabel = (s: SpotId) => SPOT_LABEL[s];
 

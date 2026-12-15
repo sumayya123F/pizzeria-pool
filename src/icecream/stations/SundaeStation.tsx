@@ -64,9 +64,9 @@ export function SundaeStation({ item, ctx, onDone }: StationProps<'sundae'>) {
   );
   const step = split && !banana ? 'banana' : cherry ? 'done' : cream > 0 ? 'cream' : 'layers';
   return (
-    <StationFrame title="Sundae Glass" emoji="🍧" item={item} ctx={ctx} stage={stage} step={split ? 'banana split' : undefined}
+    <StationFrame title="Sundae Glass" item={item} ctx={ctx} stage={stage} step={split ? 'banana split' : undefined}
       hint={step === 'banana' ? 'A banana split starts with the banana!' : step === 'layers' ? 'Add the layers in order, bottom first. Then the cream and the cherry.' : 'Hold to squirt cream: stop in the green. Then drop the cherry.'}>
-      {split && <button type="button" className={'ic-btn ' + (banana ? 'alt' : 'go')} disabled={banana} onClick={() => { setBanana(true); ctx.sfx('chop'); }}>🍌 {banana ? 'Banana in!' : 'Split the banana'}</button>}
+      {split && <button type="button" className={'ic-btn ' + (banana ? 'alt' : 'go')} disabled={banana} onClick={() => { setBanana(true); ctx.sfx('chop'); }}>{banana ? 'Banana in!' : 'Split the banana'}</button>}
       <div className="ic-tabs" role="group" aria-label="Layer type">
         {(['scoop', 'sauce', 'crunch'] as const).map((k) => <button key={k} type="button" className={'ic-tab' + (tab === k ? ' on' : '')} aria-pressed={tab === k} onClick={() => setTab(k)}>{k === 'scoop' ? 'Scoops' : k === 'sauce' ? 'Sauces' : 'Crunch'}</button>)}
       </div>
@@ -82,7 +82,7 @@ export function SundaeStation({ item, ctx, onDone }: StationProps<'sundae'>) {
       <Gauge value={cream} band={CREAM_BAND} labels={['no cream', 'fluffy', 'mountain']} max={1.3} />
       <div className="ic-row">
         <HoldButton label="Hold to squirt cream" heldLabel="Pssssht…" disabled={!layers.length || cherry} onHold={(h) => { if (h) { base.current = cream; t.current = 0; ctx.sfx('whoosh'); } setSquirt(h); }} />
-        <button type="button" className="ic-btn" disabled={!layers.length || cherry} onClick={() => { setCherry(true); ctx.sfx('pop'); }}>🍒 Cherry on top</button>
+        <button type="button" className="ic-btn" disabled={!layers.length || cherry} onClick={() => { setCherry(true); ctx.sfx('pop'); }}>Cherry on top</button>
         <button type="button" className="ic-btn alt" disabled={!layers.length && !banana} onClick={() => { setLayers([]); setCream(0); setCherry(false); setBanana(false); ctx.sfx('whoosh'); }}>↶ New glass</button>
         <button type="button" className="ic-btn go" disabled={!layers.length || squirt} onClick={() => onDone(finish(ctx, item, { kind: 'sundae', style: item.style, banana, layers, cream, cherry }))}>Done ✓</button>
       </div>

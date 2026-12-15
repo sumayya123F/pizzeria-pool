@@ -7,7 +7,7 @@ import { partyOrder, towerItem } from './shopdays';
 
 export type ChallengeId = 'rush' | 'nodrop' | 'streak' | 'chain' | 'speed' | 'party' | 'tower' | 'meltdown';
 export interface ChallengeDef {
-  id: ChallengeId; name: string; emoji: string; blurb: string;
+  id: ChallengeId; name: string; blurb: string;
   /** what the score counts, e.g. "served" */
   unit: string;
   /** lower scores are better (a time) */
@@ -44,21 +44,21 @@ const mixed = (rnd: Rnd, m: Menu, n: number, hard: number, two = 0.3) => Array.f
 });
 
 export const CHALLENGES: ChallengeDef[] = [
-  { id: 'rush', name: 'Rush Hour', emoji: '⏱️', blurb: 'The ferry just docked! Serve as many as you can (2 stars or better) in 2 minutes.', unit: 'served', stars: [3, 5, 7], time: 120, gap: 5, queue: 5,
+  { id: 'rush', name: 'Rush Hour', blurb: 'The ferry just docked! Serve as many as you can (2 stars or better) in 2 minutes.', unit: 'served', stars: [3, 5, 7], time: 120, gap: 5, queue: 5,
     orders: (rnd, m) => mixed(rnd, { ...m, stations: m.stations.filter((s) => s !== 'shake' && s !== 'sundae') }, 12, 0.2, 0) },
-  { id: 'nodrop', name: 'Not a Drop', emoji: '🎯', blurb: 'No mistakes allowed. One order under 2 stars and it’s over.', unit: 'in a row', stars: [3, 5, 8], endOnMistake: true, gap: 8, queue: 3,
+  { id: 'nodrop', name: 'Not a Drop', blurb: 'No mistakes allowed. One order under 2 stars and it’s over.', unit: 'in a row', stars: [3, 5, 8], endOnMistake: true, gap: 8, queue: 3,
     orders: (rnd, m) => mixed(rnd, m, 8, 0.45) },
-  { id: 'streak', name: 'Combo Streak', emoji: '🔥', blurb: 'Chain perfect 3-star orders. Your best combo is your score.', unit: 'combo', stars: [2, 4, 6], gap: 8, queue: 3,
+  { id: 'streak', name: 'Combo Streak', blurb: 'Chain perfect 3-star orders. Your best combo is your score.', unit: 'combo', stars: [2, 4, 6], gap: 8, queue: 3,
     orders: (rnd, m) => mixed(rnd, m, 8, 0.35, 0.15) },
-  { id: 'chain', name: 'Memory Chain', emoji: '🧠', blurb: 'Listen carefully: each ticket goes blank after 6 seconds. Remember the order!', unit: 'stars', stars: [7, 11, 14], memory: true, gap: 10, queue: 2,
+  { id: 'chain', name: 'Memory Chain', blurb: 'Listen carefully: each ticket goes blank after 6 seconds. Remember the order!', unit: 'stars', stars: [7, 11, 14], memory: true, gap: 10, queue: 2,
     orders: (rnd, m) => mixed(rnd, m, 5, 0.6, 0.4) },
-  { id: 'speed', name: 'Speed Scoop', emoji: '🏁', blurb: 'Five cones, as fast as you can. Every walk-out or bad cone adds 20 seconds.', unit: 's', lower: true, stars: [150, 105, 75], gap: 2, queue: 5,
+  { id: 'speed', name: 'Speed Scoop', blurb: 'Five cones, as fast as you can. Every walk-out or bad cone adds 20 seconds.', unit: 's', lower: true, stars: [150, 105, 75], gap: 2, queue: 5,
     orders: (rnd, m) => Array.from({ length: 5 }, () => order(rnd, m, ['scoop'], 0.3)) },
-  { id: 'party', name: 'Party of Twelve', emoji: '🎈', blurb: 'A birthday party wants twelve cones, all at once. Keep them neat!', unit: '%', stars: [55, 72, 88], gap: 1, queue: 1,
+  { id: 'party', name: 'Party of Twelve', blurb: 'A birthday party wants twelve cones, all at once. Keep them neat!', unit: '%', stars: [55, 72, 88], gap: 1, queue: 1,
     orders: (rnd, m) => [partyOrder(m, rnd, id('party'))] },
-  { id: 'tower', name: 'Sundae Tower', emoji: '🗼', blurb: 'Build a seven-layer sundae tower, every layer in the right place.', unit: '%', stars: [55, 72, 88], gap: 1, queue: 1,
+  { id: 'tower', name: 'Sundae Tower', blurb: 'Build a seven-layer sundae tower, every layer in the right place.', unit: '%', stars: [55, 72, 88], gap: 1, queue: 1,
     orders: (rnd, m) => [{ id: id('co'), name: pick(NAMES, rnd), look: randomLook(rnd), who: 'adult', items: [towerItem(m, rnd, id('ci'), 7)], patience: 240, big: 'tower' }] },
-  { id: 'meltdown', name: 'Meltdown', emoji: '🥵', blurb: 'It’s 40 degrees! Everything melts three times as fast. Serve before it drips.', unit: 'stars', stars: [8, 12, 16], melt: 3, gap: 7, queue: 3,
+  { id: 'meltdown', name: 'Meltdown', blurb: 'It’s 40 degrees! Everything melts three times as fast. Serve before it drips.', unit: 'stars', stars: [8, 12, 16], melt: 3, gap: 7, queue: 3,
     orders: (rnd, m) => mixed(rnd, m, 6, 0.4, 0.5) },
 ];
 export const CHALLENGE_BY = Object.fromEntries(CHALLENGES.map((c) => [c.id, c])) as Record<ChallengeId, ChallengeDef>;

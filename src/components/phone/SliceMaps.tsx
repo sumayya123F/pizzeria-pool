@@ -19,6 +19,7 @@ import { moveCost } from '../../game/realestate';
 import { getHome } from '../../state/myHome';
 import { fmt } from '../../lib/svg';
 import './phone.css';
+import { Initials } from '../ui/Initials';
 
 export const APP_NAME = 'Slice Maps';
 
@@ -46,7 +47,7 @@ const SearchApp = lazy(() => import('./SearchApp'));
 const DeliveryApp = lazy(() => import('./DeliveryApp'));
 
 /** Quick searches under the search bar before you type. */
-const QUICK: [string, string][] = [['⛽', 'Gas'], ['🥐', 'Bakery Bay'], ['🏥', 'Hospital'], ['🏦', 'Bank'], ['🍕', 'Pizzeria'], ['🏡', 'My house'], ['🌳', 'Park'], ['🏫', 'School']];
+const QUICK: string[] = ['Gas', 'Bakery Bay', 'Hospital', 'Bank', 'Pizzeria', 'My house', 'Park', 'School'];
 
 type SpeechCtor = new () => {
   lang: string; interimResults: boolean; maxAlternatives: number; continuous: boolean;
@@ -131,7 +132,7 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
   const directions = useCallback((p: Place) => {
     const { goal } = showRoute(p);
     if (onNavigate) {
-      onNavigate({ id: p.id, name: p.name, icon: p.icon, goal, pin: p.at });
+      onNavigate({ id: p.id, name: p.name, goal, pin: p.at });
       setStarted(true);
     }
   }, [showRoute, onNavigate]);
@@ -271,7 +272,7 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
                       className={'sm-opt' + (i === active ? ' on' : '') + (o.dym && (i === 0 || !options[i - 1].dym) ? ' first-dym' : '')}
                       onPointerDown={(e) => e.preventDefault()} onClick={() => select(o.hit.place, live!.wantsDirections)} onPointerEnter={() => setActive(i)}>
                       {o.dym && (i === 0 || !options[i - 1].dym) && <span className="sm-dym">Did you mean…</span>}
-                      <span className="sm-opt-i" aria-hidden="true">{o.hit.place.icon}</span>
+                      <Initials className="sm-opt-i" name={o.hit.place.name} />
                       <span className="sm-opt-t"><strong>{o.hit.place.name}</strong><small>{o.hit.place.what} · {o.hit.place.kind === 'house' ? 'Slice Street' : o.hit.place.address}</small></span>
                       <span className="sm-opt-d">{fmtDistance(distOf(o.hit.place))}</span>
                     </li>
@@ -287,19 +288,19 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
 
           {!text && !sel && !miss && !showList && (
             <div className="sm-quick" role="group" aria-label="Quick searches">
-              {QUICK.map(([i, q]) => <button key={q} type="button" className="sm-chip" onClick={() => { setText(q); run(q); }}><span aria-hidden="true">{i}</span> {q}</button>)}
+              {QUICK.map((q) => <button key={q} type="button" className="sm-chip" onClick={() => { setText(q); run(q); }}>{q}</button>)}
             </div>
           )}
           {!text && !sel && !miss && !showList && players.length > 0 && (
             <div className="sm-quick sm-friends" role="group" aria-label="Players at home now">
               <span className="sm-friends-h">At home now</span>
-              {players.map((p) => <button key={p.id} type="button" className="sm-chip sm-chip-home" onClick={() => select(p)}><span aria-hidden="true">🏠</span> {p.name}</button>)}
+              {players.map((p) => <button key={p.id} type="button" className="sm-chip sm-chip-home" onClick={() => select(p)}>{p.name}</button>)}
             </div>
           )}
 
           {navigating && !navHere && (
             <div className="sm-nav">
-              <span aria-hidden="true">🧭</span>
+              
               <span>Directions to <strong>{navigating.name}</strong></span>
               <button type="button" className="sm-nav-stop" onClick={onStopNav}>✕ Stop</button>
             </div>
@@ -320,7 +321,7 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
           {sel && (
             <div ref={cardRef} className="sm-card" role="region" aria-label={sel.name}>
               <div className="sm-card-head">
-                <span className="sm-card-i" aria-hidden="true">{sel.icon}</span>
+                <Initials className="sm-card-i" name={sel.name} />
                 <div className="sm-card-t">
                   <h3>{sel.name}</h3>
                   <p>{sel.what} · {sel.address}</p>
@@ -330,9 +331,9 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
               <p className="sm-card-d"><strong>{fmtDistance(dist)}</strong> {fromWhat} · about <strong>{fmtDriveTime(secs)}</strong> by car</p>
               {started || navHere ? (
                 <div className="sm-card-on" role="status">
-                  <span aria-hidden="true">🧭</span>
+                  
                   <span>Directions on! Follow the yellow arrow.</span>
-                  <button type="button" className="sm-btn sm-btn-go" onClick={onClose}>Drive ▶</button>
+                  <button type="button" className="sm-btn sm-btn-go" onClick={onClose}>Drive →</button>
                   <button type="button" className="sm-btn" onClick={() => { onStopNav?.(); setStarted(false); }}>✕ Stop</button>
                 </div>
               ) : (
@@ -342,12 +343,12 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
                   </button>
                   {visitable && (
                     <button type="button" className="sm-btn sm-btn-visit" onClick={() => { const h = homes.find((x) => x.house.id === sel.ref); onClose(); store.driveToFriend(sel.ref!, h?.name ?? sel.name); }}>
-                      <span aria-hidden="true">🚗</span> Go visit
+                      Go visit
                     </button>
                   )}
                   {sel.info && (
                     <button type="button" className="sm-btn" onClick={() => setWhats((w) => !w)} aria-expanded={whats} aria-controls={`${uid}-whats`}>
-                      <span aria-hidden="true">ℹ️</span> What’s here
+                      What’s here
                     </button>
                   )}
                 </div>
@@ -364,7 +365,7 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
           {miss && !sel && (
             <div ref={cardRef} className="sm-card sm-miss" role="region" aria-label="No results">
               <div className="sm-card-head">
-                <span className="sm-card-i" aria-hidden="true">🤔</span>
+                <span className="sm-card-i" aria-hidden="true">?</span>
                 <div className="sm-card-t">
                   <h3>Not on the map</h3>
                   <p>{miss.note ?? 'Nothing matches that in Slice Street.'}</p>
@@ -376,7 +377,7 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
                   <span>Did you mean</span>
                   {miss.didYouMean.map((h) => (
                     <button key={h.place.id} type="button" className="sm-chip" onClick={() => select(h.place, miss.wantsDirections)}>
-                      <span aria-hidden="true">{h.place.icon}</span> {h.place.name}
+                      {h.place.name}
                     </button>
                   ))}
                 </div>
@@ -390,12 +391,12 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
         </div>
         )}
         <nav className="sm-dock" aria-label="Apps">
-          <button type="button" className={app === 'maps' ? 'on' : ''} aria-pressed={app === 'maps'} onClick={() => setApp('maps')}><span aria-hidden="true">🗺️</span> Maps</button>
-          <button type="button" className={app === 'homes' ? 'on' : ''} aria-pressed={app === 'homes'} onClick={() => setApp('homes')}><span aria-hidden="true">🏡</span> Homes</button>
-          <button type="button" className={app === 'today' ? 'on' : ''} aria-pressed={app === 'today'} onClick={() => setApp('today')}><span aria-hidden="true">📋</span> Today</button>
-          <button type="button" className={app === 'career' ? 'on' : ''} aria-pressed={app === 'career'} onClick={() => setApp('career')}><span aria-hidden="true">🏅</span> Career</button>
-          <button type="button" className={app === 'search' ? 'on' : ''} aria-pressed={app === 'search'} onClick={() => setApp('search')}><span aria-hidden="true">🔎</span> Search</button>
-          <button type="button" className={app === 'delivery' ? 'on' : ''} aria-pressed={app === 'delivery'} onClick={() => setApp('delivery')}><span aria-hidden="true">🛵</span> Delivery</button>
+          <button type="button" className={app === 'maps' ? 'on' : ''} aria-pressed={app === 'maps'} onClick={() => setApp('maps')}>Maps</button>
+          <button type="button" className={app === 'homes' ? 'on' : ''} aria-pressed={app === 'homes'} onClick={() => setApp('homes')}>Homes</button>
+          <button type="button" className={app === 'today' ? 'on' : ''} aria-pressed={app === 'today'} onClick={() => setApp('today')}>Today</button>
+          <button type="button" className={app === 'career' ? 'on' : ''} aria-pressed={app === 'career'} onClick={() => setApp('career')}>Career</button>
+          <button type="button" className={app === 'search' ? 'on' : ''} aria-pressed={app === 'search'} onClick={() => setApp('search')}>Search</button>
+          <button type="button" className={app === 'delivery' ? 'on' : ''} aria-pressed={app === 'delivery'} onClick={() => setApp('delivery')}>Delivery</button>
         </nav>
         <span className="sm-homebar" aria-hidden="true" />
       </div>

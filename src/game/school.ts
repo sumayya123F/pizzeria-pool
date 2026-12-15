@@ -6,11 +6,11 @@ import { TOWN, type Town } from './drive';
 
 export type Subject = 'maths' | 'town' | 'spelling' | 'science';
 
-export const SUBJECTS: { id: Subject; name: string; emoji: string; teacher: string; blurb: string; board: string }[] = [
-  { id: 'maths', name: 'Maths', emoji: '🔢', teacher: 'Mr Okafor', blurb: 'Prices, change and sharing pizza slices.', board: '7 + 3 = 10' },
-  { id: 'town', name: 'Our Town', emoji: '🗺️', teacher: 'Ms Rivera', blurb: 'Where everything is in Slice Street.', board: 'N ↑  Slice Street' },
-  { id: 'spelling', name: 'Spelling', emoji: '🔤', teacher: 'Mrs Lindqvist', blurb: 'Find the word that’s spelt right.', board: 'A b c  d e f' },
-  { id: 'science', name: 'Science', emoji: '🧪', teacher: 'Dr Patel', blurb: 'Plants, water, the sky and how cooking works.', board: 'H₂O 💧 ☀️' },
+export const SUBJECTS: { id: Subject; name: string; teacher: string; blurb: string; board: string }[] = [
+  { id: 'maths', name: 'Maths', teacher: 'Mr Okafor', blurb: 'Prices, change and sharing pizza slices.', board: '7 + 3 = 10' },
+  { id: 'town', name: 'Our Town', teacher: 'Ms Rivera', blurb: 'Where everything is in Slice Street.', board: 'N ↑  Slice Street' },
+  { id: 'spelling', name: 'Spelling', teacher: 'Mrs Lindqvist', blurb: 'Find the word that’s spelt right.', board: 'A b c  d e f' },
+  { id: 'science', name: 'Science', teacher: 'Dr Patel', blurb: 'Plants, water, the sky and how cooking works.', board: 'H₂O' },
 ];
 export const SUBJECT_BY = Object.fromEntries(SUBJECTS.map((s) => [s.id, s])) as Record<Subject, (typeof SUBJECTS)[number]>;
 
@@ -167,11 +167,11 @@ export const lessonPay = (right: number) => right * 2 + (right >= LESSON_LEN ? 5
 /** Chef points for the first gold star in a subject. */
 export const FIRST_STAR_REP = 5;
 
-export function grade(right: number): { label: string; emoji: string } {
-  if (right >= LESSON_LEN) return { label: 'Gold star!', emoji: '🌟' };
-  if (right >= 4) return { label: 'Great work', emoji: '😃' };
-  if (right >= 3) return { label: 'Good try', emoji: '🙂' };
-  return { label: 'Keep practising', emoji: '💪' };
+export function grade(right: number): { label: string } {
+  if (right >= LESSON_LEN) return { label: 'Gold star!' };
+  if (right >= 4) return { label: 'Great work' };
+  if (right >= 3) return { label: 'Good try' };
+  return { label: 'Keep practising' };
 }
 
 /* ---------- your report card ---------- */

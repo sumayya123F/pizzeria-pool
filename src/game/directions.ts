@@ -190,7 +190,7 @@ export function aheadOnRoute(pts: readonly Pt[], car: Pt, ahead: number): Pt {
 }
 
 /** A navigation waypoint in the drive: somewhere you asked the phone for directions to. */
-export interface Waypoint { id: string; name: string; icon: string; goal: Goal; /** where the pin goes (the building, the street) */ pin: Pt }
+export interface Waypoint { id: string; name: string; goal: Goal; /** where the pin goes (the building, the street) */ pin: Pt }
 
 /** How close (world units) counts as having reached a waypoint. */
 export const WAYPOINT_REACHED = 80;

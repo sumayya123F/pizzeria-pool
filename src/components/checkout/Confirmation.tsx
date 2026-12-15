@@ -61,7 +61,7 @@ export function Confirmation() {
           </svg>
         </div>
         <div className="done-h">
-          <h2 id="dlg-title" tabIndex={-1}>Order placed! 🎉</h2>
+          <h2 id="dlg-title" tabIndex={-1}>Order placed!</h2>
           <span className="oid">Order {o.id}</span>
           <p className="eta">{(pickup ? 'Ready for pickup around ' : 'Arriving around ') + fmtTime(o.at)}</p>
         </div>
@@ -96,14 +96,14 @@ export function Confirmation() {
                   <h3>Your pizza is in the car!</h3>
                   <p>Drive it to {o.payload.customer.name.split(' ')[0] || 'the'}’s house yourself: <strong>{HOUSE_BY[o.house]?.label}</strong>, Slice Street.</p>
                   <div className="od-b">
-                    <button type="button" className="btn btn-primary btn-lg" onClick={store.startOrderDrive}>🚗 Drive the pizza</button>
+                    <button type="button" className="btn btn-primary btn-lg" onClick={store.startOrderDrive}>Drive the pizza</button>
                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => store.finishOrderDrive({ seconds: 0, bumps: 0, stars: 0, skipped: true })}>Let our driver take it</button>
                   </div>
                 </div>
               </>
             ) : (
               <p className="od-res" role="status">
-                {o.drive.skipped ? <>🛵 Our driver took it. Delivered!</> : <>🏁 You delivered it in <strong>{fmtClock(o.drive.seconds)}</strong>{o.drive.bumps ? `, ${o.drive.bumps} ${o.drive.bumps === 1 ? 'bump' : 'bumps'}` : ', no bumps'} · <span aria-label={`${o.drive.stars} of 3 stars`}>{'★'.repeat(o.drive.stars)}{'☆'.repeat(3 - o.drive.stars)}</span></>}
+                {o.drive.skipped ? <>Our driver took it. Delivered!</> : <>You delivered it in <strong>{fmtClock(o.drive.seconds)}</strong>{o.drive.bumps ? `, ${o.drive.bumps} ${o.drive.bumps === 1 ? 'bump' : 'bumps'}` : ', no bumps'} · <span aria-label={`${o.drive.stars} of 3 stars`}>{'★'.repeat(o.drive.stars)}{'☆'.repeat(3 - o.drive.stars)}</span></>}
               </p>
             )}
           </div>

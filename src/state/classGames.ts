@@ -8,7 +8,7 @@ import { didDeed } from './today';
 export const CLASS_KEY = 'pp-class-games';
 export const GALLERY_KEY = 'pp-art-gallery';
 
-export interface Art { id: string; prompt: string; emoji: string; stars: number; img: string; at: number; fav?: boolean }
+export interface Art { id: string; prompt: string; stars: number; img: string; at: number; fav?: boolean }
 
 const subs = new Set<() => void>();
 const ping = () => subs.forEach((f) => f());

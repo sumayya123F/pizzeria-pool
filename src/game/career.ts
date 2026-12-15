@@ -14,12 +14,12 @@ import { CAFE_KEY, loadCafe } from '../cafe/save';
 import { LEVELS as CAFE_LEVELS, levelOf as cafeLevel, levelProgress as cafeProgress } from '../cafe/menu';
 
 export const RANKS = [
-  { name: 'Trainee', emoji: '🧢' },
-  { name: 'Helper', emoji: '🙋' },
-  { name: 'Junior', emoji: '⭐' },
-  { name: 'Senior', emoji: '🌟' },
-  { name: 'Supervisor', emoji: '📋' },
-  { name: 'Manager', emoji: '👑' },
+  { name: 'Trainee' },
+  { name: 'Helper' },
+  { name: 'Junior' },
+  { name: 'Senior' },
+  { name: 'Supervisor' },
+  { name: 'Manager' },
 ] as const;
 
 /** Your rank (0 Trainee … 5 Manager) from a shop's level out of its top level. */
@@ -50,7 +50,7 @@ export function career(pizzaRep: number): CareerLine[] {
   const out = [line('pizzeria', p.n, PIZZA_LEVELS.length, pn ? (pizzaRep - p.at) / (pn.at - p.at) : 1, p.name, pn ? pn.perk : null)];
 
   const b = parseBakery(lsGet(BAKERY_KEY)), bl = bakeryLevel(b.xp), bu = BAKERY_UNLOCKS.find((u) => u.level === bl + 1);
-  out.push(line('bakery', bl, BAKERY_MAX, bakeryProgress(b.xp).frac, `Level ${bl}`, bu ? `${bu.emoji} ${bu.title}: ${bu.desc}` : null));
+  out.push(line('bakery', bl, BAKERY_MAX, bakeryProgress(b.xp).frac, `Level ${bl}`, bu ? `${bu.title}: ${bu.desc}` : null));
 
   const i = loadIce(lsGet(ICE_KEY)), il = iceLevel(i.xp), inx = ICE_LEVELS.find((l) => l.n === il.n + 1);
   out.push(line('icecream', il.n, ICE_LEVELS.length, iceProgress(i.xp), il.name, inx ? inx.unlock : null));

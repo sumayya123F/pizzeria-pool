@@ -14,7 +14,7 @@ export type ToppingId = 'sprinkles' | 'berries' | 'cherries' | 'stars';
 export type GlazeId = 'choc' | 'pink' | 'lemon';
 
 export interface Ingredient {
-  id: IngId; name: string; emoji: string;
+  id: IngId; name: string;
   /** 'pour': hold to pour, measured on the scale; 'count': tap to add one at a time */
   how: 'pour' | 'count';
   unit: string;
@@ -24,12 +24,12 @@ export interface Ingredient {
 }
 
 export const INGREDIENTS: Record<IngId, Ingredient> = {
-  flour: { id: 'flour', name: 'Flour', emoji: '🌾', how: 'pour', unit: 'g', rate: 260, color: '#F4ECDD' },
-  sugar: { id: 'sugar', name: 'Sugar', emoji: '🍬', how: 'pour', unit: 'g', rate: 150, color: '#FFFFFF' },
-  milk: { id: 'milk', name: 'Milk', emoji: '🥛', how: 'pour', unit: 'ml', rate: 200, color: '#FAFAF5' },
-  eggs: { id: 'eggs', name: 'Eggs', emoji: '🥚', how: 'count', unit: '', rate: 6, color: '#FFD45C' },
-  butter: { id: 'butter', name: 'Butter', emoji: '🧈', how: 'count', unit: 'cubes', rate: 6, color: '#FFE38A' },
-  yeast: { id: 'yeast', name: 'Yeast', emoji: '🫙', how: 'count', unit: 'spoons', rate: 4, color: '#C9A46A' },
+  flour: { id: 'flour', name: 'Flour', how: 'pour', unit: 'g', rate: 260, color: '#F4ECDD' },
+  sugar: { id: 'sugar', name: 'Sugar', how: 'pour', unit: 'g', rate: 150, color: '#FFFFFF' },
+  milk: { id: 'milk', name: 'Milk', how: 'pour', unit: 'ml', rate: 200, color: '#FAFAF5' },
+  eggs: { id: 'eggs', name: 'Eggs', how: 'count', unit: '', rate: 6, color: '#FFD45C' },
+  butter: { id: 'butter', name: 'Butter', how: 'count', unit: 'cubes', rate: 6, color: '#FFE38A' },
+  yeast: { id: 'yeast', name: 'Yeast', how: 'count', unit: 'spoons', rate: 4, color: '#C9A46A' },
 };
 
 export interface Product {
@@ -107,14 +107,14 @@ export const newOn = (day: number): ProductId[] => PRODUCT_IDS.filter((id) => PR
 /** Every station a set of recipes uses. */
 export const stationsFor = (ids: readonly ProductId[]): StationId[] => [...new Set(ids.flatMap((id) => PRODUCTS[id].steps))];
 
-export const STATION_NAMES: Record<StationId, { name: string; emoji: string; verb: string }> = {
-  mix: { name: 'Mixing bowl', emoji: '🥣', verb: 'Mix' },
-  shape: { name: 'Shaping bench', emoji: '🪵', verb: 'Shape' },
-  proof: { name: 'Proving cupboard', emoji: '🫧', verb: 'Prove' },
-  oven: { name: 'Oven', emoji: '🔥', verb: 'Bake' },
-  decorate: { name: 'Turntable', emoji: '🎂', verb: 'Decorate' },
-  glaze: { name: 'Glaze pots', emoji: '🍯', verb: 'Glaze' },
-  fill: { name: 'Piping bag', emoji: '🧁', verb: 'Fill' },
+export const STATION_NAMES: Record<StationId, { name: string; verb: string }> = {
+  mix: { name: 'Mixing bowl', verb: 'Mix' },
+  shape: { name: 'Shaping bench', verb: 'Shape' },
+  proof: { name: 'Proving cupboard', verb: 'Prove' },
+  oven: { name: 'Oven', verb: 'Bake' },
+  decorate: { name: 'Turntable', verb: 'Decorate' },
+  glaze: { name: 'Glaze pots', verb: 'Glaze' },
+  fill: { name: 'Piping bag', verb: 'Fill' },
 };
 
 export const TEMPS: Record<TempId, { label: string; c: number; speed: number }> = {
@@ -136,11 +136,11 @@ export const FROSTINGS: Record<FrostId, { name: string; color: string }> = {
   mint: { name: 'Mint', color: '#9FE0C3' },
   blue: { name: 'Sky blue', color: '#9CC8F2' },
 };
-export const TOPPINGS: Record<ToppingId, { name: string; emoji: string; color: string; needs?: string }> = {
-  sprinkles: { name: 'Sprinkles', emoji: '✨', color: '#FF6FA8' },
-  berries: { name: 'Strawberries', emoji: '🍓', color: '#E8414E' },
-  cherries: { name: 'Cherries', emoji: '🍒', color: '#D7263D' },
-  stars: { name: 'Sugar stars', emoji: '⭐', color: '#FFD24A', needs: 'sprinkles' },
+export const TOPPINGS: Record<ToppingId, { name: string; color: string; needs?: string }> = {
+  sprinkles: { name: 'Sprinkles', color: '#FF6FA8' },
+  berries: { name: 'Strawberries', color: '#E8414E' },
+  cherries: { name: 'Cherries', color: '#D7263D' },
+  stars: { name: 'Sugar stars', color: '#FFD24A', needs: 'sprinkles' },
 };
 export const GLAZES: Record<GlazeId, { name: string; color: string }> = {
   choc: { name: 'Chocolate', color: '#5A341C' },
@@ -150,14 +150,14 @@ export const GLAZES: Record<GlazeId, { name: string; color: string }> = {
 
 /* ---------- upgrades, bought with money from your wallet ---------- */
 
-export interface Upgrade { id: string; name: string; emoji: string; price: number; desc: string; from: number }
+export interface Upgrade { id: string; name: string; price: number; desc: string; from: number }
 export const UPGRADES: Upgrade[] = [
-  { id: 'mixer', name: 'Stand mixer', emoji: '🌀', price: 16, desc: 'A wider smooth zone when you knead and whisk.', from: 1 },
-  { id: 'chime', name: 'Seashell door chime', emoji: '🐚', price: 12, desc: 'Customers are in a better mood: they wait 15% longer.', from: 1 },
-  { id: 'cutters', name: 'Seaside cutters', emoji: '🐟', price: 14, desc: 'Fish, star and shell cookie cutters. Cookies sell for 40¢ more.', from: 2 },
-  { id: 'dome', name: 'Glass dome case', emoji: '🔔', price: 18, desc: 'Things stay “fresh from the oven” for longer.', from: 2 },
-  { id: 'sprinkles', name: 'Sugar-star sprinkles', emoji: '⭐', price: 10, desc: 'A new topping: sugar stars. Decorated things tip more.', from: 2 },
-  { id: 'oven4', name: 'Fourth oven shelf', emoji: '🔥', price: 30, desc: 'Bake four trays at once.', from: 3 },
+  { id: 'mixer', name: 'Stand mixer', price: 16, desc: 'A wider smooth zone when you knead and whisk.', from: 1 },
+  { id: 'chime', name: 'Seashell door chime', price: 12, desc: 'Customers are in a better mood: they wait 15% longer.', from: 1 },
+  { id: 'cutters', name: 'Seaside cutters', price: 14, desc: 'Fish, star and shell cookie cutters. Cookies sell for 40¢ more.', from: 2 },
+  { id: 'dome', name: 'Glass dome case', price: 18, desc: 'Things stay “fresh from the oven” for longer.', from: 2 },
+  { id: 'sprinkles', name: 'Sugar-star sprinkles', price: 10, desc: 'A new topping: sugar stars. Decorated things tip more.', from: 2 },
+  { id: 'oven4', name: 'Fourth oven shelf', price: 30, desc: 'Bake four trays at once.', from: 3 },
 ];
 export const UPGRADE_BY: Record<string, Upgrade> = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
 

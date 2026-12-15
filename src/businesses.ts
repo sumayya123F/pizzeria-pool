@@ -28,7 +28,6 @@ export interface Business {
   id: string;
   name: string;
   tagline: string;
-  icon: string;
   /** the day you're on in this business */
   day: () => number;
   /** the business itself; none for the built-in pizzeria */
@@ -40,11 +39,11 @@ const savedDay = (key: string) => {
 };
 
 export const BUSINESSES: Business[] = [
-  { id: 'pizzeria', name: 'Pizzeria Pool', tagline: 'Build pizzas to order', icon: '🍕', day: () => Math.max(1, Number(lsGet(DAY_KEY)) || 1) },
-  { id: 'icecream', name: 'Sundae Shore', tagline: 'Churn, scoop & swirl by the sea', icon: '🍦', day: () => savedDay('ss-sundae-shore-v1'), component: lazy(() => import('./icecream/SundaeShore')) },
-  { id: 'bakery', name: 'Bakery Bay', tagline: 'Knead, bake and decorate by the sea', icon: '🥐', day: () => parseSave(lsGet(BAKERY_SAVE)).day, component: lazy(() => import('./bakery/BakeryBay')) },
-  { id: 'salon', name: 'Snip Lagoon', tagline: 'Wash, cut, colour & style', icon: '💇', day: () => savedDay('pp-salon'), component: lazy(() => import('./salon/Salon')) },
-  { id: 'cafe', name: 'Latte Lagoon', tagline: 'Pull shots, steam milk & pour latte art', icon: '☕', day: () => cafeDay(lsGet(CAFE_KEY)), component: lazy(() => import('./cafe/Cafe')) },
+  { id: 'pizzeria', name: 'Pizzeria Pool', tagline: 'Build pizzas to order', day: () => Math.max(1, Number(lsGet(DAY_KEY)) || 1) },
+  { id: 'icecream', name: 'Sundae Shore', tagline: 'Churn, scoop & swirl by the sea', day: () => savedDay('ss-sundae-shore-v1'), component: lazy(() => import('./icecream/SundaeShore')) },
+  { id: 'bakery', name: 'Bakery Bay', tagline: 'Knead, bake and decorate by the sea', day: () => parseSave(lsGet(BAKERY_SAVE)).day, component: lazy(() => import('./bakery/BakeryBay')) },
+  { id: 'salon', name: 'Snip Lagoon', tagline: 'Wash, cut, colour & style', day: () => savedDay('pp-salon'), component: lazy(() => import('./salon/Salon')) },
+  { id: 'cafe', name: 'Latte Lagoon', tagline: 'Pull shots, steam milk & pour latte art', day: () => cafeDay(lsGet(CAFE_KEY)), component: lazy(() => import('./cafe/Cafe')) },
 ];
 export const BUSINESS_BY = Object.fromEntries(BUSINESSES.map((b) => [b.id, b])) as Record<string, Business>;
 

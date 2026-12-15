@@ -26,14 +26,14 @@ export const bagTotal = (bag: readonly ProductId[]) => r2(bag.reduce((s, id) => 
 /* ---------- Sundae Shore: build your own ---------- */
 
 export type Holder = 'cone' | 'waffle' | 'cup';
-export const HOLDERS: Record<Holder, { name: string; price: number; emoji: string }> = {
-  cone: { name: 'Sugar cone', price: 0.5, emoji: '🍦' },
-  waffle: { name: 'Waffle cone', price: 1, emoji: '🧇' },
-  cup: { name: 'Cup', price: 0.5, emoji: '🥣' },
+export const HOLDERS: Record<Holder, { name: string; price: number }> = {
+  cone: { name: 'Sugar cone', price: 0.5 },
+  waffle: { name: 'Waffle cone', price: 1 },
+  cup: { name: 'Cup', price: 0.5 },
 };
 export const SCOOP_PRICE = 1.25;
 export const MAX_SCOOPS = 3;
-export const TOPS = { sprinkles: { name: 'Sprinkles', emoji: '🌈', price: 0.5 }, sauce: { name: 'Chocolate sauce', emoji: '🍫', price: 0.5 }, cherry: { name: 'A cherry', emoji: '🍒', price: 0.25 } } as const;
+export const TOPS = { sprinkles: { name: 'Sprinkles', price: 0.5 }, sauce: { name: 'Chocolate sauce', price: 0.5 }, cherry: { name: 'A cherry', price: 0.25 } } as const;
 export type TopId = keyof typeof TOPS;
 /** The everyday flavours in the freezer (not the level or seasonal ones). */
 export const SCOOP_FLAVOURS = FLAVOURS.filter((f) => f.day <= 8);
@@ -64,12 +64,12 @@ export function cupSteps(c: Cup): string[] {
 /* ---------- Snip Lagoon: the chair ---------- */
 
 export type Job = 'wash' | 'trim' | 'style' | 'colour' | 'streak';
-export const JOBS: Record<Job, { name: string; emoji: string; price: number }> = {
-  wash: { name: 'Wash and blow-dry', emoji: '🫧', price: 4 },
-  trim: { name: 'Trim', emoji: '✂️', price: 5 },
-  style: { name: 'New style', emoji: '💁', price: 5 },
-  colour: { name: 'New colour', emoji: '🎨', price: 8 },
-  streak: { name: 'Rainbow streak', emoji: '🌈', price: 6 },
+export const JOBS: Record<Job, { name: string; price: number }> = {
+  wash: { name: 'Wash and blow-dry', price: 4 },
+  trim: { name: 'Trim', price: 5 },
+  style: { name: 'New style', price: 5 },
+  colour: { name: 'New colour', price: 8 },
+  streak: { name: 'Rainbow streak', price: 6 },
 };
 export interface HairOrder { jobs: Job[]; style: HairStyle; colour: ColourId; streak: ColourId }
 export const hairPrice = (o: HairOrder) => r2(o.jobs.reduce((s, j) => s + JOBS[j].price, 0));

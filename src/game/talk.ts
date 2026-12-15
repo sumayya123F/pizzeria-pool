@@ -592,10 +592,10 @@ const KNOCK = /\bknock,? knock\b/;
 const reply = (text: string, learned: Question[] = [], cost = 0, effects: TalkEffect[] = []): Reply =>
   (effects.length ? { text, learned, cost, effects } : { text, learned, cost });
 
-/** A short reaction for a few words that need no real answer: "ok", "lol", "yes", "hmm", "😀". */
+/** A short reaction for a few words that need no real answer: "ok", "lol", "yes", "hmm", "". */
 function reaction(s: string, raw: string, t: Ticket, k: string): string | null {
   const w = s.replace(/[?!.,;]/g, ' ').trim();
-  if (!w) return /\p{Extended_Pictographic}/u.test(raw) ? choose(['Hehe! 😊', 'Hehe! 😄'], k) : 'Hmm?';
+  if (!w) return /\p{Extended_Pictographic}/u.test(raw) ? choose(['Hehe!', 'Hehe!'], k) : 'Hmm?';
   if (/^(y+a+y+|w+o+o+h*o+|h+o+o+r+a+y+)( \w+)?$/.test(w)) return choose(['Yay!', 'Woohoo!', 'Hehe, yay!'], k);
   if (/^(y+e+s+|y+e+a+h*|y+e+p+|y+u+p+|sure|ok+|okay+|o+k+a+y+|k+|cool|great|alright|fine|good|awesome|perfect)( \w+)?$/.test(w)) return choose(['Great!', 'Okay!', 'Cool!'], k);
   if (/^(no+|nope|nah|no way)$/.test(w)) return choose(['Oh, okay!', 'Hmm, okay then!'], k);

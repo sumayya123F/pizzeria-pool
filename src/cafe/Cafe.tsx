@@ -24,8 +24,9 @@ import { ArtStep, BlendStep, CupStep, ExtrasStep, FinishStep, FoodStep, GrindSte
 import { ChoreGame, FixGame } from './Chores';
 import { Book, Reviews, Stars } from './Book';
 import './cafe.css';
+import { Initials } from '../components/ui/Initials';
 
-const STEP_LABEL: Record<StepId, string> = { cup: '🥤 Cup', grind: '⚙️ Grind', shot: '☕ Shot', milk: '🥛 Milk', art: '🎨 Art', tea: '🫖 Tea', blend: '🌀 Blend', extras: '🍯 Extras', finish: '🛎️ Serve', food: '🥪 Food' };
+const STEP_LABEL: Record<StepId, string> = { cup: 'Cup', grind: 'Grind', shot: 'Shot', milk: 'Milk', art: 'Art', tea: 'Tea', blend: 'Blend', extras: 'Extras', finish: 'Serve', food: 'Food' };
 type Phase = 'morning' | 'open' | 'results' | 'challenges' | 'chResults';
 interface ServeCard { o: CafeOrder; g: Grade; xp: number; remembered: boolean; made: Made }
 interface Popup { kind: 'level'; level: Level }
@@ -60,7 +61,7 @@ export default function Cafe(b: BusinessBridge) {
   const say = useCallback((text: string) => setBubble({ text, k: Date.now() }), []);
   useEffect(() => { if (!bubble) return; const t = setTimeout(() => setBubble(null), 2800); return () => clearTimeout(t); }, [bubble]);
   const toast = useCallback((text: string) => { const k = Date.now() + Math.random(); setToasts((t) => [...t, { k, text }]); setTimeout(() => setToasts((t) => t.filter((x) => x.k !== k)), 3600); }, []);
-  const stickers = useCallback((got: Sticker[]) => { for (const x of got) { toast(`${x.emoji} Sticker: ${x.name}!`); } if (got.length) sfx('levelup'); }, [toast, sfx]);
+  const stickers = useCallback((got: Sticker[]) => { for (const x of got) { toast(`Sticker: ${x.name}!`); } if (got.length) sfx('levelup'); }, [toast, sfx]);
   useEffect(() => { if (!banner) return; const t = setTimeout(() => setBanner(''), 3500); return () => clearTimeout(t); }, [banner]);
 
   /* ---------- opening up ---------- */
@@ -73,12 +74,12 @@ export default function Cafe(b: BusinessBridge) {
     setPhase('open');
     sfx('bell');
     const ev = ns.event;
-    say(ev ? `${ev.emoji} ${ev.name}! ${ev.blurb}` : `Doors open! Today’s special: ${DRINKS[ns.special!].name}.`);
+    say(ev ? `${ev.name}! ${ev.blurb}` : `Doors open! Today’s special: ${DRINKS[ns.special!].name}.`);
   };
   const playChallenge = (id: string, daily: string | null, seed: number) => {
     setS(startChallenge(id, seed, season)); setMade(freshMade()); setStep(0); setCh({ id, daily, seed, arts: [] });
     setPhase('open'); sfx('start');
-    say(`${CHALLENGE_BY[id].emoji} ${CHALLENGE_BY[id].name}: ${CHALLENGE_BY[id].blurb}`);
+    say(`${CHALLENGE_BY[id].name}: ${CHALLENGE_BY[id].blurb}`);
   };
 
   // the clock: people arrive, wait, walk out; chores and breakdowns turn up
@@ -98,8 +99,8 @@ export default function Cafe(b: BusinessBridge) {
         if (ns.mode === 'day') setSave((sv) => news.left.reduce((a, o) => recordWalkout(a, o), sv));
       }
       if (news.chore) { sfx('timer'); say('A job needs doing! Customers get grumpy in a messy café.'); }
-      if (news.broke) { sfx('alarm'); say(`${BREAKS[news.broke].emoji} ${BREAKS[news.broke].name} Fix it to keep going.`); }
-      if (news.rushStart) { setBanner('🌊 Rush hour! Here they come…'); sfx('whoosh'); }
+      if (news.broke) { sfx('alarm'); say(`${BREAKS[news.broke].name} Fix it to keep going.`); }
+      if (news.rushStart) { setBanner('Rush hour! Here they come…'); sfx('whoosh'); }
     }, 1000);
     return () => clearInterval(iv);
   }, [paused, sfx, say]);
@@ -207,12 +208,12 @@ export default function Cafe(b: BusinessBridge) {
   return (
     <div className={'cf-root' + (b.reduced ? ' reduced' : '')} data-theme={save.theme}>
       <header className="cf-bar">
-        <span className="cf-logo"><span aria-hidden="true">☕</span> <span className="cf-name">Latte Lagoon</span></span>
+        <span className="cf-logo"><span className="cf-name">Latte Lagoon</span></span>
         <span className="cf-lvl" title={lv.name}>Lv {lv.n}</span>
         <span className="cf-day">Day {phase === 'results' ? save.day - 1 : save.day}</span>
-        <span className="cf-wallet" aria-label={`Wallet ${fmt(b.wallet)}`}>🪙 {fmt(b.wallet)}</span>
-        <button type="button" className="cf-btn sm dark" onClick={() => setBook(true)} aria-label="Barista’s book">📖<span className="cf-long"> Book</span></button>
-        <button type="button" className="cf-btn sm dark" onClick={exit} aria-label="Home"><span aria-hidden="true">🏠</span><span className="cf-long"> Home</span></button>
+        <span className="cf-wallet" aria-label={`Wallet ${fmt(b.wallet)}`}>{fmt(b.wallet)}</span>
+        <button type="button" className="cf-btn sm dark" onClick={() => setBook(true)} aria-label="Barista’s book"><span className="cf-long">Book</span></button>
+        <button type="button" className="cf-btn sm dark" onClick={exit} aria-label="Home"><span className="cf-long">Home</span></button>
       </header>
 
       <main className="cf-main">
@@ -221,32 +222,32 @@ export default function Cafe(b: BusinessBridge) {
             <section className="cf-hero">
               <CafeScene decor={save.decor} theme={save.theme} season={season} special={special} label="Your café by the lagoon" />
               <div className="cf-hero-txt">
-                <p className="cf-eyebrow">{SEASONS[season].emoji} {SEASONS[season].name} · Day {save.day}</p>
+                <p className="cf-eyebrow">{SEASONS[season].name} · Day {save.day}</p>
                 <h1>Latte Lagoon</h1>
                 <p><strong>Level {lv.n}: {lv.name}.</strong> {nextLevel(save.xp) ? <>Next: <em>{nextLevel(save.xp)!.name}</em>, {nextLevel(save.xp)!.at - save.xp} XP to go.</> : 'Top level!'}</p>
                 <div className="cf-xpbar" role="progressbar" aria-label="XP to the next level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(levelProgress(save.xp) * 100)}><i style={{ width: `${levelProgress(save.xp) * 100}%` }} /></div>
-                {nextLevel(save.xp) && <p className="cf-hint sm">🔓 Next unlock: {nextLevel(save.xp)!.unlock}</p>}
-                {ev && <p className="cf-event"><strong>{ev.emoji} Event day: {ev.name}!</strong> {ev.blurb}</p>}
-                <p className="cf-special">📝 Today’s special: <strong>{DRINKS[special].emoji} {DRINKS[special].name}</strong> (+50% pay) · Season’s syrup: <strong>{SEASONS[season].drink}</strong>{lv.n < 3 ? ' (from level 3)' : ''}</p>
-                {low.length > 0 && <p className="cf-warn">⚠️ Running low: {low.map((k) => SUPPLIES[k].name.toLowerCase()).join(', ')}. Restock below!</p>}
+                {nextLevel(save.xp) && <p className="cf-hint sm">Next unlock: {nextLevel(save.xp)!.unlock}</p>}
+                {ev && <p className="cf-event"><strong>Event day: {ev.name}!</strong> {ev.blurb}</p>}
+                <p className="cf-special">Today’s special: <strong>{DRINKS[special].name}</strong> (+50% pay) · Season’s syrup: <strong>{SEASONS[season].drink}</strong>{lv.n < 3 ? ' (from level 3)' : ''}</p>
+                {low.length > 0 && <p className="cf-warn">Running low: {low.map((k) => SUPPLIES[k].name.toLowerCase()).join(', ')}. Restock below!</p>}
                 <div className="cf-row">
-                  <button type="button" className="cf-btn go big" onClick={openDay}>☕ Open the café</button>
-                  <button type="button" className="cf-btn" onClick={() => setPhase('challenges')}>🏆 Challenges</button>
+                  <button type="button" className="cf-btn go big" onClick={openDay}>Open the café</button>
+                  <button type="button" className="cf-btn" onClick={() => setPhase('challenges')}>Challenges</button>
                 </div>
                 {save.best > 0 && <p className="cf-stat">Best day <strong>{fmt(save.best)}</strong> · Earned here <strong>{fmt(save.earned)}</strong> · Stickers <strong>{save.stickers.length}</strong></p>}
               </div>
             </section>
             <section className="cf-shop">
               <div className="cf-tabs" role="tablist" aria-label="Before you open">
-                {([['supplies', '📦 Supplies'], ['upgrades', '⚙️ Upgrades'], ['decor', '🎨 Decorate'], ['reviews', '📰 Reviews']] as const).map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={'cf-tab' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}>{l}</button>)}
+                {([['supplies', 'Supplies'], ['upgrades', 'Upgrades'], ['decor', 'Decorate'], ['reviews', 'Reviews']] as const).map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={'cf-tab' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}>{l}</button>)}
               </div>
               <div role="tabpanel" className="cf-shop-page">
                 {tab === 'supplies' && <SupplyList stock={save.supplies} mult={1} onBuy={(id) => restock(id, 1)} wallet={b.wallet} />}
                 {tab === 'upgrades' && (
                   <ul className="cf-cards">
                     {UPGRADES.map((u) => { const own = save.upgrades.includes(u.id); return (
-                      <li key={u.id} className={own ? 'own' : ''}><span className="cf-ico" aria-hidden="true">{u.emoji}</span><div><strong>{u.name}</strong><small>{u.what}</small></div>
-                        <button type="button" className="cf-btn sm go" disabled={own || b.wallet < u.price} onClick={() => buy(u.price, `Latte Lagoon: ${u.name}`, (sv) => ({ ...sv, upgrades: [...sv.upgrades, u.id] }))}>{own ? '✅ Owned' : `Buy ${fmt(u.price)}`}</button></li>
+                      <li key={u.id} className={own ? 'own' : ''}><Initials className="cf-ico" name={u.name} /><div><strong>{u.name}</strong><small>{u.what}</small></div>
+                        <button type="button" className="cf-btn sm go" disabled={own || b.wallet < u.price} onClick={() => buy(u.price, `Latte Lagoon: ${u.name}`, (sv) => ({ ...sv, upgrades: [...sv.upgrades, u.id] }))}>{own ? '✓ Owned' : `Buy ${fmt(u.price)}`}</button></li>
                     ); })}
                   </ul>
                 )}
@@ -255,8 +256,8 @@ export default function Cafe(b: BusinessBridge) {
                     <h3>Decorations</h3>
                     <ul className="cf-cards">
                       {DECOR.map((d) => { const own = save.decor.includes(d.id); return (
-                        <li key={d.id} className={own ? 'own' : ''}><span className="cf-ico" aria-hidden="true">{d.emoji}</span><div><strong>{d.name}</strong></div>
-                          <button type="button" className="cf-btn sm go" disabled={own || b.wallet < d.price} onClick={() => buyDecor(d.id, d.price, d.name)}>{own ? '✅ Up' : `Buy ${fmt(d.price)}`}</button></li>
+                        <li key={d.id} className={own ? 'own' : ''}><Initials className="cf-ico" name={d.name} /><div><strong>{d.name}</strong></div>
+                          <button type="button" className="cf-btn sm go" disabled={own || b.wallet < d.price} onClick={() => buyDecor(d.id, d.price, d.name)}>{own ? '✓ Up' : `Buy ${fmt(d.price)}`}</button></li>
                       ); })}
                     </ul>
                     <h3>Wall colour</h3>
@@ -269,7 +270,7 @@ export default function Cafe(b: BusinessBridge) {
                     </div>
                     <h3>Season</h3>
                     <div className="cf-row">
-                      {(['auto', 'winter', 'spring', 'summer', 'autumn'] as const).map((x) => <button key={x} type="button" className={'cf-chip' + (save.season === x ? ' on' : '')} aria-pressed={save.season === x} onClick={() => setSave((sv) => ({ ...sv, season: x }))}>{x === 'auto' ? '📅 Follow the calendar' : `${SEASONS[x].emoji} ${SEASONS[x].name}`}</button>)}
+                      {(['auto', 'winter', 'spring', 'summer', 'autumn'] as const).map((x) => <button key={x} type="button" className={'cf-chip' + (save.season === x ? ' on' : '')} aria-pressed={save.season === x} onClick={() => setSave((sv) => ({ ...sv, season: x }))}>{x === 'auto' ? 'Follow the calendar' : `${SEASONS[x].name}`}</button>)}
                     </div>
                   </>
                 )}
@@ -281,16 +282,16 @@ export default function Cafe(b: BusinessBridge) {
 
         {phase === 'challenges' && (
           <section className="cf-panel cf-chal">
-            <div className="cf-book-top"><h1>🏆 Café challenges</h1><button type="button" className="cf-btn sm" onClick={() => setPhase('morning')}>Back</button></div>
+            <div className="cf-book-top"><h1>Café challenges</h1><button type="button" className="cf-btn sm" onClick={() => setPhase('morning')}>Back</button></div>
             <div className="cf-daily">
-              <p className="cf-eyebrow">📅 Daily challenge · {daily.key}</p>
-              <p><strong>{CHALLENGE_BY[daily.id].emoji} {CHALLENGE_BY[daily.id].name}</strong>: {CHALLENGE_BY[daily.id].blurb} The same customers for everyone today!</p>
+              <p className="cf-eyebrow">Daily challenge · {daily.key}</p>
+              <p><strong>{CHALLENGE_BY[daily.id].name}</strong>: {CHALLENGE_BY[daily.id].blurb} The same customers for everyone today!</p>
               {save.daily[daily.key] && <p>Your best today: <strong>{save.daily[daily.key].best} {CHALLENGE_BY[daily.id].unit}</strong> <Stars n={save.daily[daily.key].stars} /></p>}
-              <button type="button" className="cf-btn go" onClick={() => playChallenge(daily.id, daily.key, daily.seed)}>▶️ Play today’s challenge</button>
+              <button type="button" className="cf-btn go" onClick={() => playChallenge(daily.id, daily.key, daily.seed)}>Play today’s challenge</button>
             </div>
             <ul className="cf-cards">
               {CHALLENGES.map((c) => { const best = save.challenges[c.id]; return (
-                <li key={c.id}><span className="cf-ico" aria-hidden="true">{c.emoji}</span><div><strong>{c.name}</strong><small>{c.blurb} ★ {c.stars.join(' / ')} {c.unit}</small>{best && <small>Best: <strong>{best.best} {c.unit}</strong> <Stars n={best.stars} /></small>}</div>
+                <li key={c.id}><Initials className="cf-ico" name={c.name} /><div><strong>{c.name}</strong><small>{c.blurb} ★ {c.stars.join(' / ')} {c.unit}</small>{best && <small>Best: <strong>{best.best} {c.unit}</strong> <Stars n={best.stars} /></small>}</div>
                   <button type="button" className="cf-btn sm go" onClick={() => playChallenge(c.id, null, (Date.now() & 0xffffff) ^ c.id.length)}>Play</button></li>
               ); })}
             </ul>
@@ -299,13 +300,13 @@ export default function Cafe(b: BusinessBridge) {
 
         {phase === 'chResults' && ch && (
           <section className="cf-results">
-            <h1>{CHALLENGE_BY[ch.id].emoji} {CHALLENGE_BY[ch.id].name}{ch.daily ? ' (daily)' : ''}</h1>
+            <h1>{CHALLENGE_BY[ch.id].name}{ch.daily ? ' (daily)' : ''}</h1>
             <p className="cf-total">{ch.score} {CHALLENGE_BY[ch.id].unit}</p>
             <p className="cf-bigstars"><Stars n={starsFor(ch.id, ch.score ?? 0)} /></p>
-            {ch.best && <p className="cf-new">🎉 New best!</p>}
+            {ch.best && <p className="cf-new">New best!</p>}
             <div className="cf-row">
-              <button type="button" className="cf-btn go big" onClick={() => playChallenge(ch.id, ch.daily, ch.daily ? ch.seed : (Date.now() & 0xffffff))}>🔁 Try again</button>
-              <button type="button" className="cf-btn" onClick={() => setPhase('challenges')}>🏆 Challenges</button>
+              <button type="button" className="cf-btn go big" onClick={() => playChallenge(ch.id, ch.daily, ch.daily ? ch.seed : (Date.now() & 0xffffff))}>Try again</button>
+              <button type="button" className="cf-btn" onClick={() => setPhase('challenges')}>Challenges</button>
             </div>
           </section>
         )}
@@ -313,14 +314,14 @@ export default function Cafe(b: BusinessBridge) {
         {phase === 'open' && s && (
           <>
             <section className="cf-status" aria-label="How the day is going">
-              <span className="cf-clock">{s.mode === 'challenge' ? (s.limit ? `⏱️ ${Math.max(0, s.limit - s.t)} s` : `⏱️ ${s.t} s`) : `🕗 ${clock(s.t)}`}</span>
-              <span>💰 {fmt(total)}</span>
-              {s.streak >= 2 && <span className="cf-streak">🔥 {s.streak} in a row</span>}
-              {inRush(s) && <span className="cf-rush">🌊 Rush hour!</span>}
-              {s.event && <span>{s.event.emoji} {s.event.name}</span>}
-              {s.chores.map((c) => <button key={c.id} type="button" className="cf-btn sm warn" onClick={() => setJob({ kind: 'chore', id: c.id })}>{CHORES[c.kind].emoji} {CHORES[c.kind].name}</button>)}
-              {s.broken && <button type="button" className="cf-btn sm stop" onClick={() => setJob({ kind: 'fix' })}>🔧 Fix: {BREAKS[s.broken].name}</button>}
-              {s.mode === 'day' && <button type="button" className="cf-btn sm" onClick={() => setSupplier(true)}>📞 Supplier{lowStock(s.stock).length ? ' ⚠️' : ''}</button>}
+              <span className="cf-clock">{s.mode === 'challenge' ? (s.limit ? `${Math.max(0, s.limit - s.t)} s` : `${s.t} s`) : `${clock(s.t)}`}</span>
+              <span>{fmt(total)}</span>
+              {s.streak >= 2 && <span className="cf-streak">{s.streak} in a row</span>}
+              {inRush(s) && <span className="cf-rush">Rush hour!</span>}
+              {s.event && <span>{s.event.name}</span>}
+              {s.chores.map((c) => <button key={c.id} type="button" className="cf-btn sm warn" onClick={() => setJob({ kind: 'chore', id: c.id })}>{CHORES[c.kind].name}</button>)}
+              {s.broken && <button type="button" className="cf-btn sm stop" onClick={() => setJob({ kind: 'fix' })}>Fix: {BREAKS[s.broken].name}</button>}
+              {s.mode === 'day' && <button type="button" className="cf-btn sm" onClick={() => setSupplier(true)}>Supplier</button>}
             </section>
             {banner && <p className="cf-banner" role="status">{banner}</p>}
 
@@ -330,12 +331,12 @@ export default function Cafe(b: BusinessBridge) {
                 {s.queue.map((o) => { const f = o.patience / o.maxPatience; return (
                   <button key={o.id} type="button" className={'cf-wait' + (f < 0.25 ? ' cross' : '')} onClick={() => take(o)} aria-label={`${o.name}${o.regular ? ' (a regular)' : ''}${o.critic ? ' (the food critic)' : ''}${o.group ? ` (with group ${o.group})` : ''}. ${f < 0.25 ? 'Getting cross! ' : ''}Tap to take their order.`}>
                     <Customer look={o.look} mood={moodOf(f)} size={50} />
-                    <span className="cf-wait-name">{o.regular ? '⭐ ' : ''}{o.critic ? '📝 ' : ''}{o.name}</span>
-                    {o.group && <span className="cf-group">👪 {o.group}</span>}
+                    <span className="cf-wait-name">{o.regular ? '★ ' : ''}{o.name}</span>
+                    {o.group && <span className="cf-group">Group of {o.group}</span>}
                     <span className="cf-pat" aria-hidden="true"><i style={{ width: `${f * 100}%` }} /></span>
                   </button>
                 ); })}
-                {Array.from({ length: Math.max(0, s.queueMax - s.queue.length) }, (_, i) => <span key={'e' + i} className="cf-wait empty" aria-hidden="true">🪑</span>)}
+                {Array.from({ length: Math.max(0, s.queueMax - s.queue.length) }, (_, i) => <span key={'e' + i} className="cf-wait empty" aria-hidden="true"></span>)}
               </div>
             </section>
 
@@ -345,24 +346,24 @@ export default function Cafe(b: BusinessBridge) {
                   <div className="cf-ticket-who">
                     <Customer look={counter.order.look} mood={moodOf(timeLeft)} size={56} />
                     <div>
-                      <strong>{counter.order.name}</strong>{counter.order.critic && <span className="cf-badge">📝 Food critic</span>}{counter.order.regular && <span className="cf-badge">⭐ Regular</span>}
+                      <strong>{counter.order.name}</strong>{counter.order.critic && <span className="cf-badge">Food critic</span>}{counter.order.regular && <span className="cf-badge">★ Regular</span>}
                       <span className="cf-pat big" role="progressbar" aria-label="How long they'll wait for it" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(timeLeft * 100)}><i style={{ width: `${timeLeft * 100}%` }} /></span>
                     </div>
                   </div>
                   <p className="cf-says">“{counter.order.says}”</p>
                   {counter.order.usual && !counter.peeked
-                    ? <div className="cf-row"><span className="cf-usual">❓ The usual (remember it for a bonus!)</span><button type="button" className="cf-btn sm" onClick={() => setS({ ...s, counter: { ...counter, peeked: true } })}>📓 Peek in the notebook</button></div>
+                    ? <div className="cf-row"><span className="cf-usual">? The usual (remember it for a bonus!)</span><button type="button" className="cf-btn sm" onClick={() => setS({ ...s, counter: { ...counter, peeked: true } })}>Peek in the notebook</button></div>
                     : <ul className="cf-bits">{orderBits(counter.order).map((x) => <li key={x}>{x}</li>)}</ul>}
-                  <div className="cf-row"><button type="button" className="cf-btn sm go" onClick={serve}>🛎️ Serve now</button><button type="button" className="cf-btn sm" onClick={startOver}>🗑️ Start over</button></div>
+                  <div className="cf-row"><button type="button" className="cf-btn sm go" onClick={serve}>Serve now</button><button type="button" className="cf-btn sm" onClick={startOver}>Start over</button></div>
                 </div>
                 <div className="cf-steps cf-tabs" role="tablist" aria-label="Steps">
-                  {steps.map((st, i) => <button key={st} type="button" role="tab" aria-selected={i === step} className={'cf-tab' + (i === step ? ' on' : '') + (blocked(s, st) ? ' broke' : '')} onClick={() => { setStep(i); sfx('tap'); }}>{i + 1}. {STEP_LABEL[st]}{blocked(s, st) ? ' 🔧' : ''}</button>)}
+                  {steps.map((st, i) => <button key={st} type="button" role="tab" aria-selected={i === step} className={'cf-tab' + (i === step ? ' on' : '') + (blocked(s, st) ? ' broke' : '')} onClick={() => { setStep(i); sfx('tap'); }}>{i + 1}. {STEP_LABEL[st]}{blocked(s, st) ? '' : ''}</button>)}
                 </div>
                 <div className="cf-bench">
                   <div className="cf-cupwrap"><CupView o={counter.order} m={made} /></div>
                   <div className="cf-station">
                     {blocked(s, cur) ? (
-                      <div className="cf-panel"><h3>🔧 {BREAKS[s.broken!].name}</h3><p className="cf-hint">You can’t use this until it’s fixed.</p><button type="button" className="cf-btn go" onClick={() => setJob({ kind: 'fix' })}>🔧 Fix it now</button></div>
+                      <div className="cf-panel"><h3>{BREAKS[s.broken!].name}</h3><p className="cf-hint">You can’t use this until it’s fixed.</p><button type="button" className="cf-btn go" onClick={() => setJob({ kind: 'fix' })}>Fix it now</button></div>
                     ) : (
                       <>
                         {cur === 'cup' && <CupStep {...station} />}
@@ -399,15 +400,15 @@ export default function Cafe(b: BusinessBridge) {
               <li><strong>{sum.served}</strong> served</li><li><strong>{sum.perfect}</strong> perfect</li><li><strong>{sum.avgStars}</strong> avg stars</li>
               <li><strong>{sum.walkouts}</strong> walked out</li><li><strong>{fmt(sum.pay)}</strong> pay</li><li><strong>{fmt(sum.tips)}</strong> tips</li>
               <li><strong>−{fmt(sum.waste)}</strong> wasted</li><li><strong>{sum.chores}</strong> chores</li><li><strong>{sum.fixes}</strong> fixes</li>
-              {sum.rushSurvived && <li>🌊 Rush survived!</li>}{sum.families > 0 && <li>👪 {sum.families} happy group{sum.families > 1 ? 's' : ''}</li>}
+              {sum.rushSurvived && <li>Rush survived!</li>}{sum.families > 0 && <li>{sum.families} happy group{sum.families > 1 ? 's' : ''}</li>}
             </ul>
             <ul className="cf-served">
-              {s?.served.map((x) => <li key={x.id}><span>{x.regular ? '⭐ ' : ''}{x.critic ? '📝 ' : ''}{x.name}</span>{x.left ? <span>🚪 walked out</span> : <Stars n={x.stars} />}<span>{x.left ? '' : `${fmt(x.pay)}${x.tip > 0 ? ` + ${fmt(x.tip)}` : ''}`}</span></li>)}
+              {s?.served.map((x) => <li key={x.id}><span>{x.regular ? '★ ' : ''}{x.name}</span>{x.left ? <span>walked out</span> : <Stars n={x.stars} />}<span>{x.left ? '' : `${fmt(x.pay)}${x.tip > 0 ? ` + ${fmt(x.tip)}` : ''}`}</span></li>)}
             </ul>
-            {low.length > 0 && <p className="cf-warn">⚠️ Restock before tomorrow: {low.map((k) => SUPPLIES[k].name.toLowerCase()).join(', ')}.</p>}
+            {low.length > 0 && <p className="cf-warn">Restock before tomorrow: {low.map((k) => SUPPLIES[k].name.toLowerCase()).join(', ')}.</p>}
             <div className="cf-row">
-              <button type="button" className="cf-btn go big" onClick={() => { setPhase('morning'); setS(null); setTab(low.length ? 'supplies' : 'upgrades'); }}>☀️ Next morning</button>
-              <button type="button" className="cf-btn" onClick={b.onExit}>🏠 Home</button>
+              <button type="button" className="cf-btn go big" onClick={() => { setPhase('morning'); setS(null); setTab(low.length ? 'supplies' : 'upgrades'); }}>Next morning</button>
+              <button type="button" className="cf-btn" onClick={b.onExit}>Home</button>
             </div>
           </section>
         )}
@@ -423,11 +424,11 @@ export default function Cafe(b: BusinessBridge) {
               {card.made.art.length > 0 && <LatteTop art={card.made.art} />}
             </div>
             <p className="cf-bigstars"><Stars n={card.g.stars} /></p>
-            {card.remembered && card.g.stars >= 2 && <p className="cf-new">🧠 “You remembered my usual!” +{fmt(1.5)} tip</p>}
-            <ul className="cf-marks">{card.g.marks.map((m, i) => <li key={i} className={m.ok ? 'ok' : 'no'}><span aria-hidden="true">{m.ok ? '✅' : m.part > 0.3 ? '🤏' : '❌'}</span> {m.note}</li>)}</ul>
+            {card.remembered && card.g.stars >= 2 && <p className="cf-new">“You remembered my usual!” +{fmt(1.5)} tip</p>}
+            <ul className="cf-marks">{card.g.marks.map((m, i) => <li key={i} className={m.ok ? 'ok' : 'no'}><span aria-hidden="true">{m.ok ? '✓' : m.part > 0.3 ? '' : '✕'}</span> {m.note}</li>)}</ul>
             <p className="cf-total">{fmt(card.g.pay)}{card.g.tip > 0 ? ` + ${fmt(card.g.tip)} tip` : ''}{card.xp ? ` · +${card.xp} XP` : ''}</p>
             {card.g.stars <= 1 && <p className="cf-hint">Mistakes cost: the ingredients ({fmt(wasteOf(card.o, card.g.stars))}) come out of today’s takings.</p>}
-            <button type="button" className="cf-btn go big" onClick={goodbye} autoFocus>👋 Next customer</button>
+            <button type="button" className="cf-btn go big" onClick={goodbye} autoFocus>Next customer</button>
           </div>
         </div>
       )}
@@ -437,7 +438,7 @@ export default function Cafe(b: BusinessBridge) {
           {!b.reduced && <div className="cf-confetti" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 6) * 0.12}s`, background: ['#1F8A8A', '#E0674F', '#F2C14E', '#8B5E3C'][i % 4] }} />)}</div>}
           <div className="cf-card cf-levelup">
             <p className="cf-eyebrow">Level up!</p>
-            <h2 id="cf-lvl-h">⭐ Level {popup.level.n}: {popup.level.name}</h2>
+            <h2 id="cf-lvl-h">★ Level {popup.level.n}: {popup.level.name}</h2>
             <p>{popup.level.unlock}</p>
             <button type="button" className="cf-btn go big" onClick={() => { setPopup(null); sfx('pop'); }} autoFocus>Brilliant!</button>
           </div>
@@ -451,7 +452,7 @@ export default function Cafe(b: BusinessBridge) {
       {supplier && s && (
         <div className="cf-modal" role="dialog" aria-modal="true" aria-labelledby="cf-sup-h">
           <div className="cf-card">
-            <h2 id="cf-sup-h">📞 Call the supplier</h2>
+            <h2 id="cf-sup-h">Call the supplier</h2>
             <p className="cf-hint">A rush delivery costs double. Restock in the morning to save money!</p>
             <SupplyList stock={s.stock} mult={2} onBuy={(id) => restock(id, 2)} wallet={b.wallet} />
             <button type="button" className="cf-btn" onClick={() => setSupplier(false)} autoFocus>Hang up</button>
@@ -481,14 +482,14 @@ export default function Cafe(b: BusinessBridge) {
 }
 
 const FixDone = ({ onClose }: { onClose: () => void }) => (
-  <div className="cf-modal" role="dialog" aria-modal="true" aria-label="All done"><div className="cf-card"><p>✨ All done!</p><button type="button" className="cf-btn go" onClick={onClose} autoFocus>Back to work</button></div></div>
+  <div className="cf-modal" role="dialog" aria-modal="true" aria-label="All done"><div className="cf-card"><p>All done!</p><button type="button" className="cf-btn go" onClick={onClose} autoFocus>Back to work</button></div></div>
 );
 
 function SupplyList({ stock, mult, onBuy, wallet }: { stock: Record<SupplyId, number>; mult: number; onBuy: (id: SupplyId) => void; wallet: number }) {
   return (
     <ul className="cf-cards cf-supplies">
       {SUPPLY_IDS.map((id) => { const sp = SUPPLIES[id], price = Math.round(sp.price * mult * 100) / 100; return (
-        <li key={id} className={stock[id] < 3 ? 'low' : ''}><span className="cf-ico" aria-hidden="true">{sp.emoji}</span><div><strong>{sp.name}</strong><small>{stock[id]} left{stock[id] < 3 ? ' ⚠️ low' : ''}</small></div>
+        <li key={id} className={stock[id] < 3 ? 'low' : ''}><Initials className="cf-ico" name={sp.name} /><div><strong>{sp.name}</strong><small>{stock[id]} left{stock[id] < 3 ? ' low' : ''}</small></div>
           <button type="button" className="cf-btn sm go" disabled={wallet < price} onClick={() => onBuy(id)} aria-label={`Buy ${sp.pack} ${sp.name.toLowerCase()} for ${fmt(price)}`}>+{sp.pack} · {fmt(price)}</button></li>
       ); })}
     </ul>

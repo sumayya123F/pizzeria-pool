@@ -6,11 +6,10 @@ import { GROCERY_BY } from './grocery';
 
 /** What each step asks you to do (the cooking screen draws a button and a little animation for it). */
 export type StepKind = 'add' | 'chop' | 'crack' | 'mix' | 'knead' | 'roll' | 'pour' | 'blend' | 'heat' | 'bake' | 'chill' | 'top' | 'serve';
-export interface Step { kind: StepKind; text: string; emoji: string }
+export interface Step { kind: StepKind; text: string }
 export interface Recipe {
   id: string;
   name: string;
-  emoji: string;
   /** 'all', or the business id it belongs to (pizzeria, bakery, icecream, cafe, salon) */
   shop: string;
   /** grocery id → how many it uses up */
@@ -20,99 +19,99 @@ export interface Recipe {
   blurb: string;
 }
 
-const s = (kind: StepKind, text: string, emoji: string): Step => ({ kind, text, emoji });
+const s = (kind: StepKind, text: string): Step => ({ kind, text });
 
 export const RECIPES: Recipe[] = [
   // everyone
   {
-    id: 'toast-jam', name: 'Toast and jam', emoji: '🍞', shop: 'all', blurb: 'The easiest breakfast in town.',
+    id: 'toast-jam', name: 'Toast and jam', shop: 'all', blurb: 'The easiest breakfast in town.',
     needs: { 'white-loaf': 1, jam: 1, butter: 1 },
-    steps: [s('add', 'Put two slices in the toaster', '🍞'), s('heat', 'Toast them golden', '🔥'), s('top', 'Spread butter and jam', '🧈'), s('serve', 'Onto a plate!', '🍽️')],
+    steps: [s('add', 'Put two slices in the toaster'), s('heat', 'Toast them golden'), s('top', 'Spread butter and jam'), s('serve', 'Onto a plate!')],
   },
   {
-    id: 'fruit-salad', name: 'Rainbow fruit salad', emoji: '🥗', shop: 'all', blurb: 'Every colour of the fruit stand in one bowl.',
+    id: 'fruit-salad', name: 'Rainbow fruit salad', shop: 'all', blurb: 'Every colour of the fruit stand in one bowl.',
     needs: { apples: 1, bananas: 1, strawberries: 1, grapes: 1 },
-    steps: [s('chop', 'Chop the apples', '🍎'), s('chop', 'Slice the bananas', '🍌'), s('chop', 'Halve the strawberries', '🍓'), s('add', 'Add the grapes', '🍇'), s('mix', 'Toss it all together', '🥄'), s('serve', 'Into a big bowl', '🥣')],
+    steps: [s('chop', 'Chop the apples'), s('chop', 'Slice the bananas'), s('chop', 'Halve the strawberries'), s('add', 'Add the grapes'), s('mix', 'Toss it all together'), s('serve', 'Into a big bowl')],
   },
   {
-    id: 'pasta', name: 'Spaghetti with tomato sauce', emoji: '🍝', shop: 'all', blurb: 'A big warm bowl of pasta.',
+    id: 'pasta', name: 'Spaghetti with tomato sauce', shop: 'all', blurb: 'A big warm bowl of pasta.',
     needs: { spaghetti: 1, 'pasta-sauce': 1, cheddar: 1 },
-    steps: [s('pour', 'Fill a pan with water', '💧'), s('heat', 'Bring it to the boil', '🔥'), s('add', 'Add the spaghetti', '🍝'), s('heat', 'Cook for ten minutes', '⏲️'), s('pour', 'Pour over the sauce', '🥫'), s('top', 'Grate cheese on top', '🧀'), s('serve', 'Twirl it onto a plate', '🍽️')],
+    steps: [s('pour', 'Fill a pan with water'), s('heat', 'Bring it to the boil'), s('add', 'Add the spaghetti'), s('heat', 'Cook for ten minutes'), s('pour', 'Pour over the sauce'), s('top', 'Grate cheese on top'), s('serve', 'Twirl it onto a plate')],
   },
   // Pizzeria Pool
   {
-    id: 'pizza-bread', name: 'Cheesy garlic pizza bread', emoji: '🧄', shop: 'pizzeria', blurb: 'What pizza chefs make for themselves at home.',
+    id: 'pizza-bread', name: 'Cheesy garlic pizza bread', shop: 'pizzeria', blurb: 'What pizza chefs make for themselves at home.',
     needs: { flour: 1, yeast: 1, garlic: 1, cheddar: 1, 'olive-oil': 1 },
-    steps: [s('add', 'Flour and yeast in a bowl', '🌾'), s('pour', 'Add warm water and oil', '💧'), s('knead', 'Knead the dough', '👐'), s('roll', 'Roll it out flat', '🫓'), s('chop', 'Chop the garlic', '🧄'), s('top', 'Garlic and cheese on top', '🧀'), s('bake', 'Bake until bubbly', '♨️'), s('serve', 'Cut into strips', '🍽️')],
+    steps: [s('add', 'Flour and yeast in a bowl'), s('pour', 'Add warm water and oil'), s('knead', 'Knead the dough'), s('roll', 'Roll it out flat'), s('chop', 'Chop the garlic'), s('top', 'Garlic and cheese on top'), s('bake', 'Bake until bubbly'), s('serve', 'Cut into strips')],
   },
   {
-    id: 'calzone', name: 'Pepper and onion calzone', emoji: '🥟', shop: 'pizzeria', blurb: 'A pizza folded in half, like a big pocket.',
+    id: 'calzone', name: 'Pepper and onion calzone', shop: 'pizzeria', blurb: 'A pizza folded in half, like a big pocket.',
     needs: { flour: 1, yeast: 1, 'tomato-tin': 1, 'red-peppers': 1, onions: 1, cheddar: 1 },
-    steps: [s('knead', 'Make and knead the dough', '👐'), s('roll', 'Roll a big circle', '🫓'), s('chop', 'Slice the peppers and onions', '🫑'), s('top', 'Sauce and filling on one half', '🥫'), s('roll', 'Fold it over and pinch shut', '🥟'), s('bake', 'Bake until golden', '♨️'), s('serve', 'Careful, it’s hot!', '🍽️')],
+    steps: [s('knead', 'Make and knead the dough'), s('roll', 'Roll a big circle'), s('chop', 'Slice the peppers and onions'), s('top', 'Sauce and filling on one half'), s('roll', 'Fold it over and pinch shut'), s('bake', 'Bake until golden'), s('serve', 'Careful, it’s hot!')],
   },
   {
-    id: 'bruschetta', name: 'Tomato bruschetta', emoji: '🍅', shop: 'pizzeria', blurb: 'Crunchy toast piled with tomatoes.',
+    id: 'bruschetta', name: 'Tomato bruschetta', shop: 'pizzeria', blurb: 'Crunchy toast piled with tomatoes.',
     needs: { baguette: 1, 'tomato-tin': 1, garlic: 1, 'olive-oil': 1 },
-    steps: [s('chop', 'Slice the baguette', '🥖'), s('heat', 'Toast the slices', '🔥'), s('chop', 'Rub with garlic', '🧄'), s('top', 'Spoon on the tomatoes', '🍅'), s('pour', 'A drizzle of olive oil', '🫒'), s('serve', 'Onto a board', '🍽️')],
+    steps: [s('chop', 'Slice the baguette'), s('heat', 'Toast the slices'), s('chop', 'Rub with garlic'), s('top', 'Spoon on the tomatoes'), s('pour', 'A drizzle of olive oil'), s('serve', 'Onto a board')],
   },
   // Bakery Bay
   {
-    id: 'banana-bread', name: 'Banana bread', emoji: '🍌', shop: 'bakery', blurb: 'The best thing to do with spotty bananas.',
+    id: 'banana-bread', name: 'Banana bread', shop: 'bakery', blurb: 'The best thing to do with spotty bananas.',
     needs: { bananas: 1, flour: 1, eggs: 1, butter: 1, sugar: 1 },
-    steps: [s('chop', 'Mash the bananas', '🍌'), s('crack', 'Crack in the eggs', '🥚'), s('add', 'Butter and sugar', '🧈'), s('add', 'Fold in the flour', '🌾'), s('mix', 'Mix it smooth', '🥄'), s('pour', 'Into the loaf tin', '🍞'), s('bake', 'Bake for an hour', '♨️'), s('serve', 'Slice it warm', '🍽️')],
+    steps: [s('chop', 'Mash the bananas'), s('crack', 'Crack in the eggs'), s('add', 'Butter and sugar'), s('add', 'Fold in the flour'), s('mix', 'Mix it smooth'), s('pour', 'Into the loaf tin'), s('bake', 'Bake for an hour'), s('serve', 'Slice it warm')],
   },
   {
-    id: 'scones-home', name: 'Jam scones', emoji: '🫖', shop: 'bakery', blurb: 'Light and crumbly, with jam and cream.',
+    id: 'scones-home', name: 'Jam scones', shop: 'bakery', blurb: 'Light and crumbly, with jam and cream.',
     needs: { flour: 1, butter: 1, milk: 1, jam: 1, cream: 1 },
-    steps: [s('add', 'Rub butter into the flour', '🧈'), s('pour', 'Add the milk', '🥛'), s('knead', 'Bring the dough together', '👐'), s('roll', 'Cut out circles', '⭕'), s('bake', 'Bake them tall', '♨️'), s('top', 'Jam, then cream', '🍓'), s('serve', 'Pour the tea!', '🫖')],
+    steps: [s('add', 'Rub butter into the flour'), s('pour', 'Add the milk'), s('knead', 'Bring the dough together'), s('roll', 'Cut out circles'), s('bake', 'Bake them tall'), s('top', 'Jam, then cream'), s('serve', 'Pour the tea!')],
   },
   {
-    id: 'choc-cookies', name: 'Chocolate chip cookies', emoji: '🍪', shop: 'bakery', blurb: 'Chewy in the middle, crispy at the edge.',
+    id: 'choc-cookies', name: 'Chocolate chip cookies', shop: 'bakery', blurb: 'Chewy in the middle, crispy at the edge.',
     needs: { flour: 1, butter: 1, sugar: 1, eggs: 1, 'choc-chips': 1 },
-    steps: [s('mix', 'Beat butter and sugar', '🥄'), s('crack', 'Add an egg', '🥚'), s('add', 'Stir in the flour', '🌾'), s('add', 'Lots of chocolate chips', '🍫'), s('roll', 'Roll into balls', '⚪'), s('bake', 'Bake for twelve minutes', '♨️'), s('serve', 'Cool on a rack', '🍪')],
+    steps: [s('mix', 'Beat butter and sugar'), s('crack', 'Add an egg'), s('add', 'Stir in the flour'), s('add', 'Lots of chocolate chips'), s('roll', 'Roll into balls'), s('bake', 'Bake for twelve minutes'), s('serve', 'Cool on a rack')],
   },
   // Sundae Shore
   {
-    id: 'banana-split', name: 'Banana split', emoji: '🍨', shop: 'icecream', blurb: 'A whole banana, three scoops and a cherry.',
+    id: 'banana-split', name: 'Banana split', shop: 'icecream', blurb: 'A whole banana, three scoops and a cherry.',
     needs: { bananas: 1, 'ice-cream': 1, 'choc-ice-cream': 1, cherries: 1, sprinkles: 1 },
-    steps: [s('chop', 'Split the banana long ways', '🍌'), s('add', 'A scoop of vanilla', '🍦'), s('add', 'A scoop of chocolate', '🍫'), s('top', 'Sprinkles everywhere', '✨'), s('top', 'A cherry on top', '🍒'), s('serve', 'Quick, before it melts!', '🍨')],
+    steps: [s('chop', 'Split the banana long ways'), s('add', 'A scoop of vanilla'), s('add', 'A scoop of chocolate'), s('top', 'Sprinkles everywhere'), s('top', 'A cherry on top'), s('serve', 'Quick, before it melts!')],
   },
   {
-    id: 'berry-lollies', name: 'Berry yogurt lollies', emoji: '🍡', shop: 'icecream', blurb: 'Home-made ice lollies for a hot day.',
+    id: 'berry-lollies', name: 'Berry yogurt lollies', shop: 'icecream', blurb: 'Home-made ice lollies for a hot day.',
     needs: { 'frozen-berries': 1, 'greek-yogurt': 1, honey: 1 },
-    steps: [s('blend', 'Whizz the berries', '🫐'), s('mix', 'Swirl into the yogurt with honey', '🍯'), s('pour', 'Pour into lolly moulds', '🍡'), s('chill', 'Freeze them hard', '❄️'), s('serve', 'Pop them out', '🍡')],
+    steps: [s('blend', 'Whizz the berries'), s('mix', 'Swirl into the yogurt with honey'), s('pour', 'Pour into lolly moulds'), s('chill', 'Freeze them hard'), s('serve', 'Pop them out')],
   },
   {
-    id: 'milkshake', name: 'Strawberry milkshake', emoji: '🥤', shop: 'icecream', blurb: 'Thick, pink and very cold.',
+    id: 'milkshake', name: 'Strawberry milkshake', shop: 'icecream', blurb: 'Thick, pink and very cold.',
     needs: { strawberries: 1, milk: 1, 'ice-cream': 1 },
-    steps: [s('chop', 'Hull the strawberries', '🍓'), s('add', 'Into the blender with ice cream', '🍦'), s('pour', 'Pour in the milk', '🥛'), s('blend', 'Blend until thick', '🌀'), s('serve', 'A tall glass and a straw', '🥤')],
+    steps: [s('chop', 'Hull the strawberries'), s('add', 'Into the blender with ice cream'), s('pour', 'Pour in the milk'), s('blend', 'Blend until thick'), s('serve', 'A tall glass and a straw')],
   },
   // Latte Lagoon
   {
-    id: 'pancakes', name: 'Fluffy pancakes', emoji: '🥞', shop: 'cafe', blurb: 'A tall stack with maple syrup.',
+    id: 'pancakes', name: 'Fluffy pancakes', shop: 'cafe', blurb: 'A tall stack with maple syrup.',
     needs: { 'pancake-mix': 1, eggs: 1, milk: 1, maple: 1, blueberries: 1 },
-    steps: [s('crack', 'Crack the eggs into the mix', '🥚'), s('pour', 'Whisk in the milk', '🥛'), s('mix', 'Beat out the lumps', '🥄'), s('heat', 'Fry them one by one', '🍳'), s('top', 'Blueberries and syrup', '🫐'), s('serve', 'Stack them high', '🥞')],
+    steps: [s('crack', 'Crack the eggs into the mix'), s('pour', 'Whisk in the milk'), s('mix', 'Beat out the lumps'), s('heat', 'Fry them one by one'), s('top', 'Blueberries and syrup'), s('serve', 'Stack them high')],
   },
   {
-    id: 'hot-choc', name: 'Hot chocolate with marshmallows', emoji: '☕', shop: 'cafe', blurb: 'For a cold evening.',
+    id: 'hot-choc', name: 'Hot chocolate with marshmallows', shop: 'cafe', blurb: 'For a cold evening.',
     needs: { 'hot-choc': 1, milk: 1, marshmallows: 1 },
-    steps: [s('pour', 'Warm the milk in a pan', '🥛'), s('heat', 'Don’t let it boil over!', '🔥'), s('add', 'Stir in the chocolate', '🍫'), s('top', 'Marshmallows on top', '☁️'), s('serve', 'Into your biggest mug', '☕')],
+    steps: [s('pour', 'Warm the milk in a pan'), s('heat', 'Don’t let it boil over!'), s('add', 'Stir in the chocolate'), s('top', 'Marshmallows on top'), s('serve', 'Into your biggest mug')],
   },
   {
-    id: 'avo-toast', name: 'Avocado toast', emoji: '🥑', shop: 'cafe', blurb: 'The café favourite, at home.',
+    id: 'avo-toast', name: 'Avocado toast', shop: 'cafe', blurb: 'The café favourite, at home.',
     needs: { 'brown-loaf': 1, avocados: 1, limes: 1, eggs: 1 },
-    steps: [s('heat', 'Toast the bread', '🍞'), s('chop', 'Mash the avocado with lime', '🥑'), s('heat', 'Fry an egg', '🍳'), s('top', 'Pile it all up', '🍽️'), s('serve', 'Breakfast is served', '☀️')],
+    steps: [s('heat', 'Toast the bread'), s('chop', 'Mash the avocado with lime'), s('heat', 'Fry an egg'), s('top', 'Pile it all up'), s('serve', 'Breakfast is served')],
   },
   // Snip Lagoon
   {
-    id: 'cucumber-water', name: 'Spa cucumber water', emoji: '🥒', shop: 'salon', blurb: 'What the salon gives its customers, made at home.',
+    id: 'cucumber-water', name: 'Spa cucumber water', shop: 'salon', blurb: 'What the salon gives its customers, made at home.',
     needs: { cucumber: 1, limes: 1, water: 1, 'herb-pot': 1 },
-    steps: [s('chop', 'Slice the cucumber thin', '🥒'), s('chop', 'Slice the lime', '🍋'), s('add', 'A few mint leaves', '🌿'), s('pour', 'Fill the jug with water', '💧'), s('chill', 'Chill in the fridge', '❄️'), s('serve', 'So refreshing', '🥂')],
+    steps: [s('chop', 'Slice the cucumber thin'), s('chop', 'Slice the lime'), s('add', 'A few mint leaves'), s('pour', 'Fill the jug with water'), s('chill', 'Chill in the fridge'), s('serve', 'So refreshing')],
   },
   {
-    id: 'smoothie-bowl', name: 'Mango smoothie bowl', emoji: '🥭', shop: 'salon', blurb: 'Bright, cold and full of fruit.',
+    id: 'smoothie-bowl', name: 'Mango smoothie bowl', shop: 'salon', blurb: 'Bright, cold and full of fruit.',
     needs: { mangoes: 1, bananas: 1, 'greek-yogurt': 1, blueberries: 1 },
-    steps: [s('chop', 'Chop the mango', '🥭'), s('blend', 'Blend with banana and yogurt', '🌀'), s('pour', 'Into a bowl', '🥣'), s('top', 'Blueberries in a line', '🫐'), s('serve', 'Eat it with a spoon', '🥄')],
+    steps: [s('chop', 'Chop the mango'), s('blend', 'Blend with banana and yogurt'), s('pour', 'Into a bowl'), s('top', 'Blueberries in a line'), s('serve', 'Eat it with a spoon')],
   },
 ];
 export const RECIPE_BY: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));

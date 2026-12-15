@@ -33,7 +33,7 @@ export function HouseMap({ value, onPick }: { value: string; onPick: (id: string
   return (
     <div className="hp-map">
       <div className="hp-scroll" ref={scroller}><DriveMap houseId={value || undefined} onPickHouse={onPick} size={760} /></div>
-      <p className="hp-pick" aria-live="polite">{h ? <>🏠 <strong>{h.label}</strong></> : 'Tap a house on the map (slide it around to see the whole town).'}</p>
+      <p className="hp-pick" aria-live="polite">{h ? <><strong>{h.label}</strong></> : 'Tap a house on the map (slide it around to see the whole town).'}</p>
     </div>
   );
 }
@@ -74,7 +74,7 @@ export function HousePickerDialog({ onClose, onDone }: { onClose: () => void; on
   );
 }
 
-/** "🏠 My house" on the title screen: your room is in there. Asks which house first if you haven't chosen. */
+/** "My house" on the title screen: your room is in there. Asks which house first if you haven't chosen. */
 export function MyHouseButton({ size = 'lg', className, children }: { size?: 'sm' | 'lg'; className?: string; children?: ReactNode }) {
   const { store } = usePizzaBuilder();
   const house = useMyHouse();

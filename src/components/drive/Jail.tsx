@@ -74,7 +74,7 @@ export function Jail({ reducedMotion, onRelease }: { reducedMotion: boolean; onR
       <div className="dv-card dv-jail" role="alertdialog" aria-modal="true" aria-labelledby="dv-jail-h" aria-describedby="dv-jail-p"
         onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => { e.stopPropagation(); trapFocus(e, () => {}); }}>
         <Cell reducedMotion={reducedMotion} ups={ups} free={free} />
-        <h3 id="dv-jail-h">🚔 Town Prison</h3>
+        <h3 id="dv-jail-h">Town Prison</h3>
         <p id="dv-jail-p">You ran a red light and didn’t stop for the police, so you were arrested.</p>
         <div className="dv-jail-time" role="timer" aria-live="off">
           <span>{free ? 'Time served' : `Time left ${clock(left)}`}</span>
@@ -83,14 +83,14 @@ export function Jail({ reducedMotion, onRelease }: { reducedMotion: boolean; onR
         <p className="dv-jail-line" aria-live="polite">{line}</p>
         {!free && (
           <div className="dv-jail-do">
-            <button ref={firstRef} type="button" className="btn btn-ghost" onClick={() => behave('ups')} aria-disabled={!!rest.ups}>💪 Push-ups</button>
-            <button type="button" className="btn btn-ghost" onClick={() => behave('read')} aria-disabled={!!rest.read}>📖 Read</button>
-            <button type="button" className="btn btn-ghost" onClick={() => behave('talk')} aria-disabled={!!rest.talk}>🗣️ Talk to the guard</button>
+            <button ref={firstRef} type="button" className="btn btn-ghost" onClick={() => behave('ups')} aria-disabled={!!rest.ups}>Push-ups</button>
+            <button type="button" className="btn btn-ghost" onClick={() => behave('read')} aria-disabled={!!rest.read}>Read</button>
+            <button type="button" className="btn btn-ghost" onClick={() => behave('talk')} aria-disabled={!!rest.talk}>Talk to the guard</button>
           </div>
         )}
         <div className="dv-actions">
           {free
-            ? <button ref={outRef} type="button" className="btn btn-primary" onClick={() => onRelease(false)}>🚶 Walk out to your car</button>
+            ? <button ref={outRef} type="button" className="btn btn-primary" onClick={() => onRelease(false)}>Walk out to your car</button>
             : <button type="button" className="btn btn-primary" onClick={bail} disabled={!canBail}>Pay bail {fmt(BAIL)}</button>}
         </div>
         {!free && <p className="dv-jail-note">{canBail ? `You have ${fmt(s.wallet)}. Bail gets you out now.` : `You have ${fmt(s.wallet)}: not enough for bail. Sit out your time.`}</p>}

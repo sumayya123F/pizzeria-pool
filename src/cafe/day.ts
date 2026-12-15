@@ -10,16 +10,16 @@ import { awardStickers, type Sticker } from './progress';
 import type { CafeSave, SupplyId } from './save';
 
 export type ChoreId = 'tables' | 'spill' | 'bin' | 'cups';
-export const CHORES: Record<ChoreId, { name: string; emoji: string; how: string }> = {
-  tables: { name: 'Wipe the tables', emoji: '🧽', how: 'Tap every crumb to wipe it away.' },
-  spill: { name: 'Mop up a spill', emoji: '💧', how: 'Tap every puddle to mop it up.' },
-  bin: { name: 'Empty the coffee grounds', emoji: '🗑️', how: 'Tap every puck of old coffee to knock it out.' },
-  cups: { name: 'Wash the mugs', emoji: '🫧', how: 'Tap every dirty mug to wash it.' },
+export const CHORES: Record<ChoreId, { name: string; how: string }> = {
+  tables: { name: 'Wipe the tables', how: 'Tap every crumb to wipe it away.' },
+  spill: { name: 'Mop up a spill', how: 'Tap every puddle to mop it up.' },
+  bin: { name: 'Empty the coffee grounds', how: 'Tap every puck of old coffee to knock it out.' },
+  cups: { name: 'Wash the mugs', how: 'Tap every dirty mug to wash it.' },
 };
 export type BreakId = 'grinder' | 'wand';
-export const BREAKS: Record<BreakId, { name: string; emoji: string; blocks: StepId[] }> = {
-  grinder: { name: 'The grinder jammed!', emoji: '⚙️', blocks: ['grind'] },
-  wand: { name: 'The steam wand is blocked!', emoji: '♨️', blocks: ['milk'] },
+export const BREAKS: Record<BreakId, { name: string; blocks: StepId[] }> = {
+  grinder: { name: 'The grinder jammed!', blocks: ['grind'] },
+  wand: { name: 'The steam wand is blocked!', blocks: ['milk'] },
 };
 
 export interface Served {
@@ -233,15 +233,15 @@ export function closeDay(save: CafeSave, s: Session, finished: boolean): { save:
 
 /* ---------- challenges ---------- */
 
-export interface Challenge { id: string; name: string; emoji: string; blurb: string; limit: number | null; unit: string; stars: [number, number, number]; lower?: boolean }
+export interface Challenge { id: string; name: string; blurb: string; limit: number | null; unit: string; stars: [number, number, number]; lower?: boolean }
 export const CHALLENGES: Challenge[] = [
-  { id: 'rush', name: 'Morning rush', emoji: '⏱️', blurb: 'Serve as many good orders (2+ stars) as you can in 3 minutes.', limit: 180, unit: 'orders', stars: [2, 4, 6] },
-  { id: 'perfect', name: 'No mistakes', emoji: '🎯', blurb: 'Three-star orders only. One slip and it’s over.', limit: null, unit: 'perfect', stars: [2, 4, 6] },
-  { id: 'combo', name: 'Combo streak', emoji: '🔥', blurb: 'Your longest run of three-star orders in 4 minutes.', limit: 240, unit: 'in a row', stars: [2, 3, 5] },
-  { id: 'chain', name: 'Tricky chain', emoji: '🧩', blurb: 'Four fussy orders in a row, full of extras. Score every star.', limit: null, unit: 'stars', stars: [6, 9, 11] },
-  { id: 'speed', name: 'Speed run', emoji: '⚡', blurb: 'Three drinks, as fast as you can (2 stars or more each, or +20 s).', limit: null, unit: 'seconds', stars: [120, 75, 50], lower: true },
-  { id: 'regatta', name: 'Regatta crew', emoji: '⛵', blurb: 'A whole boat crew walks in at once. Earn as much as you can in 4 minutes.', limit: 240, unit: 'dollars', stars: [10, 17, 23] },
-  { id: 'gallery', name: 'Art gallery', emoji: '🖼️', blurb: 'A heart, a leaf and a tulip. Your average latte art score.', limit: null, unit: '% art', stars: [50, 70, 85] },
+  { id: 'rush', name: 'Morning rush', blurb: 'Serve as many good orders (2+ stars) as you can in 3 minutes.', limit: 180, unit: 'orders', stars: [2, 4, 6] },
+  { id: 'perfect', name: 'No mistakes', blurb: 'Three-star orders only. One slip and it’s over.', limit: null, unit: 'perfect', stars: [2, 4, 6] },
+  { id: 'combo', name: 'Combo streak', blurb: 'Your longest run of three-star orders in 4 minutes.', limit: 240, unit: 'in a row', stars: [2, 3, 5] },
+  { id: 'chain', name: 'Tricky chain', blurb: 'Four fussy orders in a row, full of extras. Score every star.', limit: null, unit: 'stars', stars: [6, 9, 11] },
+  { id: 'speed', name: 'Speed run', blurb: 'Three drinks, as fast as you can (2 stars or more each, or +20 s).', limit: null, unit: 'seconds', stars: [120, 75, 50], lower: true },
+  { id: 'regatta', name: 'Regatta crew', blurb: 'A whole boat crew walks in at once. Earn as much as you can in 4 minutes.', limit: 240, unit: 'dollars', stars: [10, 17, 23] },
+  { id: 'gallery', name: 'Art gallery', blurb: 'A heart, a leaf and a tulip. Your average latte art score.', limit: null, unit: '% art', stars: [50, 70, 85] },
 ];
 export const CHALLENGE_BY = Object.fromEntries(CHALLENGES.map((c) => [c.id, c])) as Record<string, Challenge>;
 export const DAILY_POOL = ['rush', 'combo', 'chain', 'regatta', 'gallery', 'speed'];
@@ -276,7 +276,7 @@ export function startChallenge(id: string, seed: number, season: Season): Sessio
   } else if (id === 'speed') {
     for (let i = 0; i < 3; i++) add(1, makeOrder({ ...ctx, level: 1, progress: 0 }, nid++, r));
   } else if (id === 'regatta') {
-    const ev = { id: 'regatta', name: 'Regatta', emoji: '⛵', blurb: '', drinks: ['espresso', 'cappuccino', 'hotchoc'] as DrinkId[], extra: 0, tipMult: 1.3, groups: 0, looks: ['#FFFFFF', '#3B6FB6'] };
+    const ev = { id: 'regatta', name: 'Regatta', blurb: '', drinks: ['espresso', 'cappuccino', 'hotchoc'] as DrinkId[], extra: 0, tipMult: 1.3, groups: 0, looks: ['#FFFFFF', '#3B6FB6'] };
     for (let i = 0; i < 6; i++) add(1, makeOrder({ ...ctx, level: 2, event: ev }, nid++, r));
   } else {
     // rush, perfect, combo: a steady stream

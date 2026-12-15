@@ -13,15 +13,15 @@ const NAMES = ['Nora', 'Omar', 'Priya', 'Theo', 'Lucia', 'Kenji', 'Zara', 'Felix
 const SKINS = ['#F6D3B3', '#E8B48F', '#C68A5E', '#A0663F', '#7A4B2C', '#5A3520'];
 const HAIRS = ['#2B2118', '#5B3A1E', '#B23A2A', '#D9A84A', '#8A8A8A', '#1E3A6B'];
 const SHIRTS = ['#3B6FB6', '#2F8F46', '#E08A1E', '#7A4FB5', '#2A8C88', '#E86A9A'];
-const HELLO = ['Hi! Something smells great!', 'Hello! I’m starving 😋', 'Hey there! Busy day?', 'Hi! I’ve heard good things.', 'Evening! One pizza, please.'];
-const HERE = ['That’s me! 🙋', 'Mine! Thank you!', 'Ooh, that’s mine!', 'Number called, here I am!'];
-const BYE = ['Bye! See you soon 👋', 'Thanks, have a good one!', 'Bye bye! 🍕'];
+const HELLO = ['Hi! Something smells great!', 'Hello! I’m starving', 'Hey there! Busy day?', 'Hi! I’ve heard good things.', 'Evening! One pizza, please.'];
+const HERE = ['That’s me!', 'Mine! Thank you!', 'Ooh, that’s mine!', 'Number called, here I am!'];
+const BYE = ['Bye! See you soon', 'Thanks, have a good one!', 'Bye bye!'];
 const REVIEW: Record<number, string[]> = {
-  5: ['Wow, perfect! ⭐', 'Best pizza in town! 😍', 'Exactly what I wanted!'],
-  4: ['Really good, thanks!', 'Yum! 😋', 'Very nice!'],
+  5: ['Wow, perfect! ★', 'Best pizza in town!', 'Exactly what I wanted!'],
+  4: ['Really good, thanks!', 'Yum!', 'Very nice!'],
   3: ['It’s okay.', 'Not bad.', 'Hmm, pretty good.'],
   2: ['That’s not quite what I ordered…', 'Hmm, a bit off.'],
-  1: ['Oh no… 😕', 'That’s not my pizza!'],
+  1: ['Oh no…', 'That’s not my pizza!'],
 };
 const SAYS_KEEP = 8;
 /** A bot whose order nobody has started after this long cancels it and leaves. */

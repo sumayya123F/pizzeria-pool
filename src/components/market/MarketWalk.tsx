@@ -124,9 +124,9 @@ export default function MarketWalk({ onList }: { onList: () => void }) {
   // the big button: what you can do where you're standing
   const face = near.face;
   let act: { label: string; run: () => void } | null = null;
-  if (near.till >= 0) act = { label: count ? `💳 Pay at till ${near.till + 1}` : '💳 Till (your trolley is empty)', run: () => { if (count) store.goToCashier(); } };
-  else if (near.door) act = { label: s.tripFromRoom ? '🚪 Leave, back to the Room' : '🚪 Leave the market', run: () => (count ? setLeaving(true) : store.driveBack()) };
-  else if (face) act = { label: `👀 Look at the ${DEPT_BY[face.dept].name.toLowerCase()}`, run: () => setPanel(face.dept) };
+  if (near.till >= 0) act = { label: count ? `Pay at till ${near.till + 1}` : 'Till (your trolley is empty)', run: () => { if (count) store.goToCashier(); } };
+  else if (near.door) act = { label: s.tripFromRoom ? 'Leave, back to the Room' : 'Leave the market', run: () => (count ? setLeaving(true) : store.driveBack()) };
+  else if (face) act = { label: `Look at the ${DEPT_BY[face.dept].name.toLowerCase()}`, run: () => setPanel(face.dept) };
   actRef.current = act?.run ?? (() => {});
 
   const lvl = levelOf(s.profile.rep).n;
@@ -141,19 +141,19 @@ export default function MarketWalk({ onList }: { onList: () => void }) {
         <div className="mw-title">
           <p className="eyebrow">{s.tripFromRoom ? 'A quick shopping trip' : 'Your day off'}</p>
           <h2 id="mw-h">Green Basket Market</h2>
-            {isOn('market') && <p className="mk-sale">🛍️ Weekend market: {MARKET_OFF * 100}% off everything!</p>}
+            {isOn('market') && <p className="mk-sale">Weekend market: {MARKET_OFF * 100}% off everything!</p>}
         </div>
         <span className="mk-wallet" aria-label={`You have ${fmt(s.wallet)} to spend`}><CoinIcon size={20} /> {fmt(s.wallet)}</span>
         <label className="mw-find">
           <span className="vh">Walk to a department</span>
           <select value="" onChange={(e) => { const v = e.target.value; if (v === 'tills') scene.current?.walkToTill(); else if (v === 'door') scene.current?.walkToDoor(); else if (v) scene.current?.walkToDept(v); setPanel(null); (e.target as HTMLSelectElement).blur(); }}>
-            <option value="">🧭 Walk to…</option>
+            <option value="">Walk to…</option>
             {DEPTS.map((d) => <option key={d.id} value={d.id}>{d.sign}</option>)}
-            <option value="tills">💳 The tills</option>
-            <option value="door">🚪 The doors</option>
+            <option value="tills">The tills</option>
+            <option value="door">The doors</option>
           </select>
         </label>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onList} aria-label="Shop from a list"><span aria-hidden="true">📋</span><span className="mw-long"> Shop from a list</span><span className="mw-short"> List</span></button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onList} aria-label="Shop from a list"><span className="mw-long">Shop from a list</span><span className="mw-short">List</span></button>
         <HomeButton className="btn btn-ghost btn-sm mw-home" label="Home" />
       </header>
 
@@ -181,7 +181,7 @@ export default function MarketWalk({ onList }: { onList: () => void }) {
                     <span className="mw-prod-n">{p.name}</span>
                     {p.note && <small className="mw-prod-note">{p.note}</small>}
                     <span className={'mw-goes' + (p.goes === 'for your house' ? ' home' : '')}>{p.goes}</span>
-                    <strong className="mw-price">{p.own ? 'Yours' : p.locked ? `🔒 Level ${p.locked}` : fmt(p.price)}</strong>
+                    <strong className="mw-price">{p.own ? 'Yours' : p.locked ? `Level ${p.locked}` : fmt(p.price)}</strong>
                   </button>
                   {inCart > 0 && (
                     <span className="mw-qty">
@@ -200,7 +200,7 @@ export default function MarketWalk({ onList }: { onList: () => void }) {
         <div className="mw-confirm" role="alertdialog" aria-labelledby="mw-leave">
           <p id="mw-leave">You have {count} {count === 1 ? 'thing' : 'things'} in your trolley. Leave them and go?</p>
           <div className="mk-actions">
-            <button type="button" className="btn btn-primary" onClick={() => { setLeaving(false); scene.current?.walkToTill(); }}>💳 Go and pay first</button>
+            <button type="button" className="btn btn-primary" onClick={() => { setLeaving(false); scene.current?.walkToTill(); }}>Go and pay first</button>
             <button type="button" className="btn btn-ghost" onClick={() => { setLeaving(false); store.driveBack(); }}>Leave without buying</button>
           </div>
         </div>
@@ -215,7 +215,7 @@ export default function MarketWalk({ onList }: { onList: () => void }) {
         </div>
         <TownChat here={town().walkers('market').length + 1} className="mw-chat" />
         <details className="mw-cart">
-          <summary>🛒 {count} {count === 1 ? 'thing' : 'things'} · <strong>{fmt(total)}</strong>{total > s.wallet && <span className="mk-over"> · {fmt(total - s.wallet)} too much</span>}</summary>
+          <summary>{count} {count === 1 ? 'thing' : 'things'} · <strong>{fmt(total)}</strong>{total > s.wallet && <span className="mk-over"> · {fmt(total - s.wallet)} too much</span>}</summary>
           <ul>
             {Object.entries(s.cart).map(([k, n]) => (
               <li key={k}>
@@ -227,7 +227,7 @@ export default function MarketWalk({ onList }: { onList: () => void }) {
             ))}
             {!count && <li className="muted">Empty. Walk up to a shelf and take something.</li>}
           </ul>
-          {count > 0 && <button type="button" className="btn btn-soft btn-sm" onClick={() => scene.current?.walkToTill()}>💳 Walk to the tills</button>}
+          {count > 0 && <button type="button" className="btn btn-soft btn-sm" onClick={() => scene.current?.walkToTill()}>Walk to the tills</button>}
         </details>
       </div>
     </div>

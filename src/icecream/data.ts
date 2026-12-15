@@ -8,7 +8,6 @@ export type ServeStation = Exclude<StationId, 'churn' | 'lab'>;
 export interface StationDef {
   id: StationId;
   name: string;
-  emoji: string;
   blurb: string;
   /** first day it's open */
   day: number;
@@ -17,15 +16,15 @@ export interface StationDef {
 }
 
 export const STATIONS: StationDef[] = [
-  { id: 'churn', name: 'Churn Room', emoji: '❄️', blurb: 'Pour the base, add the flavour and churn a fresh tub.', day: 1, price: 0 },
-  { id: 'lab', name: 'Flavour Lab', emoji: '🧪', blurb: 'Invent your own ice cream and put it on the board.', day: 1, price: 0 },
-  { id: 'scoop', name: 'Scoop Bar', emoji: '🍨', blurb: 'Hold to scoop. Stack the flavours in the order asked.', day: 1, price: 0 },
-  { id: 'swirl', name: 'Swirl Tap', emoji: '🍦', blurb: 'Pull the lever and turn the cone in circles for a neat twist.', day: 1, price: 0 },
-  { id: 'sauce', name: 'Sauce Spinner', emoji: '🌀', blurb: 'The dish spins. Drizzle spirals, zig-zags and rings.', day: 1, price: 0 },
-  { id: 'sundae', name: 'Sundae Glass', emoji: '🍧', blurb: 'Layer it up, then cream and a cherry on top.', day: 2, price: 30 },
-  { id: 'dip', name: 'Dip & Roll', emoji: '🍫', blurb: 'Dip a cone in a shell, then roll it in crunchy bits.', day: 2, price: 30 },
-  { id: 'shake', name: 'Blender Bay', emoji: '🥤', blurb: 'Blend until smooth. Too long and it goes thin!', day: 3, price: 40 },
-  { id: 'lolly', name: 'Lolly Moulds', emoji: '🍭', blurb: 'Pour juice stripes, freeze, add the stick and pop it out.', day: 3, price: 40 },
+  { id: 'churn', name: 'Churn Room', blurb: 'Pour the base, add the flavour and churn a fresh tub.', day: 1, price: 0 },
+  { id: 'lab', name: 'Flavour Lab', blurb: 'Invent your own ice cream and put it on the board.', day: 1, price: 0 },
+  { id: 'scoop', name: 'Scoop Bar', blurb: 'Hold to scoop. Stack the flavours in the order asked.', day: 1, price: 0 },
+  { id: 'swirl', name: 'Swirl Tap', blurb: 'Pull the lever and turn the cone in circles for a neat twist.', day: 1, price: 0 },
+  { id: 'sauce', name: 'Sauce Spinner', blurb: 'The dish spins. Drizzle spirals, zig-zags and rings.', day: 1, price: 0 },
+  { id: 'sundae', name: 'Sundae Glass', blurb: 'Layer it up, then cream and a cherry on top.', day: 2, price: 30 },
+  { id: 'dip', name: 'Dip & Roll', blurb: 'Dip a cone in a shell, then roll it in crunchy bits.', day: 2, price: 30 },
+  { id: 'shake', name: 'Blender Bay', blurb: 'Blend until smooth. Too long and it goes thin!', day: 3, price: 40 },
+  { id: 'lolly', name: 'Lolly Moulds', blurb: 'Pour juice stripes, freeze, add the stick and pop it out.', day: 3, price: 40 },
 ];
 export const STATION_BY = Object.fromEntries(STATIONS.map((s) => [s.id, s])) as Record<StationId, StationDef>;
 export const SERVE_STATIONS = STATIONS.filter((s) => s.id !== 'churn' && s.id !== 'lab').map((s) => s.id as ServeStation);
