@@ -22,7 +22,11 @@ import { Stick, TownChat, recentSaid, useWalkKeys, useWalkPresence } from '../wa
 import { createHouse, type HouseNear, type HouseScene } from './house3d';
 import { Cooking } from './Cooking';
 import { eatLunch, useLunch } from '../../state/lunch';
-import { getPets } from '../../state/pets';
+import { feedPet, getPets, usePets } from '../../state/pets';
+import { canFeed, PET_INFO } from '../../game/pets';
+import { walkers } from '../../game/pets';
+import { FEED_SECONDS } from '../pets/feed';
+import { dayKey } from '../../game/today';
 import { RECIPE_BY } from '../../game/recipes';
 import { Pic, picFor } from '../ui/Pic';
 import '../market/market.css';
@@ -42,6 +46,8 @@ export interface HouseWalkProps {
   houseId: string;
   /** 'Sam' when you're visiting Sam's house */
   visitor?: string;
+  /** At your own front door: out on foot instead of in the car. */
+  onWalkOut?: () => void;
   /** do one of the room's things (reviews, menu, friends, drive out…) */
   onSpot(spot: SpotId): void;
   /** show the old list of tiles instead */
@@ -50,7 +56,7 @@ export interface HouseWalkProps {
   viewing?: { price: string; onBuy(): void; onClose(): void };
 }
 
-export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, viewing }: HouseWalkProps) {
+export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, viewing, onWalkOut }: HouseWalkProps) {
   // on a viewing you're a guest too: you can look but not use things
   const visitor = viewing ? 'the seller' : guest;
   const { s, store } = usePizzaBuilder();
@@ -66,6 +72,18 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
   const lunch = useLunch();
   const [pose, setPose] = useState<null | 'sit' | 'lie'>(null);
   const [note, setNote] = useState('');
+  // your pets that walk about the house with you (the ones in the scene, in its order)
+  const allPets = usePets();
+  const myPets = visitor || viewing ? [] : walkers(allPets);
+  const [feeding, setFeeding] = useState('');
+  const feed = (i: number) => {
+    const p = myPets[i];
+    if (!p || feeding) return;
+    if (!canFeed(p, dayKey())) { setNote(`${p.name} is full. Dinner again tomorrow!`); return; }
+    if (!scene.current?.feedPet(i)) { setNote(`Stand still a moment to feed ${p.name}.`); return; }
+    setFeeding(p.id);
+    window.setTimeout(() => { feedPet(p.id); setFeeding(''); setNote(`${p.name} licks the bowl clean. A happy ${PET_INFO[p.kind].name.toLowerCase()}!`); }, FEED_SECONDS * 1000);
+  };
   const [lift, setLift] = useState<number | null>(null);
   // see the house from above, or through your own eyes (remembered)
   const [view, setView] = useState<'over' | 'eyes'>(() => (lsGet(VIEW_KEY) === 'eyes' ? 'eyes' : 'over'));
@@ -259,6 +277,16 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
           <Pic id={view === 'eyes' ? 'house' : 'glasses'} size="1.2em" /> {view === 'eyes' ? 'From above' : 'Your eyes'}
         </button>
       )}
+      {!near.outside && myPets.length > 0 && !panel && (
+        <div className="hw-pets" role="group" aria-label="Your pets">
+          {myPets.map((p, i) => (
+            <button key={p.id} type="button" className="btn btn-soft btn-sm" onClick={() => feed(i)} disabled={!!feeding}
+              aria-label={canFeed(p, dayKey()) ? `Feed ${p.name}` : `${p.name} has had dinner today`}>
+              <Pic id="bowl" size="1.2em" /> {feeding === p.id ? `${p.name} is eating…` : canFeed(p, dayKey()) ? `Feed ${p.name}` : `${p.name} is full`}
+            </button>
+          ))}
+        </div>
+      )}
       {!near.outside && <p className="hw-room" aria-hidden="true">{near.room?.name ?? ''}{plan.floors > 1 ? <small>{near.floor ? ' · upstairs' : ' · downstairs'}</small> : null}</p>}
 
       {(panel === 'book' || panel === 'pantry') && (
@@ -310,6 +338,11 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
         <Stick move={(x, z) => { if (x || z) standUp(); scene.current?.setMove(x, z); }} />
         <div className="mw-act">
           {act && !panel && <button type="button" className="btn btn-primary btn-lg" onClick={act.run}>{act.label}</button>}
+          {onWalkOut && !visitor && !panel && spot?.spot === 'out' && !near.busy && !pose && (
+            <button type="button" className="btn btn-soft btn-lg" onClick={() => { saved = null; onWalkOut(); }}>
+              <Pic id="shoe" size="1.1em" /> {myPets.length ? `Walk out with ${myPets.map((p) => p.name).join(' and ')}` : 'Walk out (no car)'}
+            </button>
+          )}
         </div>
         {!viewing && <TownChat here={near.outside ? undefined : here} className="mw-chat" />}
       </div>

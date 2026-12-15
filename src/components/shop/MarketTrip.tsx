@@ -1,4 +1,6 @@
 import { MARKET_OFF, isOn } from '../../game/today';
+import { getPets, walkedPets } from '../../state/pets';
+import { walkers } from '../../game/pets';
 import { levelOf } from '../../game/kitchen';
 import { lazy, Suspense, useState, type KeyboardEvent } from 'react';
 import { DEPTS, DEPT_BY, GROCERY_BY, deptKeys, lookOf, type DeptId } from '../../game/grocery';
@@ -112,7 +114,9 @@ export function MarketTrip() {
   const homes = useHomes(houseId);
   const friends = webglAvailable() ? homes.map(homeStop) : [];
   // in a shop (or the market) you're still out in town: your car waits in its bay for everyone to see
-  useTownStay(s.trip === 'visit' ? s.tripAt || null : s.trip === 'market' ? 'market' : null, myCar(s.owned));
+  // (on foot there's no car to leave anywhere)
+  useTownStay(s.tripOnFoot ? null : s.trip === 'visit' ? s.tripAt || null : s.trip === 'market' ? 'market' : null, myCar(s.owned));
+  const pets = s.tripOnFoot ? walkers(getPets()) : [];
   const [walk, setWalk] = useState(() => lsGet(MARKET_VIEW_KEY) !== 'list' && webglAvailable());
   const pickView = (w: boolean) => { setWalk(w); lsSet(MARKET_VIEW_KEY, w ? 'walk' : 'list'); };
   if (!s.trip) return null;
@@ -143,7 +147,12 @@ export function MarketTrip() {
     const friend = goHid ? homes.find((h) => h.house.id === goHid) : undefined;
     const friendName = friend?.name ?? goName(goHid);
     const goal = goHid && HOUSE_BY[goHid] ? { ...HOUSE_BY[goHid], id: s.tripTo, label: `${friendName}’s house, ${HOUSE_BY[goHid].label}` } : null;
-    const done = (r: DriveResult) => (r.at ? store.pullUpAt(r.at) : goal ? store.pullUpAt(s.tripTo) : back ? store.arriveBack() : store.arriveAtMarket());
+    const done = (r: DriveResult) => {
+      // a walk with your pets: a heart each (once a day)
+      if (pets.length && !r.skipped) walkedPets(pets.map((p) => p.id));
+      return arrive(r);
+    };
+    const arrive = (r: DriveResult) => (r.at ? store.pullUpAt(r.at) : goal ? store.pullUpAt(s.tripTo) : back ? store.arriveBack() : store.arriveAtMarket());
     // your own house is always on the way: stop by its door to go home (unless home is where this drive goes)
     const mine = HOUSE_BY[houseId];
     const homeStops = mine && !(back && home && !goal) ? [myHomeStop(mine)] : [];
@@ -152,7 +161,7 @@ export function MarketTrip() {
         {(together) => (
           <DeliveryDrive purpose={goal ? 'friend' : back ? (home ? 'house' : 'home') : 'market'} customerName={goal ? friendName : back ? (home ? 'Home' : 'Your team') : 'The shopkeeper'} houseId=""
             stop={goal ?? (back ? home ?? PIZZERIA_PARK : MARKET_STOP)} from={parked ? leaveFrom(parked) : undefined} car={car} stops={[PIZZERIA_PARK, ...SHOP_STOPS, ...friends, ...homeStops]}
-            reducedMotion={store.reduced()} sfx={store.sfx.bind(store)} onDone={done} together={together} />
+            reducedMotion={store.reduced()} sfx={store.sfx.bind(store)} onDone={done} together={together} onFoot={s.tripOnFoot} pets={pets} />
         )}
       </InTown>
     );

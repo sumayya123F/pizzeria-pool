@@ -1307,11 +1307,15 @@ export interface CarState {
 }
 
 export interface DriveInput { up?: boolean | number; down?: boolean | number; left?: boolean | number; right?: boolean | number }
-export interface CarOpts { grip: number; topSpeed: number; npcs?: readonly Npc[]; town?: Town }
+export interface CarOpts { grip: number; topSpeed: number; npcs?: readonly Npc[]; town?: Town; /** on foot: you turn on the spot, don't slide, and grass and the highway don't change your pace */ foot?: boolean }
 
 /** About 40 km/h: a calm town speed (1 unit = 10 cm). The sports car does about 50. */
 export const TOP_SPEED = 112;
 export const FAST_TOP_SPEED = 140;
+/** On foot: a brisk jog (about 13 km/h; a game's town is small, a real walk would take all day). */
+export const FOOT_TOP_SPEED = 36;
+const FOOT_ACCEL = 150;
+const FOOT_TURN = 3.2;
 /** On the highway you may go this much faster. */
 export const HIGHWAY_MULT = 1.55;
 const ACCEL = 130;
@@ -1366,8 +1370,9 @@ function subStep(car: CarState, input: DriveInput, dt: number, opts: CarOpts) {
   const e = edgeAt(car, town);
   car.highway = e >= 0 && (town.edges[e].kind === 'highway' || town.edges[e].kind === 'ramp');
   car.offroad = e < 0 && town.park.some((c) => Math.hypot(car.x - c.x, car.y - c.y) < c.r);
-  const top = opts.topSpeed * (car.offroad ? 0.55 : car.highway ? HIGHWAY_MULT : 1);
+  const top = opts.foot ? opts.topSpeed : opts.topSpeed * (car.offroad ? 0.55 : car.highway ? HIGHWAY_MULT : 1);
   const up = num(input.up), down = num(input.down);
+  if (opts.foot) { footStep(car, up, down, num(input.right) - num(input.left), top, dt); collideStep(car, dt, town, opts); return; }
 
   if (up && vF < top) vF = Math.min(top, vF + ACCEL * (vF > opts.topSpeed ? 0.75 : 1) * up * dt);
   if (down) {
@@ -1395,10 +1400,32 @@ function subStep(car: CarState, input: DriveInput, dt: number, opts: CarOpts) {
   car.x += car.vx * dt;
   car.y += car.vy * dt;
 
-  const hit = collide(car, town, opts.npcs);
+  collideStep(car, dt, town, opts);
+}
+
+function collideStep(car: CarState, dt: number, town: Town, opts: CarOpts) {
+  const hit = collide(car, town, opts.foot ? undefined : opts.npcs);
   car.cool = Math.max(0, car.cool - dt);
+  if (opts.foot) return;   // walking into a wall isn't a bump
   if (hit > car.hit) car.hit = hit;
   if (hit > BUMP_MIN && car.cool <= 0) { car.bumps++; car.cool = BUMP_COOL; car.bumped = true; }
+}
+
+/** Walking: up walks you forwards, down backs you up slowly, left and right turn you (even standing still). */
+function footStep(car: CarState, up: number, down: number, turn: number, top: number, dt: number) {
+  const fx = Math.cos(car.a), fy = Math.sin(car.a);
+  let vF = car.vx * fx + car.vy * fy;
+  const want = up ? top * up : down ? -top * 0.45 * down : 0;
+  vF += Math.sign(want - vF) * Math.min(Math.abs(want - vF), (want ? FOOT_ACCEL : FOOT_ACCEL * 1.6) * dt);
+  const target = Math.max(-1, Math.min(1, turn));
+  car.steer += (target - car.steer) * Math.min(1, dt * 12);
+  car.a += car.steer * FOOT_TURN * dt;
+  if (car.a > Math.PI) car.a -= 2 * Math.PI;
+  if (car.a < -Math.PI) car.a += 2 * Math.PI;
+  car.vx = Math.cos(car.a) * vF;
+  car.vy = Math.sin(car.a) * vF;
+  car.x += car.vx * dt;
+  car.y += car.vy * dt;
 }
 
 // ----- collisions: the car is a turned box that must stay on the road; islands, trees, the pond and barrier ends are
@@ -1548,10 +1575,12 @@ export function inBay(p: Pt, bay: Bay, pad = 0): boolean {
  * Is the car parked in the stop's bay? It's in the bay (far enough in that traffic can pass it), almost stopped,
  * and pointing along the road (either way). False for stops without a bay.
  */
-export function parkedIn(car: CarState, stop: House): boolean {
+export function parkedIn(car: CarState, stop: House, foot = false): boolean {
   const b = stop.bay;
   if (!b) return false;
   const q = bayLocal(car, b);
+  // on foot: anywhere in the bay will do, whichever way you face
+  if (foot) return Math.abs(q.along) <= b.hl && Math.abs(q.across) <= b.hw && speedOf(car) < PARK_SPEED;
   if (Math.abs(q.along) > b.hl - CAR_HL + 6 + 1e-6 || Math.abs(q.across) > b.hw - CAR_HW + 1e-6) return false;
   if (b.free) return speedOf(car) < PARK_SPEED;
   const turn = Math.abs(wrapA(car.a - b.a));

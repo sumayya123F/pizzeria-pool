@@ -12,7 +12,11 @@ export const PET_INFO: Record<PetKind, PetInfo> = {
 };
 export const PET_KINDS = Object.keys(PET_INFO) as PetKind[];
 
-export interface Pet { id: string; kind: PetKind; name: string; /** 0 to 5 hearts: treats and toys fill it, it drops a heart a day */ joy: number; /** the day joy was last counted */ day: string }
+export interface Pet { id: string; kind: PetKind; name: string; /** 0 to 5 hearts: treats and toys fill it, it drops a heart a day */ joy: number; /** the day joy was last counted */ day: string; /** the last day you fed it at home, and took it for a walk in town */ fed?: string; walked?: string }
+
+/** The pets that walk about with you, at home and in town (the goldfish and the budgie stay at home); three at most. */
+export const WALKING_PETS: readonly string[] = ['puppy', 'kitten', 'bunny'];
+export const walkers = <T extends { kind: string }>(l: readonly T[]): T[] => l.filter((p) => WALKING_PETS.includes(p.kind)).slice(0, 3);
 
 /** Things for your pets, from the shelves. */
 export const PET_GOODS = [
@@ -28,6 +32,12 @@ export function joyNow(p: Pet, today: string): number {
   return Math.max(1, p.joy - days);
 }
 export const treat = (p: Pet, n: number, today: string): Pet => ({ ...p, joy: Math.min(5, joyNow(p, today) + n), day: today });
+
+/** Dinner at home: a heart, once a day (it's full after that). */
+export const canFeed = (p: Pet, today: string) => p.fed !== today;
+export const fed = (p: Pet, today: string): Pet => (canFeed(p, today) ? { ...treat(p, 1, today), fed: today } : p);
+/** A walk in town together: a heart, once a day. */
+export const walked = (p: Pet, today: string): Pet => (p.walked === today ? p : { ...treat(p, 1, today), walked: today });
 
 /* ---------- a shift: animals need things, you pick the right thing to do ---------- */
 

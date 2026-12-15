@@ -10,6 +10,8 @@
 @keyframes hw-lift{50%{transform:translateY(-3px)}}
 @media (prefers-reduced-motion:reduce){.hw-lift-arrow{animation:none}}
 .hw-view{position:absolute;left:14px;top:126px;z-index:2;display:inline-flex;align-items:center;gap:6px;background:#FFFDF7;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.hw-pets{position:absolute;left:14px;top:170px;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.hw-pets .btn{display:inline-flex;align-items:center;gap:6px;background:#FFFDF7;box-shadow:0 4px 12px rgba(0,0,0,.18)}
 .hw-room{position:absolute;left:14px;top:86px;margin:0;padding:4px 12px;border-radius:10px;background:rgba(255,253,247,.9);font:700 16px Fredoka,sans-serif;color:#2B2118;z-index:1;pointer-events:none}
 .hw-room small{font:700 12px Nunito,sans-serif;color:#6A5341}
 .hw-read .hw-read-body{overflow:auto;padding:12px}

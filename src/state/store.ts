@@ -237,6 +237,8 @@ export interface BuilderState {
   room: RoomTab | null;
   /** this market trip was a quick one from the back room: the shop day carries on after */
   tripFromRoom: boolean;
+  /** out in town on foot (no car), for this whole trip */
+  tripOnFoot: boolean;
   /** stickers just earned, shown one after another */
   stickers: string[];
   levelUp: Level | null;
@@ -300,7 +302,7 @@ export class BuilderStore {
       pizza, past: [], future: [], drag: null, pdrag: null, poofs: [], confetti: [], badge: '', toast: '', announce: '',
       spread: false, bump: false, bumped: false, shownTotal: this.lastTotal, hintSeen: lsGet(HINT_KEY) === '1',
       soundOn: profile.sound ?? IS_APP, menuOpen: false, sheetOpen: false, confirmClear: false, drinksOpen: false, sidesOpen: false, online: navigator.onLine, shop: null, shopBest: Number(lsGet(SHOP_BEST_KEY)) || 0, shopEarned: Number(lsGet(SHOP_EARNED_KEY)) || 0, registerOpen: false, firstOrder: !lsGet(FIRST_ORDER_KEY),
-      wallet: Number(lsGet(WALLET_KEY) ?? lsGet(SHOP_EARNED_KEY)) || 0, owned: loadOwned(), trip: null, tripAt: '', tripTo: '', tripWas: 'there', openBiz: null, openBizAt: null, tripDone: [],
+      wallet: Number(lsGet(WALLET_KEY) ?? lsGet(SHOP_EARNED_KEY)) || 0, owned: loadOwned(), trip: null, tripAt: '', tripTo: '', tripWas: 'there', tripOnFoot: false, openBiz: null, openBizAt: null, tripDone: [],
       marketPhase: 'aisles', cart: {}, shopperAt: '', scanned: 0, lastReceipt: null, stock: loadStock(), supplies: loadSupplies(), pantry: loadPantry(), deliveries: loadOrders(lsGet(DELIVERY_KEY)), candies: Number(lsGet(CANDY_KEY)) || 0, checkout: null, form: defaultForm(),
       touched: {}, submitted: false, submitting: false, submitError: '', slots: [], order: null, orderDrive: false,
       profile, prep: null, book: null, decorOpen: false, photoOpen: false, stickers: [], levelUp: null, room: null, tripFromRoom: false,
@@ -911,7 +913,7 @@ export class BuilderStore {
     this.tripDay = (this.state.shop?.day ?? 0) + 1;
     lsSet(SHOP_BEST_KEY, String(Math.max(this.state.shopBest, sh?.coins ?? 0)));
     document.body.style.overflow = 'hidden';
-    this.setState({ trip: 'there', tripAt: '', tripDone: [], registerOpen: false, shop: null, shopBest: Math.max(this.state.shopBest, sh?.coins ?? 0), cart: {}, marketPhase: 'aisles', shopperAt: '', scanned: 0, lastReceipt: null });
+    this.setState({ trip: 'there', tripAt: '', tripDone: [], tripOnFoot: false, registerOpen: false, shop: null, shopBest: Math.max(this.state.shopBest, sh?.coins ?? 0), cart: {}, marketPhase: 'aisles', shopperAt: '', scanned: 0, lastReceipt: null });
     this.say(`Restaurant closed. Drive to the market with ${fmt(this.state.wallet)}: follow the yellow arrow.`);
   };
   /** You drove to the market (or skipped the drive). */
@@ -1077,7 +1079,7 @@ export class BuilderStore {
     if (this.state.trip || !HOUSE_BY[houseId]) return;
     const mine = myHouse();
     document.body.style.overflow = 'hidden';
-    this.setState({ trip: 'back', tripAt: mine ? 'home:' + mine.id : '', tripTo: 'house:' + houseId, tripDone: [], tripFromRoom: true, registerOpen: false });
+    this.setState({ trip: 'back', tripAt: mine ? 'home:' + mine.id : '', tripTo: 'house:' + houseId, tripDone: [], tripFromRoom: true, tripOnFoot: false, registerOpen: false });
     this.say(`Drive to ${name}’s house: follow the yellow arrow, and stop by their door.`);
   };
   /** You parked at Pizzeria Pool on a drive and went in: the trip's over, and the shop opens for the day. */
@@ -1340,8 +1342,14 @@ export class BuilderStore {
   /** Pop out to the market from the back room: the day doesn't end, and you come back to the room. */
   openRoomMarket = () => {
     if (this.state.trip) return;
-    this.setState({ trip: 'there', tripAt: '', tripDone: [], tripFromRoom: true, cart: {}, marketPhase: 'aisles', shopperAt: '', scanned: 0, lastReceipt: null });
+    this.setState({ trip: 'there', tripAt: '', tripDone: [], tripFromRoom: true, tripOnFoot: false, cart: {}, marketPhase: 'aisles', shopperAt: '', scanned: 0, lastReceipt: null });
     this.say(`Popping out to the market with ${fmt(this.state.wallet)}. Drive there: follow the yellow arrow.`);
+  };
+  /** Out of the front door on foot, no car (your pets come too): walk anywhere in town, and go into any place. */
+  walkOut = () => {
+    if (this.state.trip) return;
+    this.setState({ trip: 'there', tripAt: '', tripDone: [], tripFromRoom: true, tripOnFoot: true, cart: {}, marketPhase: 'aisles', shopperAt: '', scanned: 0, lastReceipt: null });
+    this.say('Out for a walk. Go anywhere you like: walk into any place on the way, or follow the arrow to the market.');
   };
   /** Adds or changes one of your own menu pizzas. False if it couldn't be saved. */
   saveMenuPizza = (m: MenuPizza): boolean => {

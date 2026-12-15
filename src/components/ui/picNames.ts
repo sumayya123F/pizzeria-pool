@@ -9,6 +9,8 @@ export const PIC_OF: Record<string, string> = {
   "Paws & Whiskers": "paws",
   "Pets": "paws",
   "Pet shop": "paws",
+  "Go for a walk": "shoe",
+  "Walk out": "shoe",
   "A Week by the Sea": "calendar",
   "A cherry": "cherry",
   "A cherry on top": "cherry",

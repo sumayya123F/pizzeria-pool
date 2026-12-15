@@ -3,7 +3,7 @@
 // get when WebGL or three.js isn't available (the cartoon town is in three/scene.ts).
 
 import { ARRIVE_R, BOOST_PADS, CAR_HL, CAR_HW, NPC_HL, NPC_HW, TOWN, type Rect } from '../../game/drive';
-import type { CreateRenderer, DriveEvent, DriveFrame, DriveRenderer, DriveSetup, MapView } from './driveView';
+import { shade as shadeHex, type CreateRenderer, type DriveEvent, type DriveFrame, type DriveRenderer, type DriveSetup, type MapView } from './driveView';
 import { FONT, LAMPS, drawCarTop, footPath, inView, rr } from './paint2d';
 import { carShadow, createSatellite, drawPondLife, makeVignette } from './satellite';
 import { drawOtherCars, drawOtherTags } from './others2d';
@@ -74,6 +74,11 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   if (!ctx) throw new Error('No 2D canvas');
   const { house, weather, reducedMotion, car: carLook } = setup;
   const isVan = setup.vehicle === 'van';
+  // on foot: you're drawn walking, with your pets trotting behind (the path you took, a little way back)
+  const onFoot = setup.vehicle === 'foot';
+  const petLooks = (setup.pets ?? []).slice(0, 3).map((p) => ({ kind: p.kind, colour: p.kind === 'kitten' ? '#F08A24' : p.kind === 'bunny' ? '#EDE6DA' : '#C98236' }));
+  let trail: { x: number; y: number }[] = [];
+  let footStep = 0;
   const mask = document.createElement('canvas');
   const kctx = mask.getContext('2d')!;
   let W = 1, H = 1, dpr = 1;
@@ -106,7 +111,13 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     if (walk && walk.carMoved(C)) walk = null;
     if (walk) walk.elapsed += dt;
     const wp: WalkPose | null = walk ? walk.pose() : null;
-    walkK = reducedMotion ? (walk ? 1 : 0) : Math.max(0, Math.min(1, walkK + (walk ? dt : -dt) * 2));
+    walkK = reducedMotion ? (walk || onFoot ? 1 : 0) : Math.max(0, Math.min(1, walkK + (walk || onFoot ? dt : -dt) * 2));
+    if (onFoot) {
+      footStep += Math.hypot(C.vx, C.vy) * dt / 5.5;
+      const last = trail[0];
+      if (!last || Math.hypot(last.x - C.x, last.y - C.y) > 2) trail.unshift({ x: C.x, y: C.y });
+      if (trail.length > 60) trail = trail.slice(0, 60);
+    }
     if (!cam) cam = { x: C.x, y: C.y - 60 };
     // camera: follow the car, looking a little ahead (or, walking in, between the car and the shop door)
     const lead = reducedMotion ? 0.25 : 0.45;
@@ -167,13 +178,26 @@ export const createRenderer2D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       for (const o of f.others) if (inView({ x: o.x - 30, y: o.y - 30, w: 60, h: 60 }, view)) carShadow(ctx, o.x, o.y, o.a, CAR_HL, CAR_HW);
       drawOtherCars(ctx, f.others, view, f.clock);
     }
-    carShadow(ctx, C.x, C.y, C.a, CAR_HL, CAR_HW);
+    if (onFoot) {
+      // your pets: a little way back along the path you walked
+      petLooks.forEach((p, i) => {
+        const q = trail[Math.min(trail.length - 1, 5 + i * 4)];
+        if (!q) return;
+        const r = p.kind === 'bunny' ? 3.6 : 4.4;
+        ctx.fillStyle = 'rgba(30,40,80,.25)'; ctx.beginPath(); ctx.ellipse(q.x + 1.5, q.y + 2, r * 1.3, r, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = p.colour; ctx.strokeStyle = shadeHex(p.colour, -0.4); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, TAU); ctx.fill(); ctx.stroke();
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(q.x + s * r * 0.6, q.y - r * 0.8, r * 0.38, 0, TAU); ctx.fill(); }
+        if (p.kind === 'puppy' && i === 0) { ctx.strokeStyle = '#C42F20'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(C.x, C.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
+      });
+      drawWalker2D(ctx, { x: C.x, y: C.y, a: C.a, visible: true, step: footStep, size: 1, carDoor: 0, shopDoor: 0 }, look, reducedMotion);
+    } else carShadow(ctx, C.x, C.y, C.a, CAR_HL, CAR_HW);
     // you, under the car while you're still getting out
     if (wp && walk) { drawShopDoor2D(ctx, walk, wp, reducedMotion); drawWalker2D(ctx, wp, look, reducedMotion); }
-    ctx.save(); ctx.translate(C.x, C.y); ctx.rotate(C.a);
-    if (isVan) drawVanTop(ctx, { hl: CAR_HL, hw: CAR_HW, brake: f.braking, hatch: f.van?.hatch });
+    if (!onFoot) { ctx.save(); ctx.translate(C.x, C.y); ctx.rotate(C.a); }
+    if (onFoot) { /* drawn above */ } else if (isVan) drawVanTop(ctx, { hl: CAR_HL, hw: CAR_HW, brake: f.braking, hatch: f.van?.hatch });
     else drawCarTop(ctx, carLook.color, { roofSign: carLook.roofSign, work: carLook.work, stripes: carLook.fast, brake: f.braking, hl: CAR_HL, hw: CAR_HW });
-    ctx.restore();
+    if (!onFoot) ctx.restore();
     if (wp && walk) drawCarDoor2D(ctx, walk, wp, isVan ? '#8FE3CF' : carLook.color);
     if (isVan && f.van) drawVanPeople(ctx, f.van, t, reducedMotion);
 
