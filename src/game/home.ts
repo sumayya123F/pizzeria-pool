@@ -10,15 +10,15 @@
 import { makeFloor, type Box, type P2, type WalkFloor } from './walkgrid';
 
 export type PlanId = 'cottage' | 'bungalow' | 'townhouse' | 'loft' | 'villa' | 'manor' | 'family' | 'flat';
-export type RoomKind = 'hall' | 'landing' | 'kitchen' | 'living' | 'bedroom' | 'guest' | 'library' | 'bathroom' | 'games' | 'kids' | 'parents';
+export type RoomKind = 'hall' | 'landing' | 'kitchen' | 'living' | 'bedroom' | 'guest' | 'library' | 'bathroom' | 'games' | 'kids' | 'parents' | 'balcony';
 /** Things you can do: each piece of furniture with a spot has a button when you stand in front of it. */
 export type SpotId =
   | 'out' | 'up' | 'down' | 'cook' | 'recipes' | 'pantry' | 'friends' | 'reviews' | 'menu' | 'photos' | 'challenges' | 'maps'
-  | 'sleep' | 'chefbook' | 'decor' | 'sound' | 'books' | 'read' | 'mirror';
+  | 'sleep' | 'chefbook' | 'decor' | 'sound' | 'books' | 'read' | 'mirror' | 'eat' | 'balcony';
 export type FurnKind =
   | 'frontdoor' | 'stairs' | 'stove' | 'cupboard' | 'fridge' | 'counter' | 'table' | 'sofa' | 'tv' | 'corkboard' | 'chalkboard'
   | 'photowall' | 'trophies' | 'sidetable' | 'bed' | 'desk' | 'easel' | 'radio' | 'bookcase' | 'armchair' | 'bath' | 'toilet'
-  | 'basin' | 'plant' | 'coats' | 'wardrobe' | 'arcade' | 'rug' | 'bunkbed' | 'toybox';
+  | 'basin' | 'plant' | 'coats' | 'wardrobe' | 'arcade' | 'rug' | 'bunkbed' | 'toybox' | 'bistro' | 'flowerbox';
 
 export interface Room { id: string; kind: RoomKind; name: string; floor: number; x0: number; z0: number; x1: number; z1: number }
 /** A doorway in a wall: `along` is the way the wall runs. */
@@ -39,7 +39,7 @@ export interface Furn {
 }
 export type Side = 'n' | 's' | 'e' | 'w';
 /** A wall; an outside wall knows which way is out (`face`). */
-export interface Wall { floor: number; x0: number; z0: number; x1: number; z1: number; outer: boolean; face?: Side }
+export interface Wall { floor: number; x0: number; z0: number; x1: number; z1: number; outer: boolean; face?: Side; low?: boolean }
 /** One block of the house as you see it from outside: a box on the ground and how many floors high. */
 export interface Wing { box: Box; floors: number }
 /** A round staircase: round a pole at (x, z), `r` across, starting at angle `from` (0 = south, then east…) and
@@ -64,6 +64,10 @@ export interface Plan {
   wings: Wing[];
   /** a flat in a block of flats: which floor of the block it's on (0 = the ground floor) and how tall the block is */
   flat?: { level: number; storeys: number };
+  /** a balcony upstairs (or off a flat): its floor, where it is, and which wall of the house it sticks out of */
+  balcony?: { floor: number; box: Box; face: Side };
+  /** where you can walk, when that's more than the house's outline (out onto the balcony) */
+  walkBounds?: Box;
 }
 
 const SPOT_LABEL: Record<SpotId, string> = {
@@ -71,13 +75,13 @@ const SPOT_LABEL: Record<SpotId, string> = {
   pantry: 'Open the fridge', friends: 'Play with friends', reviews: '★ Read your reviews', menu: 'Write a new menu',
   photos: 'Look at your photos', challenges: 'Chef Challenges', maps: 'Slice Maps', sleep: 'Have a nap',
   chefbook: 'Your Chef’s book', decor: 'Decorate your shop', sound: 'Radio: sound on or off', books: 'Your bookshelf',
-  read: 'Sit and read', mirror: 'Look in the mirror',
+  read: 'Sit and read', mirror: 'Look in the mirror', eat: 'Sit at the table', balcony: 'Lean on the railing',
 };
 export const spotLabel = (s: SpotId) => SPOT_LABEL[s];
 
 const ROOM_NAME: Record<RoomKind, string> = {
   hall: 'Hall', landing: 'Landing', kitchen: 'Kitchen', living: 'Living room', bedroom: 'Your bedroom', guest: 'Guest room',
-  library: 'Library', bathroom: 'Bathroom', games: 'Games room', kids: 'Kids’ room', parents: 'Parents’ room',
+  library: 'Library', bathroom: 'Bathroom', games: 'Games room', kids: 'Kids’ room', parents: 'Parents’ room', balcony: 'Balcony',
 };
 
 const YAW: Record<Side, number> = { n: 0, s: Math.PI, w: Math.PI / 2, e: -Math.PI / 2 };
@@ -119,6 +123,22 @@ export function footprint(f: Furn): Box {
   const side = Math.abs(Math.sin(f.yaw)) > 0.5;
   const hw = (side ? f.d : f.w) / 2, hd = (side ? f.w : f.d) / 2;
   return { x0: f.x - hw, z0: f.z - hd, x1: f.x + hw, z1: f.z + hd };
+}
+/** The chairs round a table, on the table's own axes (x across its front, z front to back), each turned to
+ *  face the table: one each side, or (a long table) a row along each side and one at each end. */
+export function tableSeatsLocal(w: number, d: number): { x: number; z: number; yaw: number }[] {
+  const each = w > 1.8 ? Math.floor(w / 0.8) : 1;
+  const out: { x: number; z: number; yaw: number }[] = [];
+  for (let i = 0; i < each; i++) { const x = -w / 2 + (i + 0.5) * (w / each); out.push({ x, z: -d / 2 - 0.22, yaw: 0 }, { x, z: d / 2 + 0.22, yaw: Math.PI }); }
+  if (w > 1.8) out.push({ x: -w / 2 - 0.25, z: 0, yaw: Math.PI / 2 }, { x: w / 2 + 0.25, z: 0, yaw: -Math.PI / 2 });
+  return out;
+}
+/** The chairs round a table in the house that you can sit on (not the ones pushed against a wall), each facing the table. */
+export function tableSeats(plan: Plan, f: Furn): { x: number; z: number; yaw: number }[] {
+  const c = Math.cos(f.yaw), s = Math.sin(f.yaw), fl = floorOf(plan, f.floor);
+  return tableSeatsLocal(f.w, f.d)
+    .map((t) => ({ x: f.x + t.x * c + t.z * s, z: f.z - t.x * s + t.z * c, yaw: f.yaw + t.yaw }))
+    .filter((t) => fl.walkable({ x: t.x - Math.sin(t.yaw) * 0.3, z: t.z - Math.cos(t.yaw) * 0.3 }));
 }
 /** Which way is "out of the front" of a piece of furniture. */
 export const frontOf = (f: Furn): P2 => ({ x: Math.sin(f.yaw), z: Math.cos(f.yaw) });
@@ -191,7 +211,7 @@ function cottage(): Plan {
   b.wall(K, 'w', 0.68, 'cupboard', 1, 0.6, 1.9, 'recipes');
   b.wall(K, 'n', 0.2, 'fridge', 0.9, 0.7, 2, 'pantry');
   b.wall(K, 'n', 0.6, 'counter', 1.6, 0.65, 0.9);
-  b.mid(K, 0.62, 0.62, 'table', 1.2, 0.9, 0.75, 's');
+  b.mid(K, 0.62, 0.62, 'table', 1.2, 0.9, 0.75, 's', 'eat');
   b.wall(L, 'n', 0.55, 'tv', 1.4, 0.45, 1.1, 'friends');
   b.mid(L, 0.55, 0.62, 'sofa', 2, 0.9, 0.8, 'n');
   b.wall(L, 'e', 0.3, 'corkboard', 1.1, 0.1, 0.9, 'reviews', 1);
@@ -230,7 +250,7 @@ function townhouse(): Plan {
   b.wall(K, 'n', 0.5, 'fridge', 0.9, 0.7, 2, 'pantry');
   b.wall(K, 's', 0.45, 'counter', 1.6, 0.65, 0.9);
   b.wall(K, 'w', 0.12, 'counter', 1, 0.65, 0.9);
-  b.wall(K, 'e', 0.3, 'table', 1.2, 0.8, 0.75);
+  b.wall(K, 'e', 0.3, 'table', 1.2, 0.8, 0.75, 'eat');
   b.wall(L, 'e', 0.5, 'tv', 1.4, 0.45, 1.1, 'friends');
   b.mid(L, 0.4, 0.5, 'sofa', 2, 0.9, 0.8, 'e');
   b.wall(L, 'n', 0.5, 'corkboard', 1.1, 0.1, 0.9, 'reviews', 1);
@@ -273,7 +293,7 @@ function villa(): Plan {
   b.wall(K, 'n', 0.3, 'fridge', 0.9, 0.7, 2, 'pantry');
   b.wall(K, 'n', 0.68, 'counter', 1.8, 0.65, 0.9);
   b.wall(K, 'w', 0.08, 'counter', 0.8, 0.65, 0.9);
-  b.mid(K, 0.55, 0.55, 'table', 2, 1, 0.75, 's');
+  b.mid(K, 0.55, 0.55, 'table', 2, 1, 0.75, 's', 'eat');
   b.wall(L, 'e', 0.35, 'tv', 1.4, 0.45, 1.1, 'friends');
   b.mid(L, 0.5, 0.35, 'sofa', 2.2, 0.9, 0.8, 'e');
   b.wall(L, 'n', 0.5, 'corkboard', 1.2, 0.1, 0.9, 'reviews', 1);
@@ -316,7 +336,7 @@ function bungalow(): Plan {
   b.wall(K, 'w', 0.7, 'cupboard', 1, 0.6, 1.9, 'recipes');
   b.wall(K, 'n', 0.6, 'fridge', 0.9, 0.7, 2, 'pantry');
   b.wall(K, 'n', 0.85, 'counter', 1.6, 0.65, 0.9);
-  b.mid(K, 0.6, 0.6, 'table', 1.2, 0.9, 0.75, 's');
+  b.mid(K, 0.6, 0.6, 'table', 1.2, 0.9, 0.75, 's', 'eat');
   b.wall(L, 'n', 0.55, 'tv', 1.4, 0.45, 1.1, 'friends');
   b.mid(L, 0.55, 0.62, 'sofa', 2, 0.9, 0.8, 'n');
   b.mid(L, 0.55, 0.62, 'rug', 3, 1.8, 0.02, 'n', undefined, false);
@@ -356,7 +376,7 @@ function loft(): Plan {
   b.wall(K, 'w', 0.72, 'cupboard', 1, 0.6, 1.9, 'recipes');
   b.wall(K, 'n', 0.15, 'fridge', 0.9, 0.7, 2, 'pantry');
   b.wall(K, 'n', 0.8, 'counter', 1.6, 0.65, 0.9);
-  b.mid(K, 0.55, 0.65, 'table', 1.2, 0.9, 0.75, 's');
+  b.mid(K, 0.55, 0.65, 'table', 1.2, 0.9, 0.75, 's', 'eat');
   b.wall(Ba, 'e', 0.5, 'bath', 1.6, 0.75, 0.6);
   b.wall(Ba, 's', 0.3, 'basin', 0.6, 0.45, 0.85, 'mirror');
   b.wall(Ba, 's', 0.7, 'toilet', 0.45, 0.65, 0.75);
@@ -410,7 +430,7 @@ function manor(): Plan {
   b.wall(K, 'n', 0.3, 'fridge', 0.9, 0.7, 2, 'pantry');
   b.wall(K, 'n', 0.7, 'counter', 1.8, 0.65, 0.9);
   b.wall(K, 'w', 0.1, 'counter', 0.8, 0.65, 0.9);
-  b.mid(K, 0.62, 0.68, 'table', 2, 1, 0.75, 's');
+  b.mid(K, 0.62, 0.68, 'table', 2, 1, 0.75, 's', 'eat');
   b.wall(Lb, 'n', 0.28, 'bookcase', 1.4, 0.45, 2.1, 'books');
   b.wall(Lb, 'n', 0.72, 'bookcase', 1.4, 0.45, 2.1, 'books');
   b.wall(Lb, 'w', 0.5, 'bookcase', 1.4, 0.45, 2.1, 'books');
@@ -476,7 +496,7 @@ function family(): Plan {
   b.wall(K, 'n', 0.6, 'cupboard', 1, 0.6, 1.9, 'recipes');
   b.wall(K, 'n', 0.73, 'fridge', 0.9, 0.7, 2, 'pantry');
   b.wall(K, 'e', 0.5, 'counter', 1.6, 0.65, 0.9);
-  b.mid(K, 0.55, 0.66, 'table', 2.4, 1.1, 0.75, 's');
+  b.mid(K, 0.55, 0.66, 'table', 2.4, 1.1, 0.75, 's', 'eat');
   b.wall(K, 's', 0.8, 'chalkboard', 1, 0.1, 0.8, 'menu', 1);
   b.wall(U, 'e', 0.08, 'plant', 0.5, 0.5, 1.1);
   b.wall(Kd, 'n', 0.25, 'bunkbed', 1.0, 2.0, 1.7);
@@ -511,7 +531,8 @@ function flat(): Plan {
   b.wall(K, 'w', 0.5, 'stove', 0.9, 0.7, 0.9, 'cook');
   b.wall(K, 'n', 0.25, 'cupboard', 1, 0.6, 1.9, 'recipes');
   b.wall(K, 'n', 0.6, 'fridge', 0.9, 0.7, 2, 'pantry');
-  b.wall(K, 's', 0.4, 'counter', 1.6, 0.65, 0.9);
+  b.wall(K, 's', 0.85, 'counter', 0.9, 0.65, 0.9);
+  b.wall(K, 's', 0.32, 'table', 1, 0.7, 0.75, 'eat');
   b.wall(L, 'e', 0.5, 'tv', 1.4, 0.45, 1.1, 'friends');
   b.mid(L, 0.4, 0.5, 'sofa', 2, 0.9, 0.8, 'e');
   b.mid(L, 0.5, 0.5, 'rug', 2.6, 2, 0.02, 'n', undefined, false);
@@ -527,10 +548,10 @@ function flat(): Plan {
   b.wall(Ba, 'n', 0.5, 'bath', 1.6, 0.75, 0.6);
   b.wall(Ba, 'w', 0.55, 'basin', 0.6, 0.45, 0.85, 'mirror');
   b.wall(Ba, 'e', 0.55, 'toilet', 0.45, 0.65, 0.75);
-  b.wall(Bd, 'n', 0.5, 'bed', 1.6, 2.1, 0.55, 'sleep');
-  b.wall(Bd, 'w', 0.75, 'desk', 1.2, 0.6, 0.75, 'chefbook');
+  b.wall(Bd, 'w', 0.45, 'bed', 1.6, 2.1, 0.55, 'sleep');
+  b.wall(Bd, 's', 0.3, 'desk', 1.2, 0.6, 0.75, 'chefbook');
   b.wall(Bd, 'e', 0.25, 'wardrobe', 1.2, 0.6, 2);
-  b.wall(Bd, 's', 0.3, 'easel', 0.7, 0.5, 1.4, 'decor');
+  b.wall(Bd, 's', 0.78, 'easel', 0.7, 0.5, 1.4, 'decor');
   return finish('flat', 'Flat', 'A flat in a block of flats, all on one floor: kitchen, living room, a reading room, bedroom and bathroom. Higher up, you take the lift.', 1, { x0: -5.5, z0: -4, x1: 5.5, z1: 4 }, b);
 }
 
@@ -551,6 +572,8 @@ export function mirrored(p: Plan): Plan {
     walls: p.walls.map((w) => ({ ...w, x0: -w.x1, x1: -w.x0, ...(w.face === 'e' ? { face: 'w' as const } : w.face === 'w' ? { face: 'e' as const } : {}) })),
     inside: pt(p.inside),
     wings: p.wings.map((w) => ({ ...w, box: box(w.box) })),
+    ...(p.walkBounds ? { walkBounds: box(p.walkBounds) } : {}),
+    ...(p.balcony ? { balcony: { ...p.balcony, box: box(p.balcony.box), face: p.balcony.face === 'e' ? 'w' as const : p.balcony.face === 'w' ? 'e' as const : p.balcony.face } } : {}),
     ...(p.stairs ? { stairs: {
       box: box(p.stairs.box), bottom: pt(p.stairs.bottom), top: pt(p.stairs.top),
       ...(p.stairs.round ? { round: { ...p.stairs.round, x: -p.stairs.round.x, from: -p.stairs.round.from, turn: -p.stairs.round.turn } } : {}),
@@ -567,14 +590,91 @@ export function planFor(houseId: string): Plan {
   const kind = KINDS[h % KINDS.length], flip = ((h >>> 7) & 1) === 1;
   // a flat is on one of the floors of its block (on the ground floor now and then; higher up, there's a lift)
   const level = kind === 'flat' ? (h >>> 9) % 5 : 0, storeys = Math.max(level + 1, 3 + ((h >>> 13) % 3));
-  const key = kind + (flip ? '-mirror' : '') + (kind === 'flat' ? `-${level}-${storeys}` : '');
+  // some houses have a balcony upstairs, and flats higher up have one off the back
+  const bal = kind === 'flat' ? level > 0 && ((h >>> 17) & 1) === 0 : PLANS[kind].floors > 1 && (h >>> 17) % 3 !== 0;
+  const key = kind + (flip ? '-mirror' : '') + (kind === 'flat' ? `-${level}-${storeys}` : '') + (bal ? '-balcony' : '');
   let p = variants.get(key);
   if (!p) {
     p = flip ? mirrored(PLANS[kind]) : PLANS[kind];
     if (kind === 'flat') p = { ...p, flat: { level, storeys } };
+    if (bal) p = withBalcony(p, (h >>> 19) & 1);
     variants.set(key, p);
   }
   return p;
+}
+
+/** How far a balcony sticks out, and how wide it is at most. */
+const BAL_D = 1.8, BAL_W = 3.4;
+/** The plan with a balcony off one of its rooms (`pick` chooses between rooms that could have one): out of the
+ *  front of the house upstairs (over the front door, it keeps the rain off the doorstep), or off the back of a flat. It's a little room of its
+ *  own with a railing round it, a door through the wall, a table and chairs and a box of flowers on the rail. */
+export function withBalcony(p: Plan, pick = 0): Plan {
+  const isFlat = p.id === 'flat', fl = isFlat ? 0 : 1, face: Side = isFlat ? 'n' : 's';
+  type Cand = { room: Room; x0: number; x1: number; at: number; free: number };
+  const cands: Cand[] = [];
+  const DW = 1.2;
+  for (const room of p.rooms) {
+    if (room.floor !== fl || room.kind === 'hall' || room.kind === 'bathroom') continue;
+    const at = face === 's' ? room.z1 : room.z0;
+    const wall = p.walls.some((w) => w.floor === fl && w.outer && w.face === face && Math.abs(w.z0 - at) < 1e-6 && Math.min(w.x0, w.x1) < room.x1 && Math.max(w.x0, w.x1) > room.x0);
+    if (!wall) continue;
+    // keep clear of the room's corners (over the front door, it's a roof for the doorstep)
+    const a = room.x0 + 0.5, b = room.x1 - 0.5;
+    if (b - a < 2.4) continue;
+    const w = Math.min(BAL_W, b - a);
+    // the door goes where nothing stands against the wall inside (the balcony is centred on it, if it can be)
+    const inside = p.furn.filter((f) => f.floor === fl && f.solid && f.room === room.id).map(footprint)
+      .filter((q) => (face === 's' ? q.z1 > at - 1.1 : q.z0 < at + 1.1));
+    let best: { door: number; mid: number; d: number } | null = null;
+    for (let mid = a + w / 2; mid <= b - w / 2 + 1e-6; mid += 0.25) for (let dx = -w / 2 + 0.7; dx <= w / 2 - 0.7 + 1e-6; dx += 0.25) {
+      const door = mid + dx;
+      if (inside.some((q) => q.x0 < door + DW / 2 + 0.3 && q.x1 > door - DW / 2 - 0.3)) continue;
+      const d = Math.abs(dx) + Math.abs(mid - (room.x0 + room.x1) / 2) * 0.5;
+      if (!best || d < best.d) best = { door, mid, d };
+    }
+    if (!best) continue;
+    const x0 = best.mid - w / 2, x1 = best.mid + w / 2;
+    const box: Box = face === 's' ? { x0, z0: at, x1, z1: at + BAL_D } : { x0, z0: at - BAL_D, x1, z1: at };
+    // nothing else upstairs out there (the other wing of a U, say)
+    if (p.rooms.some((r) => r !== room && r.floor === fl && r.x0 < box.x1 && r.x1 > box.x0 && r.z0 < box.z1 && r.z1 > box.z0)) continue;
+    cands.push({ room, x0, x1, at, free: best.door });
+  }
+  if (!cands.length) return p;
+  cands.sort((u, v) => (v.x1 - v.x0) - (u.x1 - u.x0) || u.room.x0 - v.room.x0);
+  const c = cands[pick % Math.min(2, cands.length)];
+  const { x0, x1 } = c, cx = c.free;
+  const out = face === 's' ? 1 : -1, zIn = c.at, zOut = c.at + out * BAL_D;
+  const box: Box = { x0, z0: Math.min(zIn, zOut), x1, z1: Math.max(zIn, zOut) };
+  const room: Room = { id: 'balcony', kind: 'balcony', name: 'Balcony', floor: fl, ...box };
+  // a door through the wall: the wall it's in is cut in two
+  const walls: Wall[] = [];
+  for (const wl of p.walls) {
+    const lo = Math.min(wl.x0, wl.x1), hi = Math.max(wl.x0, wl.x1);
+    if (wl.floor === fl && wl.outer && wl.face === face && Math.abs(wl.z0 - zIn) < 1e-6 && Math.abs(wl.z1 - zIn) < 1e-6 && lo < cx - DW / 2 && hi > cx + DW / 2) {
+      walls.push({ ...wl, x0: lo, x1: cx - DW / 2 }, { ...wl, x0: cx + DW / 2, x1: hi });
+    } else walls.push(wl);
+  }
+  // the railing: along the outside edge and the two ends
+  walls.push(
+    { floor: fl, x0, z0: zOut, x1, z1: zOut, outer: true, face, low: true },
+    { floor: fl, x0, z0: box.z0, x1: x0, z1: box.z1, outer: true, face: 'w', low: true },
+    { floor: fl, x0: x1, z0: box.z0, x1, z1: box.z1, outer: true, face: 'e', low: true },
+  );
+  const yawOut = face === 's' ? 0 : Math.PI, yawIn = yawOut + Math.PI;
+  const n = p.furn.length;
+  // flowers on the rail, facing in: stand there to look at the view
+  const furn: Furn[] = [...p.furn, { id: `flowerbox-${n}`, kind: 'flowerbox', floor: fl, room: 'balcony', x: (x0 + x1) / 2, z: zOut - out * 0.12, w: 1.2, d: 0.22, h: 0.25, yaw: yawIn, y: 0.95, spot: 'balcony', solid: false }];
+  // a little table (with two chairs) at one end and a plant in a pot at the other, out of the door's way
+  const ends = [x1 - 0.38, x0 + 0.3].filter((x) => Math.abs(x - cx) > DW / 2 + 0.75);
+  if (ends[0] !== undefined) furn.push({ id: `bistro-${n + 1}`, kind: 'bistro', floor: fl, room: 'balcony', x: ends[0], z: (zIn + zOut) / 2, w: 0.5, d: 0.5, h: 0.72, yaw: yawIn, y: 0, solid: true });
+  if (ends[1] !== undefined) furn.push({ id: `plant-${n + 2}`, kind: 'plant', floor: fl, room: 'balcony', x: ends[1], z: zIn + out * 0.32, w: 0.4, d: 0.4, h: 1, yaw: yawIn, y: 0, solid: true });
+  const bounds: Box = { x0: Math.min(p.bounds.x0, box.x0), z0: Math.min(p.bounds.z0, box.z0), x1: Math.max(p.bounds.x1, box.x1), z1: Math.max(p.bounds.z1, box.z1) };
+  return {
+    ...p, rooms: [...p.rooms, room], walls, furn,
+    doors: [...p.doors, { floor: fl, x: cx, z: zIn, along: 'x', w: DW }],
+    balcony: { floor: fl, box, face },
+    walkBounds: bounds,
+  };
 }
 
 /** Walls are this thick. */
@@ -583,7 +683,7 @@ export const WALL_T = 0.14;
 /** The parts of the house's outline with no room on this floor (outside the L or the U, or over a wing with one
  *  floor), as boxes, so you can't walk there. */
 function voids(plan: Plan, fl: number): Box[] {
-  const C = 0.25, B = plan.bounds, rooms = plan.rooms.filter((r) => r.floor === fl), out: Box[] = [];
+  const C = 0.25, B = plan.walkBounds ?? plan.bounds, rooms = plan.rooms.filter((r) => r.floor === fl), out: Box[] = [];
   for (let z = B.z0; z < B.z1 - 1e-6; z += C) {
     let start: number | null = null;
     for (let x = B.x0; x <= B.x1 + 1e-6; x += C) {
@@ -607,7 +707,7 @@ export function floorOf(plan: Plan, floor: number): WalkFloor {
         ...plan.furn.filter((f) => f.floor === fl && f.solid).map(footprint),
         ...voids(plan, fl),
       ];
-      return makeFloor(plan.bounds, boxes);
+      return makeFloor(plan.walkBounds ?? plan.bounds, boxes);
     });
     floorCache.set(plan, fs);
   }

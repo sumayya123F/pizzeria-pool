@@ -330,3 +330,21 @@
 .dl-sum .hm-small{margin:0}
 .dl-order{white-space:nowrap}
 @media (prefers-color-scheme: dark){.dl-ride{background:#3A3220;color:#FFF3D6}.dl-ride .hm-small{color:#E0D2B0}.dl-note{background:#4A2E1A;color:#FCE7D6}.dl-msg{background:#1F3A1A;color:#E3F4DC}.dl-chip.on{background:#1F3A1A;color:#E3F4DC}}
+
+/* Chat: the town chat on the phone (ChatApp.tsx) */
+.ch-logo{background:linear-gradient(135deg,#7DE0A6,#1F9D63)}
+.ch-who{display:block;font:700 12.5px/1.2 Nunito,sans-serif;color:var(--sm-sub)}
+.ch-list{flex:1;min-height:0;overflow-y:auto;list-style:none;margin:0;padding:12px 12px 6px;display:flex;flex-direction:column;gap:3px}
+.ch-list li{position:relative;align-self:flex-start;max-width:80%;padding:7px 12px 6px;border-radius:18px 18px 18px 6px;background:var(--sm-card);color:var(--sm-ink);font:600 15px/1.35 Nunito,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.08);overflow-wrap:anywhere}
+.ch-list li.first{margin-top:8px}
+.ch-list li.me{align-self:flex-end;background:#1F9D63;color:#fff;border-radius:18px 18px 6px 18px}
+.ch-list li strong{display:block;font:800 12px Nunito,sans-serif;color:#1F7A4E}
+.ch-time{display:inline-block;margin-left:8px;font:700 10.5px Nunito,sans-serif;opacity:.6;vertical-align:bottom}
+.ch-list li.ch-empty{align-self:center;max-width:none;margin:auto;display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px;background:none;box-shadow:none;color:var(--sm-sub);text-align:center}
+.ch-form{flex:none;display:flex;gap:8px;padding:8px 10px;background:var(--sm-card);border-top:1px solid var(--sm-line)}
+.ch-form input{flex:1;min-width:0;min-height:42px;border-radius:999px;border:2px solid var(--sm-line);padding:0 14px;font:600 15px Nunito,sans-serif;color:var(--sm-ink);background:var(--sm-chrome)}
+.ch-form input:focus{outline:none;border-color:#1F9D63}
+.ch-send{min-height:42px;padding:0 16px;border:0;border-radius:999px;background:#1F9D63;color:#fff;font:800 15px Nunito,sans-serif;cursor:pointer}
+.ch-send:disabled{opacity:.45;cursor:default}
+.ch-send:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.sm-bd .ch-list li strong{color:#7DE0A6}

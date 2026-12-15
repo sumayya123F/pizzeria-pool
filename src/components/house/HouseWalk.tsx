@@ -20,6 +20,9 @@ import { useTownStay } from '../drive/TownTogether';
 import { Stick, TownChat, recentSaid, useWalkKeys, useWalkPresence } from '../walk/walkUi';
 import { createHouse, type HouseNear, type HouseScene } from './house3d';
 import { Cooking } from './Cooking';
+import { eatLunch, useLunch } from '../../state/lunch';
+import { RECIPE_BY } from '../../game/recipes';
+import { Pic, picFor } from '../ui/Pic';
 import '../market/market.css';
 import './house.css';
 
@@ -52,7 +55,11 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<HouseScene | null>(null);
   const [near, setNear] = useState<HouseNear>({ floor: 0, outside: true, spot: null, room: undefined, walking: false, busy: false });
-  const [panel, setPanel] = useState<null | 'book' | 'pantry' | 'read'>(null);
+  const [panel, setPanel] = useState<null | 'book' | 'pantry' | 'read' | 'table'>(null);
+  /** at the kitchen table: what you're eating, and how much is left (1 → 0) */
+  const [eating, setEating] = useState<{ name: string; left: number } | null>(null);
+  const [atTable, setAtTable] = useState(false);
+  const lunch = useLunch();
   const [pose, setPose] = useState<null | 'sit' | 'lie'>(null);
   const [note, setNote] = useState('');
   const [lift, setLift] = useState<number | null>(null);
@@ -99,7 +106,22 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
 
   useEffect(() => { if (!note) return; const id = window.setTimeout(() => setNote(''), 3500); return () => window.clearTimeout(id); }, [note]);
 
-  const standUp = () => { if (pose) { scene.current?.pose(null); setPose(null); } };
+  const standUp = () => { if (pose) { scene.current?.pose(null); setPose(null); setAtTable(false); setEating(null); } };
+  // a bite every so often, then the plate's empty
+  useEffect(() => {
+    if (!eating) { scene.current?.meal(null); return; }
+    scene.current?.meal(eating.name, eating.left);
+    if (eating.left <= 0) { const id = window.setTimeout(() => { setEating(null); setNote(`Mmm! That ${eating.name.toLowerCase()} was lovely.`); setPanel('table'); }, 900); return () => window.clearTimeout(id); }
+    const id = window.setTimeout(() => setEating({ ...eating, left: Math.max(0, +(eating.left - 0.25).toFixed(2)) }), store.reduced() ? 400 : 1100);
+    return () => window.clearTimeout(id);
+  }, [eating]); // eslint-disable-line react-hooks/exhaustive-deps
+  const eat = (i: number) => {
+    const id = lunch[i], r = id ? RECIPE_BY[id] : undefined;
+    if (!r) return;
+    eatLunch(i);
+    setPanel(null);
+    setEating({ name: r.name, left: 1 });
+  };
   const use = (spot: SpotId) => {
     if (viewing && (OWNER_ONLY.has(spot) || spot === 'recipes')) { setNote('Buy the house and it’s all yours!'); return; }
     if (viewing && spot === 'out') { viewing.onClose(); return; }
@@ -111,6 +133,8 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
       case 'read': scene.current?.pose('sit'); setPose('sit'); if (!visitor) setPanel('read'); else setNote('You sit down with a good book.'); return;
       case 'sleep': scene.current?.pose('lie'); setPose('lie'); setNote('Zzz… a lovely nap. You feel ready for anything!'); return;
       case 'mirror': setNote('Looking good, chef!'); return;
+      case 'eat': scene.current?.pose('sit'); setPose('sit'); setAtTable(true); setPanel('table'); return;
+      case 'balcony': setNote(plan.flat ? `What a view from floor ${plan.flat.level}! You can see right across Slice Street.` : 'What a view! The street, the gardens and the sea far away.'); return;
       case 'out': if (visitor) { onSpot('out'); return; } saved = null; onSpot('out'); return;
       default: onSpot(spot);
     }
@@ -120,6 +144,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
   let act: { label: string; run: () => void } | null = null;
   if (near.busy) act = null;
   else if (near.outside) act = { label: plan.flat ? (plan.flat.level ? 'Go in and take the lift' : 'Go in') : viewing ? 'Let yourself in' : visitor ? `Ring the bell and go in` : 'Open the door', run: () => scene.current?.goIn() };
+  else if (pose && atTable && !panel && !eating) act = { label: 'Eat or read', run: () => setPanel('table') };
   else if (pose) act = { label: pose === 'lie' ? 'Get up' : 'Stand up', run: () => { standUp(); setPanel(null); } };
   else if (spot?.spot) {
     const sp = spot.spot;
@@ -172,6 +197,8 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
             <option value="">Walk to…</option>
             {rooms.map((r) => { const sp = mainSpot(r); return sp ? <option key={r.id} value={sp}>{r.name}{plan.floors > 1 ? (r.floor ? ' (upstairs)' : ' (downstairs)') : ''}</option> : null; })}
             <option value="recipes">The recipe book</option>
+            <option value="eat">The kitchen table</option>
+            {plan.balcony && <option value="balcony">The balcony</option>}
             <option value="read">A comfy chair to read in</option>
             <option value="sleep">Your bed</option>
             <option value="out">The front door</option>
@@ -206,7 +233,39 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
       {!near.outside && <p className="hw-room" aria-hidden="true">{near.room?.name ?? ''}{plan.floors > 1 ? <small>{near.floor ? ' · upstairs' : ' · downstairs'}</small> : null}</p>}
 
       {(panel === 'book' || panel === 'pantry') && (
-        <Cooking mode={panel} visitor={visitor} onClose={() => setPanel(null)} onShop={() => { setPanel(null); saved = null; onSpot('out'); }} />
+        <Cooking mode={panel} visitor={visitor} onClose={() => setPanel(atTable ? 'table' : null)} onShop={() => { setPanel(null); standUp(); saved = null; onSpot('out'); }} />
+      )}
+      {panel === 'table' && (
+        <section className="mw-panel hw-table" role="dialog" aria-label="At the kitchen table" style={{ ['--ac' as string]: '#B07A45' }}>
+          <div className="mw-panel-h">
+            <h3>At the kitchen table</h3>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPanel(null)}>✕ Close</button>
+          </div>
+          <div className="hw-table-body">
+            <button type="button" className="hw-table-big" onClick={() => setPanel('book')}>
+              <Pic id="openbook" size="2em" />
+              <span><strong>Read the recipe book</strong><small>Look through the recipes while you sit</small></span>
+            </button>
+            <h4>Eat something</h4>
+            {visitor ? <p className="muted">{`It’s ${visitor}’s food. Ask them!`}</p> : lunch.length ? (
+              <ul className="hw-table-food">
+                {lunch.map((id, i) => {
+                  const r = RECIPE_BY[id];
+                  return r ? (
+                    <li key={i}>
+                      <Pic id={picFor(r.name)} size="1.6em" />
+                      <span>{r.name}</span>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => eat(i)}>Eat</button>
+                    </li>
+                  ) : null;
+                })}
+              </ul>
+            ) : (
+              <p className="muted">Nothing ready to eat. Cook something and a portion is saved for you (and your school lunch).</p>
+            )}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setPanel(null); standUp(); }}>Stand up</button>
+          </div>
+        </section>
       )}
       {panel === 'read' && (
         <section className="mw-panel hw-read" role="dialog" aria-label="Your books" style={{ ['--ac' as string]: '#7A5230' }}>

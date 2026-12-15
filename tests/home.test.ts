@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { HOUSES } from '../src/game/drive';
-import { PLANS, findSpot, floorOf, footprint, mirrored, planFor, roomAt, spotAt, standAt, type Plan, type SpotId } from '../src/game/home';
+import { PLANS, findSpot, floorOf, footprint, mirrored, planFor, roomAt, spotAt, standAt, tableSeats, withBalcony, type Plan, type SpotId } from '../src/game/home';
 
-const ALL_SPOTS: SpotId[] = ['out', 'cook', 'recipes', 'pantry', 'friends', 'reviews', 'menu', 'photos', 'challenges', 'maps', 'sleep', 'chefbook', 'decor', 'sound', 'books', 'read', 'mirror'];
+const ALL_SPOTS: SpotId[] = ['out', 'cook', 'recipes', 'pantry', 'friends', 'reviews', 'menu', 'photos', 'challenges', 'maps', 'sleep', 'chefbook', 'decor', 'sound', 'books', 'read', 'mirror', 'eat'];
 
 describe('houses', () => {
   it('come in eight kinds, each either way round, spread over the town', () => {
@@ -23,7 +23,8 @@ describe('houses', () => {
   });
 
   // every plan, and every house in town (some of them the other way round)
-  const all = new Set<Plan>([...Object.values(PLANS), ...Object.values(PLANS).map(mirrored), ...HOUSES.map((h) => planFor(h.id))]);
+  const all = new Set<Plan>([...Object.values(PLANS), ...Object.values(PLANS).map(mirrored), ...HOUSES.map((h) => planFor(h.id)),
+    ...Object.values(PLANS).flatMap((p) => [withBalcony(p, 0), withBalcony(mirrored(p), 1)])]);
   for (const plan of all) {
     describe(plan.name + (plan.mirror ? ' (the other way round)' : ''), () => {
       it('has a kitchen, a bedroom, a library and a bathroom', () => {
@@ -39,11 +40,11 @@ describe('houses', () => {
 
       it('keeps the furniture inside the house, not on top of other furniture', () => {
         for (const f of plan.furn) {
-          const b = footprint(f);
-          expect(b.x0, f.id).toBeGreaterThanOrEqual(plan.bounds.x0);
-          expect(b.x1, f.id).toBeLessThanOrEqual(plan.bounds.x1);
-          expect(b.z0, f.id).toBeGreaterThanOrEqual(plan.bounds.z0);
-          expect(b.z1, f.id).toBeLessThanOrEqual(plan.bounds.z1);
+          const b = footprint(f), B = plan.walkBounds ?? plan.bounds;
+          expect(b.x0, f.id).toBeGreaterThanOrEqual(B.x0);
+          expect(b.x1, f.id).toBeLessThanOrEqual(B.x1);
+          expect(b.z0, f.id).toBeGreaterThanOrEqual(B.z0);
+          expect(b.z1, f.id).toBeLessThanOrEqual(B.z1);
           const room = plan.rooms.find((r) => r.id === f.room)!;
           expect(roomAt(plan, f.floor, f), f.id).toBe(room);
         }
@@ -79,10 +80,56 @@ describe('houses', () => {
         }
       });
 
+      it('has chairs at the kitchen table you can sit on', () => {
+        const t = plan.furn.find((f) => f.spot === 'eat')!;
+        expect(t.kind).toBe('table');
+        expect(plan.rooms.find((r) => r.id === t.room)!.kind).toBe('kitchen');
+        const seats = tableSeats(plan, t);
+        expect(seats.length).toBeGreaterThan(0);
+        for (const s of seats) {
+          // each chair faces the table
+          const toT = Math.atan2(t.x - s.x, t.z - s.z);
+          expect(Math.abs(Math.atan2(Math.sin(toT - s.yaw), Math.cos(toT - s.yaw))), t.id).toBeLessThan(Math.PI / 2);
+        }
+      });
+
       it('finds things by what they do', () => {
         expect(findSpot(plan, 'cook', 0)?.kind).toBe('stove');
         expect(findSpot(plan, 'read', 0)?.kind).toBe('armchair');
       });
+    });
+  }
+});
+
+describe('balconies', () => {
+  it('some houses in town have one upstairs, and some flats off the back', () => {
+    const withB = HOUSES.map((h) => planFor(h.id)).filter((p) => p.balcony);
+    expect(withB.length).toBeGreaterThanOrEqual(8);
+    expect(withB.length).toBeLessThan(HOUSES.length);
+    expect(withB.some((p) => p.flat)).toBe(true);
+    expect(withB.some((p) => !p.flat && p.balcony!.face === 's' && p.balcony!.floor === 1)).toBe(true);
+  });
+  for (const k of Object.keys(PLANS) as (keyof typeof PLANS)[]) {
+    if (PLANS[k].floors < 2 && k !== 'flat') continue;
+    it(`a ${k} can have one: out through a door, with a railing round it`, () => {
+      const p = withBalcony(PLANS[k]), b = p.balcony!;
+      expect(b, k).toBeTruthy();
+      const room = p.rooms.find((r) => r.kind === 'balcony')!;
+      const fl = floorOf(p, b.floor);
+      // sticking out of the house
+      if (b.face === 's') expect(b.box.z1).toBeGreaterThan(p.walls.filter((w) => w.floor === 1 && !w.low).reduce((z, w) => Math.max(z, w.z0, w.z1), -99));
+      else expect(b.box.z0).toBeLessThan(p.bounds.z0);
+      // you can walk out onto it from the stairs (or the front door of a flat)
+      const mid = fl.nearestWalkable({ x: (room.x0 + room.x1) / 2, z: (room.z0 + room.z1) / 2 });
+      expect(roomAt(p, b.floor, mid)?.kind).toBe('balcony');
+      expect(fl.pathTo(b.floor ? p.stairs!.top : p.inside, mid).length).toBeGreaterThan(0);
+      // but not off the edge
+      const over = b.face === 's' ? { x: mid.x, z: b.box.z1 + 0.4 } : { x: mid.x, z: b.box.z0 - 0.4 };
+      expect(fl.walkable(over)).toBe(false);
+      expect(p.walls.filter((w) => w.low).length).toBe(3);
+      // the ground floor under it is still just garden
+      if (b.floor === 1) expect(floorOf(p, 0).walkable(mid)).toBe(false);
+      expect(p.furn.some((f) => f.spot === 'balcony' && f.room === 'balcony')).toBe(true);
     });
   }
 });

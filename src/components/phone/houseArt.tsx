@@ -145,12 +145,12 @@ function FlatFront({ id, plan, style, className }: { id: string; plan: Plan; sty
 
 const ROOM_COLOURS: Record<RoomKind, string> = {
   hall: '#EDE3D2', landing: '#EDE3D2', kitchen: '#FFE29A', living: '#BFE3F2', bedroom: '#F7C8DC', guest: '#E8D3F2',
-  library: '#D4E8C2', bathroom: '#C9F2EC', games: '#FFD2B3', kids: '#C9DDF7', parents: '#F2D9E8',
+  library: '#D4E8C2', bathroom: '#C9F2EC', games: '#FFD2B3', kids: '#C9DDF7', parents: '#F2D9E8', balcony: '#E3D5C0',
 };
 
 /** One floor of the house from above, the front door at the bottom. */
 export function FloorPlan({ plan, floor, className }: { plan: Plan; floor: number; className?: string }) {
-  const { x0, z0, x1, z1 } = plan.bounds;
+  const { x0, z0, x1, z1 } = plan.walkBounds ?? plan.bounds;
   const rooms = plan.rooms.filter((r) => r.floor === floor);
   const hall = plan.rooms.find((r) => r.kind === 'hall' && r.floor === 0);
   const st = plan.stairs?.box;

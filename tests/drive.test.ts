@@ -42,6 +42,27 @@ function onHighway(): CarState {
   return { ...startCar(), x: p.x - p.dy * 48, y: p.y + p.dx * 48, a: Math.atan2(p.dy, p.dx) };
 }
 
+const OLD_TOWN = ['7-station-road', '6-station-road', '18-station-road', '22-station-road', '20-high-street', '17-maple-avenue', '14-maple-avenue', '7-school-lane', '13-school-lane',
+  '6-hilltop-rise', '9-piston-road', '25-piston-road', '22-piston-road', '26-piston-road', '9-willow-lane', '24-willow-lane', '7-mill-lane', '13-mill-lane', '12-mill-lane', '21-mill-lane',
+  '25-mill-lane', '29-mill-lane', '26-mill-lane', '15-meadow-way', '7-hawthorn-close', '7-cliff-road', '11-cliff-road', '19-cliff-road', '22-cliff-road', '19-letterbox-lane',
+  '10-letterbox-lane', '14-letterbox-lane', '6-coin-street', '10-coin-street', '7-seaside-walk', '21-seaside-walk', '10-sugar-loaf-row', '18-espresso-row', '6-margherita-way',
+  '10-margherita-way', '15-hope-street', '13-kings-road', '7-fern-close'];
+
+describe('Lantern Hill, the new side of town', () => {
+  it('kept every house in the old town, and added streets of new ones out east', () => {
+    expect(HOUSES.slice(0, OLD_TOWN.length).map((h) => h.id)).toEqual(OLD_TOWN);
+    const fresh = HOUSES.slice(OLD_TOWN.length);
+    expect(fresh.length).toBeGreaterThanOrEqual(25);
+    expect(new Set(fresh.map((h) => h.street)).size).toBeGreaterThanOrEqual(6);
+    for (const h of fresh) expect(h.cx, h.id).toBeGreaterThan(2800);
+    expect(TOWN.roundabouts.some((r) => r.name === 'Lighthouse Roundabout')).toBe(true);
+    expect(TOWN.w).toBeGreaterThan(4000);
+  });
+  it('has its own way on and off the Coast Road', () => {
+    expect(TOWN.exits.some((s) => JSON.stringify(s).includes('Lantern Hill'))).toBe(true);
+  });
+});
+
 describe('the town of Slice Street', () => {
   it('is the same every time', () => {
     expect(JSON.stringify(buildTown())).toBe(JSON.stringify(TOWN));
