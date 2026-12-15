@@ -1,0 +1,21 @@
+/* Sandy Bay Beach: the bits on top of the 3D view (the rest comes from the market's walk, market.css). */
+.bw .mw-canvas { background: #A9DDF5; }
+.bw-status, .bw-shells {
+  position: absolute; left: 14px; z-index: 3; margin: 0; display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 999px; background: rgba(255, 253, 246, .92); color: #2B2118;
+  font: 800 14px/1.2 Nunito, system-ui, sans-serif; box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
+}
+.bw-status { top: 86px; }
+.bw-shells { top: 126px; }
+.bw-note {
+  position: absolute; left: 50%; top: 132px; transform: translateX(-50%); z-index: 4; margin: 0; max-width: min(90vw, 460px);
+  padding: 9px 16px; border-radius: 14px; background: #FFF8E1; border: 2px solid #F2C230; color: #2B2118; text-align: center;
+  font: 800 15px/1.3 Nunito, system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0, 0, 0, .15);
+}
+.bw .mw-act .btn { display: inline-flex; align-items: center; gap: 8px; }
+.bw-fail { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; text-align: center; background: #FFF8EE; z-index: 60; }
+@media (max-width: 560px) {
+  .bw-status { top: 112px; font-size: 13px; }
+  .bw-shells { top: 150px; font-size: 13px; }
+  .bw-note { top: 190px; font-size: 14px; }
+}

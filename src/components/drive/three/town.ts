@@ -198,6 +198,19 @@ function rooftop(m: Merge, F: Frame, kind: string, y: number, color: string) {
       at(roundBox(1.6, 0.3, 1.1, 0.14), 0, 0.9, z + 0.15, 1, 1, 1, '#FFF1E6');
       at(roundBox(0.7, 0.6, 0.25, 0.12), -0.3, 1.25, z - 0.2, 1, 1, 1, '#FFD45C', 0.2); break;
     }
+    case 'Beach': // a striped beach umbrella
+      at(SHAPES.cyl8, 0, 0, z, 0.12, 2.6, 0.12, '#FFFFFF');
+      at(new THREE.ConeGeometry(1.6, 0.8, 12), 0, 2.7, z, 1, 1, 1, '#F2C230');
+      at(new THREE.ConeGeometry(1.0, 0.55, 12), 0, 2.86, z, 1, 1, 1, '#E2412F'); break;
+    case 'Taxi': // a TAXI roof sign
+      at(roundBox(2.8, 1.0, 0.9, 0.2), 0, 0.4, z, 1, 1, 1, '#FFC21A');
+      at(roundBox(2.4, 0.5, 0.95, 0.1), 0, 0.65, z, 1, 1, 1, '#2B2118');
+      for (const k of [-0.9, -0.3, 0.3, 0.9]) at(roundBox(0.32, 0.32, 1.0, 0.04), k, 0.74, z, 1, 1, 1, '#FFE89A'); break;
+    case 'Pets': { // a big paw
+      at(ball, 0, 1.0, z, 1.0, 0.8, 0.35, color);
+      for (const [x, y] of [[-0.95, 1.95], [-0.35, 2.3], [0.35, 2.3], [0.95, 1.95]]) at(ball, x, y, z, 0.32, 0.38, 0.3, color);
+      break;
+    }
     case 'Gas': // a green fuel drop
       at(ball, 0, 1.3, z, 1.05, 1.1, 0.8, '#2F8F46'); at(new THREE.ConeGeometry(0.8, 1.3, 14), 0, 2.6, z, 1, 0.9, 0.62, '#2F8F46');
       at(ball, -0.35, 1.5, z + 0.55, 0.22, 0.3, 0.1, '#FFFFFF'); break;

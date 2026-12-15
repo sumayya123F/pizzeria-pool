@@ -1105,6 +1105,13 @@ export class BuilderStore {
     this.setState({ trip: this.state.tripWas });
     this.say(this.state.tripWas === 'there' ? `Back in the car. Follow the yellow arrow to the market${myHouse() ? ', or stop by your front door to go home' : ''}.` : 'Back in the car. Follow the yellow arrow home.');
   };
+  /** A taxi ride from wherever you are (a shop in town) to another stop: you're dropped off there, and your car is
+   *  brought round for you. */
+  taxiTo = (id: string) => {
+    if (this.state.trip !== 'visit') return;
+    this.setState({ trip: this.state.tripWas || 'back' });
+    this.pullUpAt(id);
+  };
   /** Open one of your own businesses on top of the drive (you parked outside it). Closing it brings you back. */
   runBusiness = (id: string, at: 'challenges' | null = null) => this.setState({ openBiz: id, openBizAt: at });
   /** GameApp has opened it. */

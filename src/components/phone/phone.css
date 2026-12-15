@@ -152,8 +152,10 @@
 .sm-quick.sm-friends{top:114px}
 
 /* the apps along the bottom of the phone: Maps and Homes */
-.sm-dock{flex:none;display:flex;gap:6px;padding:6px 10px 16px;background:var(--sm-card);border-top:1px solid var(--sm-line);position:relative;z-index:5}
-.sm-dock button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:0;border-radius:14px;background:none;color:var(--sm-sub);font:800 14.5px Nunito,sans-serif;cursor:pointer}
+.sm-dock{flex:none;display:flex;gap:4px;padding:6px 10px 16px;background:var(--sm-card);border-top:1px solid var(--sm-line);position:relative;z-index:5;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 22px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 22px),transparent 100%)}
+.sm-dock::-webkit-scrollbar{display:none}
+.sm-dock button{flex:1 0 76px;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:60px;border:0;border-radius:14px;background:none;color:var(--sm-sub);font:800 15px Nunito,sans-serif;cursor:pointer;scroll-snap-align:start}
 .sm-dock button.on{background:var(--sm-hover);color:var(--sm-blue)}
 .sm-dock button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 @media (max-width:640px),(max-height:620px){.sm-dock{padding-bottom:calc(8px + env(safe-area-inset-bottom))}}
@@ -211,9 +213,9 @@
 .hm-tour{position:fixed;inset:0;z-index:125}
 .hm-tour-wait{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#F3E9D6;font:700 22px Fredoka,sans-serif;color:#2B2118}
 @media (prefers-color-scheme: dark){.hm-plan-name{fill:#3A2A1A}.hm-price{background:#6B5410;color:#FFF3C4}}
-/* four apps in the dock: icon over the name */
-.sm-dock button{flex-direction:column;gap:0;font-size:12.5px;padding:2px 0}
-.sm-dock button span{font-size:20px;line-height:1.1}
+/* the apps in the dock: a picture over the name */
+.sm-dock button{flex-direction:column;gap:2px;font-size:15px;padding:4px 2px}
+.sm-dock button span{line-height:1.1;white-space:nowrap}
 
 /* Today: the weather, the jobs board, what's on (TodayApp.tsx) */
 .td-logo{background:linear-gradient(135deg,#9BD3F5,#3B7DD8)}

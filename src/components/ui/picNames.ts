@@ -2,6 +2,13 @@
 // Which picture goes with each thing in the game, by its name.
 
 export const PIC_OF: Record<string, string> = {
+  "Sandy Bay Beach": "beach",
+  "Beach": "beach",
+  "Seagull Cabs": "taxi",
+  "Taxi": "taxi",
+  "Paws & Whiskers": "paws",
+  "Pets": "paws",
+  "Pet shop": "paws",
   "A Week by the Sea": "calendar",
   "A cherry": "cherry",
   "A cherry on top": "cherry",

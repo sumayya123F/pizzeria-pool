@@ -197,6 +197,12 @@ const SHOP_INFO: Record<string, { what: string; words: string[]; info: string[] 
     info: ['Beds, sofas, rugs, lamps and wallpaper for your house', 'Houses for sale: look round, then move in', 'Work here: help customers find what they need'] },
   School: { what: 'School', words: ['school', 'primary school', 'classroom', 'class', 'teacher', 'playground', 'lessons', 'lesson', 'maths', 'math', 'spelling', 'science', 'learn', 'homework'],
     info: ['Go in for lessons: maths, spelling, science and the town', 'Earn gold stars on your report card', 'A playground and a big sports field'] },
+  Beach: { what: 'Beach', words: ['beach', 'sea', 'seaside', 'sand', 'sandy', 'swim', 'swimming', 'paddle', 'waves', 'surf', 'shells', 'sandcastle', 'sunbathe', 'lifeguard', 'ocean', 'sandy bay'],
+    info: ['Walk on the sand, paddle and swim in the sea', 'Build a sandcastle and look for shells', 'Ice creams from the beach kiosk'] },
+  Taxi: { what: 'Taxi office', words: ['taxi', 'taxis', 'cab', 'cabs', 'taxi rank', 'ride', 'lift', 'get a lift', 'driver', 'taxi driver', 'seagull cabs', 'uber'],
+    info: ['Take a cab anywhere in town', 'Work here: drive a taxi and pick up fares'] },
+  Pets: { what: 'Pet shop', words: ['pet shop', 'pets', 'pet', 'dog', 'dogs', 'puppy', 'puppies', 'cat', 'cats', 'kitten', 'kittens', 'hamster', 'rabbit', 'bunny', 'fish', 'goldfish', 'pet food', 'adopt', 'vet', 'paws'],
+    info: ['Adopt a puppy, a kitten, a bunny or a goldfish', 'Food, beds and toys for your pet', 'Work here: feed, wash and walk the animals'] },
 };
 
 /** Words for each kind of road (so "highway" finds the Coast Road, "roundabout" every circle). */

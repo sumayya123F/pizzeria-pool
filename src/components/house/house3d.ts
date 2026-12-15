@@ -37,6 +37,10 @@ export interface HouseScene {
   climb(): void;
   /** Sit in the armchair / lie on the bed you're at, or stand up. */
   pose(p: 'sit' | 'lie' | null): void;
+  /** How you see the house: from above (like a doll's house) or through your own eyes. */
+  view(v: 'over' | 'eyes'): void;
+  /** Looking round through your eyes: turn by this much (radians). */
+  turn(by: number): void;
   /** Sitting at the table: a plate of this in front of you (`left` of it, 1 down to 0), or none. */
   meal(food: string | null, left?: number): void;
   where(): { floor: number; x: number; z: number; outside: boolean };
@@ -62,6 +66,42 @@ export interface HouseOptions {
   /** in the lift up to a flat: the floor you're passing (null once you're out) */
   onLift?(floor: number | null): void;
   link?: HouseLink;
+  /** your pets that walk about with you (from Paws & Whiskers): a puppy, a kitten or a bunny, and its name */
+  pets?: { kind: string; name: string }[];
+}
+
+/** A pet as a little toy animal, facing +Z, feet at 0. */
+function petGeometry(kind: string, seed: number) {
+  const m = new Merge();
+  const r = rng(seed);
+  if (kind === 'kitten') {
+    const c = ['#F08A24', '#3B3550', '#D8D2C8', '#9A8A7A'][Math.floor(r() * 4)];
+    m.add(SHAPES.ballLo, 0, 0.2, 0, 0.13, 0.11, 0.22, c);
+    m.add(SHAPES.ballLo, 0, 0.33, 0.2, 0.11, 0.1, 0.1, c);
+    for (const sd of [-1, 1]) m.add(new THREE.ConeGeometry(0.04, 0.08, 4), sd * 0.06, 0.45, 0.2, 1, 1, 1, c);
+    for (const sd of [-1, 1]) m.add(SHAPES.ballLo, sd * 0.04, 0.35, 0.29, 0.015, 0.02, 0.01, '#2B2118');
+    m.add(SHAPES.cyl6, 0, 0.22, -0.2, 0.03, 0.3, 0.03, c, 0, -0.6, 0);
+    for (const [x, z] of [[-0.07, 0.12], [0.07, 0.12], [-0.07, -0.12], [0.07, -0.12]]) m.add(SHAPES.cyl6, x, 0, z, 0.05, 0.14, 0.05, c);
+  } else if (kind === 'bunny') {
+    const c = ['#FFFFFF', '#D8D2C8', '#9A7A5A'][Math.floor(r() * 3)];
+    m.add(SHAPES.ballLo, 0, 0.14, 0, 0.14, 0.13, 0.17, c);
+    m.add(SHAPES.ballLo, 0, 0.27, 0.13, 0.1, 0.09, 0.09, c);
+    for (const sd of [-1, 1]) m.add(SHAPES.ballLo, sd * 0.04, 0.42, 0.1, 0.025, 0.12, 0.035, c, 0, -0.2, sd * 0.15);
+    for (const sd of [-1, 1]) m.add(SHAPES.ballLo, sd * 0.04, 0.29, 0.21, 0.014, 0.018, 0.01, '#2B2118');
+    m.add(SHAPES.ballLo, 0, 0.18, -0.17, 0.05, 0.05, 0.05, '#FFFFFF');
+  } else {
+    const c = ['#C98236', '#3B3550', '#F2E3C6', '#8B5A2B'][Math.floor(r() * 4)];
+    m.add(SHAPES.ballLo, 0, 0.26, 0, 0.15, 0.13, 0.26, c);
+    m.add(SHAPES.ballLo, 0, 0.42, 0.24, 0.13, 0.12, 0.13, c);
+    m.add(SHAPES.ballLo, 0, 0.38, 0.36, 0.06, 0.05, 0.06, mix(c, '#FFFFFF', 0.4));
+    m.add(SHAPES.ballLo, 0, 0.4, 0.42, 0.025, 0.02, 0.02, '#2B2118');
+    for (const sd of [-1, 1]) m.add(SHAPES.ballLo, sd * 0.11, 0.42, 0.22, 0.03, 0.09, 0.05, mix(c, '#2B2118', 0.35), 0, 0, sd * 0.3);
+    for (const sd of [-1, 1]) m.add(SHAPES.ballLo, sd * 0.05, 0.46, 0.35, 0.016, 0.02, 0.01, '#2B2118');
+    m.add(SHAPES.cyl6, 0, 0.3, -0.24, 0.035, 0.22, 0.035, c, 0, -0.9, 0);
+    for (const [x, z] of [[-0.08, 0.14], [0.08, 0.14], [-0.08, -0.14], [0.08, -0.14]]) m.add(SHAPES.cyl6, x, 0, z, 0.06, 0.18, 0.06, c);
+    m.box(0, 0.33, 0.33, 0.2, 0.04, 0.05, '#E2412F');
+  }
+  return m.build();
 }
 
 /* ---------- colours ---------- */
@@ -493,11 +533,14 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
 
   /* each floor: its floors, walls, furniture and room names */
   const floorGroups: THREE.Group[] = [];
+  /** per floor: the cut-down walls you see over from above, the full-height walls and ceilings you see through your eyes */
+  const cutWalls: THREE.Mesh[] = [], tallWalls: THREE.Mesh[] = [];
+  const roomLabels: THREE.Sprite[] = [];
   const hole = plan.stairs?.box, round = plan.stairs?.round;
   for (let fl = 0; fl < plan.floors; fl++) {
     const g = new THREE.Group();
     const y0 = fl * FLOOR_H;
-    const m = new Merge();
+    const m = new Merge(), cut = new Merge(), tall = new Merge();
     // under-floor slab (the ceiling of the floor below), under each room
     for (const room of plan.rooms.filter((q) => q.floor === fl)) for (const rect of minus(room, fl ? hole : undefined)) m.box((rect.x0 + rect.x1) / 2, y0 - (fl ? 0.2 : 0.06), (rect.z0 + rect.z1) / 2, rect.x1 - rect.x0, fl ? 0.2 : 0.06, rect.z1 - rect.z0, '#E8DCC8');
     for (const room of plan.rooms.filter((q) => q.floor === fl)) {
@@ -543,26 +586,45 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       const h = back ? 2.6 : w.outer ? (front ? 0.5 : 1.5) : 1.15;
       const len = along ? w.x1 - w.x0 : w.z1 - w.z0;
       const cx = (w.x0 + w.x1) / 2, cz = (w.z0 + w.z1) / 2;
-      m.add(SHAPES.box, cx, y0, cz, along ? len + 0.14 : 0.14, h, along ? 0.14 : len + 0.14, w.outer ? o.wall : st.wallpaper);
+      // through your eyes every wall is full height, papered inside
+      tall.add(SHAPES.box, cx, y0, cz, along ? len + 0.14 : 0.14, 2.6, along ? 0.14 : len + 0.14, st.wallpaper);
+      if (w.outer) {
+        const run = along ? w.x1 - w.x0 : w.z1 - w.z0;
+        for (let t = 1.1; t < run - 0.6; t += 2.4) {
+          const wx = along ? w.x0 + t : cx, wz = along ? cz : w.z0 + t, inX = w.face === 'w' ? 0.08 : w.face === 'e' ? -0.08 : 0, inZ = w.face === 's' ? -0.08 : w.face === 'n' ? 0.08 : 0;
+          tall.box(wx + inX, y0 + 0.95, wz + inZ, along ? 1 : 0.03, 1.1, along ? 0.03 : 1, '#BFE3F2');
+          tall.box(wx + inX * 1.1, y0 + 2.04, wz + inZ * 1.1, along ? 1.04 : 0.03, 0.05, along ? 0.03 : 1.04, '#FFFFFF');
+        }
+      }
+      cut.add(SHAPES.box, cx, y0, cz, along ? len + 0.14 : 0.14, h, along ? 0.14 : len + 0.14, w.outer ? o.wall : st.wallpaper);
       // wallpaper you bought goes on the inside of the outside walls too
       if (w.outer && dec.wallpaper !== DEFAULTS.wallpaper) {
         const inX = w.face === 'w' ? 0.075 : w.face === 'e' ? -0.075 : 0, inZ = w.face === 'n' ? 0.075 : w.face === 's' ? -0.075 : 0;
-        m.add(SHAPES.box, cx + inX, y0 + 0.01, cz + inZ, along ? len - 0.02 : 0.01, h - 0.02, along ? 0.01 : len - 0.02, st.wallpaper);
+        cut.add(SHAPES.box, cx + inX, y0 + 0.01, cz + inZ, along ? len - 0.02 : 0.01, h - 0.02, along ? 0.01 : len - 0.02, st.wallpaper);
       }
       // a painted band along the inside walls, in some houses
-      if (st.stripe && !w.outer) m.add(SHAPES.box, cx, y0 + 0.7, cz, along ? len + 0.15 : 0.16, 0.16, along ? 0.16 : len + 0.15, st.stripe);
-      m.add(SHAPES.box, cx, y0 + h, cz, along ? len + 0.16 : 0.17, 0.05, along ? 0.17 : len + 0.16, o.roof);
-      if (back && dec.lamp === 'lamp-fairy') for (let x = w.x0 + 0.2, k = 0; x < w.x1 - 0.1; x += 0.3, k++) m.add(SHAPES.ball, x, y0 + 2.35 - Math.abs(Math.sin(k * 0.6)) * 0.18, w.z0 + 0.12, 0.05, 0.05, 0.05, ['#F7A6C8', '#FFE29A', '#8EC9E8', '#C9F2D0', '#E8304A'][k % 5]);
-      if (back) for (let x = w.x0 + 1; x < w.x1 - 0.6; x += 2.2) { m.box(x + 0.5, y0 + 1, w.z0 + 0.08, 1, 1.1, 0.03, '#BFE3F2'); m.box(x + 0.5, y0 + 1.53, w.z0 + 0.09, 1.04, 0.05, 0.03, '#FFFFFF'); m.box(x + 0.5, y0 + 1, w.z0 + 0.09, 0.05, 1.1, 0.03, '#FFFFFF'); }
+      if (st.stripe && !w.outer) cut.add(SHAPES.box, cx, y0 + 0.7, cz, along ? len + 0.15 : 0.16, 0.16, along ? 0.16 : len + 0.15, st.stripe);
+      cut.add(SHAPES.box, cx, y0 + h, cz, along ? len + 0.16 : 0.17, 0.05, along ? 0.17 : len + 0.16, o.roof);
+      if (back && dec.lamp === 'lamp-fairy') for (let x = w.x0 + 0.2, k = 0; x < w.x1 - 0.1; x += 0.3, k++) cut.add(SHAPES.ball, x, y0 + 2.35 - Math.abs(Math.sin(k * 0.6)) * 0.18, w.z0 + 0.12, 0.05, 0.05, 0.05, ['#F7A6C8', '#FFE29A', '#8EC9E8', '#C9F2D0', '#E8304A'][k % 5]);
+      if (back) for (let x = w.x0 + 1; x < w.x1 - 0.6; x += 2.2) { cut.box(x + 0.5, y0 + 1, w.z0 + 0.08, 1, 1.1, 0.03, '#BFE3F2'); cut.box(x + 0.5, y0 + 1.53, w.z0 + 0.09, 1.04, 0.05, 0.03, '#FFFFFF'); cut.box(x + 0.5, y0 + 1, w.z0 + 0.09, 0.05, 1.1, 0.03, '#FFFFFF'); }
     }
     for (const f of plan.furn.filter((x) => x.floor === fl)) furnInto(m, f, y0, r, o.roof, st, dec, { floor0: fl === 0, round });
+    // ceilings, through your eyes (not over the stairwell, and the balcony's open to the sky)
+    for (const room of plan.rooms.filter((q) => q.floor === fl && q.kind !== 'balcony')) for (const rect of minus(room, fl + 1 < plan.floors ? hole : undefined)) tall.box((rect.x0 + rect.x1) / 2, y0 + 2.6, (rect.z0 + rect.z1) / 2, rect.x1 - rect.x0, 0.04, rect.z1 - rect.z0, '#FBF7EE');
     const geo = m.build();
     geos.push(geo);
     g.add(new THREE.Mesh(geo, mat));
+    for (const [mm, list] of [[cut, cutWalls], [tall, tallWalls]] as const) {
+      const wg = mm.build();
+      geos.push(wg);
+      const mesh = new THREE.Mesh(wg, mat);
+      g.add(mesh); list.push(mesh);
+    }
+    tallWalls[fl].visible = false;
     for (const room of plan.rooms.filter((q) => q.floor === fl)) {
       const sp = textSprite(room.name, { bg: 'rgba(43,33,24,.75)', fg: '#FFFFFF', stroke: 'rgba(0,0,0,0)', height: 0.3, px: 40, depthTest: true });
       sp.position.set((room.x0 + room.x1) / 2, y0 + 1.7, (room.z0 + room.z1) / 2);
-      g.add(sp);
+      g.add(sp); roomLabels.push(sp);
       texs.push((sp.material as THREE.SpriteMaterial).map!); mats.push(sp.material);
     }
     floorGroups.push(g);
@@ -853,6 +915,20 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
   const myShadow = new THREE.Mesh(shadowGeo, shadowMat); myShadow.position.y = 0.01;
   me.group.add(myShadow);
   scene.add(me.group);
+  // your pets, trotting along behind you
+  const pets = (o.pets ?? []).filter((p) => ['puppy', 'kitten', 'bunny'].includes(p.kind)).slice(0, 3).map((p, i) => {
+    const geo = petGeometry(p.kind, i * 31 + p.name.length * 7);
+    geos.push(geo);
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(geo, mat));
+    const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.scale.setScalar(0.6); sh.position.y = 0.01; g.add(sh);
+    const tag = textSprite(p.name, { bg: 'rgba(43,33,24,.7)', fg: '#FFFFFF', stroke: 'rgba(0,0,0,0)', height: 0.16, px: 36, depthTest: true });
+    tag.position.y = p.kind === 'bunny' ? 0.7 : 0.75;
+    g.add(tag);
+    texs.push((tag.material as THREE.SpriteMaterial).map!); mats.push(tag.material);
+    scene.add(g);
+    return { g, kind: p.kind, x: 0, z: 0, yaw: 0, hop: 0, set: false };
+  });
   const others = createOthers(mat);
   scene.add(others.group);
   let myBubble: THREE.Sprite | null = null, mySaid = '';
@@ -868,10 +944,14 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
   let path: P2[] = [];
   let goal: Furn | null | undefined;
   let walkT = 0;
+  /** how long you've been walking into a wall */
+  let stuck = 0;
   let doorOpen = 0, doorWant = 0;
   /** a scripted walk: through the front door, or up and down the stairs */
   let script: { pts: { x: number; y: number; z: number }[]; t: number; dur: number; done: () => void } | null = null;
   let pose: 'sit' | 'lie' | null = null, poseAt: Furn | null = null;
+  /** seeing through your own eyes (inside), not from above; where you're looking (turning your head when sitting) */
+  let eyes = false, camYaw = 0, headTurn = 0;
   /** sitting on one of the chairs at a table (not in an armchair) */
   let seat: { x: number; z: number; yaw: number } | null = null;
   const plate = new THREE.Group();
@@ -883,8 +963,13 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
   let pending: SpotId | null = null;
 
   const showFloors = () => {
-    floorGroups.forEach((g, i) => { g.visible = i <= floor || (script !== null && i === floor + 1); });
+    // through your eyes the floor above is your ceiling (and you see up the stairs)
+    floorGroups.forEach((g, i) => { g.visible = i <= floor || (script !== null && i === floor + 1) || (eyes && !outside && i === floor + 1); });
     facade.visible = outside;
+    const inEyes = eyes && !outside;
+    cutWalls.forEach((m) => { m.visible = !inEyes; });
+    tallWalls.forEach((m) => { m.visible = inEyes; });
+    roomLabels.forEach((l) => { l.visible = !inEyes; });
   };
   showFloors();
 
@@ -908,6 +993,7 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
   const setPose = (p: 'sit' | 'lie' | null) => {
     if (p && !poseAt) return;
     pose = p;
+    headTurn = 0;
     me.group.rotation.set(0, yaw, 0);
     if (!p) {
       if (seat) { pos = floorOf(plan, floor).nearestWalkable({ x: seat.x - Math.sin(seat.yaw) * 0.4, z: seat.z - Math.cos(seat.yaw) * 0.4 }); yaw = seat.yaw + Math.PI; seat = null; poseAt = null; plate.visible = false; return; }
@@ -924,7 +1010,8 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     renderer.setSize(w, h, false);
     aspect = w / h;
     camera.aspect = aspect;
-    camera.fov = aspect < 0.8 ? 58 : 46;
+    camera.fov = eyes ? (aspect < 0.8 ? 80 : 68) : aspect < 0.8 ? 58 : 46;
+    camera.near = eyes ? 0.08 : 0.2;
     camera.updateProjectionMatrix();
   };
   resize();
@@ -958,11 +1045,20 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       walkT += dt * 9;
       if (k >= 1) { const done = script.done; script = null; done(); showFloors(); }
     } else if (!outside && !pose) {
-      if (move.x || move.z) { path = []; goal = undefined; pending = null; vx = move.x * SPEED; vz = move.z * SPEED; }
+      if (move.x || move.z) {
+        path = []; goal = undefined; pending = null;
+        if (eyes) {
+          // through your eyes: left and right turn you, up and down walk you forwards and back
+          yaw -= move.x * 2.2 * dt;
+          const fwd = -move.z;
+          vx = Math.sin(yaw) * fwd * SPEED * 0.8; vz = Math.cos(yaw) * fwd * SPEED * 0.8;
+        } else { vx = move.x * SPEED; vz = move.z * SPEED; }
+      }
       else if (path.length) {
         const p = path[0], dx = p.x - pos.x, dz = p.z - pos.z, d = Math.hypot(dx, dz);
-        if (d < 0.06) {
-          path.shift();
+        // there, or as close as the walls let you get (a spot right up against a wall)
+        if (d < 0.06 || (stuck > 0.3 && d < 0.7)) {
+          path.shift(); stuck = 0;
           if (!path.length) {
             if (goal) { const n = { x: goal.x - pos.x, z: goal.z - pos.z }; if (goal.kind !== 'frontdoor') yaw = Math.atan2(n.x, n.z); }
             const g = goal;
@@ -975,9 +1071,12 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     } else if (pose && (move.x || move.z)) setPose(null);
     const moving = Math.hypot(vx, vz) > 0.05;
     if (moving) {
+      const was = pos;
       pos = floorOf(plan, floor).collide({ x: pos.x + vx * dt, z: pos.z + vz * dt });
+      // walking into a wall: hardly getting anywhere
+      stuck = Math.hypot(pos.x - was.x, pos.z - was.z) < Math.hypot(vx, vz) * dt * 0.3 ? stuck + dt : 0;
       const wantYaw = Math.atan2(vx, vz);
-      yaw += Math.atan2(Math.sin(wantYaw - yaw), Math.cos(wantYaw - yaw)) * Math.min(1, dt * 12);
+      if (!(eyes && (move.x || move.z))) yaw += Math.atan2(Math.sin(wantYaw - yaw), Math.cos(wantYaw - yaw)) * Math.min(1, dt * 12);
       walkT += dt * 9;
     } else if (!script) walkT = 0;
 
@@ -1003,6 +1102,29 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       me.arms[0].rotation.x = -swing * 0.8; me.arms[1].rotation.x = swing * 0.8;
     }
     if (!script) y = outside ? groundY : floor * FLOOR_H;
+
+    // the pets: a little way behind you (each a bit further back), hopping along when they move
+    pets.forEach((pt, i) => {
+      pt.g.visible = !outside || !!script;
+      const back = 0.75 + i * 0.5, side = (i % 2 ? -1 : 1) * 0.35;
+      const tx = pos.x - Math.sin(yaw) * back + Math.cos(yaw) * side, tz = pos.z - Math.cos(yaw) * back - Math.sin(yaw) * side;
+      if (!pt.set || script || outside) { pt.x = tx; pt.z = tz; pt.set = !outside; }
+      const dx = tx - pt.x, dz = tz - pt.z, d = Math.hypot(dx, dz);
+      if (d > 0.25) {
+        const sp = Math.min(SPEED * 1.1, d * 3) * dt;
+        const np = script ? { x: pt.x + (dx / d) * sp, z: pt.z + (dz / d) * sp } : floorOf(plan, floor).collide({ x: pt.x + (dx / d) * sp, z: pt.z + (dz / d) * sp });
+        pt.x = np.x; pt.z = np.z;
+        pt.yaw += Math.atan2(Math.sin(Math.atan2(dx, dz) - pt.yaw), Math.cos(Math.atan2(dx, dz) - pt.yaw)) * Math.min(1, dt * 8);
+        pt.hop += dt * (pt.kind === 'bunny' ? 9 : 14);
+      } else {
+        // sitting by you, looking up at you
+        const look = Math.atan2(pos.x - pt.x, pos.z - pt.z);
+        pt.yaw += Math.atan2(Math.sin(look - pt.yaw), Math.cos(look - pt.yaw)) * Math.min(1, dt * 4);
+      }
+      const bob = o.reduced || d <= 0.25 ? 0 : Math.abs(Math.sin(pt.hop)) * (pt.kind === 'bunny' ? 0.12 : 0.04);
+      pt.g.position.set(pt.x, y + bob, pt.z);
+      pt.g.rotation.y = pt.yaw;
+    });
 
     // the front of the house goes once you're through the door (the block of flats, once you're in the lobby)
     facade.visible = outside && !(script && pos.z < (flat ? FZ : doorZ) - 0.2);
@@ -1040,7 +1162,20 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     // the camera
     const k = o.reduced ? 1 : Math.min(1, dt * 5);
     cam.x += (pos.x - cam.x) * k; cam.z += (pos.z - cam.z) * k; cam.y += (y - cam.y) * k;
-    if (facade.visible) {
+    me.group.visible = !(eyes && !facade.visible);
+    if (eyes && !facade.visible) {
+      // through your eyes: where your head is, looking where you face (sitting: at the table; lying: up at the ceiling)
+      let ex = pos.x, ez = pos.z, ey = y + 1.55, look = yaw, down = 0.28;
+      if (pose === 'sit' && seat) { ex = seat.x - Math.sin(seat.yaw) * 0.22; ez = seat.z - Math.cos(seat.yaw) * 0.22; ey = floor * FLOOR_H + 1.25; look = seat.yaw; down = 0.6; }
+      else if (pose && poseAt) {
+        ex = poseAt.x + Math.sin(poseAt.yaw) * (pose === 'lie' ? -0.6 : 0.05); ez = poseAt.z + Math.cos(poseAt.yaw) * (pose === 'lie' ? -0.6 : 0.05);
+        ey = floor * FLOOR_H + (pose === 'lie' ? 0.95 : 1.15); look = poseAt.yaw; down = pose === 'lie' ? -1.4 : 0.35;
+      }
+      if (pose) look += headTurn;
+      camYaw += Math.atan2(Math.sin(look - camYaw), Math.cos(look - camYaw)) * (o.reduced ? 1 : Math.min(1, dt * 10));
+      camera.position.set(ex, ey, ez);
+      camera.lookAt(ex + Math.sin(camYaw) * 2, ey - down, ez + Math.cos(camYaw) * 2);
+    } else if (facade.visible) {
       const floors = flat ? flat.storeys : plan.floors, lookX = flat ? 0 : (B.x0 + B.x1) / 4;
       const far = (aspect < 0.8 ? 15 : 10) + floors * 2 + (flat ? W + 14 : W) * 0.25;
       camera.position.set(cam.x * 0.3 + 1.2 + lookX, groundY + 1.6 + floors * 1.2, FZ + far);
@@ -1174,6 +1309,14 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
         }
       }
       setPose(p);
+    },
+    view(v) {
+      eyes = v === 'eyes'; camYaw = yaw; headTurn = 0;
+      showFloors(); resize();
+    },
+    turn(by) {
+      if (pose) headTurn = Math.max(-1.3, Math.min(1.3, headTurn + by));
+      else if (!script) yaw += by;
     },
     meal(food, left = 1) {
       plate.clear();

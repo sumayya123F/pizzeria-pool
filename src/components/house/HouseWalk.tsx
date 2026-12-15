@@ -12,6 +12,7 @@ import { getHome } from '../../state/myHome';
 import { decorOf } from '../../game/furniture';
 import { myCar } from '../../state/garage';
 import { fmt } from '../../lib/svg';
+import { lsGet, lsSet } from '../../lib/storage';
 import { town } from '../../mp/town';
 import { HomeButton } from '../room/RoomButton';
 import { Bookshelf } from '../room/Bookshelf';
@@ -21,6 +22,7 @@ import { Stick, TownChat, recentSaid, useWalkKeys, useWalkPresence } from '../wa
 import { createHouse, type HouseNear, type HouseScene } from './house3d';
 import { Cooking } from './Cooking';
 import { eatLunch, useLunch } from '../../state/lunch';
+import { getPets } from '../../state/pets';
 import { RECIPE_BY } from '../../game/recipes';
 import { Pic, picFor } from '../ui/Pic';
 import '../market/market.css';
@@ -30,6 +32,8 @@ import './house.css';
 let saved: { house: string; floor: number; x: number; z: number } | null = null;
 /** You went out (or the house changed): next time, you arrive outside the front door. */
 export const leftHouse = () => { saved = null; };
+
+const VIEW_KEY = 'pp-house-view';
 
 /** Things only the owner can use. */
 const OWNER_ONLY = new Set<SpotId>(['cook', 'pantry', 'friends', 'reviews', 'menu', 'photos', 'challenges', 'maps', 'sleep', 'chefbook', 'decor', 'sound', 'books', 'mirror']);
@@ -63,6 +67,18 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
   const [pose, setPose] = useState<null | 'sit' | 'lie'>(null);
   const [note, setNote] = useState('');
   const [lift, setLift] = useState<number | null>(null);
+  // see the house from above, or through your own eyes (remembered)
+  const [view, setView] = useState<'over' | 'eyes'>(() => (lsGet(VIEW_KEY) === 'eyes' ? 'eyes' : 'over'));
+  useEffect(() => { lsSet(VIEW_KEY, view); scene.current?.view(view); }, [view]);
+  const flipView = () => setView((v) => (v === 'eyes' ? 'over' : 'eyes'));
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyC' || e.repeat || e.metaKey || e.ctrlKey || (e.target instanceof HTMLElement && e.target.closest('input,textarea,select,.sm-phone'))) return;
+      flipView();
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
   const presence = useWalkPresence();
   const floorRef = useRef(0);
   const sceneId = (fl: number) => `house:${houseId}:${fl}`;
@@ -83,6 +99,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
         onNear: (n) => { floorRef.current = n.floor; setNear(n); },
         onArrive: () => {},
         onLift: setLift,
+        pets: visitor || viewing ? [] : getPets(),
         link: viewing ? undefined : {
           report: (fl, p) => presence.report(sceneId(fl), p),
           people: (fl) => presence.people(sceneId(fl)),
@@ -94,6 +111,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
       return;
     }
     scene.current = sc;
+    sc.view(lsGet(VIEW_KEY) === 'eyes' ? 'eyes' : 'over');
     const ro = new ResizeObserver(() => sc.resize());
     ro.observe(cv);
     return () => {
@@ -156,10 +174,16 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
 
   // tap to walk (a drag is ignored)
   const tapStart = useRef<{ x: number; y: number } | null>(null);
-  const onDown = (e: RPointerEvent) => { tapStart.current = { x: e.clientX, y: e.clientY }; };
+  const lastX = useRef<number | null>(null);
+  const onDown = (e: RPointerEvent) => { tapStart.current = { x: e.clientX, y: e.clientY }; lastX.current = e.clientX; };
+  const onMove = (e: RPointerEvent) => {
+    if (view !== 'eyes' || lastX.current === null || !tapStart.current) return;
+    scene.current?.turn(-(e.clientX - lastX.current) * 0.006);
+    lastX.current = e.clientX;
+  };
   const onUp = (e: RPointerEvent) => {
     const t = tapStart.current;
-    tapStart.current = null;
+    tapStart.current = null; lastX.current = null;
     if (!t || Math.hypot(e.clientX - t.x, e.clientY - t.y) > 12) return;
     if (panel) setPanel(null);
     standUp();
@@ -183,7 +207,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
   if (!house) return null;
   return (
     <div className="mw hw" role="dialog" aria-modal="true" aria-labelledby="hw-h">
-      <canvas ref={canvas} className="mw-canvas" onPointerDown={onDown} onPointerUp={onUp} aria-label="Your house. Tap where to walk, or tap something to use it." />
+      <canvas ref={canvas} className="mw-canvas" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={() => { lastX.current = null; }} aria-label="Your house. Tap where to walk, or tap something to use it." />
 
       <header className="mw-top hw-top">
         <div className="mw-title">
@@ -216,7 +240,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
       <p className="mw-hint" aria-hidden={!!panel}>
         {near.outside ? <span>{viewing ? 'Have a look round. Could this be your new home?' : visitor ? `You’re at ${visitor}’s ${plan.flat ? 'block of flats' : 'front door'}.` : 'Home sweet home!'} {plan.flat ? `The flat is ${flatAt}${plan.flat.level ? ': go in and ride the lift up' : ''}.` : 'Open the door to go in.'}</span> : (
           <>
-            <span className="mw-hint-keys">Walk with the arrow keys or WASD, or click where to go. Click something to use it.</span>
+            <span className="mw-hint-keys">{view === 'eyes' ? 'Up and down walk, left and right turn (or drag to look round). C changes the view.' : 'Walk with the arrow keys or WASD, or click where to go. Click something to use it. C: see through your eyes.'}</span>
             <span className="mw-hint-touch">Tap where to walk, or tap something to use it.</span>
           </>
         )}
@@ -229,6 +253,11 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
           <b>{lift === 0 ? 'G' : lift}</b>
           <small>{lift < plan.flat.level ? `going up to ${plan.flat.level}` : 'ding!'}</small>
         </p>
+      )}
+      {!near.outside && (
+        <button type="button" className="btn btn-soft btn-sm hw-view" onClick={flipView} aria-pressed={view === 'eyes'}>
+          <Pic id={view === 'eyes' ? 'house' : 'glasses'} size="1.2em" /> {view === 'eyes' ? 'From above' : 'Your eyes'}
+        </button>
       )}
       {!near.outside && <p className="hw-room" aria-hidden="true">{near.room?.name ?? ''}{plan.floors > 1 ? <small>{near.floor ? ' · upstairs' : ' · downstairs'}</small> : null}</p>}
 
