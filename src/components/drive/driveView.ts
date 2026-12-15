@@ -18,7 +18,9 @@ export interface DriveSetup {
   /** A phone or tablet: draw less (pixel ratio, particles). */
   lowPower: boolean;
   /** What you drive: the delivery car (the default) or the ice cream van (a van round: no house to drive to). */
-  vehicle?: 'car' | 'van';
+  vehicle?: 'car' | 'van' | 'foot';
+  /** On foot: your pets out for a walk with you (puppy, kitten, bunny). */
+  pets?: readonly { kind: string; name: string }[];
   /** snow instead of rain (the town's weather) */
   snow?: boolean;
   /** fireworks over the sea (fireworks night, after dark) */

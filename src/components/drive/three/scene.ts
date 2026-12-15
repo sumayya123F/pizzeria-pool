@@ -9,7 +9,13 @@ import { CameraRig } from './camera';
 import { HATCH, PLAYER_SHAPES, SPORT, buildCar, buildCockpit, buildNpcCar, carHeadPoses, type CarModel } from './car';
 import { between, stopsFor } from '../look';
 import { createBeacon, createConfetti, createFireworks, createPuffs, createRain, createSkids, createSnow } from './fx';
-import { S, softDot, textSprite, yawOf } from './kit';
+import { S, softDot, textSprite, toon, yawOf } from './kit';
+import { FOOT_EYE, FOOT_LOOK, buildFootModel, type FootModel } from './onFoot';
+import { createPetPack } from '../../pets/pet3d';
+import { playerLook } from '../walkIn';
+
+/** On foot, looking round is just turning your head. */
+const FOOT_HEAD = { front: { move: [0, 0, 0], pitch: 0 }, left: { move: [0, 0, 0], pitch: -0.05 }, right: { move: [0, 0, 0], pitch: -0.05 }, back: { move: [0, 0, 0], pitch: -0.1 }, hatch: { move: [0, 0, 0], pitch: 0 } } as const;
 import { skyTexture } from './textures';
 import { buildCustomer, buildWalkers } from './people';
 import { createRemoteCars } from './remoteCars';
@@ -149,28 +155,40 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
 
   // ----- the player's car (or the ice cream van) -----
   const isVan = setup.vehicle === 'van';
-  const fast = setup.car.fast && !isVan;
+  // on foot (no car): you walk, with your pets along
+  const onFoot = setup.vehicle === 'foot';
+  const fast = setup.car.fast && !isVan && !onFoot;
   const shape = isVan ? VAN : PLAYER_SHAPES[setup.car.model ?? ''] ?? (fast ? SPORT : HATCH);
   const vanModel: VanModel | null = isVan ? buildIceVan() : null;
-  const player = vanModel ?? buildCar(shape, { paint: setup.car.color, roofSign: setup.car.roofSign, work: setup.car.work, stripes: fast, wing: fast, scale: fast ? 0.98 : 1, outline: true });
+  const footModel: FootModel | null = onFoot ? buildFootModel(playerLook()) : null;
+  const player: CarModel = vanModel ?? footModel ?? buildCar(shape, { paint: setup.car.color, roofSign: setup.car.roofSign, work: setup.car.work, stripes: fast, wing: fast, scale: fast ? 0.98 : 1, outline: true });
   castShadows(player.root);
   scene.add(player.root);
   const work = setup.car.work ?? 'pizza';
-  const cockpit = buildCockpit(shape, isVan ? '#8FE3CF' : setup.car.color, isVan || work === 'icecream' ? 'cone' : work === 'bakery' ? 'cake' : work === 'pizza' && house.id !== 'market' && house.id !== 'pizzeria', isVan ? 'icecream' : work, !isVan);
+  const cockpit = onFoot
+    ? { group: new THREE.Group(), update() { /* no dashboard on foot */ }, dispose() { /* nothing */ } }
+    : buildCockpit(shape, isVan ? '#8FE3CF' : setup.car.color, isVan || work === 'icecream' ? 'cone' : work === 'bakery' ? 'cake' : work === 'pizza' && house.id !== 'market' && house.id !== 'pizzeria', isVan ? 'icecream' : work, !isVan);
   player.root.add(cockpit.group);
+  // your pets, out for a walk with you (the puppy on its lead)
+  const petMat = toon();
+  const pets = onFoot && setup.pets?.length ? createPetPack(setup.pets, petMat, { lead: true, beside: true, tagHeight: 0.11 }) : null;
+  if (pets) { castShadows(pets.group); scene.add(pets.group); }
+  const handAt = new THREE.Vector3();
   const head = new THREE.SpotLight('#FFF1D0', night ? 60 : dusk ? 40 : 25, 55, 0.55, 0.55, 1.2);
   head.position.set(0, 0.8, 1.6);
   head.target.position.set(0, 0, 14);
   player.root.add(head, head.target);
-  head.visible = lit || rain;
-  const rig = new CameraRig(camera, player.root, new THREE.Vector3(...shape.eye), new THREE.Vector3(...shape.look));
+  head.visible = (lit || rain) && !onFoot;
+  const rig = new CameraRig(camera, player.root, new THREE.Vector3(...(onFoot ? FOOT_EYE : shape.eye)), new THREE.Vector3(...(onFoot ? FOOT_LOOK : shape.look)));
   rig.walls = town.walls;
   // the van is taller: the chase camera sits higher and further back
   if (isVan) rig.cfg = { back: 8.2, height: 3.9, lookY: 1.7 };
+  // on foot: closer behind you, at about head height
+  if (onFoot) rig.cfg = { back: 3.6, height: 2.2, lookY: 1.2 };
   rig.intro = reduced ? 0 : 1;
   // looking round from the seat (look.ts): each stop's eye position and tilt, blended between neighbours
   const lookStops = stopsFor(isVan);
-  const heads = isVan ? VAN_HEAD : carHeadPoses(shape);
+  const heads = isVan ? VAN_HEAD : onFoot ? FOOT_HEAD : carHeadPoses(shape);
   // `lift`: tilt up this much at the van's hatch (a tall phone serving: the panel covers the bottom of the screen)
   const placeHead = (yaw: number, lift: number) => {
     const { a, b, t } = between(lookStops, yaw);
@@ -321,6 +339,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     player.root.rotation.y = yawOf(C.a);
     player.pose(dt, C.steer, vF * S, reduced ? 0 : THREE.MathUtils.clamp(-latAcc * 0.012, -0.07, 0.07), reduced ? 0 : THREE.MathUtils.clamp(-longAcc * 0.006, -0.05, 0.05));
     player.lights(lit || rain, f.braking && vF > 1, false);
+    if (pets && footModel) pets.step(dt, { x: C.x * S, z: C.y * S, yaw: yawOf(C.a) }, 0, { reduced, speed: Math.abs(vF) * S, hand: footModel.hand(handAt) });
 
     // skids: sliding sideways, braking hard, or spinning up off the line
     // (one dash every half metre, so the marks join up)
@@ -415,7 +434,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     const inside = rig.inside;
     cockpit.group.visible = rig.blend > 0.35;
     cockpit.update(dt, { steer: C.steer, kmh: Math.abs(vF) * S * 3.6, horn: f.horn > 0.25, lat: latAcc, bump: sinceBump, wipers: rain, t, reduced });
-    head.visible = (lit || rain);
+    head.visible = (lit || rain) && !onFoot;
     // from inside, the roof sign and the outline would get in the way
     player.setInside(inside);
 
@@ -454,7 +473,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       canvas.removeEventListener('webglcontextlost', lost);
       customer?.dispose(); walkers.dispose(); beacon?.dispose(); vanPeople?.dispose(); vanFx?.dispose();
       for (const b of calls.values()) b.dispose(); skids.dispose(); puffs.dispose(); confetti.dispose(); rainFx?.dispose(); snowFx?.dispose(); fireFx?.dispose();
-      walkIn?.dispose(); cockpit.dispose(); player.dispose(); remotes.dispose();
+      walkIn?.dispose(); cockpit.dispose(); player.dispose(); pets?.dispose(); petMat.dispose(); remotes.dispose();
       for (const o of npcModels.values()) o.model.dispose();
       for (const s of [beep, bump]) { (s.material as THREE.SpriteMaterial).map?.dispose(); s.material.dispose(); }
       disposeTree(town.group); disposeTree(signals.group); disposeTree(sky);

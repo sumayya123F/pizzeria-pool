@@ -28,6 +28,8 @@ import { leftHouse } from '../house/HouseWalk';
 import type { SpotId } from '../../game/home';
 import './room.css';
 import { Pic } from '../ui/Pic';
+import { usePets } from '../../state/pets';
+import { walkers } from '../../game/pets';
 
 const HouseWalk = lazy(() => import('../house/HouseWalk'));
 /** 'list' to see your house as the old list of tiles instead of walking round it. */
@@ -94,6 +96,7 @@ export function RoomHub() {
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<Element | null>(null);
   const lastTile = useRef<string>('');
+  const walkPets = walkers(usePets());
   const photos = usePhotoCount(open);
   const shelf = useShelf();
   const [walk, setWalk] = useState(() => lsGet(HOUSE_VIEW_KEY) !== 'list' && webglAvailable());
@@ -176,7 +179,7 @@ export function RoomHub() {
 
           {walking && (
             <Suspense fallback={<p className="muted" role="status">Opening the front gate…</p>}>
-              <HouseWalk houseId={house!.id} onSpot={houseSpot} onList={() => pickView(false)} />
+              <HouseWalk houseId={house!.id} onSpot={houseSpot} onList={() => pickView(false)} onWalkOut={() => { leftHouse(); lastTile.current = 'walk'; store.walkOut(); }} />
             </Suspense>
           )}
           {walking ? null : tab === 'hub' ? (
@@ -202,6 +205,7 @@ export function RoomHub() {
                 <Tile id="reviews" tone="t-cork" title="Reviews" onClick={() => goto('reviews')}
                   sub={shop !== 'pizzeria' ? BUSINESS_BY[shop]?.name ?? '' : sum.count ? `${sum.avg.toFixed(1)} ★ · ${sum.count} ${sum.count === 1 ? 'review' : 'reviews'}` : 'See what people say'} />
                 <Tile id="market" tone="t-market" title="Drive out" onClick={spots.market} sub={`To the market and town · ${fmt(s.wallet)}`} />
+                <Tile id="walk" tone="t-market" title="Go for a walk" onClick={fromTile('walk', store.walkOut)} sub={walkPets.length ? `On foot, with ${walkPets.map((p) => p.name).join(' and ')}` : 'On foot, no car'} />
                 <Tile id="photos" tone="t-photo" title="Photos" onClick={() => goto('photos')}
                   sub={photos === null ? 'Your photo album' : photos ? `${photos} ${photos === 1 ? 'photo' : 'photos'}` : 'No photos yet'} />
                 <Tile id="menu" tone="t-chalk" title="Write a new menu" onClick={() => goto('menu')}

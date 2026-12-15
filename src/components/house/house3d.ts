@@ -12,6 +12,7 @@ import type { Look } from '../../game/shop';
 import type { TownWalker } from '../../mp/town';
 import { Merge, SHAPES, mix, rng, softDot, textSprite, toon } from '../drive/three/kit';
 import { buildYou } from '../drive/three/walker';
+import { FEED_SECONDS, createPetPack } from '../pets/pet3d';
 import { bubble, createOthers } from '../walk/others3d';
 
 /** How high each floor is. */
@@ -41,6 +42,8 @@ export interface HouseScene {
   view(v: 'over' | 'eyes'): void;
   /** Looking round through your eyes: turn by this much (radians). */
   turn(by: number): void;
+  /** Feed pet i (in the `pets` order): you crouch, put a bowl down, and it comes and eats. False if it can't now. */
+  feedPet(i: number): boolean;
   /** Sitting at the table: a plate of this in front of you (`left` of it, 1 down to 0), or none. */
   meal(food: string | null, left?: number): void;
   where(): { floor: number; x: number; z: number; outside: boolean };
@@ -70,39 +73,6 @@ export interface HouseOptions {
   pets?: { kind: string; name: string }[];
 }
 
-/** A pet as a little toy animal, facing +Z, feet at 0. */
-function petGeometry(kind: string, seed: number) {
-  const m = new Merge();
-  const r = rng(seed);
-  if (kind === 'kitten') {
-    const c = ['#F08A24', '#3B3550', '#D8D2C8', '#9A8A7A'][Math.floor(r() * 4)];
-    m.add(SHAPES.ballLo, 0, 0.2, 0, 0.13, 0.11, 0.22, c);
-    m.add(SHAPES.ballLo, 0, 0.33, 0.2, 0.11, 0.1, 0.1, c);
-    for (const sd of [-1, 1]) m.add(new THREE.ConeGeometry(0.04, 0.08, 4), sd * 0.06, 0.45, 0.2, 1, 1, 1, c);
-    for (const sd of [-1, 1]) m.add(SHAPES.ballLo, sd * 0.04, 0.35, 0.29, 0.015, 0.02, 0.01, '#2B2118');
-    m.add(SHAPES.cyl6, 0, 0.22, -0.2, 0.03, 0.3, 0.03, c, 0, -0.6, 0);
-    for (const [x, z] of [[-0.07, 0.12], [0.07, 0.12], [-0.07, -0.12], [0.07, -0.12]]) m.add(SHAPES.cyl6, x, 0, z, 0.05, 0.14, 0.05, c);
-  } else if (kind === 'bunny') {
-    const c = ['#FFFFFF', '#D8D2C8', '#9A7A5A'][Math.floor(r() * 3)];
-    m.add(SHAPES.ballLo, 0, 0.14, 0, 0.14, 0.13, 0.17, c);
-    m.add(SHAPES.ballLo, 0, 0.27, 0.13, 0.1, 0.09, 0.09, c);
-    for (const sd of [-1, 1]) m.add(SHAPES.ballLo, sd * 0.04, 0.42, 0.1, 0.025, 0.12, 0.035, c, 0, -0.2, sd * 0.15);
-    for (const sd of [-1, 1]) m.add(SHAPES.ballLo, sd * 0.04, 0.29, 0.21, 0.014, 0.018, 0.01, '#2B2118');
-    m.add(SHAPES.ballLo, 0, 0.18, -0.17, 0.05, 0.05, 0.05, '#FFFFFF');
-  } else {
-    const c = ['#C98236', '#3B3550', '#F2E3C6', '#8B5A2B'][Math.floor(r() * 4)];
-    m.add(SHAPES.ballLo, 0, 0.26, 0, 0.15, 0.13, 0.26, c);
-    m.add(SHAPES.ballLo, 0, 0.42, 0.24, 0.13, 0.12, 0.13, c);
-    m.add(SHAPES.ballLo, 0, 0.38, 0.36, 0.06, 0.05, 0.06, mix(c, '#FFFFFF', 0.4));
-    m.add(SHAPES.ballLo, 0, 0.4, 0.42, 0.025, 0.02, 0.02, '#2B2118');
-    for (const sd of [-1, 1]) m.add(SHAPES.ballLo, sd * 0.11, 0.42, 0.22, 0.03, 0.09, 0.05, mix(c, '#2B2118', 0.35), 0, 0, sd * 0.3);
-    for (const sd of [-1, 1]) m.add(SHAPES.ballLo, sd * 0.05, 0.46, 0.35, 0.016, 0.02, 0.01, '#2B2118');
-    m.add(SHAPES.cyl6, 0, 0.3, -0.24, 0.035, 0.22, 0.035, c, 0, -0.9, 0);
-    for (const [x, z] of [[-0.08, 0.14], [0.08, 0.14], [-0.08, -0.14], [0.08, -0.14]]) m.add(SHAPES.cyl6, x, 0, z, 0.06, 0.18, 0.06, c);
-    m.box(0, 0.33, 0.33, 0.2, 0.04, 0.05, '#E2412F');
-  }
-  return m.build();
-}
 
 /* ---------- colours ---------- */
 
@@ -915,20 +885,9 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
   const myShadow = new THREE.Mesh(shadowGeo, shadowMat); myShadow.position.y = 0.01;
   me.group.add(myShadow);
   scene.add(me.group);
-  // your pets, trotting along behind you
-  const pets = (o.pets ?? []).filter((p) => ['puppy', 'kitten', 'bunny'].includes(p.kind)).slice(0, 3).map((p, i) => {
-    const geo = petGeometry(p.kind, i * 31 + p.name.length * 7);
-    geos.push(geo);
-    const g = new THREE.Group();
-    g.add(new THREE.Mesh(geo, mat));
-    const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.scale.setScalar(0.6); sh.position.y = 0.01; g.add(sh);
-    const tag = textSprite(p.name, { bg: 'rgba(43,33,24,.7)', fg: '#FFFFFF', stroke: 'rgba(0,0,0,0)', height: 0.16, px: 36, depthTest: true });
-    tag.position.y = p.kind === 'bunny' ? 0.7 : 0.75;
-    g.add(tag);
-    texs.push((tag.material as THREE.SpriteMaterial).map!); mats.push(tag.material);
-    scene.add(g);
-    return { g, kind: p.kind, x: 0, z: 0, yaw: 0, hop: 0, set: false };
-  });
+  // your pets, trotting along behind you (and eating out of their bowl when you feed them)
+  const pets = createPetPack(o.pets ?? [], mat);
+  scene.add(pets.group);
   const others = createOthers(mat);
   scene.add(others.group);
   let myBubble: THREE.Sprite | null = null, mySaid = '';
@@ -1094,6 +1053,17 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       if (pose === 'lie') me.group.position.y = floor * FLOOR_H + 0.62;
       for (const l of me.legs) l.rotation.x = pose === 'sit' ? -1.4 : 0;
       for (const a of me.arms) a.rotation.x = pose === 'sit' ? -0.9 : 0;
+    } else if (pets.feeding > 0 && !moving && !script) {
+      // feeding a pet: crouch down and put the bowl on the floor, then stay down to watch it eat
+      const left = pets.feeding, done = FEED_SECONDS - left;
+      const k = Math.min(1, done / 0.45, left / 0.5);
+      const ease = k * k * (3 - 2 * k);
+      me.group.position.set(pos.x, y - 0.4 * ease, pos.z);
+      me.group.rotation.set(0.3 * ease, yaw, 0, 'YXZ');
+      me.legs[0].rotation.x = -1.5 * ease; me.legs[1].rotation.x = -0.9 * ease;
+      me.arms[0].rotation.x = -0.6 * ease;
+      // the hand goes down with the bowl, then rests on your knee while you watch
+      me.arms[1].rotation.x = -(done < 1.1 ? 1.1 : 0.5) * ease;
     } else {
       me.group.position.set(pos.x, y, pos.z);
       me.group.rotation.set(0, yaw, 0);
@@ -1104,27 +1074,7 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     if (!script) y = outside ? groundY : floor * FLOOR_H;
 
     // the pets: a little way behind you (each a bit further back), hopping along when they move
-    pets.forEach((pt, i) => {
-      pt.g.visible = !outside || !!script;
-      const back = 0.75 + i * 0.5, side = (i % 2 ? -1 : 1) * 0.35;
-      const tx = pos.x - Math.sin(yaw) * back + Math.cos(yaw) * side, tz = pos.z - Math.cos(yaw) * back - Math.sin(yaw) * side;
-      if (!pt.set || script || outside) { pt.x = tx; pt.z = tz; pt.set = !outside; }
-      const dx = tx - pt.x, dz = tz - pt.z, d = Math.hypot(dx, dz);
-      if (d > 0.25) {
-        const sp = Math.min(SPEED * 1.1, d * 3) * dt;
-        const np = script ? { x: pt.x + (dx / d) * sp, z: pt.z + (dz / d) * sp } : floorOf(plan, floor).collide({ x: pt.x + (dx / d) * sp, z: pt.z + (dz / d) * sp });
-        pt.x = np.x; pt.z = np.z;
-        pt.yaw += Math.atan2(Math.sin(Math.atan2(dx, dz) - pt.yaw), Math.cos(Math.atan2(dx, dz) - pt.yaw)) * Math.min(1, dt * 8);
-        pt.hop += dt * (pt.kind === 'bunny' ? 9 : 14);
-      } else {
-        // sitting by you, looking up at you
-        const look = Math.atan2(pos.x - pt.x, pos.z - pt.z);
-        pt.yaw += Math.atan2(Math.sin(look - pt.yaw), Math.cos(look - pt.yaw)) * Math.min(1, dt * 4);
-      }
-      const bob = o.reduced || d <= 0.25 ? 0 : Math.abs(Math.sin(pt.hop)) * (pt.kind === 'bunny' ? 0.12 : 0.04);
-      pt.g.position.set(pt.x, y + bob, pt.z);
-      pt.g.rotation.y = pt.yaw;
-    });
+    pets.step(dt, { x: pos.x, z: pos.z, yaw }, y, { reduced: o.reduced, speed: SPEED, hidden: outside && !script, snap: !!script, collide: (q) => floorOf(plan, floor).collide(q) });
 
     // the front of the house goes once you're through the door (the block of flats, once you're in the lobby)
     facade.visible = outside && !(script && pos.z < (flat ? FZ : doorZ) - 0.2);
@@ -1341,12 +1291,24 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       plate.visible = true;
     },
     where: () => ({ floor, x: pos.x, z: pos.z, outside }),
+    feedPet(i) {
+      if (outside || script || pets.feeding > 0) return false;
+      if (pose) setPose(null);
+      path = []; goal = undefined; pending = null;
+      // put the bowl down where there's room in front of you; from above, turn towards the camera first so you
+      // can watch (behind you, your back would hide the bowl and the pet)
+      const tries = eyes ? [yaw, yaw + Math.PI / 2, yaw - Math.PI / 2, yaw + Math.PI] : [0, Math.PI / 2, -Math.PI / 2, Math.PI];
+      const room = (a: number) => { const q = floorOf(plan, floor).collide({ x: pos.x + Math.sin(a) * 1.0, z: pos.z + Math.cos(a) * 1.0 }); return Math.hypot(q.x - pos.x, q.z - pos.z); };
+      yaw = tries.find((a) => room(a) > 0.9) ?? tries.reduce((b, a) => (room(a) > room(b) ? a : b));
+      return pets.feed(i, { x: pos.x, z: pos.z, yaw });
+    },
     resize,
     dispose() {
       dead = true;
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', onVis);
       others.dispose();
+      pets.dispose();
       if (myBubble) { (myBubble.material as THREE.SpriteMaterial).map?.dispose(); myBubble.material.dispose(); }
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();
