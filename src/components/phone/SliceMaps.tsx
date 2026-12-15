@@ -37,14 +37,17 @@ export interface SliceMapsProps {
   reducedMotion?: boolean;
   /** open on this app (the Homes app, from Snug Harbour Homes) */
   app?: PhoneApp;
+  /** The Chat app: how many people are where you are (in the market, in a house). */
+  chatHere?: number;
 }
 
-export type PhoneApp = 'maps' | 'homes' | 'today' | 'career' | 'search' | 'delivery';
+export type PhoneApp = 'maps' | 'homes' | 'today' | 'career' | 'search' | 'delivery' | 'chat';
 const HouseWalk = lazy(() => import('../house/HouseWalk'));
 const TodayApp = lazy(() => import('./TodayApp'));
 const CareerApp = lazy(() => import('./CareerApp'));
 const SearchApp = lazy(() => import('./SearchApp'));
 const DeliveryApp = lazy(() => import('./DeliveryApp'));
+const ChatApp = lazy(() => import('./ChatApp'));
 
 /** Quick searches under the search bar before you type. */
 const QUICK: string[] = ['Gas', 'Bakery Bay', 'Hospital', 'Bank', 'Pizzeria', 'My house', 'Park', 'School'];
@@ -66,7 +69,7 @@ const TOP = 66;
 
 const clockNow = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
 
-export function SliceMaps({ onClose, car, destination, onNavigate, navigating, onStopNav, reducedMotion = false, app: firstApp = 'maps' }: SliceMapsProps) {
+export function SliceMaps({ onClose, car, destination, onNavigate, navigating, onStopNav, reducedMotion = false, app: firstApp = 'maps', chatHere }: SliceMapsProps) {
   const [app, setApp] = useState<PhoneApp>(firstApp);
   const [homesSel, setHomesSel] = useState<string | null>(null);
   const [tour, setTour] = useState<string | null>(null);
@@ -235,8 +238,8 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
           <span className="sm-notch" />
           <span className="sm-icons"><Signal /><Battery /></span>
         </div>
-        {app === 'today' || app === 'career' || app === 'search' || app === 'delivery' ? (
-          <Suspense fallback={<p className="hm-small" role="status">Opening…</p>}>{app === 'today' ? <TodayApp onClose={onClose} /> : app === 'career' ? <CareerApp onClose={onClose} /> : app === 'delivery' ? <DeliveryApp onClose={onClose} /> : <SearchApp onClose={onClose} onFind={findOnMaps} />}</Suspense>
+        {app === 'today' || app === 'career' || app === 'search' || app === 'delivery' || app === 'chat' ? (
+          <Suspense fallback={<p className="hm-small" role="status">Opening…</p>}>{app === 'chat' ? <ChatApp onClose={onClose} here={chatHere} /> : app === 'today' ? <TodayApp onClose={onClose} /> : app === 'career' ? <CareerApp onClose={onClose} /> : app === 'delivery' ? <DeliveryApp onClose={onClose} /> : <SearchApp onClose={onClose} onFind={findOnMaps} />}</Suspense>
         ) : app === 'homes' ? (
           <HomesApp onClose={onClose} sel={homesSel} setSel={(id) => { setHomesSel(id); setAskBuy(false); }} onTour={setTour} driving={!!car} askBuy={askBuy} />
         ) : (
@@ -397,6 +400,7 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
           <button type="button" className={app === 'career' ? 'on' : ''} aria-pressed={app === 'career'} onClick={() => setApp('career')}>Career</button>
           <button type="button" className={app === 'search' ? 'on' : ''} aria-pressed={app === 'search'} onClick={() => setApp('search')}>Search</button>
           <button type="button" className={app === 'delivery' ? 'on' : ''} aria-pressed={app === 'delivery'} onClick={() => setApp('delivery')}>Delivery</button>
+          <button type="button" className={app === 'chat' ? 'on' : ''} aria-pressed={app === 'chat'} onClick={() => setApp('chat')}>Chat</button>
         </nav>
         <span className="sm-homebar" aria-hidden="true" />
       </div>

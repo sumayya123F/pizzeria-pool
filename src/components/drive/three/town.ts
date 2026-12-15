@@ -621,6 +621,17 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
       if (two && style !== 2) for (const lx of [-room, 0, room]) win(lx, 3.9, front - 0.02, 0);
       if (style !== 2 && !lowPower) for (const s of [-1, 1] as const) { const x = s * (W / 2 - 0.02); win(x, 1.55, -0.2, s); if (two) win(x, 3.9, -0.2, s); }
     }
+    // a balcony upstairs, with a railing and flowers (the same one you can walk out onto inside)
+    const bal = plan.balcony;
+    if (bal && bal.face === 's' && two && style !== 3 && style !== 2) {
+      const pw = plan.bounds.x1 - plan.bounds.x0, bw = Math.min(2.8, W * 0.42), bd = 1.1, y = 2.65;
+      const bx = Math.max(-W / 2 + bw / 2 + 0.2, Math.min(W / 2 - bw / 2 - 0.2, door + ((bal.box.x0 + bal.box.x1) / 2) * (W / pw)));
+      F.add(m, roundBox(bw, 0.18, bd, 0.05, 1), bx, y - 0.18, front + bd / 2, 1, 1, 1, KERB);
+      F.add(glass, roundBox(bw, 0.8, 0.05, 0.02, 1), bx, y, front + bd, 1, 1, 1, glassC);
+      F.add(m, roundBox(bw + 0.08, 0.08, 0.1, 0.03, 1), bx, y + 0.8, front + bd, 1, 1, 1, '#FFFFFF');
+      for (const sd of [-1, 1]) F.add(m, roundBox(0.06, 0.88, bd, 0.02, 1), bx + sd * bw / 2, y, front + bd / 2, 1, 1, 1, '#FFFFFF');
+      if (!lowPower) for (let i = 0; i < 5; i++) F.add(m, BALL_TINY, bx - bw * 0.36 + i * bw * 0.18, y + 0.92, front + bd, 0.16, 0.14, 0.14, LEAF[(i + hashStr(h.id)) % LEAF.length]);
+    }
     // two round hedges by the door
     for (const s of [-1, 1]) {
       const lx = door + s * 1.4;

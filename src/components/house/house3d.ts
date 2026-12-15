@@ -3,7 +3,7 @@
 // bigger houses, and anyone else who's here (a friend visiting). The plans are in game/home.ts.
 
 import * as THREE from 'three';
-import { floorOf, footprint, roomAt, spotAt, standAt, type Furn, type Plan, type Room, type RoundStairs, type SpotId } from '../../game/home';
+import { floorOf, footprint, roomAt, spotAt, standAt, tableSeats, tableSeatsLocal, type Furn, type Plan, type Room, type RoundStairs, type SpotId } from '../../game/home';
 import type { HouseStyle } from '../../game/houseStyle';
 import { DEFAULTS, FURN_BY, type FurnCat } from '../../game/furniture';
 import { drawBought, extras } from './bought3d';
@@ -37,6 +37,8 @@ export interface HouseScene {
   climb(): void;
   /** Sit in the armchair / lie on the bed you're at, or stand up. */
   pose(p: 'sit' | 'lie' | null): void;
+  /** Sitting at the table: a plate of this in front of you (`left` of it, 1 down to 0), or none. */
+  meal(food: string | null, left?: number): void;
   where(): { floor: number; x: number; z: number; outside: boolean };
   resize(): void;
   dispose(): void;
@@ -73,6 +75,7 @@ function floorsOf(st: HouseStyle): Record<Room['kind'], [string, string, 'planks
     bathroom: [mix(t1, '#D3ECF5', 0.6), mix(t2, '#B3D6E4', 0.6), 'tiles'], living: [w1, w2, 'planks'], bedroom: [c1, c2, 'carpet'],
     library: [dark(w1), dark(w2), 'planks'], games: [mix(c1, '#9ED3B0', 0.6), mix(c2, '#94CBA7', 0.6), 'carpet'], guest: [mix(c1, '#F2C9B8', 0.6), mix(c2, '#EDC0AE', 0.6), 'carpet'],
     kids: [mix(c1, '#BFD9F7', 0.6), mix(c2, '#B3CFF0', 0.6), 'carpet'], parents: [mix(c1, '#E8D3F2', 0.5), mix(c2, '#DFC8EC', 0.5), 'carpet'],
+    balcony: ['#C9B49A', '#BBA488', 'planks'],
   };
 }
 const BOOKS = ['#C8321F', '#3B6FB6', '#2F8F46', '#E0A02A', '#7D3F98', '#2B2E33', '#E0508A', '#3BA7C9', '#8C6A3F'];
@@ -200,11 +203,7 @@ function furnInto(m: Merge, f: Furn, y0: number, r: () => number, trim: string, 
       for (const x of [-w / 2 + 0.06, w / 2 - 0.06]) for (const z of [-d / 2 + 0.06, d / 2 - 0.06]) a(B, x, 0, z, 0.06, h - 0.05, 0.06, '#8B5A2B');
       a(C, 0, h, 0, 0.28, 0.04, 0.28, '#FFFFFF'); a(O, 0, h + 0.08, 0, 0.08, 0.06, 0.08, '#F28C1E');
       // chairs: one each side, or (a long table) a row along each side and one at each end, with a place laid at each
-      const each = w > 1.8 ? Math.floor(w / 0.8) : 1;
-      const seats: [number, number, number][] = [];
-      for (let i = 0; i < each; i++) { const x = -w / 2 + (i + 0.5) * (w / each); seats.push([x, -d / 2 - 0.22, 0], [x, d / 2 + 0.22, Math.PI]); }
-      if (w > 1.8) seats.push([-w / 2 - 0.25, 0, Math.PI / 2], [w / 2 + 0.25, 0, -Math.PI / 2]);
-      for (const [x, z, t] of seats) {
+      for (const { x, z, yaw: t } of tableSeatsLocal(w, d)) {
         a(B, x, 0.42, z, 0.4, 0.05, 0.38, '#C28A52');
         for (const lx of [-0.16, 0.16]) for (const lz of [-0.15, 0.15]) a(B, x + lx, 0, z + lz, 0.04, 0.42, 0.04, '#8B5A2B');
         a(B, x - Math.sin(t) * 0.17, 0.45, z - Math.cos(t) * 0.17, Math.abs(Math.cos(t)) > 0.5 ? 0.4 : 0.05, 0.45, Math.abs(Math.cos(t)) > 0.5 ? 0.05 : 0.38, '#C28A52');
@@ -326,6 +325,20 @@ function furnInto(m: Merge, f: Furn, y0: number, r: () => number, trim: string, 
     case 'basin':
       a(C, 0, 0, 0, 0.14, h - 0.1, 0.14, '#FFFFFF'); a(C, 0, h - 0.12, 0, w, 0.14, d, '#FFFFFF'); a(C, 0, h - 0.02, 0, w - 0.1, 0.03, d - 0.1, '#BFE3F2');
       a(B, 0, 1.15, -d / 2 + 0.02, 0.5, 0.65, 0.03, '#BFE3F2'); a(B, 0, 1.12, -d / 2 + 0.005, 0.56, 0.71, 0.02, '#FFFFFF');
+      break;
+    case 'bistro':
+      // a little round table and two folding chairs, out on the balcony
+      a(SHAPES.cyl24, 0, h - 0.03, 0, w, 0.03, d, '#F2F2F2'); a(C, 0, 0, 0, 0.05, h - 0.03, 0.05, '#3A3A3A'); a(C, 0, 0, 0, 0.3, 0.02, 0.3, '#3A3A3A');
+      for (const sd of [-1, 1]) {
+        a(C, sd * 0.42, 0.42, 0, 0.34, 0.03, 0.34, '#2F7FC1');
+        for (const lx of [-0.1, 0.1]) a(B, sd * 0.42 + lx, 0, 0, 0.03, 0.42, 0.03, '#3A3A3A');
+        a(B, sd * 0.58, 0.45, 0, 0.03, 0.42, 0.3, '#2F7FC1');
+      }
+      a(C, 0.08, h, 0.05, 0.08, 0.1, 0.08, '#FFFFFF'); a(O, -0.1, h, -0.05, 0.1, 0.1, 0.1, '#E0302B');
+      break;
+    case 'flowerbox':
+      a(B, 0, 0, 0, w, h * 0.7, d, '#8B5A2B');
+      for (let i = 0; i < 6; i++) a(O, -w / 2 + 0.12 + i * ((w - 0.24) / 5), h * 0.7, 0, 0.16, 0.14, 0.14, i % 2 ? st.flowers[i % st.flowers.length] : '#3E9A4E');
       break;
     case 'plant':
       a(C, 0, 0, 0, 0.36, 0.35, 0.36, '#B5552E');
@@ -514,6 +527,17 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     // walls: tall at the back, lower at the sides, low inside and at the front so you can see in
     for (const w of plan.walls.filter((x) => x.floor === fl)) {
       const along = Math.abs(w.x1 - w.x0) > Math.abs(w.z1 - w.z0);
+      if (w.low) {
+        // a balcony's railing: posts and a rail on top
+        const len = along ? w.x1 - w.x0 : w.z1 - w.z0, n = Math.max(2, Math.round(len / 0.14));
+        for (let i = 0; i <= n; i++) {
+          const t = i / n, px = w.x0 + (w.x1 - w.x0) * t, pz = w.z0 + (w.z1 - w.z0) * t;
+          m.box(px, y0, pz, i % n ? 0.03 : 0.07, 1, i % n ? 0.03 : 0.07, '#3A3A3A');
+        }
+        m.box((w.x0 + w.x1) / 2, y0 + 0.97, (w.z0 + w.z1) / 2, along ? len + 0.08 : 0.08, 0.06, along ? 0.08 : len + 0.08, '#FFFFFF');
+        m.box((w.x0 + w.x1) / 2, y0 + 0.08, (w.z0 + w.z1) / 2, along ? len : 0.05, 0.04, along ? 0.05 : len, '#3A3A3A');
+        continue;
+      }
       const back = w.outer && w.face === 'n';
       const front = w.outer && w.face === 's';
       const h = back ? 2.6 : w.outer ? (front ? 0.5 : 1.5) : 1.15;
@@ -693,6 +717,8 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       }
     } else {
       let first = true;
+      const balcony = plan.balcony?.face === 's' ? plan.balcony : undefined;
+      const balDoor = balcony ? plan.doors.find((d) => d.floor === balcony.floor && Math.abs(d.z - balcony.box.z0) < 1e-6) : undefined;
       for (const wing of plan.wings) {
         const bx = wing.box, wx0 = bx.x0, wx1 = bx.x1, WW = wx1 - wx0, xc = (wx0 + wx1) / 2, z = bx.z1;
         const H = wing.floors * FLOOR_H + 0.2;
@@ -720,6 +746,7 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
         for (let fl = 0; fl < wing.floors; fl++) for (const dx of xs) {
           const x = xc + dx;
           if (door && Math.abs(x) < (fl ? 1.2 : WW < 7 ? 1.9 : 1.2)) continue;
+          if (balDoor && fl === balcony!.floor && Math.abs(z - balDoor.z) < 1e-6 && Math.abs(x - balDoor.x) < 1.25) continue;
           addWindow(x, fl * FLOOR_H + (st.window === 'tall' ? 0.7 : 0.9), z, st.windowBoxes);
         }
         // the roof: a pointed gable, a sloping hip roof, two gables side by side, or flat with plants on top
@@ -765,8 +792,28 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
         }
         first = false;
       }
+      if (balcony && balDoor) {
+        // the balcony upstairs: its floor, a glass door out to it, a railing and flowers hanging over the edge
+        const { x0, z0, x1, z1 } = balcony.box, y = balcony.floor * FLOOR_H;
+        m.box((x0 + x1) / 2, y - 0.2, (z0 + z1) / 2, x1 - x0, 0.22, z1 - z0, '#D8D2C6');
+        m.box((x0 + x1) / 2, y - 0.26, z1, x1 - x0 + 0.06, 0.1, 0.08, '#FFFFFF');
+        m.box(balDoor.x, y, z0 + 0.1, balDoor.w + 0.14, 2.2, 0.04, '#FFFFFF');
+        m.box(balDoor.x, y + 0.05, z0 + 0.12, balDoor.w, 2.05, 0.03, '#BFE3F2');
+        m.box(balDoor.x, y + 0.05, z0 + 0.14, 0.05, 2.05, 0.02, '#FFFFFF');
+        for (const [ax, az, bx2, bz] of [[x0, z1, x1, z1], [x0, z0, x0, z1], [x1, z0, x1, z1]] as const) {
+          // (the ends are seen side on from the street: fewer posts there)
+          const len = Math.hypot(bx2 - ax, bz - az), n = Math.max(2, Math.round(len / (az === bz ? 0.14 : 0.45)));
+          for (let i = 0; i <= n; i++) m.box(ax + ((bx2 - ax) * i) / n, y, az + ((bz - az) * i) / n, 0.03, 1, 0.03, '#3A3A3A');
+          m.box((ax + bx2) / 2, y + 0.97, (az + bz) / 2, Math.abs(bx2 - ax) + 0.08, 0.06, Math.abs(bz - az) + 0.08, '#FFFFFF');
+        }
+        const fx = (x0 + x1) / 2;
+        m.box(fx, y + 0.75, z1 + 0.12, 1.2, 0.2, 0.2, '#8B5A2B');
+        for (let i = 0; i < 6; i++) m.add(SHAPES.ball, fx - 0.5 + i * 0.2, y + 0.95, z1 + 0.12, 0.16, 0.14, 0.14, i % 2 ? st.flowers[i % st.flowers.length] : '#3E9A4E');
+        for (const f of plan.furn.filter((q) => q.room === 'balcony' && q.kind !== 'flowerbox')) furnInto(m, f, y, r, o.roof, st, dec);
+      }
       const z = doorZ;
-      if (st.porch) {
+      const balOverDoor = balcony && balcony.box.x0 < 1.5 && balcony.box.x1 > -1.5;
+      if (st.porch && !balOverDoor) {
         // a little roof over the front door, on two white posts
         for (const sd of [-1, 1]) m.add(SHAPES.cyl12, sd * 1.15, 0, z + 1.35, 0.16, 2.5, 0.16, '#FFFFFF');
         const pz0 = z + 0.1, pz1 = z + 1.55, py = 2.5, pr = 0.65;
@@ -825,6 +872,12 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
   /** a scripted walk: through the front door, or up and down the stairs */
   let script: { pts: { x: number; y: number; z: number }[]; t: number; dur: number; done: () => void } | null = null;
   let pose: 'sit' | 'lie' | null = null, poseAt: Furn | null = null;
+  /** sitting on one of the chairs at a table (not in an armchair) */
+  let seat: { x: number; z: number; yaw: number } | null = null;
+  const plate = new THREE.Group();
+  plate.visible = false;
+  scene.add(plate);
+  let plateFood: { g: THREE.BufferGeometry; m: THREE.Material } | null = null;
   let last = '';
   /** walking to something on the other floor: up (or down) the stairs first, then on to this */
   let pending: SpotId | null = null;
@@ -857,6 +910,7 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     pose = p;
     me.group.rotation.set(0, yaw, 0);
     if (!p) {
+      if (seat) { pos = floorOf(plan, floor).nearestWalkable({ x: seat.x - Math.sin(seat.yaw) * 0.4, z: seat.z - Math.cos(seat.yaw) * 0.4 }); yaw = seat.yaw + Math.PI; seat = null; poseAt = null; plate.visible = false; return; }
       if (poseAt) { pos = standAt(plan, poseAt); poseAt = null; }
       return;
     }
@@ -928,7 +982,13 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     } else if (!script) walkT = 0;
 
     // you (sitting, lying down, or on your feet)
-    if (pose && poseAt) {
+    if (pose === 'sit' && seat) {
+      // on a chair at the table, facing it
+      me.group.position.set(seat.x - Math.sin(seat.yaw) * 0.04, floor * FLOOR_H + 0.07, seat.z - Math.cos(seat.yaw) * 0.04);
+      me.group.rotation.set(0, seat.yaw, 0, 'YXZ');
+      for (const l of me.legs) l.rotation.x = -1.45;
+      for (const a of me.arms) a.rotation.x = -1.1;
+    } else if (pose && poseAt) {
       const fy = poseAt.yaw;
       me.group.position.set(poseAt.x + Math.sin(fy) * (pose === 'sit' ? 0.05 : 0), floor * FLOOR_H + (pose === 'sit' ? 0.02 : 0.58), poseAt.z + Math.cos(fy) * (pose === 'sit' ? 0.05 : 0));
       me.group.rotation.set(pose === 'lie' ? -Math.PI / 2 : 0, fy + (pose === 'lie' ? Math.PI : 0), 0, 'YXZ');
@@ -1106,8 +1166,36 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
         const f = spotAt(plan, floor, pos);
         if (!f) return;
         poseAt = f;
+        // at a table: sit on the nearest chair
+        if (f.kind === 'table') {
+          const seats = tableSeats(plan, f);
+          seat = seats.sort((u, v) => Math.hypot(u.x - pos.x, u.z - pos.z) - Math.hypot(v.x - pos.x, v.z - pos.z))[0] ?? null;
+          if (seat) { pos = { x: seat.x, z: seat.z }; yaw = seat.yaw; }
+        }
       }
       setPose(p);
+    },
+    meal(food, left = 1) {
+      plate.clear();
+      if (plateFood) { plateFood.g.dispose(); plateFood.m.dispose(); plateFood = null; }
+      if (!food || !seat || !poseAt) { plate.visible = false; return; }
+      // a plate on the table in front of your chair, with a mound of food that gets smaller bite by bite
+      const t = poseAt, reach = Math.min(0.3, (Math.abs(Math.cos(seat.yaw - t.yaw)) > 0.5 ? t.d : t.w) / 2 - 0.12);
+      plate.position.set(seat.x + Math.sin(seat.yaw) * (0.22 + reach), floor * FLOOR_H + t.h + 0.01, seat.z + Math.cos(seat.yaw) * (0.22 + reach));
+      const pg = new THREE.CylinderGeometry(0.16, 0.13, 0.02, 24), pm = new THREE.MeshLambertMaterial({ color: '#FFFFFF' });
+      geos.push(pg); mats.push(pm);
+      plate.add(new THREE.Mesh(pg, pm));
+      if (left > 0) {
+        let h = 0;
+        for (let i = 0; i < food.length; i++) h = (h * 31 + food.charCodeAt(i)) >>> 0;
+        const g = new THREE.SphereGeometry(0.11, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), m = new THREE.MeshLambertMaterial({ color: new THREE.Color().setHSL((h % 360) / 360, 0.55, 0.6) });
+        plateFood = { g, m };
+        const mesh = new THREE.Mesh(g, m), k = 0.45 + left * 0.55;
+        mesh.scale.set(k, k * 0.8, k);
+        mesh.position.y = 0.01;
+        plate.add(mesh);
+      }
+      plate.visible = true;
     },
     where: () => ({ floor, x: pos.x, z: pos.z, outside }),
     resize,

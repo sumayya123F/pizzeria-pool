@@ -485,7 +485,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     const down = (e: globalThis.KeyboardEvent) => {
       if (confirmRef.current || phoneRef.current || jailedRef.current || G.phase === 'result') return;
       const t = e.target as HTMLElement | null;
-      if (t?.closest?.('.wk-chat-box')) return; // typing in the town chat
+      if (t?.closest?.('.sm-phone')) return; // using the phone (the town chat)
       const onControl = !!t && t !== stageRef.current && /^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/.test(t.tagName);
       const k = KEYS[e.code];
       if (k) { e.preventDefault(); G.keys[k] = true; return; }

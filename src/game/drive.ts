@@ -517,7 +517,7 @@ function outline(f: Footprint, pad: number): Pt[] {
 export function buildTown(seed = TOWN_SEED): Town {
   const rnd = seeded(seed);
   const pick = <T,>(xs: T[]) => xs[Math.floor(rnd() * xs.length) % xs.length];
-  const W = 3300, H = 2300;
+  const W = 4300, H = 2300;
 
   // ----- roads -----
   const nodes: RoadNode[] = [];
@@ -665,8 +665,31 @@ export function buildTown(seed = TOWN_SEED): Town {
   lane(j1, w1, 'Kings Road', [[560, 1160]]);
   lane(m1, fern, 'Fern Close', [[880, 800]]);
 
+  // Lantern Hill: the new side of town out east, past the old mill, round the Lighthouse Roundabout (its streets
+  // come after the old ones, so nobody's house in the old town moves)
+  const newTown = edges.length;
+  const [lrW, lrN, lrE, lrS] = roundabout('Lighthouse Roundabout', 3660, 1060, 80, [Math.PI + 0.1, -Math.PI / 2 + 0.15, 0.05, Math.PI / 2 - 0.1]);
+  const lh = tn(3250, 760);          // Barley Lane meets Lantern Road and Barn Owl Close
+  const j4 = tn(3850, 560);          // where the slip roads from junction 4 come in
+  const hr = tn(4090, 1080);         // Harvest Road bends south; Sunflower Close goes off north
+  const pl = tn(3990, 1480);         // Harvest Road meets Poppy Lane
+  const ps = tn(3640, 1560);         // Poppy Lane meets Lighthouse Close
+  const owl = tn(3290, 1240);        // the end of Barn Owl Close
+  const sun = tn(4130, 780);         // the end of Sunflower Close
+  const lhc = tn(3470, 1880);        // the end of Lighthouse Close, up on the cliffs
+  lane(j3, lh, 'Barley Lane', [[3010, 690]]);
+  lane(lh, lrW, 'Lantern Road', [[3430, 880]]);
+  lane(j4, lrN, 'Windmill Way', [[3760, 790]]);
+  lane(lrE, hr, 'Harvest Road', [[3880, 1050]]);
+  lane(hr, pl, 'Harvest Road', [[4100, 1290]]);
+  lane(pl, ps, 'Poppy Lane', [[3810, 1560]]);
+  lane(lrS, ps, 'Poppy Lane', [[3650, 1320]]);
+  lane(hr, sun, 'Sunflower Close', [[4120, 930]]);
+  lane(lh, owl, 'Barn Owl Close', [[3250, 1010]]);
+  lane(ps, lhc, 'Lighthouse Close', [[3530, 1730]]);
+
   // ----- the Coast Road (A1): a dual carriageway sweeping round the west and north of town, off to other towns -----
-  const hwCtrl: Pt[] = [[-120, 1262], [150, 1160], [370, 965], [510, 730], [710, 490], [985, 305], [1350, 205], [1800, 190], [2250, 245], [2650, 330], [3010, 292], [3420, 150]]
+  const hwCtrl: Pt[] = [[-120, 1262], [150, 1160], [370, 965], [510, 730], [710, 490], [985, 305], [1350, 205], [1800, 190], [2250, 245], [2650, 330], [3010, 292], [3430, 215], [3850, 250], [4250, 205], [4560, 140]]
     .map(([x, y], i, all) => (i === 0 || i === all.length - 1 ? { x, y } : J(x, y, 18)));
   const hwLine = spline(hwCtrl, 24);
   const hwCum = [0];
@@ -678,6 +701,7 @@ export function buildTown(seed = TOWN_SEED): Town {
     { town: j1, at: { x: 455, y: 840 }, no: 1, to: ['Slice Street West', 'Station Road'] },
     { town: j2, at: { x: 1800, y: 192 }, no: 2, to: ['Slice Street', 'Town Centre'] },
     { town: j3, at: { x: 2810, y: 320 }, no: 3, to: ['Slice Street East', 'Piston Road'] },
+    { town: j4, at: { x: 3850, y: 250 }, no: 4, to: ['Lantern Hill', 'Windmill Way'] },
   ];
   const SLIP = 250;
   const cuts: { i: number; j: number; side: 'a' | 'b' }[] = [];
@@ -915,8 +939,9 @@ export function buildTown(seed = TOWN_SEED): Town {
   const houses: House[] = [];
   const deco: Tree[] = [];
   const labels = new Set<string>();
-  for (const e of edges) {
-    if (e.kind !== 'street') continue;
+  /** Houses along the streets: the old town's first (then the prison), then Lantern Hill's, so the old ones never move. */
+  const addHouses = (newOnes: boolean) => { for (const e of edges) {
+    if (e.kind !== 'street' || (e.id >= newTown) !== newOnes) continue;
     const need = endClear(e) - 16;
     for (const side of [1, -1] as const) {
       for (let s = need + rnd() * 24; s < e.len - need; ) {
@@ -942,12 +967,13 @@ export function buildTown(seed = TOWN_SEED): Town {
         s = at + hw + 12 + rnd() * 28;
       }
     }
-  }
+  } };
+  addHouses(false);
 
   // ----- the prison: out on Cliff Road at the edge of town, set back behind a fence (placed after the houses, so
   // it never moves anyone's house) -----
   let jail: Town['prison'] | null = null;
-  find: for (const name of ['Cliff Road', 'Piston Road', 'Bramble Close']) {
+  find: for (const name of ['Cliff Road', 'Piston Road', 'Bramble Close', 'Lighthouse Close', 'Barn Owl Close']) {
     for (const e of edges) {
       if (e.kind !== 'street' || e.name !== name) continue;
       for (let st = 40; st < e.len - 40; st += 10) for (const side of [1, -1] as const) for (const yard of [40, 60]) {
@@ -960,6 +986,7 @@ export function buildTown(seed = TOWN_SEED): Town {
   }
   if (!jail) noRoom('the prison');
   solids.push(jail!);
+  addHouses(true);
 
   // ----- Snug Harbour Homes, the home store: beds, sofas and the rest, and houses for sale. Put in after the
   // houses (and the prison) in the first street with room for it, so it never moves anyone's house -----
@@ -1007,7 +1034,7 @@ export function buildTown(seed = TOWN_SEED): Town {
   // woods and hedgerows out in the country, thicker the further from town
   for (let tries = 0, n = 0; n < 170 && tries < 6000; tries++) {
     const p = P(-300 + rnd() * (W + 600), -300 + rnd() * (H + 600));
-    const out = Math.max(-p.x, p.x - W, -p.y, p.y - H, p.x > 2850 ? 1 : -1, p.y < 380 ? 1 : -1);
+    const out = Math.max(-p.x, p.x - W, -p.y, p.y - H, p.x > W - 120 ? 1 : -1, p.y < 380 ? 1 : -1);
     if (out < 0) continue;
     const r = 18 + Math.round(rnd() * 12);
     if (treeOk(p, r, 14)) { deco.push({ ...p, r, k: rnd() < 0.45 ? 'pine' : 'round' }); n++; }
@@ -1539,6 +1566,8 @@ export interface Npc {
   ghost: number;
   /** Waiting at a red light, or in the queue behind a car that is (it won't squeeze past then). */
   held?: boolean;
+  /** how many cars back from a red light this one is queueing (0: at the light itself; none: not queueing) */
+  hold?: number;
 }
 
 export const NPC_HL = 19;
@@ -1686,10 +1715,10 @@ export function stepTraffic(npcs: Npc[], dt: number, player: { x: number; y: num
     want = (want === Infinity ? 100 : want) * (c.cruise / 100);
     // a red light ahead: brake to stop at the line
     const line = stopAt ? stopAt(c) : Infinity;
-    let held = false;
+    let hold = Infinity;
     if (line < Infinity) {
       want = Math.min(want, line < 2 ? 0 : Math.sqrt(2 * NPC_DEC * 0.7 * (line - 2)));
-      held = line < 160;
+      if (line < 160) hold = 0;
     }
     // stop for whatever is in front (the player always; other cars unless squeezing past)
     let blockedByCar = false;
@@ -1705,7 +1734,11 @@ export function stepTraffic(npcs: Npc[], dt: number, player: { x: number; y: num
       return false;
     };
     if (player) look(player.x, player.y, false);
-    if (c.ghost <= 0) for (const o of npcs) if (o !== c && look(o.x, o.y, true) && o.held) held = true;
+    // queueing behind a car that's waiting at the lights is waiting at the lights too, a few cars back. (Counting
+    // the cars back stops cars that block each other round a junction from "waiting for the lights" for ever.)
+    if (c.ghost <= 0) for (const o of npcs) if (o !== c && look(o.x, o.y, true)) hold = Math.min(hold, (o.hold ?? Infinity) + 1);
+    const held = hold <= 6;
+    c.hold = hold;
     c.held = held;
     c.ghost = Math.max(0, c.ghost - dt);
     // waiting in a queue at the lights is fine; stuck behind anything else for a while, squeeze past
