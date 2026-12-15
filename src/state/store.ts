@@ -31,6 +31,7 @@ import { myHouse } from './house';
 import { didDeed } from './today';
 import { marketPrice } from '../game/today';
 import { packLunch } from './lunch';
+import { RIDE_MS, arrivals, basketCount, feeFor, loadOrders, makeOrder, subtotal, type Basket, type DeliveryOrder } from '../game/delivery';
 import type { CheckoutForm, OrderPayload, Pizza, PlacedPiece } from '../lib/types';
 
 export const SITE_NAME = 'Pizzeria Pool';
@@ -122,6 +123,7 @@ const ORDER_NO_KEY = 'pp-order-no';
 const SUPPLY_KEY = 'pp-shop-supplies';
 const FIRST_ORDER_KEY = 'pp-ordered-before';
 export const PANTRY_KEY = 'pp-pantry';
+export const DELIVERY_KEY = 'pp-deliveries';
 /** recipe id → how many times you've cooked it at home */
 export const COOKED_KEY = 'pp-home-cooked';
 const pickReply = (xs: string[]) => xs[Math.floor(Math.random() * xs.length)];
@@ -218,6 +220,8 @@ export interface BuilderState {
   supplies: Record<SupplyId, number>;
   /** groceries you took home from the market (fruit, milk, soap…): id → how many */
   pantry: Pantry;
+  /** deliveries on their way to your house (phone Delivery app) */
+  deliveries: DeliveryOrder[];
   /** candies bought at the market, to give waiting customers */
   candies: number;
   checkout: null | 'review' | 'done';
@@ -297,11 +301,13 @@ export class BuilderStore {
       spread: false, bump: false, bumped: false, shownTotal: this.lastTotal, hintSeen: lsGet(HINT_KEY) === '1',
       soundOn: profile.sound ?? IS_APP, menuOpen: false, sheetOpen: false, confirmClear: false, drinksOpen: false, sidesOpen: false, online: navigator.onLine, shop: null, shopBest: Number(lsGet(SHOP_BEST_KEY)) || 0, shopEarned: Number(lsGet(SHOP_EARNED_KEY)) || 0, registerOpen: false, firstOrder: !lsGet(FIRST_ORDER_KEY),
       wallet: Number(lsGet(WALLET_KEY) ?? lsGet(SHOP_EARNED_KEY)) || 0, owned: loadOwned(), trip: null, tripAt: '', tripTo: '', tripWas: 'there', openBiz: null, openBizAt: null, tripDone: [],
-      marketPhase: 'aisles', cart: {}, shopperAt: '', scanned: 0, lastReceipt: null, stock: loadStock(), supplies: loadSupplies(), pantry: loadPantry(), candies: Number(lsGet(CANDY_KEY)) || 0, checkout: null, form: defaultForm(),
+      marketPhase: 'aisles', cart: {}, shopperAt: '', scanned: 0, lastReceipt: null, stock: loadStock(), supplies: loadSupplies(), pantry: loadPantry(), deliveries: loadOrders(lsGet(DELIVERY_KEY)), candies: Number(lsGet(CANDY_KEY)) || 0, checkout: null, form: defaultForm(),
       touched: {}, submitted: false, submitting: false, submitError: '', slots: [], order: null, orderDrive: false,
       profile, prep: null, book: null, decorOpen: false, photoOpen: false, stickers: [], levelUp: null, room: null, tripFromRoom: false,
       van: null,
     };
+    // deliveries ordered before the game was closed: they arrive when they're due (or now)
+    for (const o of this.state.deliveries) this.later('deliv-' + o.id, this.checkDeliveries, Math.max(0, o.arrives - Date.now()) + 200);
   }
 
   /* ---------- store plumbing ---------- */
@@ -1132,6 +1138,41 @@ export class BuilderStore {
     // a portion goes in your lunchbox for school
     packLunch(id);
     return true;
+  };
+  /* ---------- deliveries (phone Delivery app) ---------- */
+  /** Pay for a basket and send a rider: groceries go in your cupboards, takeaway in your lunchbox. */
+  orderDelivery = (b: Basket): boolean => {
+    if (!basketCount(b)) return false;
+    const sub = subtotal(b, (id) => this.priceOf('groc:' + id));
+    const total = r2(sub + feeFor(sub));
+    const { wallet } = this.state;
+    if (total > wallet) { this.toast(`That’s ${fmt(total)} but you only have ${fmt(wallet)}.`); return false; }
+    const next = r2(wallet - total);
+    const o = makeOrder(b, total, Date.now());
+    const deliveries = [...this.state.deliveries, o];
+    lsSet(WALLET_KEY, String(next));
+    lsSet(DELIVERY_KEY, JSON.stringify(deliveries));
+    this.setState({ wallet: next, deliveries });
+    this.later('deliv-' + o.id, this.checkDeliveries, RIDE_MS + 200);
+    this.sfx('chaching');
+    this.say(`Paid ${fmt(total)}. A rider is on the way to your house.`);
+    return true;
+  };
+  /** Anything that's arrived goes in: groceries to the pantry, takeaway to the lunchbox. */
+  checkDeliveries = () => {
+    const { here, coming } = arrivals(this.state.deliveries, Date.now());
+    if (!here.length) return;
+    let pantry = this.state.pantry;
+    for (const o of here) {
+      pantry = addToPantry(pantry, Object.fromEntries(Object.entries(o.groc).map(([id, n]) => ['groc:' + id, n])));
+      for (const f of o.food) packLunch(f);
+    }
+    lsSet(PANTRY_KEY, JSON.stringify(pantry));
+    lsSet(DELIVERY_KEY, JSON.stringify(coming));
+    this.setState({ pantry, deliveries: coming });
+    const food = here.some((o) => o.food.length), groc = here.some((o) => Object.keys(o.groc).length);
+    this.toast(`🛵 Ding dong! Your delivery is at your house${groc ? ': the shopping is in your cupboards' : ''}${food ? (groc ? ', and the takeaway is in your lunchbox' : ': the takeaway is in your lunchbox') : ''}.`);
+    this.sfx('ding');
   };
   /** Money earned running another business (Sundae Shore): straight into the shared wallet. */
   earnWallet = (amount: number) => {
