@@ -13,7 +13,7 @@ import { WalkIn, playerLook } from '../walkIn';
 const INK = '#3B3550', GLASS = '#AEE4FF', PANTS = '#4A5A9A';
 
 /** You, as a toy person (facing +Z, feet at 0): body and head in one mesh, arms and legs on pivots so they swing. */
-export function buildYou(look: Look, mat: THREE.Material) {
+export function buildYou(look: Look, mat: THREE.Material, opts: { hat?: boolean } = {}) {
   const l: PersonLook = { skin: look.skin, shirt: look.shirt, hair: look.hair, pants: PANTS };
   const m = new Merge();
   m.add(blob(2, 2.2, 12, 8), 0, 0.85, 0, 0.27, 0.36, 0.22, l.shirt);
@@ -24,9 +24,11 @@ export function buildYou(look: Look, mat: THREE.Material) {
   if (look.hairStyle === 3) m.add(HEAD, 0, 1.26, -0.1, 0.26, 0.3, 0.17, l.hair);            // long
   for (const x of [-0.08, 0.08]) m.add(BIT, x, 1.44, 0.22, 0.035, 0.045, 0.02, INK);
   m.add(BIT, 0, 1.36, 0.225, 0.05, 0.025, 0.02, '#E0607A');
-  // the chef's hat
-  m.add(SHAPES.cyl12, 0, 1.6, -0.01, 0.36, 0.16, 0.36, '#FFFFFF');
-  m.add(HEAD, 0, 1.83, -0.01, 0.23, 0.15, 0.23, '#FFFFFF');
+  // the chef's hat (not at school)
+  if (opts.hat !== false) {
+    m.add(SHAPES.cyl12, 0, 1.6, -0.01, 0.36, 0.16, 0.36, '#FFFFFF');
+    m.add(HEAD, 0, 1.83, -0.01, 0.23, 0.15, 0.23, '#FFFFFF');
+  }
   const body = m.build();
   const lm = new Merge();
   lm.add(SHAPES.cyl6, 0, -0.5, 0, 0.16, 0.5, 0.16, l.pants);
