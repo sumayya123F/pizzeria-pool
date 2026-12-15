@@ -17,7 +17,7 @@ import { Customer } from '../shop/Customer';
 import { ItemIcon } from '../shop/MarketTrip';
 import { activeSeason, Hearts } from '../shop/ShopCounter';
 import './progress.css';
-import { Initials } from '../ui/Initials';
+import { Pic } from '../ui/Pic';
 
 type Tab = NonNullable<BuilderState['book']>;
 const TABS: { id: Tab; label: string }[] = [
@@ -78,7 +78,7 @@ function Stickers() {
           const got = !!have[a.id];
           return (
             <li key={a.id} className={'sticker' + (got ? ' got' : '')}>
-              <Initials className="sticker-art" name={a.title} locked={!got} />
+              <Pic className="sticker-art" name={a.title} locked={!got} />
               <strong>{a.title}</strong>
               <span>{a.desc}</span>
               <span className="vh">{got ? 'Collected.' : 'Not collected yet.'}</span>
@@ -266,7 +266,7 @@ export function ProgressPopups() {
     <>
       {a && (
         <div className="sticker-pop" role="status" key={a.id}>
-          <Initials className="sticker-pop-art" name={a.title} />
+          <Pic className="sticker-pop-art" name={a.title} />
           <div><span className="sticker-pop-k">New sticker!</span><strong>{a.title}</strong><span>{a.desc}</span></div>
           <button type="button" className="icon-btn" aria-label="Dismiss" onClick={store.dismissSticker}><CloseIcon /></button>
         </div>

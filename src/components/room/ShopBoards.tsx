@@ -4,7 +4,7 @@ import { BUSINESSES, BUSINESS_BY } from '../../businesses';
 import type { ShopRecords } from '../../game/shopRecords';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { Reviews, Stars } from './Reviews';
-import { Initials, initialsOf } from '../ui/Initials';
+import { Pic } from '../ui/Pic';
 
 /** Which shop's reviews and challenges to show. */
 export function ShopPicker({ value, onChange, what }: { value: string; onChange: (id: string) => void; what: string }) {
@@ -64,7 +64,7 @@ function OtherReviews({ biz }: { biz: string }) {
           {list.map((r, i) => (
             <li key={i} className={'rv-card s' + r.stars} style={{ ['--tilt' as string]: `${((i * 37) % 5) - 2}deg` }}>
               <span className="rv-pin" aria-hidden="true" />
-              <div className="rv-face rv-face-e" aria-hidden="true">{initialsOf(r.name)}</div>
+              <div className="rv-face rv-face-e" aria-hidden="true"><Pic id={r.critic ? 'news' : undefined} name={b.name} size="1em" /></div>
               <div className="rv-body">
                 <p className="rv-name"><strong>{r.name}</strong> <Stars n={r.stars} /></p>
                 <blockquote>“{r.text}”</blockquote>
@@ -99,7 +99,7 @@ export function ShopChallenges({ shop, onShop, onPizza }: { shop: string; onShop
           <ul className="rm-chal-list">
             {rec.challenges.map((c) => (
               <li key={c.id} className={'rm-chal-c' + (c.locked ? ' locked' : '')}>
-                <Initials className="rm-chal-ce" name={c.name} />
+                <Pic className="rm-chal-ce" name={c.name} />
                 <div>
                   <h3>{c.name} <Stars n={c.stars} /></h3>
                   <p>{c.blurb}</p>

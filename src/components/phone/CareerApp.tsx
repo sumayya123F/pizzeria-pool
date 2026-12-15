@@ -6,7 +6,7 @@ import { RANKS, career, promotionPay } from '../../game/career';
 import { lsGet, lsSet } from '../../lib/storage';
 import { fmt } from '../../lib/svg';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
-import { Initials } from '../ui/Initials';
+import { Pic } from '../ui/Pic';
 
 export const CAREER_KEY = 'pp-career';
 /** The highest rank you've collected a bonus for, shop by shop. */
@@ -38,7 +38,7 @@ export default function CareerApp({ onClose }: { onClose: () => void }) {
   return (
     <div className="hm-app">
       <div className="hm-head">
-        <span className="hm-logo td-logo cr-logo" aria-hidden="true">C</span>
+        <span className="hm-logo td-logo cr-logo" aria-hidden="true"><Pic id="briefcase" size="1em" /></span>
         <h2>Career</h2>
         <button type="button" className="sm-icon-btn" onClick={onClose} aria-label="Close the phone">✕</button>
       </div>
@@ -51,15 +51,15 @@ export default function CareerApp({ onClose }: { onClose: () => void }) {
             return (
               <li key={l.biz} className="cr-shop">
                 <div className="cr-top">
-                  <Initials className="cr-icon" name={b.name} />
+                  <Pic className="cr-icon" name={b.name} />
                   <div>
                     <h3>{b.name}</h3>
-                    <p className="cr-rank">{r.name} <span className="hm-small">· level {l.level} of {l.max}{l.title.startsWith('Level') ? '' : `, ${l.title}`}</span></p>
+                    <p className="cr-rank"><Pic name={r.name} /> {r.name} <span className="hm-small">· level {l.level} of {l.max}{l.title.startsWith('Level') ? '' : `, ${l.title}`}</span></p>
                   </div>
                 </div>
                 <div className="cr-bar" role="progressbar" aria-label={`Progress to level ${l.level + 1}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(l.frac * 100)}><span style={{ width: `${l.frac * 100}%` }} /></div>
                 <ol className="cr-ladder" aria-label="Ranks">
-                  {RANKS.map((x, i) => <li key={x.name} className={i <= l.rank ? 'on' : ''} title={x.name}><span aria-hidden="true">{i + 1}</span><span className="vh">{x.name}{i <= l.rank ? ' (reached)' : ''}</span></li>)}
+                  {RANKS.map((x, i) => <li key={x.name} className={i <= l.rank ? 'on' : ''} title={x.name}><Pic name={x.name} /><span className="vh">{x.name}{i <= l.rank ? ' (reached)' : ''}</span></li>)}
                 </ol>
                 <p className="hm-small">{l.next ? `Next level: ${l.next}` : 'Top level! You run the place.'}</p>
                 {due && <button type="button" className="sm-btn sm-btn-go" onClick={() => promote(l.biz, l.rank)}>Collect your promotion bonus</button>}

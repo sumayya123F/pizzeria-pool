@@ -13,6 +13,7 @@ import {
 } from './grade';
 import { strokePath } from './art';
 import type { SupplyId } from './save';
+import { Pic } from '../components/ui/Pic';
 
 export interface StationProps {
   o: CafeOrder; m: Made; set: (f: (m: Made) => Made) => void;
@@ -216,7 +217,7 @@ export function MilkStep({ o, m, set, next, sfx, upgrades, use, say }: StationPr
   return (
     <Panel title={D.milk === 'steam' ? 'Steam the milk' : D.milk === 'cold' ? 'Ice and cold milk' : 'A splash of milk?'}
       hint={D.milk === 'steam' ? `Pick the milk. Froth adds bubbles, Steam heats it. ${o.drink.kind === 'cappuccino' ? 'Cappuccinos want lots of foam.' : o.drink.kind === 'latte' ? 'Lattes want a little silky foam.' : ''} Then pour.` : 'Pick the milk they asked for (or none), then pour.'}>
-      <div className="cf-row">{jugs.map((j) => <Chip key={j} on={jug === j} disabled={poured} onClick={() => { setJug(j); sfx('tap'); }}>{MILKS[j].name}</Chip>)}</div>
+      <div className="cf-row">{jugs.map((j) => <Chip key={j} on={jug === j} disabled={poured} onClick={() => { setJug(j); sfx('tap'); }}><Pic name={MILKS[j].name} /> {MILKS[j].name}</Chip>)}</div>
       {D.milk === 'steam' && (
         <>
           <div className="cf-therm" aria-hidden="true"><svg viewBox="0 0 120 60" width="150"><path d="M10 55a50 50 0 0 1 100 0" stroke="#E4E6E8" strokeWidth="10" fill="none" /><path d="M10 55a50 50 0 0 1 100 0" stroke="#5BC58B" strokeWidth="10" fill="none" strokeDasharray={`${(D.temp![1] - D.temp![0]) / 80 * 157} 400`} strokeDashoffset={-(D.temp![0] / 80) * 157} /><line x1="60" y1="55" x2={60 - Math.cos(Math.min(1, temp / 80) * Math.PI) * 42} y2={55 - Math.sin(Math.min(1, temp / 80) * Math.PI) * 42} stroke={temp > 75 ? '#E2412F' : '#3B3550'} strokeWidth="4" strokeLinecap="round" /></svg></div>
@@ -333,7 +334,7 @@ export function BlendStep({ m, set, next, sfx, use, say }: StationProps) {
   const put = (f: (x: NonNullable<Made['blend']>) => NonNullable<Made['blend']>) => set((x) => ({ ...x, blend: f(x.blend ?? { fruits: [], ice: false, smooth: 0 }) }));
   return (
     <Panel title="Blend a smoothie" hint="Drop in the fruit they asked for, add ice, then hold Blend until it's smooth.">
-      <div className="cf-row">{(Object.keys(FRUITS) as Fruit[]).map((f) => <Chip key={f} on={b.fruits.includes(f)} disabled={b.smooth > 0} onClick={() => { put((x) => ({ ...x, fruits: x.fruits.includes(f) ? x.fruits.filter((y) => y !== f) : [...x.fruits, f] })); sfx('plop'); }}>{FRUITS[f].name}</Chip>)}</div>
+      <div className="cf-row">{(Object.keys(FRUITS) as Fruit[]).map((f) => <Chip key={f} on={b.fruits.includes(f)} disabled={b.smooth > 0} onClick={() => { put((x) => ({ ...x, fruits: x.fruits.includes(f) ? x.fruits.filter((y) => y !== f) : [...x.fruits, f] })); sfx('plop'); }}><Pic name={FRUITS[f].name} /> {FRUITS[f].name}</Chip>)}</div>
       <div className="cf-row"><Chip on={b.ice} disabled={b.smooth > 0} onClick={() => put((x) => ({ ...x, ice: !x.ice }))}>Ice</Chip></div>
       <Gauge v={Math.round(b.smooth)} max={100} zone={[80, 100]} label="Smooth" unit="%" colour={b.fruits.length ? FRUITS[b.fruits[0]].colour : '#ccc'} />
       <div className="cf-row">
@@ -355,7 +356,7 @@ export function ExtrasStep({ o, m, set, next, sfx, level, upgrades, season, use,
     <Panel title="Syrups and toppings" hint="Only what they asked for! Skip this if they didn't want anything extra.">
       {level >= 2 && <div className="cf-row"><Chip on={m.choc} onClick={() => { if (!m.choc && o.drink.kind === 'hotchoc' && !use('choc')) { say('Out of chocolate!'); return; } set((x) => ({ ...x, choc: !x.choc })); sfx('plop'); }}>Chocolate</Chip></div>}
       {open.syrups.length > 0 && <><h4>Syrup</h4><div className="cf-row">{open.syrups.map((s: SyrupId) => <Chip key={s} on={m.syrups.includes(s)} onClick={() => { set((x) => ({ ...x, syrups: tog(x.syrups, s) })); sfx('pour'); }}><i className="cf-dot" style={{ background: SYRUPS[s].colour }} /> {SYRUPS[s].name}</Chip>)}</div></>}
-      {open.toppings.length > 0 && <><h4>Toppings</h4><div className="cf-row">{open.toppings.map((t: Topping) => <Chip key={t} on={m.toppings.includes(t)} onClick={() => { set((x) => ({ ...x, toppings: tog(x.toppings, t) })); sfx('pop'); }}>{TOPPINGS[t].name}</Chip>)}</div></>}
+      {open.toppings.length > 0 && <><h4>Toppings</h4><div className="cf-row">{open.toppings.map((t: Topping) => <Chip key={t} on={m.toppings.includes(t)} onClick={() => { set((x) => ({ ...x, toppings: tog(x.toppings, t) })); sfx('pop'); }}><Pic name={TOPPINGS[t].name} /> {TOPPINGS[t].name}</Chip>)}</div></>}
       {!open.syrups.length && !open.toppings.length && level < 2 && <p className="cf-hint">Syrups and toppings come at level 2 and 3.</p>}
       <NextBtn next={next} />
     </Panel>
@@ -382,7 +383,7 @@ export function FoodStep({ o, m, set, next, sfx, use, say }: StationProps) {
           {m.food?.grill != null && !run.on && <Verdict s={grillScore(m.food.grill)} good="Golden and melty" bad={m.food.grill > 95 ? 'Burnt!' : m.food.grill < 60 ? 'Not toasted enough' : 'A bit dark'} />}
         </>
       ) : (
-        <div className="cf-row">{pastries.map((p) => <Chip key={p} on={m.food?.item === p} onClick={() => { if (m.food?.item !== p && !use('pastries')) { say('The pastry case is empty!'); return; } set((x) => ({ ...x, food: { item: p } })); sfx('plop'); }}>{FOODS[p].name}</Chip>)}</div>
+        <div className="cf-row">{pastries.map((p) => <Chip key={p} on={m.food?.item === p} onClick={() => { if (m.food?.item !== p && !use('pastries')) { say('The pastry case is empty!'); return; } set((x) => ({ ...x, food: { item: p } })); sfx('plop'); }}><Pic name={FOODS[p].name} /> {FOODS[p].name}</Chip>)}</div>
       )}
       <NextBtn next={next} ok={!!m.food && !run.on} />
     </Panel>

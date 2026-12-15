@@ -13,7 +13,7 @@ import { createRoomTransport, type LinkStatus, type Transport } from '../mp/tran
 import { GAMES, type PartyResult } from './Challenges';
 import { CHALLENGE_IDS, partyResults, PLAYER_ID, type ChallengeId, type PartyEntry, type Standing } from './logic';
 import { Chef, Standings, Verdict } from './ui';
-import { Initials } from '../components/ui/Initials';
+import { Pic } from '../components/ui/Pic';
 
 const PREFIX = 'C-';
 const RESEND_MS = 3000;
@@ -265,7 +265,7 @@ function Room({ code, party, onLeave, onRecord }: { code: string; party: Party; 
             {GAMES.map((g) => (
               <li key={g.id}>
                 <button type="button" className="ch-card" onClick={() => party.start(g.id)}>
-                  <Initials className="ch-emoji" name={g.title} />
+                  <Pic className="ch-emoji" name={g.title} />
                   <b>{g.title}</b>
                   <small>{g.blurb}</small>
                 </button>

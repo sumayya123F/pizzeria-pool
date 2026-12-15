@@ -5,7 +5,7 @@ import { Customer } from '../components/shop/Customer';
 import { ARTS, DRINKS, DRINK_IDS, FOODS, LEVELS, MAX_HEARTS, REGULARS, levelOf, levelProgress, nextLevel, type ArtId, type FoodId } from './menu';
 import { STICKERS } from './progress';
 import type { CafeSave } from './save';
-import { Initials } from '../components/ui/Initials';
+import { Pic } from '../components/ui/Pic';
 
 type Tab = 'levels' | 'stickers' | 'made' | 'regulars' | 'reviews';
 const TABS: { id: Tab; label: string }[] = [
@@ -43,15 +43,15 @@ export function Book({ save, onClose, start = 'levels' }: { save: CafeSave; onCl
             <>
               <p>{save.stickers.length} of {STICKERS.length} stickers</p>
               <ul className="cf-stickers">
-                {STICKERS.map((s) => { const got = save.stickers.includes(s.id); return <li key={s.id} className={got ? 'got' : ''}><Initials className="cf-sticker" name={s.name} locked={!got} /><strong>{s.name}</strong><small>{s.how}</small><span className="sr">{got ? 'Earned' : 'Not yet'}</span></li>; })}
+                {STICKERS.map((s) => { const got = save.stickers.includes(s.id); return <li key={s.id} className={got ? 'got' : ''}><Pic className="cf-sticker" name={s.name} locked={!got} /><strong>{s.name}</strong><small>{s.how}</small><span className="sr">{got ? 'Earned' : 'Not yet'}</span></li>; })}
               </ul>
             </>
           )}
           {tab === 'made' && (
             <ul className="cf-collection">
-              {DRINK_IDS.map((d) => { const n = save.made['drink:' + d] ?? 0; return <li key={d} className={n ? 'got' : ''}><Initials name={DRINKS[d].name} locked={!n} /><strong>{DRINKS[d].name}</strong><small>{n ? `made ${n}` : `level ${DRINKS[d].level}`}</small></li>; })}
-              {(Object.keys(ARTS) as ArtId[]).map((a) => { const n = save.made['art:' + a] ?? 0, g = save.made['artgood:' + a] ?? 0; return <li key={a} className={n ? 'got' : ''}><Initials name={ARTS[a].name} locked={!n} /><strong>{ARTS[a].name.replace(/^a /, '')} art</strong><small>{n ? `${n} poured, ${g} beautiful` : `level ${ARTS[a].level}`}</small></li>; })}
-              {(Object.keys(FOODS) as FoodId[]).map((f) => { const n = save.made['food:' + f] ?? 0; return <li key={f} className={n ? 'got' : ''}><Initials name={FOODS[f].name} locked={!n} /><strong>{FOODS[f].name}</strong><small>{n ? `served ${n}` : f === 'toastie' ? 'level 4' : 'pastry case'}</small></li>; })}
+              {DRINK_IDS.map((d) => { const n = save.made['drink:' + d] ?? 0; return <li key={d} className={n ? 'got' : ''}><Pic name={DRINKS[d].name} locked={!n} /><strong>{DRINKS[d].name}</strong><small>{n ? `made ${n}` : `level ${DRINKS[d].level}`}</small></li>; })}
+              {(Object.keys(ARTS) as ArtId[]).map((a) => { const n = save.made['art:' + a] ?? 0, g = save.made['artgood:' + a] ?? 0; return <li key={a} className={n ? 'got' : ''}><Pic name={ARTS[a].name} locked={!n} /><strong>{ARTS[a].name.replace(/^a /, '')} art</strong><small>{n ? `${n} poured, ${g} beautiful` : `level ${ARTS[a].level}`}</small></li>; })}
+              {(Object.keys(FOODS) as FoodId[]).map((f) => { const n = save.made['food:' + f] ?? 0; return <li key={f} className={n ? 'got' : ''}><Pic name={FOODS[f].name} locked={!n} /><strong>{FOODS[f].name}</strong><small>{n ? `served ${n}` : f === 'toastie' ? 'level 4' : 'pastry case'}</small></li>; })}
             </ul>
           )}
           {tab === 'regulars' && (

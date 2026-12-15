@@ -10,7 +10,7 @@ import { useMyHouse } from '../../state/house';
 import { PhoneButton } from '../phone/PhoneButton';
 import type { PlaceApi } from './Civic';
 import { Card, L, Room, Says, Stage, type Person } from './kit';
-import { Initials } from '../ui/Initials';
+import { Pic } from '../ui/Pic';
 
 const ROSA = L('#C68A5E', '#3A2418', 2, '#C2577A');
 const SHOPPERS = [L('#F2CBA8', '#B5652E', 1, '#3B6FB6'), L('#8D5A3B', '#1E1E24', 3, '#F2C230'), L('#FFE0C4', '#F2C230', 0, '#2F8F46'), L('#5C3A24', '#1E1E24', 2, '#E0508A'), L('#E8B48C', '#6B3A1E', 0, '#7D3F98'), L('#F2CBA8', '#9AA0A6', 1, '#1F8A8A')];
@@ -170,7 +170,7 @@ function Swatch({ f }: { f: FurnItem }) {
   const flat = f.cat === 'wallpaper' || f.cat === 'floor';
   return (
     <span className={'hs-sw' + (flat ? ' flat' : '')} style={{ ['--sw' as string]: f.color }} aria-hidden="true">
-      {flat ? (f.cat === 'floor' ? <i className="hs-boards" /> : <i className="hs-paper" />) : <Initials name={f.name} />}
+      {flat ? (f.cat === 'floor' ? <i className="hs-boards" /> : <i className="hs-paper" />) : <Pic name={f.name} />}
     </span>
   );
 }

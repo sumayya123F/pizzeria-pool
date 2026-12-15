@@ -19,7 +19,7 @@ import { moveCost } from '../../game/realestate';
 import { getHome } from '../../state/myHome';
 import { fmt } from '../../lib/svg';
 import './phone.css';
-import { Initials } from '../ui/Initials';
+import { Pic } from '../ui/Pic';
 
 export const APP_NAME = 'Slice Maps';
 
@@ -272,7 +272,7 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
                       className={'sm-opt' + (i === active ? ' on' : '') + (o.dym && (i === 0 || !options[i - 1].dym) ? ' first-dym' : '')}
                       onPointerDown={(e) => e.preventDefault()} onClick={() => select(o.hit.place, live!.wantsDirections)} onPointerEnter={() => setActive(i)}>
                       {o.dym && (i === 0 || !options[i - 1].dym) && <span className="sm-dym">Did you mean…</span>}
-                      <Initials className="sm-opt-i" name={o.hit.place.name} />
+                      <Pic className="sm-opt-i" name={o.hit.place.what} />
                       <span className="sm-opt-t"><strong>{o.hit.place.name}</strong><small>{o.hit.place.what} · {o.hit.place.kind === 'house' ? 'Slice Street' : o.hit.place.address}</small></span>
                       <span className="sm-opt-d">{fmtDistance(distOf(o.hit.place))}</span>
                     </li>
@@ -321,7 +321,7 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
           {sel && (
             <div ref={cardRef} className="sm-card" role="region" aria-label={sel.name}>
               <div className="sm-card-head">
-                <Initials className="sm-card-i" name={sel.name} />
+                <Pic className="sm-card-i" name={sel.what} />
                 <div className="sm-card-t">
                   <h3>{sel.name}</h3>
                   <p>{sel.what} · {sel.address}</p>
@@ -377,7 +377,7 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
                   <span>Did you mean</span>
                   {miss.didYouMean.map((h) => (
                     <button key={h.place.id} type="button" className="sm-chip" onClick={() => select(h.place, miss.wantsDirections)}>
-                      {h.place.name}
+                      <Pic name={h.place.what} /> {h.place.name}
                     </button>
                   ))}
                 </div>

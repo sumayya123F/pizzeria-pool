@@ -11,6 +11,7 @@ import { isOn } from '../../game/today';
 import { fmt } from '../../lib/svg';
 import { useMyHouse } from '../../state/house';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
+import { Pic } from '../ui/Pic';
 
 type Tab = 'groc' | 'food';
 
@@ -49,7 +50,7 @@ export default function DeliveryApp({ onClose }: { onClose: () => void }) {
   return (
     <div className="hm-app dl-app">
       <div className="hm-head">
-        <span className="hm-logo dl-logo" aria-hidden="true">D</span>
+        <span className="hm-logo dl-logo" aria-hidden="true"><Pic id="scooter" size="1em" /></span>
         <h2>Delivery</h2>
         <span className="dl-wallet">{fmt(s.wallet)}</span>
         <button type="button" className="sm-icon-btn" onClick={onClose} aria-label="Close the phone">✕</button>
@@ -87,7 +88,7 @@ export default function DeliveryApp({ onClose }: { onClose: () => void }) {
               <>
                 <h3 className="hm-sub">Shop for a recipe</h3>
                 <div className="dl-chips">
-                  {cookable.map((r) => <button key={r.id} type="button" className="dl-chip" onClick={() => forRecipe(r.id)}>{r.name}</button>)}
+                  {cookable.map((r) => <button key={r.id} type="button" className="dl-chip" onClick={() => forRecipe(r.id)}><Pic name={r.name} /> {r.name}</button>)}
                 </div>
               </>
             )}

@@ -80,13 +80,12 @@
 @media (prefers-color-scheme: dark){.sm-streets text{fill:#F2F5FF;stroke:rgba(20,26,38,.9)}}
 .sm-route-case{fill:none;stroke:var(--sm-blue-deep);stroke-width:10px;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
 .sm-route-line{fill:none;stroke:#6FB0FF;stroke-width:5.5px;stroke-linecap:round;stroke-linejoin:round}
-.sm-marker circle{fill:var(--sm-card);stroke:rgba(0,0,0,.25);stroke-width:1.5px}
+.sm-marker > circle{fill:var(--sm-card);stroke:rgba(0,0,0,.25);stroke-width:1.5px}
 .sm-marker.sel{opacity:0}
-.sm-marker > text:not(.sm-marker-name){font-family:Nunito,sans-serif;fill:var(--sm-ink)}
 .sm-marker-name{font-family:Nunito,sans-serif;font-weight:800;fill:var(--sm-ink);stroke:var(--sm-card);stroke-width:3.5px;paint-order:stroke}
 .sm-dest path:first-child{stroke:#3A2600;stroke-width:2.5px}
 .sm-dest path:last-child{fill:#FFC94A;stroke:#3A2600;stroke-width:1.6px;stroke-linejoin:round}
-.sm-pin-body path{fill:#E63B2E;stroke:#fff;stroke-width:2.2px}
+.sm-pin-body > path{fill:#E63B2E;stroke:#fff;stroke-width:2.2px}
 .sm-pin-shadow{fill:rgba(0,0,0,.3)}
 .sm-pin.sm-pin-in .sm-pin-body{animation:sm-drop .45s cubic-bezier(.3,1.6,.5,1)}
 @keyframes sm-drop{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}

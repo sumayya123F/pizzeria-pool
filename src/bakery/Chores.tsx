@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { Sfx } from '../lib/sound';
 import type { Chore } from './day';
-import { Initials } from '../components/ui/Initials';
+import { Pic } from '../components/ui/Pic';
 
 const TITLES: Record<Chore, { name: string; tip: string }> = {
   spill: { name: 'Sweep up the flour', tip: 'Flour all over the floor! Customers slip and grumble (they lose patience faster). Tap every white patch to sweep it up.' },
@@ -18,7 +18,7 @@ export function ChoreModal({ kind, sfx, reduced, onDone, onClose }: { kind: Chor
     <div className="bb-station-bd" onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
       <div className="bb-station bb-chore" role="dialog" aria-modal="true" aria-label={t.name} ref={ref}>
         <header className="bb-st-head">
-          <Initials className="bb-st-ic" name={t.name} />
+          <Pic className="bb-st-ic" name={t.name} />
           <div><strong>{t.name}</strong><small>Upkeep</small></div>
           <button type="button" className="bb-x" onClick={onClose} aria-label="Leave it for now">✕</button>
         </header>

@@ -14,7 +14,7 @@ import {
 } from './progress';
 import { INGREDIENTS, PRODUCTS, type IngId, type ProductId } from './recipes';
 import type { BakerySave } from './save';
-import { Initials } from '../components/ui/Initials';
+import { Pic } from '../components/ui/Pic';
 
 export const Stars = ({ n, of = 3 }: { n: number; of?: number }) => (
   <span className="bb-stars" aria-label={`${n} of ${of} stars`}>{Array.from({ length: of }, (_, i) => <span key={i} className={i < n ? 'on' : ''} aria-hidden="true">★</span>)}</span>
@@ -58,7 +58,7 @@ export function LevelUp({ level, unlocks, reduced, onClose }: { level: number; u
 }
 
 export function StickerToast({ s }: { s: Sticker }) {
-  return <div className="bb-sticker-toast" role="status"><Initials className="bb-stk" name={s.name} /><span><small>New sticker!</small><b>{s.name}</b></span></div>;
+  return <div className="bb-sticker-toast" role="status"><Pic className="bb-stk" name={s.name} /><span><small>New sticker!</small><b>{s.name}</b></span></div>;
 }
 
 /* ---------- the shop scene: decorations and the season ---------- */
@@ -172,7 +172,7 @@ export function DecorShop({ save, level, wallet, spend, persist, sfx }: { save: 
           const locked = d.level > level;
           return (
             <div key={d.id} className={'bb-up' + (on ? ' own' : '')}>
-              <span className="bb-up-e" aria-hidden="true">{d.color ? <span className="bb-swatch" style={{ background: d.color }} /> : <Initials name={d.name} />}</span>
+              <span className="bb-up-e" aria-hidden="true">{d.color ? <span className="bb-swatch" style={{ background: d.color }} /> : <Pic name={d.name} />}</span>
               <div><b>{d.name}</b><small>{locked ? `Level ${d.level}` : d.desc}</small></div>
               <button type="button" className="bb-btn sm" disabled={locked || (!own && d.price > wallet) || (on && d.slot === 'awning')} onClick={() => act(d)} aria-pressed={own ? on : undefined}>
                 {locked ? `Lv ${d.level}` : !own ? (d.price ? fmt(d.price) : 'Free') : on ? 'On show ✓' : 'Put up'}
@@ -214,7 +214,7 @@ export function Book({ save, onClose }: { save: BakerySave; onClose: () => void 
           )}
           {tab === 'stickers' && (
             <ul className="bb-stickers">
-              {STICKERS.map((s) => { const got = save.stickers.includes(s.id); return <li key={s.id} className={got ? 'got' : ''}><Initials className="bb-stk" name={s.name} locked={!got} /><b>{s.name}</b><small>{s.desc}</small><span className="vh">{got ? 'Earned' : 'Not yet'}</span></li>; })}
+              {STICKERS.map((s) => { const got = save.stickers.includes(s.id); return <li key={s.id} className={got ? 'got' : ''}><Pic className="bb-stk" name={s.name} locked={!got} /><b>{s.name}</b><small>{s.desc}</small><span className="vh">{got ? 'Earned' : 'Not yet'}</span></li>; })}
             </ul>
           )}
           {tab === 'made' && (
@@ -265,7 +265,7 @@ export function ChallengeList({ save, onPlay, onClose }: { save: BakerySave; onP
           <h1 ref={h} tabIndex={-1}>Baking Challenges</h1>
         </header>
         <article className="bb-chal daily">
-          <Initials className="bb-chal-e" name={dc.name} />
+          <Pic className="bb-chal-e" name={dc.name} />
           <div><span className="bb-board-k">Daily challenge · {today}</span><b>{dc.name}</b><small>{dc.goal} The same bake for everyone today.</small>{played !== undefined && <Stars n={played} />}</div>
           <button type="button" className="bb-btn" onClick={() => onPlay(daily.id, daily.seed, today)} aria-label={`Play the daily challenge: ${dc.name}`}>{played !== undefined ? 'Play again' : 'Play'}</button>
         </article>
@@ -274,7 +274,7 @@ export function ChallengeList({ save, onPlay, onClose }: { save: BakerySave; onP
             const b = save.challenges[c.id];
             return (
               <article key={c.id} className="bb-chal">
-                <Initials className="bb-chal-e" name={c.name} />
+                <Pic className="bb-chal-e" name={c.name} />
                 <div><b>{c.name}</b><small>{c.goal}</small><small className="bb-chal-s">★ {c.stars[0]} · ★★ {c.stars[1]} · ★★★ {c.stars[2]} {c.unit}{c.lower ? ' or less' : ''}</small>
                   {b ? <span className="bb-chal-b"><Stars n={b.stars} /> Best: {b.best} {c.unit}</span> : <span className="bb-chal-b">Not played yet</span>}</div>
                 <button type="button" className="bb-btn sm" onClick={() => onPlay(c.id, Math.floor(Math.random() * 1e9))} aria-label={`Play ${c.name}`}>Play</button>

@@ -24,7 +24,7 @@ import { ArtStep, BlendStep, CupStep, ExtrasStep, FinishStep, FoodStep, GrindSte
 import { ChoreGame, FixGame } from './Chores';
 import { Book, Reviews, Stars } from './Book';
 import './cafe.css';
-import { Initials } from '../components/ui/Initials';
+import { Pic } from '../components/ui/Pic';
 
 const STEP_LABEL: Record<StepId, string> = { cup: 'Cup', grind: 'Grind', shot: 'Shot', milk: 'Milk', art: 'Art', tea: 'Tea', blend: 'Blend', extras: 'Extras', finish: 'Serve', food: 'Food' };
 type Phase = 'morning' | 'open' | 'results' | 'challenges' | 'chResults';
@@ -246,7 +246,7 @@ export default function Cafe(b: BusinessBridge) {
                 {tab === 'upgrades' && (
                   <ul className="cf-cards">
                     {UPGRADES.map((u) => { const own = save.upgrades.includes(u.id); return (
-                      <li key={u.id} className={own ? 'own' : ''}><Initials className="cf-ico" name={u.name} /><div><strong>{u.name}</strong><small>{u.what}</small></div>
+                      <li key={u.id} className={own ? 'own' : ''}><Pic className="cf-ico" name={u.name} /><div><strong>{u.name}</strong><small>{u.what}</small></div>
                         <button type="button" className="cf-btn sm go" disabled={own || b.wallet < u.price} onClick={() => buy(u.price, `Latte Lagoon: ${u.name}`, (sv) => ({ ...sv, upgrades: [...sv.upgrades, u.id] }))}>{own ? '✓ Owned' : `Buy ${fmt(u.price)}`}</button></li>
                     ); })}
                   </ul>
@@ -256,7 +256,7 @@ export default function Cafe(b: BusinessBridge) {
                     <h3>Decorations</h3>
                     <ul className="cf-cards">
                       {DECOR.map((d) => { const own = save.decor.includes(d.id); return (
-                        <li key={d.id} className={own ? 'own' : ''}><Initials className="cf-ico" name={d.name} /><div><strong>{d.name}</strong></div>
+                        <li key={d.id} className={own ? 'own' : ''}><Pic className="cf-ico" name={d.name} /><div><strong>{d.name}</strong></div>
                           <button type="button" className="cf-btn sm go" disabled={own || b.wallet < d.price} onClick={() => buyDecor(d.id, d.price, d.name)}>{own ? '✓ Up' : `Buy ${fmt(d.price)}`}</button></li>
                       ); })}
                     </ul>
@@ -291,7 +291,7 @@ export default function Cafe(b: BusinessBridge) {
             </div>
             <ul className="cf-cards">
               {CHALLENGES.map((c) => { const best = save.challenges[c.id]; return (
-                <li key={c.id}><Initials className="cf-ico" name={c.name} /><div><strong>{c.name}</strong><small>{c.blurb} ★ {c.stars.join(' / ')} {c.unit}</small>{best && <small>Best: <strong>{best.best} {c.unit}</strong> <Stars n={best.stars} /></small>}</div>
+                <li key={c.id}><Pic className="cf-ico" name={c.name} /><div><strong>{c.name}</strong><small>{c.blurb} ★ {c.stars.join(' / ')} {c.unit}</small>{best && <small>Best: <strong>{best.best} {c.unit}</strong> <Stars n={best.stars} /></small>}</div>
                   <button type="button" className="cf-btn sm go" onClick={() => playChallenge(c.id, null, (Date.now() & 0xffffff) ^ c.id.length)}>Play</button></li>
               ); })}
             </ul>
@@ -489,7 +489,7 @@ function SupplyList({ stock, mult, onBuy, wallet }: { stock: Record<SupplyId, nu
   return (
     <ul className="cf-cards cf-supplies">
       {SUPPLY_IDS.map((id) => { const sp = SUPPLIES[id], price = Math.round(sp.price * mult * 100) / 100; return (
-        <li key={id} className={stock[id] < 3 ? 'low' : ''}><Initials className="cf-ico" name={sp.name} /><div><strong>{sp.name}</strong><small>{stock[id]} left{stock[id] < 3 ? ' low' : ''}</small></div>
+        <li key={id} className={stock[id] < 3 ? 'low' : ''}><Pic className="cf-ico" name={sp.name} /><div><strong>{sp.name}</strong><small>{stock[id]} left{stock[id] < 3 ? ' low' : ''}</small></div>
           <button type="button" className="cf-btn sm go" disabled={wallet < price} onClick={() => onBuy(id)} aria-label={`Buy ${sp.pack} ${sp.name.toLowerCase()} for ${fmt(price)}`}>+{sp.pack} · {fmt(price)}</button></li>
       ); })}
     </ul>

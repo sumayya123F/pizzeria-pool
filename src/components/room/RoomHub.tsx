@@ -27,7 +27,7 @@ import { lsGet, lsSet } from '../../lib/storage';
 import { leftHouse } from '../house/HouseWalk';
 import type { SpotId } from '../../game/home';
 import './room.css';
-import { Initials } from '../ui/Initials';
+import { Pic } from '../ui/Pic';
 
 const HouseWalk = lazy(() => import('../house/HouseWalk'));
 /** 'list' to see your house as the old list of tiles instead of walking round it. */
@@ -64,7 +64,7 @@ function usePhotoCount(active: boolean) {
 function Tile({ title, sub, onClick, tone, pressed, id }: { title: string; sub?: ReactNode; onClick: () => void; tone: string; pressed?: boolean; id?: string }) {
   return (
     <button type="button" className={'rm-tile ' + tone} onClick={onClick} aria-pressed={pressed} data-tile={id}>
-      <Initials className="rm-tile-e" name={title} />
+      <Pic className="rm-tile-e" name={title} />
       <span className="rm-tile-t">{title}</span>
       {sub && <span className="rm-tile-s">{sub}</span>}
     </button>
@@ -219,7 +219,7 @@ export function RoomHub() {
           ) : (
             <>
               <div className="rm-title rm-title-sub">
-                <Initials className="rm-title-e" name={sub!.title} />
+                <Pic className="rm-title-e" name={sub!.title} />
                 <div>
                   <h2 id="rm-h" ref={heading} tabIndex={-1}>{sub!.title}</h2>
                   <p className="muted">{sub!.blurb}</p>

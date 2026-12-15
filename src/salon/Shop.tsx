@@ -4,7 +4,7 @@ import { fmt } from '../lib/svg';
 import { SEASONS, type Season } from './people';
 import { DECOR, SUPPLIES, SUPPLY_IDS, type DecorKind, type SalonSave, type Supply } from './progress';
 import { SalonScene } from './Scene';
-import { Initials } from '../components/ui/Initials';
+import { Pic } from '../components/ui/Pic';
 
 export function Cupboard({ save, buy }: { save: SalonSave; buy: (s: Supply, n: number) => void }) {
   return (
@@ -50,7 +50,7 @@ export function Decorate({ save, season, buy, setTheme, setSeason, onClose }: {
                 const on = k === 'theme' && save.theme === d.id;
                 return (
                   <li key={d.id} className={own ? 'own' : ''}>
-                    <Initials className="sl-shop-emoji" name={d.name} />
+                    <Pic className="sl-shop-emoji" name={d.name} />
                     <span><strong>{d.name}</strong><small>{d.note}</small></span>
                     {!own ? <button type="button" className="sl-btn sm go" onClick={() => buy(d.id)}>Buy {fmt(d.price)}</button>
                       : k === 'theme' ? <button type="button" className={'sl-btn sm' + (on ? ' go' : '')} aria-pressed={on} onClick={() => setTheme(d.id)}>{on ? 'On the walls' : 'Use'}</button>

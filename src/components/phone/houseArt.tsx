@@ -5,6 +5,7 @@
 import { HOUSE_BY } from '../../game/drive';
 import type { Plan, RoomKind } from '../../game/home';
 import type { HouseStyle } from '../../game/houseStyle';
+import { PicIn } from '../ui/Pic';
 
 const FH = 2.8;
 
@@ -119,6 +120,7 @@ export function FloorPlan({ plan, floor, className }: { plan: Plan; floor: numbe
             <rect x={r.x0} y={r.z0} width={w} height={d} fill={ROOM_COLOURS[r.kind]} stroke="#4A3A2A" strokeWidth=".12" />
             {r.kind !== 'hall' && r.kind !== 'landing' && (
               <>
+                <PicIn name={r.kind} x={r.x0 + w / 2} y={r.z0 + d / 2 - (small ? 0 : 0.3)} size={small ? 0.8 : 1.1} />
                 {!small && <text x={r.x0 + w / 2} y={r.z0 + d / 2 + 0.75} fontSize=".5" textAnchor="middle" className="hm-plan-name">{r.name}</text>}
               </>
             )}
