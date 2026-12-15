@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { SHOP_NAMES } from '../../game/drive';
 import { OWN_SHOPS, TOWN_SHOPS, kindOfStop } from '../../game/town';
 import { SITES, TOWN_NAME, type SiteBrand } from '../../game/shopsites';
@@ -9,7 +9,9 @@ import { trapFocus } from '../checkout/ReviewDialog';
 import { Customer } from './Customer';
 import { CoinIcon } from './ShopCounter';
 import { BakeryMark } from '../../bakery/Mark';
-import { StorePage } from './site/StorePage';
+import { StorePage, effectText } from './site/StorePage';
+
+const ShopCounter = lazy(() => import('./counter/Counters').then((m) => ({ default: m.ShopCounter })));
 import './site/site.css';
 
 export type Page = 'home' | 'work' | 'shop' | 'about';
@@ -39,7 +41,10 @@ export default function ShopVisit() {
   const scroller = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
 
+  const [counter, setCounter] = useState(false);
   const go = useCallback((p: Page) => {
+    // shopping here: the bakery itself, from the customer's side of the counter
+    if (p === 'shop') { setCounter(true); return; }
     setPage(p);
     if (p === 'work') setWorkOpen(true);
     scroller.current?.scrollTo({ top: 0, behavior: 'auto' });
@@ -121,7 +126,13 @@ export default function ShopVisit() {
           </div>
         </footer>
       </div>
-
+      {counter && (
+        <Suspense fallback={null}>
+          <ShopCounter kind={kind} onLeave={() => setCounter(false)} leaveLabel="◀ Done"
+            api={{ wallet: s.wallet, spend: store.spendWallet, rep: (n) => store.townGift({ kind: 'rep', n }), sfx: (x) => store.sfx(x), say: (t) => store.say(t) }}
+            takeaway={shop.goods.map((g) => ({ id: g.id, name: g.name, emoji: g.emoji, price: g.price, desc: effectText(g.effect), buy: () => store.checkoutInTown(kind, { [g.id]: 1 }) }))} />
+        </Suspense>
+      )}
     </div>
   );
 }
