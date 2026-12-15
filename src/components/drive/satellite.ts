@@ -5,6 +5,7 @@
 // Painting all that texture is slow, so the town is painted once into square tiles (offscreen canvases) as the
 // camera reaches them, and each frame only copies the tiles it can see. Everything that moves is drawn on top.
 
+import { planFor } from '../../game/home';
 import { TOWN, carParkLot, footCorners, type Footprint, type House, type Pt, type Rect, type Shop, type Tree } from '../../game/drive';
 import { inSea, projectOn, roadSD } from '../../game/drive';
 import { seeded } from '../../lib/svg';
@@ -545,7 +546,33 @@ function drawSatHouse(ctx: Ctx, h: House) {
   const q = rndAt(h.cx, h.cy, 2);
   const base = mixHex(ROOFS[Math.floor(q() * ROOFS.length)], h.color, 0.18);
   const hip = q() < 0.38, rot = h.facing - Math.PI / 2;
+  const plan = planFor(h.id);
   inFootFrame(ctx, h, () => {
+    // a block of flats: a flat roof with the lift's motor room on it
+    if (plan.id === 'flat') {
+      flatRoof(ctx, h, '#BDB7AC', 3, Math.round(h.cx * 7 + h.cy));
+      ctx.fillStyle = '#9A9890'; ctx.fillRect(h.hw * 0.25 - 9, -h.hd * 0.15 - 9, 18, 18);
+      return;
+    }
+    // an L or a U: a roof over each part
+    if (plan.id === 'family' || plan.id === 'manor') {
+      const W = h.hw * 2, D = h.hd * 2;
+      const door = (h.door.x - h.cx) * Math.sin(h.facing) - (h.door.y - h.cy) * Math.cos(h.facing);
+      const parts: { x0: number; x1: number; d: number }[] = [];
+      if (plan.id === 'family') {
+        const wm = W * 0.62, left = door + h.hw < wm - 8, mx0 = left ? -h.hw : h.hw - wm;
+        parts.push({ x0: mx0, x1: mx0 + wm, d: D }, left ? { x0: mx0 + wm, x1: h.hw, d: D * 0.62 } : { x0: -h.hw, x1: mx0, d: D * 0.62 });
+      } else {
+        const ww = W * 0.3;
+        parts.push({ x0: -h.hw, x1: -h.hw + ww, d: D }, { x0: -h.hw + ww, x1: h.hw - ww, d: D * 0.72 }, { x0: h.hw - ww, x1: h.hw, d: D });
+      }
+      for (const p of parts) {
+        ctx.save(); ctx.translate((p.x0 + p.x1) / 2, -h.hd + p.d / 2);
+        pitchedRoof(ctx, { ...h, hw: (p.x1 - p.x0) / 2, hd: p.d / 2 }, base, hip);
+        ctx.restore();
+      }
+      return;
+    }
     pitchedRoof(ctx, h, base, hip);
     const sun = sunIn(rot, 1);
     // a chimney (with its own little shadow)
@@ -799,7 +826,7 @@ export function paintSatellite(ctx: Ctx, r: Rect) {
   const pz = hits(footBox(T.pizzeria, 50), r), sc = hits(footBox(T.school, 60), r), pr = T.prison.hw > 0 && hits(footBox(T.prison, 60), r);
   ctx.lineJoin = 'miter';
   for (const h of houses) houseGround(ctx, h);
-  for (const h of houses) shadowOf(ctx, h, H_HOUSE);
+  for (const h of houses) shadowOf(ctx, h, planFor(h.id).flat ? H_HOUSE * ((planFor(h.id).flat?.storeys ?? 4) / 1.6) : H_HOUSE);
   for (const s of shops) shadowOf(ctx, s, H_SHOP * (SHOP_TALL[s.kind] ?? 1));
   if (pz) shadowOf(ctx, T.pizzeria, H_SHOP);
   if (sc) shadowOf(ctx, T.school, H_BIG);

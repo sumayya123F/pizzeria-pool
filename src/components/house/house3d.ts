@@ -3,11 +3,11 @@
 // bigger houses, and anyone else who's here (a friend visiting). The plans are in game/home.ts.
 
 import * as THREE from 'three';
-import { floorOf, footprint, roomAt, spotAt, standAt, type Furn, type Plan, type Room, type SpotId } from '../../game/home';
+import { floorOf, footprint, roomAt, spotAt, standAt, type Furn, type Plan, type Room, type RoundStairs, type SpotId } from '../../game/home';
 import type { HouseStyle } from '../../game/houseStyle';
 import { DEFAULTS, FURN_BY, type FurnCat } from '../../game/furniture';
 import { drawBought, extras } from './bought3d';
-import type { P2 } from '../../game/walkgrid';
+import type { Box, P2 } from '../../game/walkgrid';
 import type { Look } from '../../game/shop';
 import type { TownWalker } from '../../mp/town';
 import { Merge, SHAPES, mix, rng, softDot, textSprite, toon } from '../drive/three/kit';
@@ -57,6 +57,8 @@ export interface HouseOptions {
   start: 'outside' | { floor: number; x: number; z: number };
   onNear(n: HouseNear): void;
   onArrive(f: Furn | null): void;
+  /** in the lift up to a flat: the floor you're passing (null once you're out) */
+  onLift?(floor: number | null): void;
   link?: HouseLink;
 }
 
@@ -70,6 +72,7 @@ function floorsOf(st: HouseStyle): Record<Room['kind'], [string, string, 'planks
     hall: [w1, w2, 'planks'], landing: [w1, w2, 'planks'], kitchen: [t1, t2, 'tiles'],
     bathroom: [mix(t1, '#D3ECF5', 0.6), mix(t2, '#B3D6E4', 0.6), 'tiles'], living: [w1, w2, 'planks'], bedroom: [c1, c2, 'carpet'],
     library: [dark(w1), dark(w2), 'planks'], games: [mix(c1, '#9ED3B0', 0.6), mix(c2, '#94CBA7', 0.6), 'carpet'], guest: [mix(c1, '#F2C9B8', 0.6), mix(c2, '#EDC0AE', 0.6), 'carpet'],
+    kids: [mix(c1, '#BFD9F7', 0.6), mix(c2, '#B3CFF0', 0.6), 'carpet'], parents: [mix(c1, '#E8D3F2', 0.5), mix(c2, '#DFC8EC', 0.5), 'carpet'],
   };
 }
 const BOOKS = ['#C8321F', '#3B6FB6', '#2F8F46', '#E0A02A', '#7D3F98', '#2B2E33', '#E0508A', '#3BA7C9', '#8C6A3F'];
@@ -86,6 +89,54 @@ function minus(r: { x0: number; z0: number; x1: number; z1: number }, h?: { x0: 
   return out;
 }
 
+/** A round staircase: wedge steps round a pole going up to the floor above, a rail along the outside; upstairs, a
+ *  round railing round the stairwell with a gap where you come up. */
+function roundStairs(m: Merge, rs: RoundStairs, y0: number, floor0: boolean) {
+  const { x: cx, z: cz, r, from, turn } = rs;
+  const at = (a: number, d: number) => [cx + Math.sin(a) * d, cz + Math.cos(a) * d] as const;
+  if (floor0) {
+    const n = 14, tread = (Math.abs(turn) * (r * 0.6)) / n + 0.12;
+    m.add(SHAPES.cyl12, cx, y0, cz, 0.22, FLOOR_H + 1.0, 0.22, '#8B5A2B');
+    for (let i = 0; i < n; i++) {
+      const a = from + (turn * (i + 0.5)) / n, y = y0 + ((i + 1) * FLOOR_H) / n;
+      const [x, z] = at(a, (r + 0.1) / 2);
+      // each step is a wedge-ish board turned towards the pole, on a little riser
+      m.add(SHAPES.box, x, y - 0.07, z, tread, 0.07, r - 0.08, i % 2 ? '#B07A45' : '#C28A52', a);
+      m.add(SHAPES.box, x, y - 0.22, z, tread * 0.7, 0.15, r - 0.25, '#8B5A2B', a);
+      const [px, pz] = at(a, r - 0.06);
+      m.add(SHAPES.box, px, y, pz, 0.04, 0.9, 0.04, '#FFF6E6');
+    }
+    // the rail: beads along the outside, following the steps up
+    for (let k = 0; k <= n * 3; k++) {
+      const a = from + (turn * k) / (n * 3), [x, z] = at(a, r - 0.06);
+      m.add(SHAPES.ballLo, x, y0 + (k / (n * 3)) * FLOOR_H + 0.9, z, 0.05, 0.05, 0.05, '#8B5A2B');
+    }
+  } else {
+    const end = from + turn;
+    for (let k = 0; k < 40; k++) {
+      const a = (k / 40) * Math.PI * 2;
+      const off = Math.atan2(Math.sin(a - end), Math.cos(a - end));
+      if (Math.abs(off) < 0.55) continue;     // the way up
+      const [x, z] = at(a, r + 0.05);
+      m.add(SHAPES.ballLo, x, y0 + 0.9, z, 0.06, 0.06, 0.06, '#8B5A2B');
+      if (k % 3 === 0) m.add(SHAPES.box, x, y0, z, 0.04, 0.9, 0.04, '#FFF6E6');
+    }
+  }
+}
+
+/** The floor round a round stairwell (the square hole, less a circle), in strips. */
+function roundHoleFill(hole: Box, rs: RoundStairs, fill: (x0: number, z0: number, x1: number, z1: number) => void) {
+  const S = 0.2;
+  for (let z = hole.z0; z < hole.z1 - 1e-6; z += S) {
+    const z1 = Math.min(hole.z1, z + S);
+    // the narrowest chord in this strip, so no gap shows
+    const half = Math.min(...[z, z1].map((q) => { const dz = q - rs.z; return Math.sqrt(Math.max(0, rs.r * rs.r - dz * dz)); }));
+    if (half <= 0) { fill(hole.x0, z, hole.x1, z1); continue; }
+    if (rs.x - half > hole.x0) fill(hole.x0, z, rs.x - half, z1);
+    if (rs.x + half < hole.x1) fill(rs.x + half, z, hole.x1, z1);
+  }
+}
+
 /** Add shapes in a piece of furniture's own frame (front +z, centred, base at its floor). */
 function local(m: Merge, f: Furn, y0: number) {
   const c = Math.cos(f.yaw), s = Math.sin(f.yaw);
@@ -93,7 +144,7 @@ function local(m: Merge, f: Furn, y0: number) {
     m.add(g, f.x + lx * c + lz * s, y0 + f.y + ly, f.z - lx * s + lz * c, sx, sy, sz, color, f.yaw + rot, rx, rz);
 }
 
-function furnInto(m: Merge, f: Furn, y0: number, r: () => number, trim: string, st: HouseStyle, dec: Record<FurnCat, string>, stairs?: { floor0: boolean }) {
+function furnInto(m: Merge, f: Furn, y0: number, r: () => number, trim: string, st: HouseStyle, dec: Record<FurnCat, string>, stairs?: { floor0: boolean; round?: RoundStairs }) {
   const a = local(m, f, y0), B = SHAPES.box, C = SHAPES.cyl12, O = SHAPES.ball;
   const { w, d, h } = f;
   // your own furniture from the home store, in place of what the house came with
@@ -108,6 +159,7 @@ function furnInto(m: Merge, f: Furn, y0: number, r: () => number, trim: string, 
       break;
     case 'stairs': {
       const n = 10, sx = f.flip ? -1 : 1;   // the open side (a mirrored house has it the other way)
+      if (stairs?.round) { roundStairs(m, stairs.round, y0, !!stairs.floor0); break; }
       if (stairs?.floor0) {
         for (let i = 0; i < n; i++) a(B, 0, 0, d / 2 - (i + 0.5) * (d / n), w, (i + 1) * (FLOOR_H / n), d / n + 0.01, i % 2 ? '#B07A45' : '#C28A52');
         a(B, sx * (w / 2 + 0.03), 0, 0, 0.05, FLOOR_H + 0.9, d, '#FFF6E6');
@@ -143,11 +195,44 @@ function furnInto(m: Merge, f: Furn, y0: number, r: () => number, trim: string, 
       a(B, 0.2, h, -0.02, 0.6, 0.02, 0.4, '#C9CED3'); a(C, 0.2, h, -0.25, 0.04, 0.28, 0.04, '#B9C2CC');
       for (let i = 0; i < 3; i++) a(B, -w / 2 + 0.25 + i * 0.25, h + 0.01, -0.15, 0.12, 0.2, 0.12, ['#C8321F', '#FFE29A', '#3B6FB6'][i]);
       break;
-    case 'table':
+    case 'table': {
       a(B, 0, h - 0.05, 0, w, 0.05, d, '#B07A45');
       for (const x of [-w / 2 + 0.06, w / 2 - 0.06]) for (const z of [-d / 2 + 0.06, d / 2 - 0.06]) a(B, x, 0, z, 0.06, h - 0.05, 0.06, '#8B5A2B');
       a(C, 0, h, 0, 0.28, 0.04, 0.28, '#FFFFFF'); a(O, 0, h + 0.08, 0, 0.08, 0.06, 0.08, '#F28C1E');
-      for (const [x, z] of [[0, -d / 2 - 0.22], [0, d / 2 + 0.22]]) { a(B, x, 0.42, z, 0.4, 0.05, 0.38, '#C28A52'); for (const lx of [-0.16, 0.16]) for (const lz of [-0.15, 0.15]) a(B, x + lx, 0, z + lz, 0.04, 0.42, 0.04, '#8B5A2B'); }
+      // chairs: one each side, or (a long table) a row along each side and one at each end, with a place laid at each
+      const each = w > 1.8 ? Math.floor(w / 0.8) : 1;
+      const seats: [number, number, number][] = [];
+      for (let i = 0; i < each; i++) { const x = -w / 2 + (i + 0.5) * (w / each); seats.push([x, -d / 2 - 0.22, 0], [x, d / 2 + 0.22, Math.PI]); }
+      if (w > 1.8) seats.push([-w / 2 - 0.25, 0, Math.PI / 2], [w / 2 + 0.25, 0, -Math.PI / 2]);
+      for (const [x, z, t] of seats) {
+        a(B, x, 0.42, z, 0.4, 0.05, 0.38, '#C28A52');
+        for (const lx of [-0.16, 0.16]) for (const lz of [-0.15, 0.15]) a(B, x + lx, 0, z + lz, 0.04, 0.42, 0.04, '#8B5A2B');
+        a(B, x - Math.sin(t) * 0.17, 0.45, z - Math.cos(t) * 0.17, Math.abs(Math.cos(t)) > 0.5 ? 0.4 : 0.05, 0.45, Math.abs(Math.cos(t)) > 0.5 ? 0.05 : 0.38, '#C28A52');
+        if (w > 1.8) a(C, Math.max(-w / 2 + 0.2, Math.min(w / 2 - 0.2, x)), h, Math.max(-d / 2 + 0.18, Math.min(d / 2 - 0.18, z)), 0.22, 0.015, 0.22, '#FFFFFF');
+      }
+      break;
+    }
+    case 'bunkbed': {
+      // two beds, one on top of the other, with a ladder up
+      const wood = '#B07A45', post = '#8B5A2B';
+      for (const lx of [-w / 2, w / 2]) for (const lz of [-d / 2 + 0.04, d / 2 - 0.04]) a(B, lx, 0, lz, 0.07, h, 0.07, post);
+      for (const y of [0.25, 1.2]) {
+        a(B, 0, y, 0, w, 0.12, d, wood);
+        a(B, 0, y + 0.12, 0.02, w - 0.06, 0.14, d - 0.1, '#FFFFFF');
+        a(B, 0, y + 0.26, 0.22, w - 0.02, 0.06, d * 0.62, y > 1 ? '#7BB8E8' : '#F2A65A');
+        a(B, 0, y + 0.26, -d / 2 + 0.28, 0.5, 0.12, 0.3, '#F4F4F4');
+      }
+      a(B, 0, h - 0.25, d / 2 - 0.04, w, 0.06, 0.05, post); a(B, 0, h - 0.4, 0.35, w, 0.05, 0.05, post);
+      // the ladder at the foot
+      for (const lx of [-0.18, 0.18]) a(B, w / 2 + 0.04 + lx * 0, 0, d / 2 - 0.25 + lx, 0.04, 1.45, 0.04, post);
+      for (let k = 1; k < 5; k++) a(B, w / 2 + 0.04, k * 0.29, d / 2 - 0.25, 0.04, 0.03, 0.36, wood);
+      break;
+    }
+    case 'toybox':
+      a(B, 0, 0, 0, w, h * 0.85, d, '#E0508A'); a(B, 0, h * 0.85, -d / 2 + 0.03, w, 0.04, d, '#C23A72', 0, -0.6);
+      a(O, -0.22, h * 0.85, 0.02, 0.14, 0.14, 0.14, '#FFC94A'); a(O, 0.05, h * 0.9, -0.05, 0.11, 0.11, 0.11, '#3B6FB6');
+      a(B, 0.25, h * 0.8, 0.05, 0.18, 0.18, 0.18, '#2F8F46', 0.4);
+      a(O, -w / 2 - 0.25, 0.12, 0.2, 0.12, 0.12, 0.12, '#E0302B');
       break;
     case 'sofa': {
       const col = st.sofa;
@@ -297,28 +382,46 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
   const r = rng(plan.furn.length * 97 + plan.rooms.length);
   const B = plan.bounds;
   const W = B.x1 - B.x0;
+  // a flat: the block of flats round it, the corridor in front of its door, and the street (far below, up high)
+  const flat = plan.flat;
+  const CORR = 2.4;                                   // how deep the corridor is
+  const groundY = flat ? -flat.level * FLOOR_H : 0;   // where the street is
+  const FZ = flat ? B.z1 + CORR : B.z1;               // the front of the building, on the street side
+  const doorZ = plan.frontZ;
+  const LX = B.x1 + 1.6, LZ = B.z1 - 1.25;            // the middle of the lift
+  const corrX0 = B.x0 - 3, corrX1 = LX + 1.2;         // the corridor runs along the front of the flats
 
-  /* the garden outside */
+  /* the garden outside (a paved square in front of a block of flats) */
   const yard = new Merge();
   yard.box(0, -0.06, 0, 80, 0.05, 80, '#8FBF6A');
-  // the garden path: stepping stones, bricks or gravel
-  if (st.path === 'stones') {
-    yard.box(0, -0.04, B.z1 + 3.2, 1.6, 0.05, 6.4, '#D9CFC0');
-    for (let i = 0; i < 6; i++) yard.box(0, -0.02, B.z1 + 0.8 + i * 1.05, 1.4, 0.03, 0.9, i % 2 ? '#CFC4B2' : '#E2D8C6');
+  const pz0 = flat ? FZ : doorZ, pLen = FZ + 6.4 - pz0, pMid = pz0 + pLen / 2;
+  if (flat) {
+    yard.box(0, -0.04, FZ + 3.2, W + 15, 0.05, 6.4, '#D6D0C4');
+    for (let x = -W / 2 - 7; x <= W / 2 + 7; x += 1.25) yard.box(x, -0.03, FZ + 3.2, 0.03, 0.02, 6.4, '#C2BBAE');
+    for (const sd of [-1, 1]) {
+      yard.box(sd * 3.4, 0, FZ + 2.4, 1.8, 0.5, 1.8, '#9A8C78');
+      yard.add(SHAPES.ball, sd * 3.4, 0.75, FZ + 2.4, 0.75, 0.55, 0.75, '#4A9A56');
+    }
+    // a bike rack
+    for (let i = 0; i < 4; i++) for (const dz of [-0.25, 0.25]) yard.add(SHAPES.cyl8, -6.4 + i * 0.7, 0, FZ + 1.4 + dz, 0.06, 0.75, 0.06, '#9AA0A6');
+    for (let i = 0; i < 4; i++) yard.box(-6.4 + i * 0.7, 0.72, FZ + 1.4, 0.06, 0.06, 0.56, '#9AA0A6');
+  } else if (st.path === 'stones') {
+    yard.box(0, -0.04, pMid, 1.6, 0.05, pLen, '#D9CFC0');
+    for (let z = pz0 + 0.8, i = 0; z < FZ + 6.2; z += 1.05, i++) yard.box(0, -0.02, z, 1.4, 0.03, 0.9, i % 2 ? '#CFC4B2' : '#E2D8C6');
   } else if (st.path === 'bricks') {
-    yard.box(0, -0.04, B.z1 + 3.2, 1.6, 0.05, 6.4, '#9A4A32');
-    for (let i = 0; i < 16; i++) for (let j = 0; j < 3; j++) yard.box(-0.52 + j * 0.52 + (i % 2) * 0.13 - 0.06, -0.02, B.z1 + 0.3 + i * 0.4, 0.46, 0.03, 0.34, i % 3 ? '#C2603E' : '#B5553C');
+    yard.box(0, -0.04, pMid, 1.6, 0.05, pLen, '#9A4A32');
+    for (let i = 0; pz0 + 0.3 + i * 0.4 < FZ + 6.3; i++) for (let j = 0; j < 3; j++) yard.box(-0.52 + j * 0.52 + (i % 2) * 0.13 - 0.06, -0.02, pz0 + 0.3 + i * 0.4, 0.46, 0.03, 0.34, i % 3 ? '#C2603E' : '#B5553C');
   } else {
-    yard.box(0, -0.035, B.z1 + 3.2, 1.7, 0.05, 6.4, '#E3D9C6');
-    for (let i = 0; i < 40; i++) yard.add(SHAPES.ball, (r() - 0.5) * 1.5, -0.02, B.z1 + 0.2 + r() * 6.2, 0.08, 0.05, 0.08, r() < 0.5 ? '#CFC4B2' : '#BDB2A0');
-    for (const s2 of [-1, 1]) yard.box(s2 * 0.9, -0.03, B.z1 + 3.2, 0.1, 0.08, 6.4, '#9A8C78');
+    yard.box(0, -0.035, pMid, 1.7, 0.05, pLen, '#E3D9C6');
+    for (let i = 0; i < Math.round(40 * pLen / 6.4); i++) yard.add(SHAPES.ball, (r() - 0.5) * 1.5, -0.02, pz0 + 0.2 + r() * (pLen - 0.4), 0.08, 0.05, 0.08, r() < 0.5 ? '#CFC4B2' : '#BDB2A0');
+    for (const s2 of [-1, 1]) yard.box(s2 * 0.9, -0.03, pMid, 0.1, 0.08, pLen, '#9A8C78');
   }
-  yard.box(0, -0.05, B.z1 + 8.5, 80, 0.05, 3.5, '#C9C4BA');              // the pavement
-  yard.box(0, -0.055, B.z1 + 13, 80, 0.05, 6, '#5A5E66');                // the road
-  for (let x = -30; x <= 30; x += 4) yard.box(x, -0.03, B.z1 + 13, 2, 0.02, 0.15, '#FFFFFF');
+  yard.box(0, -0.05, FZ + 8.5, 80, 0.05, 3.5, '#C9C4BA');              // the pavement
+  yard.box(0, -0.055, FZ + 13, 80, 0.05, 6, '#5A5E66');                // the road
+  for (let x = -30; x <= 30; x += 4) yard.box(x, -0.03, FZ + 13, 2, 0.02, 0.15, '#FFFFFF');
   // along the front of the garden, with a gap for the path: a hedge, a picket fence, a low stone wall, or nothing
-  const fz = B.z1 + 6.6, fx0 = 1.4, fx1 = W / 2 + 1.0;
-  for (const sd of [-1, 1]) {
+  const fz = FZ + 6.6, fx0 = 1.4, fx1 = Math.max(-B.x0, B.x1) + 1.0;
+  if (!flat) for (const sd of [-1, 1]) {
     const cx = sd * (fx0 + fx1) / 2, len = fx1 - fx0;
     if (st.fence === 'hedge') {
       yard.add(SHAPES.box, cx, 0, fz, len, 0.7, 0.6, '#3E8A4A');
@@ -339,10 +442,17 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     }
   }
   // flowers along the front of the house
-  for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) yard.add(SHAPES.ball, sd * (1.6 + i * 0.9), 0.25, B.z1 + 1.2, 0.3, 0.3, 0.3, st.flowers[i % st.flowers.length]);
+  for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) yard.add(SHAPES.ball, sd * (1.6 + i * 0.9) + (flat ? sd * 3 : 0), 0.25, FZ + 1.2, 0.3, 0.3, 0.3, st.flowers[i % st.flowers.length]);
+  // a U-shaped house: a round pond with a fountain in the courtyard, by the path
+  if (!flat && doorZ < B.z1 - 1.5) for (const sd of [-1, 1]) {
+    const cx = sd * 1.55, cz = (doorZ + B.z1) / 2 + 0.3;
+    yard.add(SHAPES.cyl24, cx, 0, cz, 1.3, 0.35, 1.3, '#C9C3B8'); yard.add(SHAPES.cyl24, cx, 0.02, cz, 1.05, 0.36, 1.05, '#8EC9E8');
+    yard.add(SHAPES.cyl12, cx, 0.3, cz, 0.16, 0.5, 0.16, '#C9C3B8'); yard.add(SHAPES.ballLo, cx, 0.85, cz, 0.16, 0.2, 0.16, '#BFE3F2');
+  }
   // trees in the garden
   for (const t of st.trees) {
-    const tx = Math.sign(t.x) * (W / 2 + 0.6 + Math.abs(t.x) * 1.4), tz = B.z1 + 3.4 + Math.abs(t.x) * 1.2;
+    const edge = t.x < 0 ? (flat ? -W / 2 - 3 : B.x0 - 0.6) : (flat ? W / 2 + 3 : B.x1 + 0.6);
+    const tx = edge + Math.sign(t.x) * Math.abs(t.x) * 1.4, tz = FZ + 3.4 + Math.abs(t.x) * 1.2;
     yard.add(SHAPES.cyl8, tx, 0, tz, 0.3, t.kind === 'pine' ? 1.0 : 1.7, 0.3, '#7A5230');
     if (t.kind === 'pine') {
       for (let k = 0; k < 3; k++) yard.add(SHAPES.cone16, tx, 0.9 + k * 0.85, tz, 2.2 - k * 0.55, 1.4, 2.2 - k * 0.55, k % 2 ? '#2F7A44' : '#2A6E3D');
@@ -354,27 +464,29 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     }
   }
   // the post box with the house number, and your car at the kerb
-  yard.box(1.6, 0, B.z1 + 6.2, 0.1, 1, 0.1, '#5A3A22'); yard.box(1.6, 1, B.z1 + 6.2, 0.4, 0.3, 0.5, st.postbox);
-  const carX = 3.4, carZ = B.z1 + 11.2;
+  yard.box(1.6, 0, FZ + 6.2, 0.1, 1, 0.1, '#5A3A22'); yard.box(1.6, 1, FZ + 6.2, 0.4, 0.3, 0.5, st.postbox);
+  const carX = 3.4, carZ = FZ + 11.2;
   yard.add(SHAPES.box, carX, 0.25, carZ, 3.6, 0.6, 1.6, o.car); yard.add(SHAPES.box, carX - 0.2, 0.85, carZ, 2, 0.5, 1.45, o.car);
   yard.add(SHAPES.box, carX - 0.2, 0.9, carZ, 2.02, 0.35, 1.47, '#BFE3F2');
   for (const dx of [-1.1, 1.1]) for (const dz of [-0.8, 0.8]) yard.add(SHAPES.cyl12, carX + dx, 0.32, carZ + dz, 0.62, 0.22, 0.62, '#2B2118', 0, Math.PI / 2);
   const yardGeo = yard.build(); geos.push(yardGeo);
-  scene.add(new THREE.Mesh(yardGeo, mat));
+  const yardMesh = new THREE.Mesh(yardGeo, mat);
+  yardMesh.position.y = groundY;
+  scene.add(yardMesh);
   const num = textSprite(o.label, { bg: '#FFFDF2', fg: '#2B2118', stroke: '#2B2118', height: 0.32, px: 44, depthTest: true });
-  num.position.set(1.6, 1.65, B.z1 + 6.2);
+  num.position.set(1.6, groundY + 1.65, FZ + 6.2);
   scene.add(num);
   texs.push((num.material as THREE.SpriteMaterial).map!); mats.push(num.material);
 
   /* each floor: its floors, walls, furniture and room names */
   const floorGroups: THREE.Group[] = [];
-  const hole = plan.stairs?.box;
+  const hole = plan.stairs?.box, round = plan.stairs?.round;
   for (let fl = 0; fl < plan.floors; fl++) {
     const g = new THREE.Group();
     const y0 = fl * FLOOR_H;
     const m = new Merge();
-    // under-floor slab (the ceiling of the floor below)
-    for (const rect of minus(B, fl ? hole : undefined)) m.box((rect.x0 + rect.x1) / 2, y0 - (fl ? 0.2 : 0.06), (rect.z0 + rect.z1) / 2, rect.x1 - rect.x0, fl ? 0.2 : 0.06, rect.z1 - rect.z0, '#E8DCC8');
+    // under-floor slab (the ceiling of the floor below), under each room
+    for (const room of plan.rooms.filter((q) => q.floor === fl)) for (const rect of minus(room, fl ? hole : undefined)) m.box((rect.x0 + rect.x1) / 2, y0 - (fl ? 0.2 : 0.06), (rect.z0 + rect.z1) / 2, rect.x1 - rect.x0, fl ? 0.2 : 0.06, rect.z1 - rect.z0, '#E8DCC8');
     for (const room of plan.rooms.filter((q) => q.floor === fl)) {
       const [c1, c2, kind] = FLOORS[room.kind];
       const tile = kind === 'tiles' ? 0.5 : kind === 'planks' ? 0.25 : 0;
@@ -390,18 +502,27 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
         }
       }
     }
+    // a round stairwell: the floor comes in round it
+    if (fl && hole && round) {
+      const room = plan.rooms.find((q) => q.floor === fl && round.x >= q.x0 && round.x <= q.x1 && round.z >= q.z0 && round.z <= q.z1);
+      const col = room ? FLOORS[room.kind][0] : '#E8DCC8';
+      roundHoleFill(hole, round, (x0, z0, x1, z1) => {
+        m.box((x0 + x1) / 2, y0 - 0.2, (z0 + z1) / 2, x1 - x0, 0.2, z1 - z0, '#E8DCC8');
+        m.box((x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, 0.02, z1 - z0, col);
+      });
+    }
     // walls: tall at the back, lower at the sides, low inside and at the front so you can see in
     for (const w of plan.walls.filter((x) => x.floor === fl)) {
       const along = Math.abs(w.x1 - w.x0) > Math.abs(w.z1 - w.z0);
-      const back = w.outer && along && Math.abs(w.z0 - B.z0) < 1e-6;
-      const front = w.outer && along && Math.abs(w.z0 - B.z1) < 1e-6;
+      const back = w.outer && w.face === 'n';
+      const front = w.outer && w.face === 's';
       const h = back ? 2.6 : w.outer ? (front ? 0.5 : 1.5) : 1.15;
       const len = along ? w.x1 - w.x0 : w.z1 - w.z0;
       const cx = (w.x0 + w.x1) / 2, cz = (w.z0 + w.z1) / 2;
       m.add(SHAPES.box, cx, y0, cz, along ? len + 0.14 : 0.14, h, along ? 0.14 : len + 0.14, w.outer ? o.wall : st.wallpaper);
       // wallpaper you bought goes on the inside of the outside walls too
       if (w.outer && dec.wallpaper !== DEFAULTS.wallpaper) {
-        const inX = along ? 0 : Math.sign((B.x0 + B.x1) / 2 - cx) * 0.075, inZ = along ? Math.sign((B.z0 + B.z1) / 2 - cz) * 0.075 : 0;
+        const inX = w.face === 'w' ? 0.075 : w.face === 'e' ? -0.075 : 0, inZ = w.face === 'n' ? 0.075 : w.face === 's' ? -0.075 : 0;
         m.add(SHAPES.box, cx + inX, y0 + 0.01, cz + inZ, along ? len - 0.02 : 0.01, h - 0.02, along ? 0.01 : len - 0.02, st.wallpaper);
       }
       // a painted band along the inside walls, in some houses
@@ -410,7 +531,7 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       if (back && dec.lamp === 'lamp-fairy') for (let x = w.x0 + 0.2, k = 0; x < w.x1 - 0.1; x += 0.3, k++) m.add(SHAPES.ball, x, y0 + 2.35 - Math.abs(Math.sin(k * 0.6)) * 0.18, w.z0 + 0.12, 0.05, 0.05, 0.05, ['#F7A6C8', '#FFE29A', '#8EC9E8', '#C9F2D0', '#E8304A'][k % 5]);
       if (back) for (let x = w.x0 + 1; x < w.x1 - 0.6; x += 2.2) { m.box(x + 0.5, y0 + 1, w.z0 + 0.08, 1, 1.1, 0.03, '#BFE3F2'); m.box(x + 0.5, y0 + 1.53, w.z0 + 0.09, 1.04, 0.05, 0.03, '#FFFFFF'); m.box(x + 0.5, y0 + 1, w.z0 + 0.09, 0.05, 1.1, 0.03, '#FFFFFF'); }
     }
-    for (const f of plan.furn.filter((x) => x.floor === fl)) furnInto(m, f, y0, r, o.roof, st, dec, { floor0: fl === 0 });
+    for (const f of plan.furn.filter((x) => x.floor === fl)) furnInto(m, f, y0, r, o.roof, st, dec, { floor0: fl === 0, round });
     const geo = m.build();
     geos.push(geo);
     g.add(new THREE.Mesh(geo, mat));
@@ -424,30 +545,102 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     scene.add(g);
   }
 
-  /* the front of the house (only while you're outside) and the front door */
+  /* a flat: the lobby downstairs, the lift, and the corridor outside your front door */
+  const lobby = new THREE.Group(), corridor = new THREE.Group(), passing: THREE.Mesh[] = [];
+  const car = new THREE.Group();
+  const carDoors: THREE.Mesh[] = [];
+  if (flat) {
+    const strip = (m: Merge, y: number, col: string) => {
+      m.box((corrX0 + corrX1) / 2, y - 0.2, (B.z1 + FZ) / 2, corrX1 - corrX0, 0.2, FZ - B.z1, '#E8DCC8');
+      for (let x = corrX0, i = 0; x < corrX1 - 1e-6; x += 0.6, i++) m.box(Math.min(x + 0.3, corrX1 - 0.3), y, (B.z1 + FZ) / 2, Math.min(0.6, corrX1 - x) - 0.01, 0.02, FZ - B.z1, i % 2 ? col : mix(col, '#FFFFFF', 0.25));
+      // in front of the lift
+      m.box(LX, y - 0.2, B.z1 - 0.2, 2, 0.2, 0.4, '#E8DCC8'); m.box(LX, y, B.z1 - 0.2, 2, 0.02, 0.4, col);
+    };
+    const walls = (m: Merge, y: number, ground: boolean) => {
+      const wc = o.wall, inner = st.wallpaper;
+      // the front of the block: low so you can see in, with the way in on the ground floor
+      if (ground) {
+        m.box((corrX0 - 0.9) / 2, y, FZ, -0.9 - corrX0, 0.5, 0.16, wc); m.box((corrX1 + 0.9) / 2, y, FZ, corrX1 - 0.9, 0.5, 0.16, wc);
+        for (const sd of [-1, 1]) m.box(sd * 0.95, y, FZ, 0.12, 2.4, 0.2, '#9AA0A6');
+      } else m.box((corrX0 + corrX1) / 2, y, FZ, corrX1 - corrX0, 0.5, 0.16, wc);
+      for (const x of [corrX0, corrX1]) m.box(x, y, (B.z1 + FZ) / 2, 0.16, 1.5, FZ - B.z1 + 0.16, wc);
+      // the back of the corridor: the next-door flat's door, then the wall up to the lift
+      m.box((corrX0 + B.x0) / 2, y, B.z1, B.x0 - corrX0, 1.15, 0.14, inner);
+      m.box((B.x1 + LX - 0.95) / 2, y, B.z1, LX - 0.95 - B.x1, 1.15, 0.14, inner);
+      if (ground && flat.level) m.box((B.x0 + B.x1) / 2, y, B.z1, W, 1.15, 0.14, inner);
+      m.box(corrX0 + 1.5, y, B.z1 + 0.09, 1.0, 2.05, 0.05, mix(st.door, '#FFFFFF', 0.3));
+      m.add(SHAPES.ball, corrX0 + 1.85, y + 1.0, B.z1 + 0.13, 0.05, 0.05, 0.05, '#E0A02A');
+      m.box(corrX0 + 1.5, y, B.z1 + 0.45, 0.8, 0.02, 0.5, '#8C3A2A');
+      if (ground && flat.level) {
+        // the letterboxes and a plant in the lobby
+        for (let i = 0; i < 6; i++) m.box(-1.5 + (i % 3) * 0.5, y + 0.9 + Math.floor(i / 3) * 0.4, B.z1 + 0.1, 0.44, 0.34, 0.1, i === 1 ? st.postbox : '#B9C2CC');
+        m.add(SHAPES.cyl12, 2.2, y, B.z1 + 0.4, 0.45, 0.45, 0.45, '#B5553C'); m.add(SHAPES.ball, 2.2, y + 0.85, B.z1 + 0.4, 0.4, 0.5, 0.4, '#3E8A4A');
+        m.box(0, y, FZ - 0.6, 1.6, 0.02, 0.9, '#8C3A2A');
+      }
+      // the lift's doorway: grey round the door, and the button
+      m.box(LX - 0.95, y, B.z1 - 0.3, 0.14, 2.3, 0.14, '#9AA0A6'); m.box(LX + 0.95, y, B.z1 - 0.3, 0.14, 2.3, 0.14, '#9AA0A6');
+      m.box(LX, y + 2.2, B.z1 - 0.3, 2.04, 0.14, 0.14, '#9AA0A6');
+      m.box(LX + 1.15, y + 1.1, B.z1 - 0.2, 0.14, 0.24, 0.04, '#2B2E33'); m.add(SHAPES.ballLo, LX + 1.15, y + 1.22, B.z1 - 0.17, 0.04, 0.04, 0.02, '#FFC94A');
+    };
+    // the lobby on the ground floor (or, on the ground floor, the corridor is the lobby)
+    {
+      const m = new Merge();
+      strip(m, groundY, '#D9D4CA');
+      walls(m, groundY, true);
+      // the lift shaft: its back wall and corners all the way up
+      const top = groundY + flat.storeys * FLOOR_H;
+      m.box(LX, groundY, LZ - 0.95, 1.9, top - groundY, 0.12, '#C9CED3');
+      for (const sx of [-1, 1]) m.box(LX + sx * 0.95, groundY, LZ, 0.12, top - groundY, 1.9, '#B9C2CC');
+      const geo = m.build(); geos.push(geo);
+      lobby.add(new THREE.Mesh(geo, mat));
+    }
+    // the floors in between, that the lift goes past
+    for (let k = 1; k < flat.level; k++) {
+      const m = new Merge();
+      strip(m, groundY + k * FLOOR_H, '#CFC9BE');
+      walls(m, groundY + k * FLOOR_H, false);
+      const geo = m.build(); geos.push(geo);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.userData.y = groundY + k * FLOOR_H;
+      passing.push(mesh); lobby.add(mesh);
+    }
+    if (flat.level) {
+      const m = new Merge();
+      strip(m, 0, '#D9D4CA');
+      walls(m, 0, false);
+      const geo = m.build(); geos.push(geo);
+      corridor.add(new THREE.Mesh(geo, mat));
+    }
+    scene.add(lobby, corridor);
+    // the lift car: walls, a rail, buttons, and two doors that slide open
+    {
+      const m = new Merge();
+      m.box(0, -0.1, 0, 1.76, 0.1, 1.76, '#9AA0A6'); m.box(0, 0, 0, 1.7, 0.02, 1.7, '#5A5E66');
+      m.box(0, 0, -0.85, 1.76, 2.3, 0.06, '#D6DCE2');
+      for (const sx of [-1, 1]) m.box(sx * 0.85, 0, 0, 0.06, 2.3, 1.76, '#CDD4DB');
+      m.box(0, 0.95, -0.79, 1.4, 0.05, 0.05, '#B9C2CC');
+      m.box(0.78, 1.0, 0.45, 0.04, 0.5, 0.22, '#2B2E33');
+      for (let i = 0; i < 4; i++) m.add(SHAPES.ballLo, 0.76, 1.08 + i * 0.1, 0.45, 0.02, 0.035, 0.035, '#FFC94A');
+      m.box(0, 0.2, -0.8, 0.8, 1.2, 0.02, '#BFE3F2');      // a mirror
+      const geo = m.build(); geos.push(geo);
+      car.add(new THREE.Mesh(geo, mat));
+      const dg = new THREE.BoxGeometry(0.86, 2.2, 0.05).translate(0, 1.1, 0); geos.push(dg);
+      const dm = new THREE.MeshLambertMaterial({ color: '#B9C2CC' }); mats.push(dm);
+      for (const sx of [-1, 1]) { const d = new THREE.Mesh(dg, dm); d.position.set(sx * 0.43, 0, 0.86); carDoors.push(d); car.add(d); }
+    }
+    car.position.set(LX, o.start === 'outside' ? groundY : 0, LZ);
+    scene.add(car);
+  }
+  let liftOpen = 1, liftWant = 1, liftShown: number | null = null;
+
+  /* the outside of the house (only while you're outside) and the front door */
   const facade = new THREE.Group();
   {
     const m = new Merge();
-    const H = plan.floors * FLOOR_H + 0.2, z = B.z1;
-    m.box((B.x0 - 0.6) / 2 - 0.0, 0, z, -0.6 - B.x0, H, 0.16, o.wall);
-    m.box((B.x1 + 0.6) / 2, 0, z, B.x1 - 0.6, H, 0.16, o.wall);
-    m.box(0, 2.1, z, 1.2, H - 2.1, 0.16, o.wall);
-    m.box(0, 2.1, z + 0.1, 1.5, 0.12, 0.1, '#FFFFFF');
-    // boards or bricks across the front
-    if (st.siding !== 'plain') {
-      const line = mix(o.wall, '#5A3A22', st.siding === 'bricks' ? 0.3 : 0.16), step = st.siding === 'boards' ? 0.3 : 0.24;
-      for (let y = step, k = 0; y < H - 0.05; y += step, k++) {
-        for (const [x0, x1] of y < 2.2 ? [[B.x0, -0.6], [0.6, B.x1]] : [[B.x0, B.x1]]) {
-          m.box((x0 + x1) / 2, y, z + 0.085, x1 - x0, 0.03, 0.01, line);
-          if (st.siding === 'bricks') for (let x = x0 + (k % 2 ? 0.25 : 0.5); x < x1 - 0.1; x += 0.5) m.box(x, y - step, z + 0.085, 0.03, step, 0.01, line);
-        }
-      }
-    }
-    // windows in the front, two on each side of the door, on every floor
+    const V = (x: number, y: number, zz: number) => new THREE.Vector3(x, y, zz);
+    const roofC = o.roof, roofD = mix(o.roof, '#000000', 0.15);
     const ww = st.window === 'tall' ? 0.8 : 1.15, wh = st.window === 'tall' ? 1.55 : 1.2;
-    for (let fl = 0; fl < plan.floors; fl++) for (const x of [-W / 2 + W / 6, -W / 4 - 0.4, W / 4 + 0.4, W / 2 - W / 6]) {
-      if (Math.abs(x) < 1.2) continue;
-      const y = fl * FLOOR_H + (st.window === 'tall' ? 0.7 : 0.9);
+    const addWindow = (x: number, y: number, z: number, box: boolean) => {
       m.box(x, y - 0.06, z + 0.09, ww + 0.15, wh + 0.12, 0.03, '#FFFFFF');
       m.box(x, y, z + 0.11, ww, wh, 0.02, '#BFE3F2');
       if (st.window === 'arched') {
@@ -460,67 +653,132 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
         m.box(sx, y - 0.02, z + 0.1, 0.4, wh + 0.04, 0.05, st.shutters);
         for (let k = 1; k < 6; k++) m.box(sx, y + (k * wh) / 6, z + 0.13, 0.32, 0.03, 0.01, mix(st.shutters, '#000000', 0.2));
       }
-      if (st.windowBoxes) {
+      if (box) {
         m.box(x, y - 0.12, z + 0.2, ww + 0.15, 0.12, 0.2, '#8B5A2B');
         for (let i = 0; i < 4; i++) m.add(SHAPES.ball, x - ww * 0.39 + i * ww * 0.26, y + 0.02, z + 0.22, 0.12, 0.1, 0.1, st.flowers[i % st.flowers.length]);
       } else m.box(x, y - 0.1, z + 0.12, ww + 0.25, 0.06, 0.12, '#FFFFFF');
-    }
-    // the roof: a pointed gable, a sloping hip roof, two gables side by side, or flat with plants on top
-    const yR = H, rise = Math.min(3, W * 0.25), zf = z + 0.6, zb = B.z0 - 0.4, xa = B.x0 - 0.4, xb = B.x1 + 0.4;
-    const roofC = o.roof, roofD = mix(o.roof, '#000000', 0.15);
-    const V = (x: number, y: number, zz: number) => new THREE.Vector3(x, y, zz);
-    const inside = V(0, yR, (zf + zb) / 2);
-    let chimneyTop = yR + rise;
-    if (st.roof === 'flat') {
-      m.box(0, yR, (zf + zb) / 2, xb - xa, 0.25, zf - zb, roofD);
-      for (const [cx, cz, w2, d2] of [[0, zf, xb - xa, 0.2], [0, zb, xb - xa, 0.2], [xa, (zf + zb) / 2, 0.2, zf - zb], [xb, (zf + zb) / 2, 0.2, zf - zb]] as const) m.box(cx, yR, cz, w2, 0.6, d2, roofC);
-      for (let i = 0; i < 4; i++) m.add(SHAPES.ball, xa + 1.2 + i * ((xb - xa - 2.4) / 3), yR + 0.45, zf - 1.1, 0.38, 0.32, 0.38, i % 2 ? '#4A9A56' : '#3E8A4A');
-      m.box(xa + 1.0, yR + 0.25, (zf + zb) / 2, 0.9, 0.5, 0.9, '#C9CED3');
-      chimneyTop = yR + 0.6;
-    } else if (st.roof === 'twin') {
-      // two gables side by side, each over half the house
-      for (const [x0, x1] of [[xa, 0], [0, xb]]) {
-        const xm = (x0 + x1) / 2, r2 = rise * 0.75, inner = V(xm, yR, (zf + zb) / 2);
-        m.poly([V(x0, yR, z + 0.1), V(x1, yR, z + 0.1), V(xm, yR + r2, z + 0.1)], roofC, V(xm, yR, z - 1));
-        m.poly([V(x0, yR, zf), V(xm, yR + r2, zf), V(xm, yR + r2, zb), V(x0, yR, zb)], roofD, inner);
-        m.poly([V(x1, yR, zf), V(xm, yR + r2, zf), V(xm, yR + r2, zb), V(x1, yR, zb)], roofC, inner);
+    };
+    if (flat) {
+      // a block of flats: floors of windows, some with balconies, a flat roof, and the way in at the bottom
+      const bx0 = corrX0 - 4, bx1 = corrX1 + 4, bz0 = B.z0 - 0.3, top = groundY + flat.storeys * FLOOR_H + 0.3, Hb = top - groundY;
+      const band = mix(o.wall, '#000000', 0.12);
+      m.box((bx0 - 0.95) / 2, groundY, FZ, -0.95 - bx0, Hb, 0.2, o.wall);
+      m.box((bx1 + 0.95) / 2, groundY, FZ, bx1 - 0.95, Hb, 0.2, o.wall);
+      m.box(0, groundY + 2.5, FZ, 1.9, Hb - 2.5, 0.2, o.wall);
+      for (const x of [bx0, bx1]) m.box(x, groundY, (bz0 + FZ) / 2, 0.2, Hb, FZ - bz0, o.wall);
+      m.box((bx0 + bx1) / 2, groundY, bz0, bx1 - bx0, Hb, 0.2, o.wall);
+      m.box((bx0 + bx1) / 2, top, (bz0 + FZ) / 2, bx1 - bx0 + 0.4, 0.3, FZ - bz0 + 0.4, roofD);
+      m.box((bx0 + bx1) / 2, top + 0.3, FZ + 0.1, bx1 - bx0 + 0.4, 0.5, 0.2, roofC);
+      m.box(LX, top + 0.3, LZ, 2.2, 1.2, 2.2, '#C9CED3');   // the lift's motor room on the roof
+      // the way in: glass doors under a canopy, and the number
+      for (const sx of [-1, 1]) m.box(sx * 0.45, groundY, FZ + 0.05, 0.86, 2.4, 0.05, '#BFE3F2');
+      m.box(0, groundY + 2.4, FZ + 0.06, 1.9, 0.1, 0.06, '#9AA0A6');
+      m.box(0, groundY + 2.55, FZ + 0.8, 2.8, 0.14, 1.6, roofC);
+      m.box(0, groundY, FZ + 0.5, 2.2, 0.1, 1.0, '#C9C4BA');
+      for (let k = 0; k < flat.storeys; k++) {
+        const y = groundY + k * FLOOR_H;
+        if (k) m.box((bx0 + bx1) / 2, y - 0.12, FZ + 0.12, bx1 - bx0, 0.18, 0.06, band);
+        for (let x = bx0 + 1.6, i = 0; x < bx1 - 1.2; x += 2.6, i++) {
+          if (!k && Math.abs(x) < 2.2) continue;
+          const mine = k === flat.level && x > B.x0 && x < B.x1;
+          addWindow(x, y + 0.9, FZ + 0.02, mine || (st.windowBoxes && (i + k) % 4 === 0));
+          if (k && !mine && (i * 7 + k * 3) % 5 === 0) {
+            // a balcony with a railing
+            m.box(x, y - 0.05, FZ + 0.65, 2.2, 0.12, 1.1, '#C9C4BA');
+            m.box(x, y + 0.07, FZ + 1.18, 2.2, 0.85, 0.04, '#BFE3F2');
+            m.box(x, y + 0.92, FZ + 1.18, 2.24, 0.06, 0.08, '#9AA0A6');
+            for (const sx of [-1, 1]) m.box(x + sx * 1.1, y + 0.07, FZ + 0.65, 0.05, 0.9, 1.1, '#9AA0A6');
+          }
+        }
       }
-      chimneyTop = yR + rise * 0.75;
-    } else if (st.roof === 'hip') {
-      const i = Math.min((xb - xa) / 2, (zf - zb) / 2) * 0.8;
-      const pf = V(0, yR + rise, zf - i), pb = V(0, yR + rise, zb + i);
-      m.poly([V(xa, yR, zf), V(xb, yR, zf), pf], roofC, inside);
-      m.poly([V(xa, yR, zb), V(xb, yR, zb), pb], roofD, inside);
-      m.poly([V(xa, yR, zf), pf, pb, V(xa, yR, zb)], roofD, inside);
-      m.poly([V(xb, yR, zf), pf, pb, V(xb, yR, zb)], roofC, inside);
     } else {
-      m.tri({ x: B.x0 - 0.4, y: yR, z: z + 0.1 }, { x: B.x1 + 0.4, y: yR, z: z + 0.1 }, { x: 0, y: yR + rise, z: z + 0.1 }, roofC);
-      m.poly([V(xa, yR, zf), V(0, yR + rise, zf), V(0, yR + rise, zb), V(xa, yR, zb)], roofD, inside);
-      m.poly([V(xb, yR, zf), V(0, yR + rise, zf), V(0, yR + rise, zb), V(xb, yR, zb)], roofC, inside);
-      // a round attic window in the gable
-      m.add(SHAPES.cyl24, 0, yR + rise * 0.38, z + 0.1, 0.85, 0.04, 0.85, '#FFFFFF', 0, Math.PI / 2);
-      m.add(SHAPES.cyl24, 0, yR + rise * 0.38, z + 0.13, 0.65, 0.03, 0.65, '#BFE3F2', 0, Math.PI / 2);
+      let first = true;
+      for (const wing of plan.wings) {
+        const bx = wing.box, wx0 = bx.x0, wx1 = bx.x1, WW = wx1 - wx0, xc = (wx0 + wx1) / 2, z = bx.z1;
+        const H = wing.floors * FLOOR_H + 0.2;
+        const door = Math.abs(z - doorZ) < 1e-6 && wx0 < 0 && wx1 > 0;
+        if (door) {
+          m.box((wx0 - 0.6) / 2, 0, z, -0.6 - wx0, H, 0.16, o.wall);
+          m.box((wx1 + 0.6) / 2, 0, z, wx1 - 0.6, H, 0.16, o.wall);
+          m.box(0, 2.1, z, 1.2, H - 2.1, 0.16, o.wall);
+          m.box(0, 2.1, z + 0.1, 1.5, 0.12, 0.1, '#FFFFFF');
+        } else m.box(xc, 0, z, WW, H, 0.16, o.wall);
+        // an L or a U shows the sides of its wings
+        if (plan.wings.length > 1) for (const x of [wx0, wx1]) m.box(x, 0, (bx.z0 + z) / 2, 0.16, H, z - bx.z0, o.wall);
+        // boards or bricks across the front
+        if (st.siding !== 'plain') {
+          const line = mix(o.wall, '#5A3A22', st.siding === 'bricks' ? 0.3 : 0.16), step = st.siding === 'boards' ? 0.3 : 0.24;
+          for (let y = step, k = 0; y < H - 0.05; y += step, k++) {
+            for (const [x0, x1] of door && y < 2.2 ? [[wx0, -0.6], [0.6, wx1]] : [[wx0, wx1]]) {
+              m.box((x0 + x1) / 2, y, z + 0.085, x1 - x0, 0.03, 0.01, line);
+              if (st.siding === 'bricks') for (let x = x0 + (k % 2 ? 0.25 : 0.5); x < x1 - 0.1; x += 0.5) m.box(x, y - step, z + 0.085, 0.03, step, 0.01, line);
+            }
+          }
+        }
+        // windows across the front, on every floor
+        const xs = WW >= 9 ? [-WW / 2 + WW / 6, -WW / 4 - 0.4, WW / 4 + 0.4, WW / 2 - WW / 6] : [-WW / 4, WW / 4];
+        for (let fl = 0; fl < wing.floors; fl++) for (const dx of xs) {
+          const x = xc + dx;
+          if (door && Math.abs(x) < (fl ? 1.2 : WW < 7 ? 1.9 : 1.2)) continue;
+          addWindow(x, fl * FLOOR_H + (st.window === 'tall' ? 0.7 : 0.9), z, st.windowBoxes);
+        }
+        // the roof: a pointed gable, a sloping hip roof, two gables side by side, or flat with plants on top
+        const yR = H, rise = Math.min(3, WW * 0.25), zf = z + 0.6, zb = bx.z0 - 0.4, xa = wx0 - 0.4, xb = wx1 + 0.4;
+        const inside = V(xc, yR, (zf + zb) / 2);
+        let chimneyTop = yR + rise;
+        if (st.roof === 'flat') {
+          m.box(xc, yR, (zf + zb) / 2, xb - xa, 0.25, zf - zb, roofD);
+          for (const [cx, cz, w2, d2] of [[xc, zf, xb - xa, 0.2], [xc, zb, xb - xa, 0.2], [xa, (zf + zb) / 2, 0.2, zf - zb], [xb, (zf + zb) / 2, 0.2, zf - zb]] as const) m.box(cx, yR, cz, w2, 0.6, d2, roofC);
+          for (let i = 0; i < 4; i++) m.add(SHAPES.ball, xa + 1.2 + i * ((xb - xa - 2.4) / 3), yR + 0.45, zf - 1.1, 0.38, 0.32, 0.38, i % 2 ? '#4A9A56' : '#3E8A4A');
+          if (first) m.box(xa + 1.0, yR + 0.25, (zf + zb) / 2, 0.9, 0.5, 0.9, '#C9CED3');
+          chimneyTop = yR + 0.6;
+        } else if (st.roof === 'twin') {
+          for (const [x0, x1] of [[xa, xc], [xc, xb]]) {
+            const xm = (x0 + x1) / 2, r2 = rise * 0.75, inner = V(xm, yR, (zf + zb) / 2);
+            m.poly([V(x0, yR, z + 0.1), V(x1, yR, z + 0.1), V(xm, yR + r2, z + 0.1)], roofC, V(xm, yR, z - 1));
+            m.poly([V(x0, yR, zf), V(xm, yR + r2, zf), V(xm, yR + r2, zb), V(x0, yR, zb)], roofD, inner);
+            m.poly([V(x1, yR, zf), V(xm, yR + r2, zf), V(xm, yR + r2, zb), V(x1, yR, zb)], roofC, inner);
+          }
+          chimneyTop = yR + rise * 0.75;
+        } else if (st.roof === 'hip') {
+          const i = Math.min((xb - xa) / 2, (zf - zb) / 2) * 0.8;
+          const pf = V(xc, yR + rise, zf - i), pb = V(xc, yR + rise, zb + i);
+          m.poly([V(xa, yR, zf), V(xb, yR, zf), pf], roofC, inside);
+          m.poly([V(xa, yR, zb), V(xb, yR, zb), pb], roofD, inside);
+          m.poly([V(xa, yR, zf), pf, pb, V(xa, yR, zb)], roofD, inside);
+          m.poly([V(xb, yR, zf), pf, pb, V(xb, yR, zb)], roofC, inside);
+        } else {
+          m.tri({ x: xa, y: yR, z: z + 0.1 }, { x: xb, y: yR, z: z + 0.1 }, { x: xc, y: yR + rise, z: z + 0.1 }, roofC);
+          m.poly([V(xa, yR, zf), V(xc, yR + rise, zf), V(xc, yR + rise, zb), V(xa, yR, zb)], roofD, inside);
+          m.poly([V(xb, yR, zf), V(xc, yR + rise, zf), V(xc, yR + rise, zb), V(xb, yR, zb)], roofC, inside);
+          // a round attic window in the gable
+          m.add(SHAPES.cyl24, xc, yR + rise * 0.38, z + 0.1, 0.85, 0.04, 0.85, '#FFFFFF', 0, Math.PI / 2);
+          m.add(SHAPES.cyl24, xc, yR + rise * 0.38, z + 0.13, 0.65, 0.03, 0.65, '#BFE3F2', 0, Math.PI / 2);
+        }
+        // gutters along the front
+        if (st.roof !== 'flat') m.box(xc, yR - 0.08, zf, xb - xa, 0.1, 0.12, '#FFFFFF');
+        if (st.chimney && first) {
+          const cx = xc + WW * 0.28 * st.chimneySide, cz = (zf + zb) / 2 - 0.4;
+          m.box(cx, yR - 0.2, cz, 0.7, chimneyTop - yR + 0.9, 0.7, '#B5553C');
+          m.box(cx, chimneyTop + 0.7, cz, 0.85, 0.15, 0.85, '#8C8C8C');
+          for (let k = 1; k < 5; k++) m.box(cx, yR - 0.2 + k * 0.25 * (chimneyTop - yR + 0.9) / 1.25, cz + 0.36, 0.7, 0.03, 0.01, '#8E3E28');
+        }
+        first = false;
+      }
+      const z = doorZ;
+      if (st.porch) {
+        // a little roof over the front door, on two white posts
+        for (const sd of [-1, 1]) m.add(SHAPES.cyl12, sd * 1.15, 0, z + 1.35, 0.16, 2.5, 0.16, '#FFFFFF');
+        const pz0 = z + 0.1, pz1 = z + 1.55, py = 2.5, pr = 0.65;
+        m.box(0, py - 0.1, (pz0 + pz1) / 2, 2.7, 0.12, pz1 - pz0, '#FFFFFF');
+        const pin = V(0, py, (pz0 + pz1) / 2 - 0.3);
+        m.poly([V(-1.45, py, pz1), V(1.45, py, pz1), V(0, py + pr, pz1)], '#FFFFFF', V(0, py, pz0));
+        m.poly([V(-1.5, py, pz1 + 0.05), V(0, py + pr, pz1 + 0.05), V(0, py + pr, pz0), V(-1.5, py, pz0)], roofD, pin);
+        m.poly([V(1.5, py, pz1 + 0.05), V(0, py + pr, pz1 + 0.05), V(0, py + pr, pz0), V(1.5, py, pz0)], roofC, pin);
+      }
+      m.box(0, 0, z + 0.4, 2, 0.12, 0.8, '#C9C4BA'); // the doorstep
+      m.box(0.95, 1.6, z + 0.12, 0.16, 0.2, 0.04, '#E0A02A'); // the bell
     }
-    // gutters along the front
-    if (st.roof !== 'flat') m.box(0, yR - 0.08, zf, xb - xa, 0.1, 0.12, '#FFFFFF');
-    if (st.chimney) {
-      const cx = W * 0.28 * st.chimneySide, cz = (zf + zb) / 2 - 0.4;
-      m.box(cx, yR - 0.2, cz, 0.7, chimneyTop - yR + 0.9, 0.7, '#B5553C');
-      m.box(cx, chimneyTop + 0.7, cz, 0.85, 0.15, 0.85, '#8C8C8C');
-      for (let k = 1; k < 5; k++) m.box(cx, yR - 0.2 + k * 0.25 * (chimneyTop - yR + 0.9) / 1.25, cz + 0.36, 0.7, 0.03, 0.01, '#8E3E28');
-    }
-    if (st.porch) {
-      // a little roof over the front door, on two white posts
-      for (const sd of [-1, 1]) m.add(SHAPES.cyl12, sd * 1.15, 0, z + 1.35, 0.16, 2.5, 0.16, '#FFFFFF');
-      const pz0 = z + 0.1, pz1 = z + 1.55, py = 2.5, pr = 0.65;
-      m.box(0, py - 0.1, (pz0 + pz1) / 2, 2.7, 0.12, pz1 - pz0, '#FFFFFF');
-      const pin = V(0, py, (pz0 + pz1) / 2 - 0.3);
-      m.poly([V(-1.45, py, pz1), V(1.45, py, pz1), V(0, py + pr, pz1)], '#FFFFFF', V(0, py, pz0));
-      m.poly([V(-1.5, py, pz1 + 0.05), V(0, py + pr, pz1 + 0.05), V(0, py + pr, pz0), V(-1.5, py, pz0)], roofD, pin);
-      m.poly([V(1.5, py, pz1 + 0.05), V(0, py + pr, pz1 + 0.05), V(0, py + pr, pz0), V(1.5, py, pz0)], roofC, pin);
-    }
-    m.box(0, 0, z + 0.4, 2, 0.12, 0.8, '#C9C4BA'); // the doorstep
-    m.box(0.95, 1.6, z + 0.12, 0.16, 0.2, 0.04, '#E0A02A'); // the bell
     const geo = m.build();
     geos.push(geo);
     facade.add(new THREE.Mesh(geo, mat));
@@ -535,7 +793,7 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     m.box(0.6, 1.5, 0.045, 0.3, 0.08, 0.01, '#E0A02A');
     const geo = m.build(); geos.push(geo);
     doorPivot.add(new THREE.Mesh(geo, mat));
-    doorPivot.position.set(-0.6, 0, B.z1);
+    doorPivot.position.set(-0.6, 0, doorZ);
     scene.add(doorPivot);
   }
 
@@ -555,9 +813,10 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
   /* state */
   let outside = o.start === 'outside';
   let floor = o.start === 'outside' ? 0 : Math.min(plan.floors - 1, o.start.floor);
-  let pos: P2 = outside ? { x: 0, z: B.z1 + 1.6 } : floorOf(plan, floor).nearestWalkable({ x: (o.start as { x: number }).x, z: (o.start as { z: number }).z });
+  let pos: P2 = outside ? { x: 0, z: FZ + 1.6 } : floorOf(plan, floor).nearestWalkable({ x: (o.start as { x: number }).x, z: (o.start as { z: number }).z });
   let yaw = Math.PI;
-  let y = floor * FLOOR_H;
+  let y = outside ? groundY : floor * FLOOR_H;
+  let riding = false;
   let move = { x: 0, z: 0 };
   let path: P2[] = [];
   let goal: Furn | null | undefined;
@@ -683,14 +942,26 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       me.legs[0].rotation.x = swing; me.legs[1].rotation.x = -swing;
       me.arms[0].rotation.x = -swing * 0.8; me.arms[1].rotation.x = swing * 0.8;
     }
-    if (!script) y = floor * FLOOR_H;
+    if (!script) y = outside ? groundY : floor * FLOOR_H;
 
-    // the front of the house goes once you're through the door
-    facade.visible = outside && !(script && pos.z < B.z1 - 0.2);
+    // the front of the house goes once you're through the door (the block of flats, once you're in the lobby)
+    facade.visible = outside && !(script && pos.z < (flat ? FZ : doorZ) - 0.2);
     // the front door swings
     doorOpen += (doorWant - doorOpen) * Math.min(1, dt * (o.reduced ? 30 : 5));
     doorPivot.rotation.y = doorOpen * 1.45;
-    doorPivot.visible = facade.visible;
+    doorPivot.visible = flat ? outside : facade.visible;
+    if (flat) {
+      // the lift: its doors slide, and it carries you up; below your floor, the floors above are out of the way
+      liftOpen += (liftWant - liftOpen) * Math.min(1, dt * (o.reduced ? 30 : 4));
+      carDoors.forEach((d, i) => { d.position.x = (i ? 1 : -1) * (0.43 + 0.4 * liftOpen); });
+      if (riding) car.position.y = y;
+      const low = y < -0.4;
+      floorGroups[0].visible = !low;
+      corridor.visible = !low;
+      for (const pm of passing) pm.visible = pm.userData.y <= y + 0.3;
+      const at = riding ? Math.round((y - groundY) / FLOOR_H) : null;
+      if (at !== liftShown) { liftShown = at; o.onLift?.(at); }
+    }
 
     // friends here, and you for them
     if (o.link) {
@@ -710,9 +981,10 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     const k = o.reduced ? 1 : Math.min(1, dt * 5);
     cam.x += (pos.x - cam.x) * k; cam.z += (pos.z - cam.z) * k; cam.y += (y - cam.y) * k;
     if (facade.visible) {
-      const far = (aspect < 0.8 ? 15 : 10) + plan.floors * 2 + W * 0.25;
-      camera.position.set(cam.x * 0.3 + 1.2, 1.6 + plan.floors * 1.2, B.z1 + far);
-      camera.lookAt(0, 1.2 + plan.floors * 1.1, B.z1);
+      const floors = flat ? flat.storeys : plan.floors, lookX = flat ? 0 : (B.x0 + B.x1) / 4;
+      const far = (aspect < 0.8 ? 15 : 10) + floors * 2 + (flat ? W + 14 : W) * 0.25;
+      camera.position.set(cam.x * 0.3 + 1.2 + lookX, groundY + 1.6 + floors * 1.2, FZ + far);
+      camera.lookAt(lookX, groundY + 1.2 + floors * 1.1, FZ);
     } else {
       const up = aspect < 0.8 ? 8.6 : 6.9, back = aspect < 0.8 ? 6.0 : 5.6;
       camera.position.set(cam.x + 0.8, cam.y + up, cam.z + back);
@@ -780,14 +1052,33 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     },
     goIn() {
       if (!outside || script) return;
-      doorWant = 1;
       const inside = plan.inside;
-      runScript([{ x: pos.x, y: 0, z: pos.z }, { x: 0, y: 0, z: B.z1 + 0.6 }, { x: 0, y: 0, z: B.z1 - 0.4 }, { x: inside.x, y: 0, z: inside.z - 0.4 }], 1.6, () => {
-        outside = false; yaw = Math.PI; doorWant = 0;
-        pos = floorOf(plan, 0).nearestWalkable({ x: inside.x, z: inside.z - 0.4 });
+      const inDoor = (from: { x: number; y: number; z: number }[]) => {
+        doorWant = 1;
+        runScript([...from, { x: 0, y: 0, z: doorZ + 0.6 }, { x: 0, y: 0, z: doorZ - 0.4 }, { x: inside.x, y: 0, z: inside.z - 0.4 }], 1.6, () => {
+          outside = false; yaw = Math.PI; doorWant = 0;
+          pos = floorOf(plan, 0).nearestWalkable({ x: inside.x, z: inside.z - 0.4 });
+        });
+        // the door opens first, then in you go
+        script!.t = o.reduced ? 0 : -0.5;
+      };
+      if (!flat) { inDoor([{ x: pos.x, y: 0, z: pos.z }]); return; }
+      const g = groundY, door = { x: 0, y: g, z: FZ + 0.6 }, lobby = { x: 0, y: g, z: B.z1 + 1.2 };
+      if (!flat.level) { inDoor([{ x: pos.x, y: g, z: pos.z }, door, lobby]); return; }
+      // in at the bottom of the block, across the lobby to the lift, up in the lift, and along the corridor to your door
+      liftWant = 1;
+      runScript([{ x: pos.x, y: g, z: pos.z }, door, lobby, { x: LX, y: g, z: B.z1 + 1.2 }, { x: LX, y: g, z: B.z1 }, { x: LX, y: g, z: LZ }], 1.6, () => {
+        yaw = 0; liftWant = 0; riding = true;
+        runScript([{ x: LX, y: g, z: LZ + 0.01 }, { x: LX, y: 0, z: LZ + 0.01 }], Math.max(1.4, -g / 6), () => {
+          riding = false; car.position.y = 0; liftWant = 1;
+          runScript([{ x: LX, y: 0, z: LZ }, { x: LX, y: 0, z: B.z1 + 1.2 }], 1.6, () => {
+            inDoor([{ x: LX, y: 0, z: B.z1 + 1.2 }, { x: 0, y: 0, z: B.z1 + 1.2 }]);
+          });
+          script!.t = o.reduced ? 0 : -0.7;
+        });
+        // the doors close, then up you go
+        script!.t = o.reduced ? 0 : -0.9;
       });
-      // the door opens first, then in you go
-      script!.t = o.reduced ? 0 : -0.5;
     },
     climb() {
       const st = plan.stairs;
@@ -795,6 +1086,14 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       const cx = (st.box.x0 + st.box.x1) / 2;
       if (pose) setPose(null);
       const then = () => { const p = pending; pending = null; if (p) setTimeout(() => { if (!dead) api.walkToSpot(p); }, 0); };
+      if (st.round) {
+        // round and round, up (or down) the round staircase
+        const { x: rx, z: rz, r: rr, from, turn } = st.round, N = 18;
+        const helix = Array.from({ length: N + 1 }, (_, k) => ({ x: rx + Math.sin(from + (turn * k) / N) * rr * 0.62, y: (FLOOR_H * k) / N, z: rz + Math.cos(from + (turn * k) / N) * rr * 0.62 }));
+        if (floor === 0) runScript([{ x: pos.x, y: 0, z: pos.z }, ...helix, { x: st.top.x, y: FLOOR_H, z: st.top.z }], 1.6, () => { floor = 1; pos = st.top; then(); });
+        else { floor = 1; runScript([{ x: pos.x, y: FLOOR_H, z: pos.z }, ...helix.reverse(), { x: st.bottom.x, y: 0, z: st.bottom.z }], 1.6, () => { floor = 0; pos = st.bottom; yaw = 0; then(); }); }
+        return;
+      }
       if (floor === 0) {
         runScript([{ x: pos.x, y: 0, z: pos.z }, { x: cx, y: 0, z: st.box.z1 + 0.1 }, { x: cx, y: FLOOR_H, z: st.box.z0 - 0.05 }, { x: st.top.x, y: FLOOR_H, z: st.top.z }], 1.8, () => { floor = 1; pos = st.top; yaw = Math.PI; then(); });
       } else {

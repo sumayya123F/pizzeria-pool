@@ -5,11 +5,11 @@ import { PLANS, findSpot, floorOf, footprint, mirrored, planFor, roomAt, spotAt,
 const ALL_SPOTS: SpotId[] = ['out', 'cook', 'recipes', 'pantry', 'friends', 'reviews', 'menu', 'photos', 'challenges', 'maps', 'sleep', 'chefbook', 'decor', 'sound', 'books', 'read', 'mirror'];
 
 describe('houses', () => {
-  it('come in five kinds, each either way round, spread over the town', () => {
+  it('come in eight kinds, each either way round, spread over the town', () => {
     const kinds = new Set(HOUSES.map((h) => planFor(h.id).id));
-    expect(kinds).toEqual(new Set(['cottage', 'bungalow', 'townhouse', 'loft', 'villa']));
+    expect(kinds).toEqual(new Set(['cottage', 'bungalow', 'townhouse', 'loft', 'villa', 'manor', 'family', 'flat']));
     const layouts = new Set(HOUSES.map((h) => planFor(h.id).id + (planFor(h.id).mirror ? '<' : '>')));
-    expect(layouts.size).toBeGreaterThanOrEqual(9);
+    expect(layouts.size).toBeGreaterThanOrEqual(12);
     expect(planFor(HOUSES[0].id)).toBe(planFor(HOUSES[0].id));
   });
 
@@ -85,6 +85,53 @@ describe('houses', () => {
       });
     });
   }
+});
+
+describe('different shapes of home', () => {
+  it('has villas with a round staircase, round and round up', () => {
+    const p = PLANS.manor, rs = p.stairs!.round!;
+    expect(Math.abs(rs.turn)).toBeGreaterThan(Math.PI);
+    for (const [fl, at] of [[0, p.stairs!.bottom], [1, p.stairs!.top]] as const) expect(floorOf(p, fl).walkable(at), `floor ${fl}`).toBe(true);
+    const m = mirrored(p);
+    expect(m.stairs!.round!.turn).toBe(-rs.turn);
+    expect(m.stairs!.round!.x).toBe(-rs.x);
+  });
+
+  it('is not always a box: an L and a U, where you can only walk inside the house', () => {
+    expect(PLANS.family.wings.length).toBe(2);
+    expect(PLANS.manor.wings.length).toBe(3);
+    // the U's courtyard, in front of the door that's set back
+    expect(PLANS.manor.frontZ).toBeLessThan(PLANS.manor.bounds.z1);
+    expect(floorOf(PLANS.manor, 0).walkable({ x: 0, z: 4 })).toBe(false);
+    // upstairs over the L's one-floor wing (the kitchen below)
+    const wing = PLANS.family.wings[1].box, over = { x: wing.x1 - 1.5, z: wing.z0 + 1 };
+    expect(floorOf(PLANS.family, 0).walkable(over)).toBe(true);
+    expect(floorOf(PLANS.family, 1).walkable(over)).toBe(false);
+    // its outside walls go round the L, facing out
+    const out = PLANS.family.walls.filter((w) => w.outer && w.floor === 0);
+    expect(new Set(out.map((w) => w.face))).toEqual(new Set(['n', 's', 'e', 'w']));
+    expect(out.some((w) => w.face === 's' && Math.abs(w.z0 - wing.z1) < 1e-6)).toBe(true);
+  });
+
+  it('has family houses with a kids’ room, a bunk bed and a big table', () => {
+    const p = PLANS.family;
+    expect(p.rooms.some((r) => r.kind === 'kids')).toBe(true);
+    expect(p.rooms.some((r) => r.kind === 'parents')).toBe(true);
+    expect(p.furn.some((f) => f.kind === 'bunkbed')).toBe(true);
+    expect(Math.max(...p.furn.filter((f) => f.kind === 'table').map((f) => f.w))).toBeGreaterThanOrEqual(2.4);
+  });
+
+  it('has flats in blocks, some high up (a lift ride), some on the ground floor', () => {
+    const flats = HOUSES.map((h) => planFor(h.id)).filter((p) => p.id === 'flat');
+    expect(flats.length).toBeGreaterThanOrEqual(3);
+    for (const f of flats) {
+      expect(f.flat).toBeTruthy();
+      expect(f.flat!.level).toBeLessThan(f.flat!.storeys);
+    }
+    expect(flats.some((f) => f.flat!.level > 0)).toBe(true);
+    expect(flats.some((f) => f.flat!.level === 0)).toBe(true);
+    expect(PLANS.flat.flat).toBeUndefined();
+  });
 });
 
 import { GROCERY_BY } from '../src/game/grocery';

@@ -55,6 +55,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
   const [panel, setPanel] = useState<null | 'book' | 'pantry' | 'read'>(null);
   const [pose, setPose] = useState<null | 'sit' | 'lie'>(null);
   const [note, setNote] = useState('');
+  const [lift, setLift] = useState<number | null>(null);
   const presence = useWalkPresence();
   const floorRef = useRef(0);
   const sceneId = (fl: number) => `house:${houseId}:${fl}`;
@@ -74,6 +75,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
         start: back ? { floor: back.floor, x: back.x, z: back.z } : 'outside',
         onNear: (n) => { floorRef.current = n.floor; setNear(n); },
         onArrive: () => {},
+        onLift: setLift,
         link: viewing ? undefined : {
           report: (fl, p) => presence.report(sceneId(fl), p),
           people: (fl) => presence.people(sceneId(fl)),
@@ -117,7 +119,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
   const spot: Furn | null = near.spot;
   let act: { label: string; run: () => void } | null = null;
   if (near.busy) act = null;
-  else if (near.outside) act = { label: viewing ? 'Let yourself in' : visitor ? `Ring the bell and go in` : 'Open the door', run: () => scene.current?.goIn() };
+  else if (near.outside) act = { label: plan.flat ? (plan.flat.level ? 'Go in and take the lift' : 'Go in') : viewing ? 'Let yourself in' : visitor ? `Ring the bell and go in` : 'Open the door', run: () => scene.current?.goIn() };
   else if (pose) act = { label: pose === 'lie' ? 'Get up' : 'Stand up', run: () => { standUp(); setPanel(null); } };
   else if (spot?.spot) {
     const sp = spot.spot;
@@ -150,7 +152,8 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
   };
   const here = town().walkers(sceneId(near.floor)).length + 1;
   const owner = viewing ? `For sale · ${viewing.price}` : visitor ? `${visitor}’s house` : 'Your house';
-  const where = near.outside ? `Outside ${owner.toLowerCase()}, at the front door.` : `${near.room?.name ?? 'Inside'}${plan.floors > 1 ? (near.floor ? ', upstairs' : ', downstairs') : ''}.${spot?.spot ? ` ${spotLabel(spot.spot)} here.` : ''}`;
+  const flatAt = plan.flat ? (plan.flat.level ? `on floor ${plan.flat.level}` : 'on the ground floor') : '';
+  const where = near.outside ? (plan.flat ? `Outside the block of flats. ${owner} is ${flatAt}.` : `Outside ${owner.toLowerCase()}, at the front door.`) : `${near.room?.name ?? 'Inside'}${plan.floors > 1 ? (near.floor ? ', upstairs' : ', downstairs') : ''}.${spot?.spot ? ` ${spotLabel(spot.spot)} here.` : ''}`;
 
   if (!house) return null;
   return (
@@ -159,7 +162,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
 
       <header className="mw-top hw-top">
         <div className="mw-title">
-          <p className="eyebrow">{house.label.split(',')[0]} · {plan.name}</p>
+          <p className="eyebrow">{house.label.split(',')[0]} · {plan.name}{plan.flat ? ` · ${plan.flat.level ? `floor ${plan.flat.level}` : 'ground floor'}` : ''}</p>
           <h2 id="hw-h">{owner}</h2>
         </div>
         {!viewing && <span className="mk-wallet" aria-label={`You have ${fmt(s.wallet)}`}>{fmt(s.wallet)}</span>}
@@ -184,7 +187,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
       </header>
 
       <p className="mw-hint" aria-hidden={!!panel}>
-        {near.outside ? <span>{viewing ? 'Have a look round. Could this be your new home?' : visitor ? `You’re at ${visitor}’s front door.` : 'Home sweet home!'} Open the door to go in.</span> : (
+        {near.outside ? <span>{viewing ? 'Have a look round. Could this be your new home?' : visitor ? `You’re at ${visitor}’s ${plan.flat ? 'block of flats' : 'front door'}.` : 'Home sweet home!'} {plan.flat ? `The flat is ${flatAt}${plan.flat.level ? ': go in and ride the lift up' : ''}.` : 'Open the door to go in.'}</span> : (
           <>
             <span className="mw-hint-keys">Walk with the arrow keys or WASD, or click where to go. Click something to use it.</span>
             <span className="mw-hint-touch">Tap where to walk, or tap something to use it.</span>
@@ -193,6 +196,13 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
       </p>
       <p className="vh" aria-live="polite">{where}</p>
       {note && <p className="hw-note" role="status">{note}</p>}
+      {lift !== null && plan.flat && (
+        <p className="hw-lift" role="status" aria-label={`In the lift: floor ${lift}`}>
+          <span className="hw-lift-arrow" aria-hidden="true">▲</span>
+          <b>{lift === 0 ? 'G' : lift}</b>
+          <small>{lift < plan.flat.level ? `going up to ${plan.flat.level}` : 'ding!'}</small>
+        </p>
+      )}
       {!near.outside && <p className="hw-room" aria-hidden="true">{near.room?.name ?? ''}{plan.floors > 1 ? <small>{near.floor ? ' · upstairs' : ' · downstairs'}</small> : null}</p>}
 
       {(panel === 'book' || panel === 'pantry') && (
