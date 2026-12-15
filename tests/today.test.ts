@@ -90,8 +90,8 @@ describe('collecting a job’s pay', () => {
     expect(collectJob(js[0].id)).toBeNull();
     const deedFor = (id: string) => {
       const j = JOB_BY[id];
-      const tries = [{ kind: 'cook' }, { kind: 'market' }, { kind: 'customer' }, { kind: 'lesson', right: 5 },
-        ...['Library', 'Hospital', 'Bank', 'PostOffice', 'Homes', 'School'].map((place) => ({ kind: 'visit', place })),
+      const tries = [{ kind: 'cook' }, { kind: 'market' }, { kind: 'customer' }, { kind: 'lesson', right: 5 }, { kind: 'taxi' }, { kind: 'pet' }, { kind: 'game', game: 'art' },
+        ...['Library', 'Hospital', 'Bank', 'PostOffice', 'Homes', 'School', 'Beach'].map((place) => ({ kind: 'visit', place })),
         ...['pizzeria', 'bakery', 'icecream', 'salon', 'cafe'].map((biz) => ({ kind: 'shift', biz }))] as Parameters<typeof didDeed>[0][];
       return tries.find((d) => j.match(d))!;
     };

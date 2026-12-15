@@ -179,7 +179,10 @@ const SHOP_ORDER = ['Market', 'Bakery', 'IceCream', 'Salon', 'Cafe', 'Gas', 'Gar
 type FirstKind = (typeof SHOP_ORDER)[number];
 /** Every kind of building you can park at and go into: the first ones, then the home store and the school (both put
  * in after the houses). The school is its own building (`town.school`); as a "shop" it's just its parking bay. */
-export type ShopKind = FirstKind | 'Homes' | 'School';
+export type ShopKind = FirstKind | 'Homes' | 'School' | LateKind;
+/** Put in last of all (after the houses, the home store and the school's bay), so nothing earlier moves: the beach, the
+ * taxi office and the pet shop. */
+type LateKind = 'Beach' | 'Taxi' | 'Pets';
 /** The home store's own street, and where else it can go if that's full (it's placed after the houses, so it never moves one). */
 const HOMES_STREETS = ['Bramble Close', 'Orchard Close', 'Church Lane', 'Duckpond Drive', 'Meadow Way', 'Hilltop Rise', 'Kings Road', 'Station Road', 'Maple Avenue'];
 /** Every building's own name, on its sign. */
@@ -188,12 +191,14 @@ export const SHOP_NAMES: Record<string, string> = {
   Hospital: 'Seaside Hospital', Bank: 'Golden Coin Bank', PostOffice: 'Post Office', TownHall: 'Town Hall',
   Office: 'Lighthouse Tower', Garage: 'Gear Up Garage', Gas: 'Pump Stop', Library: 'Willow Lane Library',
   Homes: 'Snug Harbour Homes', School: 'Slice Street School',
+  Beach: 'Sandy Bay Beach', Taxi: 'Seagull Cabs', Pets: 'Paws & Whiskers',
 };
 /** The awning (and roof trim) colour of each building. */
 const AWNING: Record<ShopKind, string> = {
   Market: '#FF5A4E', Bakery: '#3DBE6A', IceCream: '#FF8FB1', Salon: '#2FB5B0', Cafe: '#7A4A2E', Gas: '#2F8F46', Garage: '#F08A24',
   Hospital: '#E2412F', Bank: '#B8860B', PostOffice: '#D93A2B', TownHall: '#3C8CFF', Office: '#2A8C88',
   Library: '#6C4BB4', Homes: '#C2577A', School: '#E0812B',
+  Beach: '#F2C230', Taxi: '#FFC21A', Pets: '#8E5BD0',
 };
 /** The big buildings get a bigger plot. */
 const BIG = new Set<string>(['Market', 'Hospital', 'TownHall', 'Office']);
@@ -910,10 +915,11 @@ export function buildTown(seed = TOWN_SEED): Town {
     return true;
   };
   /** Put a shop (and its parking bay) on a street, as near `t` of the way along it as there's room. */
-  const placeShop = (kind: ShopKind, street: string, hw: number, hd: number, t: number, toward?: Pt, gap = 14, levels: number[][] = [[2.5, 6], [3.5, 12], [5, 40]]): boolean => {
+  const placeShop = (kind: ShopKind, street: string, hw: number, hd: number, t: number, toward?: Pt, gap = 14, levels: number[][] = [[2.5, 6], [3.5, 12], [5, 40]], also?: (e: RoadEdge, s: number) => boolean): boolean => {
     let sp: ReturnType<typeof spotOn> = null;
     for (const [tight, near] of levels) {
-      sp = spotOn(street, hw, hd, 18, { t, toward, gap, ok: bayOk(tight, near) });
+      const bay = bayOk(tight, near);
+      sp = spotOn(street, hw, hd, 18, { t, toward, gap, ok: also ? (e, s2, side) => also(e, s2) && bay(e, s2, side) : bay });
       if (sp) break;
     }
     if (!sp) return false;
@@ -1005,6 +1011,25 @@ export function buildTown(seed = TOWN_SEED): Town {
     GEO.delete(town);
   }
 
+  // ----- the beach (its gate and the lifeguards' hut, on the seafront), the taxi office and the pet shop: last of
+  // all, so they never move a house -----
+  const LATE: [LateKind, string[], Pt | undefined][] = [
+    ['Beach', ['Seaside Walk', 'Sugar Loaf Row'], { x: 1600, y: 2600 }],
+    ['Taxi', ['High Street', 'Hope Street', 'Station Road'], undefined],
+    ['Pets', ['Willow Lane', 'Curly Lane', 'Duckpond Drive'], undefined],
+  ];
+  // (and clear of the boost pads, so those stay where they were)
+  const padsNow = buildPads({ ...town, houses, shops, start } as Town);
+  for (const [kind, streets, toward] of LATE) {
+    const all = [...streets, ...anyStreet];
+    const clear = (e: RoadEdge, at: number) => { const q = pointAt(e.pts, at); return padsNow.every((p) => Math.hypot(p.cx - q.x, p.cy - q.y) >= PAD_CLEAR + 40); };
+    // the beach's gate is on the seafront, by the sand
+    const bySea = (e: RoadEdge, at: number) => kind !== 'Beach' || projectOn(coast, pointAt(e.pts, at)).d < 230;
+    const ok = (hw: number, gap: number, levels?: number[][], strict = true) => all.some((st) => placeShop(kind, st, hw, hw, 0.5, toward, gap, levels, (e, at) => bySea(e, at) && (!strict || clear(e, at))));
+    const wide = [[5, 40], [8, 80], [12, 160]];
+    if (!ok(42, 12) && !ok(38, 8, wide) && !ok(32, 6, wide) && !ok(38, 8, wide, false)) noRoom(`the ${kind}`);
+  }
+
   // ----- trees: back gardens, the orchard, empty corners, the countryside; bushes by the doors -----
   const treeOk = (p: Pt, r: number, gap = 10) =>
     roadSD(town, p.x, p.y).d > r + (WALK + 4) && !solids.some((f) => inFoot(p, f, r + gap)) && !inFoot(p, carPark, r + 6) &&
@@ -1088,6 +1113,9 @@ export function buildTown(seed = TOWN_SEED): Town {
 }
 
 /** The town. Always the same, so players learn their way round. */
+const PAD_LEN = 44;
+/** Keep pads this far from any stopping spot and from the junctions. */
+const PAD_CLEAR = 115;
 export const TOWN: Town = buildTown();
 export const HOUSES: House[] = TOWN.houses;
 export const HOUSE_BY: Record<string, House> = Object.fromEntries(HOUSES.map((h) => [h.id, h]));
@@ -1815,9 +1843,6 @@ export const BOOST_SECONDS = 1.6;
 export const BOOST_MULT = 1.35;
 /** A boost eases off over its last this-many seconds, so the car doesn't brake hard when it ends. */
 const BOOST_FADE = 0.6;
-const PAD_LEN = 44;
-/** Keep pads this far from any stopping spot and from the junctions. */
-const PAD_CLEAR = 115;
 
 function buildPads(town: Town): BoostPad[] {
   const want = ['Margherita Way', 'Espresso Row', 'Kings Road', 'Bramble Close', 'Cliff Road', 'Letterbox Lane', 'Mill Lane', 'Piston Road', 'Coin Street'];

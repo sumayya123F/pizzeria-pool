@@ -300,3 +300,45 @@
 .mu-xylo.listening .mu-bar{cursor:default}
 .mu-bar{flex:1;max-width:58px;border-radius:10px;border:3px solid rgba(255,255,255,.6);color:#fff;font:700 18px Fredoka,sans-serif;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;cursor:pointer;touch-action:manipulation;transition:transform .08s,filter .08s}
 .mu-bar.lit{transform:translateY(4px) scale(.97);filter:brightness(1.5) drop-shadow(0 0 10px #fff)}
+
+/* ---------- Seagull Cabs ---------- */
+.tx-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;max-height:46vh;overflow:auto}
+.tx-dest{width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:2px solid var(--pl-line);background:var(--pl-card2);color:var(--pl-ink);font:800 15px Nunito,sans-serif;cursor:pointer;text-align:left}
+.tx-dest:disabled{opacity:.45;cursor:not-allowed}
+.tx-dest:not(:disabled):hover{border-color:var(--pl-c)}
+.tx-dest-n{flex:1;display:flex;flex-direction:column}
+.tx-dest-n small{color:var(--pl-muted);font-weight:700}
+.tx-ride{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(280px,1fr);gap:12px;min-height:70vh}
+.tx-map{--sm-blue:#2D7FF9;--sm-blue-deep:#1658C9;--sm-card:#FFFFFF;--sm-ink:#1D2433;--sm-sub:#5B6577;--sm-line:rgba(29,36,51,.12);--sm-land:#8FD86B;position:relative;border-radius:20px;overflow:hidden;min-height:320px;box-shadow:var(--pl-shadow)}
+.tx-panel{display:flex;flex-direction:column;gap:10px}
+.tx-meter{display:flex;align-items:baseline;justify-content:space-between;padding:10px 16px;border-radius:14px;background:#1E1E24;color:#7FD394;font:800 15px Nunito,sans-serif}
+.tx-meter strong{font:700 30px Fredoka,sans-serif;color:#FFD36E}
+.tx-inside{max-height:200px}
+@media (max-width:700px){.tx-ride{grid-template-columns:1fr}.tx-map{min-height:46vh}}
+
+/* ---------- Paws & Whiskers ---------- */
+.pt-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.pt-card{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 10px;border-radius:16px;border:3px solid var(--pl-line);background:var(--pl-card2);color:var(--pl-ink);font:800 15px Nunito,sans-serif;cursor:pointer;text-align:center}
+.pt-card small{color:var(--pl-muted);font-weight:700;font-size:13px}
+.pt-card.on{border-color:var(--pl-c);background:color-mix(in srgb,var(--pl-c) 12%,var(--pl-card))}
+.pt-price{margin-top:auto;background:var(--pl-c);color:#fff;border-radius:999px;padding:3px 10px}
+.pt-name{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.pt-name label{display:flex;flex-direction:column;gap:4px;font-weight:800}
+.pt-name input{min-height:44px;border-radius:12px;border:2px solid var(--pl-line);padding:0 12px;font:700 16px Nunito,sans-serif;background:var(--pl-card);color:var(--pl-ink)}
+.pt-mine{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.pt-mine li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:14px;background:var(--pl-card2)}
+.pt-mine-n{display:flex;flex-direction:column;min-width:120px}
+.pt-mine-n small{color:var(--pl-muted);font-weight:700}
+.pt-joy{display:inline-flex;gap:2px;margin-top:2px}
+.pt-buy{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.pt-score{font:800 16px Nunito,sans-serif;display:flex;align-items:center;gap:6px}
+.pt-jobs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;min-height:130px}
+.pt-job{width:100%;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px;border-radius:16px;border:3px solid var(--pl-line);background:var(--pl-card2);color:var(--pl-ink);font:800 15px Nunito,sans-serif;cursor:pointer;text-align:center;animation:pt-pop .25s ease both}
+.pt-job small{color:var(--pl-muted);font-weight:700}
+.pt-job.on{border-color:var(--pl-c)}
+.pt-job.ok{background:#D9F5DF;border-color:#2F8F46}
+.pt-job.bad{background:#FBDCD8;border-color:#C42F20;animation:pt-shake .3s}
+.pt-tools{display:flex;gap:8px;flex-wrap:wrap}
+@keyframes pt-pop{from{transform:scale(.7);opacity:0}to{transform:none;opacity:1}}
+@keyframes pt-shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@media (prefers-reduced-motion: reduce){.pt-job{animation:none}}

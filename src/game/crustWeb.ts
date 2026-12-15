@@ -54,6 +54,9 @@ const PLACES: { kind: string; colour: string; tagline: string; about: string }[]
   { kind: 'Gas', colour: '#2F8F46', tagline: 'Fuel up, and grab a snack', about: 'Fill up the tank before a long drive. Keep an eye on your fuel gauge!' },
   { kind: 'Library', colour: '#6C4BB4', tagline: 'Books to buy, and to read at home', about: 'Buy a book and read it on the shelf at home.' },
   { kind: 'Homes', colour: '#C2577A', tagline: 'Furniture, and houses for sale', about: 'Furniture for every room, and houses for sale all over town. Open the Homes app on your phone to look round.' },
+  { kind: 'Beach', colour: '#E8A21A', tagline: 'Sand, sea and ice cream', about: 'The sandy beach on the seafront. Paddle, swim, build a sandcastle, look for shells and buy an ice cream at the kiosk.' },
+  { kind: 'Taxi', colour: '#D9A000', tagline: 'Take a cab, or drive one', about: 'Seagull Cabs takes you anywhere in town. Or work here: drive a yellow cab and pick up fares.' },
+  { kind: 'Pets', colour: '#8E5BD0', tagline: 'Puppies, kittens, food and toys', about: 'Adopt a pet and take it home, buy it food and toys, or work a shift feeding, washing and walking the animals.' },
   { kind: 'School', colour: '#E0812B', tagline: 'Lessons, gold stars and a playground', about: 'Choose your class, sit at your desk, and play class games. Bring a lunch you cooked at home!' },
 ];
 

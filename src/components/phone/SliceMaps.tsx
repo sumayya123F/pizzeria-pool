@@ -49,6 +49,12 @@ const SearchApp = lazy(() => import('./SearchApp'));
 const DeliveryApp = lazy(() => import('./DeliveryApp'));
 const ChatApp = lazy(() => import('./ChatApp'));
 
+/** The apps along the bottom of the phone: what it is, its name, its picture. Swipe the row when they don't all fit. */
+const DOCK: [PhoneApp, string, string][] = [
+  ['maps', 'Maps', 'map'], ['homes', 'Homes', 'house'], ['today', 'Today', 'sun'], ['career', 'Career', 'briefcase'],
+  ['search', 'Search', 'magnifier'], ['delivery', 'Delivery', 'scooter'], ['chat', 'Chat', 'smile'],
+];
+
 /** Quick searches under the search bar before you type. */
 const QUICK: string[] = ['Gas', 'Bakery Bay', 'Hospital', 'Bank', 'Pizzeria', 'My house', 'Park', 'School'];
 
@@ -394,13 +400,13 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
         </div>
         )}
         <nav className="sm-dock" aria-label="Apps">
-          <button type="button" className={app === 'maps' ? 'on' : ''} aria-pressed={app === 'maps'} onClick={() => setApp('maps')}>Maps</button>
-          <button type="button" className={app === 'homes' ? 'on' : ''} aria-pressed={app === 'homes'} onClick={() => setApp('homes')}>Homes</button>
-          <button type="button" className={app === 'today' ? 'on' : ''} aria-pressed={app === 'today'} onClick={() => setApp('today')}>Today</button>
-          <button type="button" className={app === 'career' ? 'on' : ''} aria-pressed={app === 'career'} onClick={() => setApp('career')}>Career</button>
-          <button type="button" className={app === 'search' ? 'on' : ''} aria-pressed={app === 'search'} onClick={() => setApp('search')}>Search</button>
-          <button type="button" className={app === 'delivery' ? 'on' : ''} aria-pressed={app === 'delivery'} onClick={() => setApp('delivery')}>Delivery</button>
-          <button type="button" className={app === 'chat' ? 'on' : ''} aria-pressed={app === 'chat'} onClick={() => setApp('chat')}>Chat</button>
+          {DOCK.map(([id, label, pic]) => (
+            <button key={id} type="button" className={app === id ? 'on' : ''} aria-pressed={app === id} onClick={() => setApp(id)}
+              ref={(el) => { if (el && app === id) el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }}>
+              <Pic id={pic} size="28px" />
+              <span>{label}</span>
+            </button>
+          ))}
         </nav>
         <span className="sm-homebar" aria-hidden="true" />
       </div>

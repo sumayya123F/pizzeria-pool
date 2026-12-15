@@ -21,6 +21,9 @@ export const PLACE_INFO: Record<PlaceKind, { name: string; colour: string; tagli
   Library: { name: SHOP_NAMES.Library, colour: '#6C4BB4', tagline: 'Books to buy, and to read at home' },
   Homes: { name: SHOP_NAMES.Homes, colour: '#C2577A', tagline: 'Furniture, and houses for sale' },
   School: { name: SHOP_NAMES.School, colour: '#E0812B', tagline: 'Lessons, gold stars and a playground' },
+  Beach: { name: SHOP_NAMES.Beach, colour: '#E8A21A', tagline: 'Sand, sea and ice cream' },
+  Taxi: { name: SHOP_NAMES.Taxi, colour: '#D9A000', tagline: 'Take a cab, or drive one' },
+  Pets: { name: SHOP_NAMES.Pets, colour: '#8E5BD0', tagline: 'Puppies, kittens, food and toys' },
 };
 /** Your own shops on the high street, as you see them from the pavement. */
 export const OWN_INFO: Record<string, { name: string; colour: string; tagline: string }> = {
