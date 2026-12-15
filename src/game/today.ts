@@ -83,6 +83,7 @@ export type Deed =
   | { kind: 'cook' }
   | { kind: 'market' }
   | { kind: 'race'; place: number }
+  | { kind: 'game'; game: string }
   | { kind: 'taxi' }
   | { kind: 'pet' };
 
@@ -100,6 +101,8 @@ export const JOBS: Job[] = [
   visit('school', '🏫', 'School', 'Go to Slice Street School'),
   { id: 'lesson-star', emoji: '🌟', text: 'Get 5 out of 5 in a school lesson', need: 1, pay: 6, rep: 2, group: 'lesson', match: (d) => d.kind === 'lesson' && d.right >= 5 },
   { id: 'lessons-2', emoji: '✏️', text: 'Go to 2 lessons at school', need: 2, pay: 5, rep: 2, group: 'lesson', match: (d) => d.kind === 'lesson' },
+  { id: 'class-game', emoji: '🎲', text: 'Play a class game at school', need: 1, pay: 4, rep: 1, group: 'lesson', match: (d) => d.kind === 'game' },
+  { id: 'art', emoji: '🎨', text: 'Hand in a picture in art class', need: 1, pay: 4, rep: 1, group: 'lesson', match: (d) => d.kind === 'game' && d.game === 'art' },
   shift('pizzeria', '🍕', 'Pizzeria Pool'),
   shift('bakery', '🥐', 'Bakery Bay'),
   shift('icecream', '🍦', 'Sundae Shore'),

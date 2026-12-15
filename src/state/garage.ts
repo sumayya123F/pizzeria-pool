@@ -68,7 +68,7 @@ const WORK_OF: Record<string, Exclude<Work, 'auto'>> = { pizzeria: 'pizza', icec
 /** The shop you last picked on the title screen (the same key as src/businesses.ts). */
 const PICK_KEY = 'slice-street-business';
 /** What 'auto' means right now. */
-export const workOf = (w: Work, lastBusiness = lsGet(PICK_KEY) ?? 'pizzeria'): Exclude<Work, 'auto'> => (w === 'auto' ? WORK_OF[lastBusiness] ?? 'pizza' : w);
+export const workOf = (w: Work, lastBusiness = lsGet(PICK_KEY) ?? 'pizzeria'): Exclude<Work, 'auto'> => (w === 'auto' ? (lastBusiness === 'none' ? 'none' : WORK_OF[lastBusiness] ?? 'pizza') : w);
 
 export interface GarageSave {
   v: 1;

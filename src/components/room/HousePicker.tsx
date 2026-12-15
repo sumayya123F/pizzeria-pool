@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { HOUSE_BY, TOWN } from '../../game/drive';
 import { useAccount } from '../../state/account';
@@ -75,14 +75,14 @@ export function HousePickerDialog({ onClose, onDone }: { onClose: () => void; on
 }
 
 /** "🏠 My house" on the title screen: your room is in there. Asks which house first if you haven't chosen. */
-export function MyHouseButton({ size = 'lg' }: { size?: 'sm' | 'lg' }) {
+export function MyHouseButton({ size = 'lg', className, children }: { size?: 'sm' | 'lg'; className?: string; children?: ReactNode }) {
   const { store } = usePizzaBuilder();
   const house = useMyHouse();
   const [choose, setChoose] = useState(false);
   return (
     <>
-      <button type="button" className={`btn room-btn btn-${size}`} onClick={() => (house ? store.openRoom('hub') : setChoose(true))} aria-haspopup="dialog">
-        <HouseIcon size={size === 'lg' ? 28 : 22} /> My house
+      <button type="button" className={className ?? `btn room-btn btn-${size}`} onClick={() => (house ? store.openRoom('hub') : setChoose(true))} aria-haspopup="dialog">
+        {children ?? <><HouseIcon size={size === 'lg' ? 28 : 22} /> My house</>}
       </button>
       {choose && <HousePickerDialog onClose={() => setChoose(false)} onDone={() => { setChoose(false); store.openRoom('hub'); }} />}
     </>

@@ -32,7 +32,7 @@ import { StoreContext, usePizzaBuilder } from './state/usePizzaBuilder';
 import { SITE_URL } from './lib/site';
 import { PIZZERIA_PATH, linkTo } from './lib/nav';
 import { IS_APP } from './lib/env';
-import { BUSINESSES, BUSINESS_BY, lastBusiness, rememberBusiness } from './businesses';
+import { BUSINESSES, BUSINESS_BY, NO_WORK, hasNoWork, lastBusiness, rememberBusiness } from './businesses';
 import { NO_WEBGL_REASON, WORLD_STYLE_LABEL, effectiveWorldStyle, loadWorldStyle, otherWorldStyle, saveWorldStyle, webglAvailable } from './components/drive/worldStyle';
 import { onTownNews } from './state/townlife';
 import { MyCarButton } from './components/places/MyCar';
@@ -61,8 +61,9 @@ function WorldStyleButton({ onPick }: { onPick: () => void }) {
 /** The title screen: play (or continue), and a link to order real pizza on the website. */
 function TitleScreen({ onRun }: { onRun: (id: string) => void }) {
   const { s, store } = usePizzaBuilder();
-  const [biz, setBiz] = useState(lastBusiness);
-  const pick = BUSINESS_BY[biz];
+  const [biz, setBiz] = useState(() => (hasNoWork() ? NO_WORK : lastBusiness()));
+  const none = biz === NO_WORK;
+  const pick = BUSINESS_BY[none ? lastBusiness() : biz];
   const day = pick.day();
   const returning = day > 1 || s.shopEarned > 0;
   const [challenges, setChallenges] = useState(false);
@@ -87,11 +88,21 @@ function TitleScreen({ onRun }: { onRun: (id: string) => void }) {
             <small>{b.tagline} · Day {b.day()}</small>
           </button>
         ))}
+        <button type="button" role="radio" aria-checked={none} className={'title-biz-b' + (none ? ' on' : '')}
+          onClick={() => { setBiz(NO_WORK); rememberBusiness(NO_WORK); store.sfx('pop'); }}>
+          <span className="title-biz-i" aria-hidden="true">🙅</span>
+          <strong>None</strong>
+          <small>No job: explore town, school and friends</small>
+        </button>
       </div>
-      <button type="button" className="btn btn-primary btn-lg title-play" onClick={() => (pick.component ? onRun(pick.id) : store.startShift(day))}>
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>
-        {returning ? `${pick.component ? pick.name + ' · ' : 'Continue · '}Day ${day}` : 'Play'}
-      </button>
+      {none ? (
+        <MyHouseButton className="btn btn-primary btn-lg title-play">🏠 Go home and explore</MyHouseButton>
+      ) : (
+        <button type="button" className="btn btn-primary btn-lg title-play" onClick={() => (pick.component ? onRun(pick.id) : store.startShift(day))}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>
+          {returning ? `${pick.component ? pick.name + ' · ' : 'Continue · '}Day ${day}` : 'Play'}
+        </button>
+      )}
       <div className="title-duo">
         <MyHouseButton size="lg" />
         <MyCarButton />

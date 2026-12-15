@@ -52,3 +52,6 @@ const PICK_KEY = 'slice-street-business';
 /** The business picked last time (Pizzeria Pool for returning players who never picked). */
 export const lastBusiness = (): string => { const v = lsGet(PICK_KEY); return v && BUSINESS_BY[v] ? v : 'pizzeria'; };
 export const rememberBusiness = (id: string) => lsSet(PICK_KEY, id);
+/** "None": you don't run a shop (you can still explore town, go to school and visit friends). */
+export const NO_WORK = 'none';
+export const hasNoWork = () => lsGet(PICK_KEY) === NO_WORK;

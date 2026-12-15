@@ -10,7 +10,7 @@ import { starRude } from '../lib/rude';
 import { account } from '../state/account';
 import { NAME_MAX } from './config';
 import { createDriverBook, packDrive, unpackDrive, type DriveState, type RemoteDriver } from './drivers';
-import type { Player, TransportStatus, WalkMsg, WireMsg } from './protocol';
+import type { ClassMsg, Player, TransportStatus, WalkMsg, WireMsg } from './protocol';
 import type { Look } from '../game/shop';
 import { sanitizeName, uniqueNames } from './room';
 import { createMeshTransport, createMultiTransport, createSupabaseTransport, type Transport } from './transport';
@@ -67,6 +67,11 @@ const CHAT_KEEP = 60;
 /** Someone else walking in the same place as you. */
 export interface TownWalker { id: string; name: string; x: number; z: number; yaw: number; moving: boolean; look: Look; at: number }
 /** A line in the town chat. */
+/** A classmate in a class game race: their score, and when (on my clock) their race starts. */
+export interface ClassRacer { id: string; name: string; game: string; score: number; race?: string; start?: number; done: boolean; at: number }
+/** A classmate who's quiet this long has left. */
+export const CLASS_GONE_MS = 6000;
+
 export interface ChatLine { id: string; from: string; name: string; text: string; at: number; me: boolean }
 
 const HEX = /^[0-9a-f]{6}$/i;
@@ -122,6 +127,12 @@ export interface TownLink {
   chat(): readonly ChatLine[];
   /** A new chat line arrived (or you said one). */
   onChat(cb: (line: ChatLine) => void): () => void;
+  /** Tell the class where I am in a class game (`starts`: ms until the race I'm starting/in begins). */
+  classSend(game: string, m: { score: number; race?: string; starts?: number; done?: boolean }): void;
+  /** I left the class game. */
+  classOff(): void;
+  /** Everyone else in this class game. */
+  classmates(game: string, now?: number): ClassRacer[];
 }
 
 export interface TownOptions {
@@ -141,6 +152,8 @@ export function createTown(o: TownOptions = {}): TownLink {
   let lines: ChatLine[] = [];
   let lastSaid = -Infinity;
   let walkers = new Map<string, TownWalker>();
+  let racers = new Map<string, ClassRacer>();
+  let inClass = false;
   let lastWalk = { at: -Infinity, scene: '', moving: false };
   const addLine = (l: ChatLine) => {
     lines = [...lines, l].slice(-CHAT_KEEP);
@@ -184,6 +197,16 @@ export function createTown(o: TownOptions = {}): TownLink {
         if (text) addLine({ id: uid('c'), from, name: names.get(from) ?? 'Someone', text, at: now(), me: false });
         return;
       }
+      if (msg.k === 'cls') {
+        if (msg.off) { if (racers.delete(from)) changed(); return; }
+        const was = racers.get(from);
+        const race = msg.r;
+        // their start time on my clock: worked out once, when I first hear of their race
+        const start = race === undefined ? undefined : was?.race === race && was.start !== undefined ? was.start : now() + (msg.c ?? 0);
+        racers.set(from, { id: from, name: names.get(from) ?? 'Someone', game: msg.g!, score: msg.s!, race, start, done: msg.d === 1, at: now() });
+        changed();
+        return;
+      }
       if (msg.k === 'wlk') {
         if (msg.off) { if (walkers.delete(from)) changed(); return; }
         const w = unpackWalk(msg);
@@ -215,6 +238,7 @@ export function createTown(o: TownOptions = {}): TownLink {
     book.clear();
     names = new Map();
     walkers = new Map();
+    racers = new Map();
     changed();
   };
 
@@ -298,6 +322,25 @@ export function createTown(o: TownOptions = {}): TownLink {
       return true;
     },
     chat: () => lines,
+    classSend(game, m) {
+      if (!tr || status !== 'online') return;
+      inClass = true;
+      const msg: ClassMsg = { k: 'cls', g: game, s: Math.max(0, Math.min(9999, Math.floor(m.score))) };
+      if (m.race) msg.r = m.race;
+      if (m.starts !== undefined) msg.c = Math.max(0, Math.min(15000, Math.round(m.starts)));
+      if (m.done) msg.d = 1;
+      tr.send(msg);
+    },
+    classOff() {
+      if (!inClass) return;
+      inClass = false;
+      try { tr?.send({ k: 'cls', off: 1 }); } catch { /* gone anyway */ }
+    },
+    classmates(game, t = now()) {
+      const out: ClassRacer[] = [];
+      for (const r of racers.values()) if (r.game === game && t - r.at <= CLASS_GONE_MS) out.push({ ...r, name: names.get(r.id) ?? r.name });
+      return out;
+    },
     onChat(cb) { chatCbs.add(cb); return () => { chatCbs.delete(cb); }; },
   };
   return link;

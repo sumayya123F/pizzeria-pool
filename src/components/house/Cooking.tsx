@@ -67,6 +67,7 @@ export function Cooking({ mode, onClose, onShop, visitor }: { mode: 'book' | 'pa
         <span className="ck-big" aria-hidden="true">{done.r.emoji}</span>
         <h4>You made {done.r.name.toLowerCase()}!</h4>
         <p>It smells amazing. <strong>+{done.pts} chef points</strong>{done.pts === COOK_FIRST ? ' for cooking it the first time.' : '.'}</p>
+        <p className="ck-lunch">🍱 A portion went in your lunchbox: eat it at school at lunchtime!</p>
         <div className="mk-actions">
           <button type="button" className="btn btn-primary ck-first" onClick={() => setDone(null)}>📕 Back to the book</button>
           <button type="button" className="btn btn-ghost" onClick={onClose}>Done</button>

@@ -30,6 +30,7 @@ import { onPolice, type PoliceNews } from '../game/police';
 import { myHouse } from './house';
 import { didDeed } from './today';
 import { marketPrice } from '../game/today';
+import { packLunch } from './lunch';
 import type { CheckoutForm, OrderPayload, Pizza, PlacedPiece } from '../lib/types';
 
 export const SITE_NAME = 'Pizzeria Pool';
@@ -1128,6 +1129,8 @@ export class BuilderStore {
     this.setState({ pantry });
     this.townGift({ kind: 'rep', n: first ? COOK_FIRST : COOK_AGAIN });
     didDeed({ kind: 'cook' });
+    // a portion goes in your lunchbox for school
+    packLunch(id);
     return true;
   };
   /** Money earned running another business (Sundae Shore): straight into the shared wallet. */

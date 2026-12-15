@@ -164,6 +164,12 @@ export interface SayMsg { k: 'say'; text: string }
 export interface WalkMsg { k: 'wlk'; s?: string; p?: number[]; l?: string; off?: 1 }
 /** A line in the town chat (everyone out in town hears it). */
 export interface TownSayMsg { k: 'tsay'; text: string }
+/**
+ * A class game race at school (src/mp/town.ts): `g` the game ('maths'), `s` my score so far. `r` the race's id
+ * once one starts, and `c` the milliseconds until it starts (so clocks on different devices don't matter).
+ * `d`: I've finished. `off`: I left the classroom.
+ */
+export interface ClassMsg { k: 'cls'; g?: string; s?: number; r?: string; c?: number; d?: 1; off?: 1 }
 
 /* ---------- host → all ---------- */
 
@@ -203,11 +209,11 @@ export interface CxMsg {
 }
 
 /** Anything on the wire. */
-export type WireMsg = ClientMsg | StateMsg | CxMsg | WalkMsg | TownSayMsg;
+export type WireMsg = ClientMsg | StateMsg | CxMsg | WalkMsg | TownSayMsg | ClassMsg;
 
 export type TransportStatus = 'connecting' | 'online' | 'offline' | 'full';
 
-const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'bots', 'sync', 'car', 'drv', 'emote', 'say', 'st', 'cx', 'wlk', 'tsay']);
+const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'bots', 'sync', 'car', 'drv', 'emote', 'say', 'st', 'cx', 'wlk', 'tsay', 'cls']);
 const NEEDS_TID = new Set<WireMsg['k']>(['cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'car']);
 
 /** Cheap shape check for anything received; deep validation happens in the reducer. */
@@ -219,6 +225,8 @@ export function parseWire(x: unknown): WireMsg | null {
   if (m.k === 'st' && (typeof m.v !== 'number' || typeof m.hostId !== 'string')) return null;
   if (m.k === 'drv' && m.off !== 1 && (!Array.isArray(m.p) || m.p.length !== 4)) return null;
   if (m.k === 'say' && (typeof m.text !== 'string' || m.text.length > 400)) return null;
+  if (m.k === 'cls' && m.off !== 1 && (typeof m.g !== 'string' || !m.g || m.g.length > 20 || typeof m.s !== 'number' || !Number.isFinite(m.s) || m.s < 0 || m.s > 9999
+    || (m.r !== undefined && (typeof m.r !== 'string' || !m.r || m.r.length > 24)) || (m.c !== undefined && (typeof m.c !== 'number' || !(m.c >= 0 && m.c <= 15000))) || (m.d !== undefined && m.d !== 1))) return null;
   if (m.k === 'tsay' && (typeof m.text !== 'string' || !m.text.trim() || m.text.length > 200)) return null;
   if (m.k === 'wlk' && m.off !== 1 && (typeof m.s !== 'string' || m.s.length > 40 || !Array.isArray(m.p) || m.p.length !== 4 || !m.p.every((v) => typeof v === 'number' && Number.isFinite(v)))) return null;
   if (m.k === 'cx' && ((m.t !== 'go' && m.t !== 'done') || typeof m.r !== 'number')) return null;
