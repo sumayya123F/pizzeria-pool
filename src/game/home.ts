@@ -14,7 +14,7 @@ export type RoomKind = 'hall' | 'landing' | 'kitchen' | 'living' | 'bedroom' | '
 /** Things you can do: each piece of furniture with a spot has a button when you stand in front of it. */
 export type SpotId =
   | 'out' | 'up' | 'down' | 'cook' | 'recipes' | 'pantry' | 'friends' | 'reviews' | 'menu' | 'photos' | 'challenges' | 'maps'
-  | 'sleep' | 'chefbook' | 'decor' | 'sound' | 'books' | 'read' | 'mirror' | 'eat' | 'balcony';
+  | 'sleep' | 'chefbook' | 'decor' | 'sound' | 'books' | 'read' | 'mirror' | 'eat' | 'balcony' | 'sofa' | 'tv';
 export type FurnKind =
   | 'frontdoor' | 'stairs' | 'stove' | 'cupboard' | 'fridge' | 'counter' | 'table' | 'sofa' | 'tv' | 'corkboard' | 'chalkboard'
   | 'photowall' | 'trophies' | 'sidetable' | 'bed' | 'desk' | 'easel' | 'radio' | 'bookcase' | 'armchair' | 'bath' | 'toilet'
@@ -76,6 +76,7 @@ const SPOT_LABEL: Record<SpotId, string> = {
   photos: 'Look at your photos', challenges: 'Chef Challenges', maps: 'Slice Maps', sleep: 'Have a nap',
   chefbook: 'Your Chef’s book', decor: 'Decorate your shop', sound: 'Radio: sound on or off', books: 'Your bookshelf',
   read: 'Sit and read', mirror: 'Look in the mirror', eat: 'Sit at the table', balcony: 'Lean on the railing',
+  sofa: 'Sit on the sofa', tv: 'Watch TV',
 };
 export const spotLabel = (s: SpotId) => SPOT_LABEL[s];
 
@@ -212,8 +213,8 @@ function cottage(): Plan {
   b.wall(K, 'n', 0.2, 'fridge', 0.9, 0.7, 2, 'pantry');
   b.wall(K, 'n', 0.6, 'counter', 1.6, 0.65, 0.9);
   b.mid(K, 0.62, 0.62, 'table', 1.2, 0.9, 0.75, 's', 'eat');
-  b.wall(L, 'n', 0.55, 'tv', 1.4, 0.45, 1.1, 'friends');
-  b.mid(L, 0.55, 0.62, 'sofa', 2, 0.9, 0.8, 'n');
+  b.wall(L, 'n', 0.55, 'tv', 1.4, 0.45, 1.1, 'tv');
+  b.mid(L, 0.55, 0.62, 'sofa', 2, 0.9, 0.8, 's', 'sofa');
   b.wall(L, 'e', 0.3, 'corkboard', 1.1, 0.1, 0.9, 'reviews', 1);
   b.wall(L, 'e', 0.78, 'chalkboard', 1, 0.1, 0.8, 'menu', 1);
   b.wall(L, 's', 0.62, 'photowall', 1.2, 0.1, 0.8, 'photos', 1);
@@ -251,8 +252,8 @@ function townhouse(): Plan {
   b.wall(K, 's', 0.45, 'counter', 1.6, 0.65, 0.9);
   b.wall(K, 'w', 0.12, 'counter', 1, 0.65, 0.9);
   b.wall(K, 'e', 0.3, 'table', 1.2, 0.8, 0.75, 'eat');
-  b.wall(L, 'e', 0.5, 'tv', 1.4, 0.45, 1.1, 'friends');
-  b.mid(L, 0.4, 0.5, 'sofa', 2, 0.9, 0.8, 'e');
+  b.wall(L, 'e', 0.5, 'tv', 1.4, 0.45, 1.1, 'tv');
+  b.mid(L, 0.4, 0.5, 'sofa', 2, 0.9, 0.8, 'w', 'sofa');
   b.wall(L, 'n', 0.5, 'corkboard', 1.1, 0.1, 0.9, 'reviews', 1);
   b.wall(L, 's', 0.32, 'chalkboard', 1, 0.1, 0.8, 'menu', 1);
   b.wall(L, 's', 0.78, 'photowall', 1, 0.1, 0.8, 'photos', 1);
@@ -294,8 +295,8 @@ function villa(): Plan {
   b.wall(K, 'n', 0.68, 'counter', 1.8, 0.65, 0.9);
   b.wall(K, 'w', 0.08, 'counter', 0.8, 0.65, 0.9);
   b.mid(K, 0.55, 0.55, 'table', 2, 1, 0.75, 's', 'eat');
-  b.wall(L, 'e', 0.35, 'tv', 1.4, 0.45, 1.1, 'friends');
-  b.mid(L, 0.5, 0.35, 'sofa', 2.2, 0.9, 0.8, 'e');
+  b.wall(L, 'e', 0.35, 'tv', 1.4, 0.45, 1.1, 'tv');
+  b.mid(L, 0.5, 0.35, 'sofa', 2.2, 0.9, 0.8, 'w', 'sofa');
   b.wall(L, 'n', 0.5, 'corkboard', 1.2, 0.1, 0.9, 'reviews', 1);
   b.wall(L, 's', 0.28, 'chalkboard', 1, 0.1, 0.8, 'menu', 1);
   b.wall(L, 's', 0.72, 'photowall', 1.2, 0.1, 0.8, 'photos', 1);
@@ -337,8 +338,8 @@ function bungalow(): Plan {
   b.wall(K, 'n', 0.6, 'fridge', 0.9, 0.7, 2, 'pantry');
   b.wall(K, 'n', 0.85, 'counter', 1.6, 0.65, 0.9);
   b.mid(K, 0.6, 0.6, 'table', 1.2, 0.9, 0.75, 's', 'eat');
-  b.wall(L, 'n', 0.55, 'tv', 1.4, 0.45, 1.1, 'friends');
-  b.mid(L, 0.55, 0.62, 'sofa', 2, 0.9, 0.8, 'n');
+  b.wall(L, 'n', 0.55, 'tv', 1.4, 0.45, 1.1, 'tv');
+  b.mid(L, 0.55, 0.62, 'sofa', 2, 0.9, 0.8, 's', 'sofa');
   b.mid(L, 0.55, 0.62, 'rug', 3, 1.8, 0.02, 'n', undefined, false);
   b.wall(L, 'e', 0.3, 'corkboard', 1.1, 0.1, 0.9, 'reviews', 1);
   b.wall(L, 'e', 0.78, 'chalkboard', 1, 0.1, 0.8, 'menu', 1);
@@ -380,8 +381,8 @@ function loft(): Plan {
   b.wall(Ba, 'e', 0.5, 'bath', 1.6, 0.75, 0.6);
   b.wall(Ba, 's', 0.3, 'basin', 0.6, 0.45, 0.85, 'mirror');
   b.wall(Ba, 's', 0.7, 'toilet', 0.45, 0.65, 0.75);
-  b.wall(L, 'n', 0.5, 'tv', 1.4, 0.45, 1.1, 'friends');
-  b.mid(L, 0.5, 0.55, 'sofa', 2.2, 0.9, 0.8, 'n');
+  b.wall(L, 'n', 0.5, 'tv', 1.4, 0.45, 1.1, 'tv');
+  b.mid(L, 0.5, 0.55, 'sofa', 2.2, 0.9, 0.8, 's', 'sofa');
   b.mid(L, 0.5, 0.55, 'rug', 3.4, 2, 0.02, 'n', undefined, false);
   b.wall(L, 'w', 0.5, 'corkboard', 1.1, 0.1, 0.9, 'reviews', 1);
   b.wall(L, 'e', 0.5, 'chalkboard', 1, 0.1, 0.8, 'menu', 1);
@@ -436,8 +437,8 @@ function manor(): Plan {
   b.wall(Lb, 'w', 0.5, 'bookcase', 1.4, 0.45, 2.1, 'books');
   b.mid(Lb, 0.6, 0.6, 'armchair', 0.9, 0.85, 0.9, 'n', 'read');
   b.mid(Lb, 0.6, 0.6, 'rug', 2.2, 1.6, 0.02, 'n', undefined, false);
-  b.wall(L, 'e', 0.45, 'tv', 1.4, 0.45, 1.1, 'friends');
-  b.mid(L, 0.42, 0.45, 'sofa', 2.2, 0.9, 0.8, 'e');
+  b.wall(L, 'e', 0.45, 'tv', 1.4, 0.45, 1.1, 'tv');
+  b.mid(L, 0.42, 0.45, 'sofa', 2.2, 0.9, 0.8, 'w', 'sofa');
   b.mid(L, 0.5, 0.45, 'rug', 3, 2.4, 0.02, 'n', undefined, false);
   b.wall(L, 'n', 0.5, 'corkboard', 1.2, 0.1, 0.9, 'reviews', 1);
   b.wall(L, 's', 0.15, 'chalkboard', 1, 0.1, 0.8, 'menu', 1);
@@ -477,8 +478,8 @@ function family(): Plan {
   b.wall(H, 's', 0.5, 'frontdoor', 1.2, 0.1, 2.1, 'out');
   b.wall(H, 'e', 0.85, 'coats', 0.7, 0.3, 1.7);
   b.wall(H, 'e', 0.2, 'sidetable', 0.6, 0.4, 0.8, 'maps');
-  b.wall(L, 'n', 0.5, 'tv', 1.4, 0.45, 1.1, 'friends');
-  b.mid(L, 0.5, 0.58, 'sofa', 2.4, 0.9, 0.8, 'n');
+  b.wall(L, 'n', 0.5, 'tv', 1.4, 0.45, 1.1, 'tv');
+  b.mid(L, 0.5, 0.58, 'sofa', 2.4, 0.9, 0.8, 's', 'sofa');
   b.mid(L, 0.5, 0.58, 'rug', 3.4, 2, 0.02, 'n', undefined, false);
   b.wall(L, 'w', 0.5, 'corkboard', 1.1, 0.1, 0.9, 'reviews', 1);
   b.wall(L, 's', 0.4, 'photowall', 1.2, 0.1, 0.8, 'photos', 1);
@@ -533,8 +534,8 @@ function flat(): Plan {
   b.wall(K, 'n', 0.6, 'fridge', 0.9, 0.7, 2, 'pantry');
   b.wall(K, 's', 0.85, 'counter', 0.9, 0.65, 0.9);
   b.wall(K, 's', 0.32, 'table', 1, 0.7, 0.75, 'eat');
-  b.wall(L, 'e', 0.5, 'tv', 1.4, 0.45, 1.1, 'friends');
-  b.mid(L, 0.4, 0.5, 'sofa', 2, 0.9, 0.8, 'e');
+  b.wall(L, 'e', 0.5, 'tv', 1.4, 0.45, 1.1, 'tv');
+  b.mid(L, 0.4, 0.5, 'sofa', 2, 0.9, 0.8, 'w', 'sofa');
   b.mid(L, 0.5, 0.5, 'rug', 2.6, 2, 0.02, 'n', undefined, false);
   b.wall(L, 'n', 0.15, 'corkboard', 1.1, 0.1, 0.9, 'reviews', 1);
   b.wall(L, 'n', 0.85, 'trophies', 0.9, 0.1, 0.5, 'challenges', 1.3);

@@ -29,6 +29,10 @@ import { FEED_SECONDS } from '../pets/feed';
 import { dayKey } from '../../game/today';
 import { RECIPE_BY } from '../../game/recipes';
 import { Pic, picFor } from '../ui/Pic';
+import type { StepKind } from '../../game/recipes';
+import { CHANNELS, CHANNEL_BY, showLine, type ChannelId } from '../../game/tv';
+import { townWeather } from '../../game/today';
+import { BUSINESS_BY, lastBusiness } from '../../businesses';
 import '../market/market.css';
 import './house.css';
 
@@ -71,6 +75,13 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
   const [atTable, setAtTable] = useState(false);
   const lunch = useLunch();
   const [pose, setPose] = useState<null | 'sit' | 'lie'>(null);
+  // on the sofa, with the TV on (or off)
+  const [onSofa, setOnSofa] = useState(false);
+  const [tvCh, setTvCh] = useState<ChannelId | null>(null);
+  const [tvLine, setTvLine] = useState('');
+  /** walking over to the sofa to watch TV */
+  const tvIntent = useRef(false);
+  const arrive = useRef<(f: Furn | null) => void>(() => {});
   const [note, setNote] = useState('');
   // your pets that walk about the house with you (the ones in the scene, in its order)
   const allPets = usePets();
@@ -115,7 +126,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
         look: playerLook(), reduced: store.reduced(), lowPower,
         start: back ? { floor: back.floor, x: back.x, z: back.z } : 'outside',
         onNear: (n) => { floorRef.current = n.floor; setNear(n); },
-        onArrive: () => {},
+        onArrive: (f) => arrive.current(f),
         onLift: setLift,
         pets: visitor || viewing ? [] : getPets(),
         link: viewing ? undefined : {
@@ -142,7 +153,34 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
 
   useEffect(() => { if (!note) return; const id = window.setTimeout(() => setNote(''), 3500); return () => window.clearTimeout(id); }, [note]);
 
-  const standUp = () => { if (pose) { scene.current?.pose(null); setPose(null); setAtTable(false); setEating(null); } };
+  const standUp = () => { if (pose) { scene.current?.pose(null); setPose(null); setAtTable(false); setEating(null); setOnSofa(false); setTvCh(null); } };
+  const sitOnSofa = (tv: boolean) => {
+    tvIntent.current = false;
+    scene.current?.pose('sit'); setPose('sit'); setOnSofa(true);
+    if (tv) setTvCh((c) => c ?? 'news');
+  };
+  arrive.current = (f) => { if (tvIntent.current) { tvIntent.current = false; if (f?.kind === 'sofa') sitOnSofa(true); } };
+  // the TV: what's on, and the line being said (it changes every few seconds)
+  useEffect(() => {
+    if (!tvCh) { scene.current?.tv(null); setTvLine(''); return; }
+    const shop = lastBusiness(), name = BUSINESS_BY[shop]?.name ?? '', c = CHANNEL_BY[tvCh];
+    let said = '';
+    const put = () => {
+      const line = showLine(tvCh, shop, Date.now(), name);
+      if (line === said) return;
+      said = line;
+      setTvLine(line);
+      scene.current?.tv({ ch: tvCh, num: c.num, name: c.name, line, weather: townWeather().id });
+    };
+    put();
+    const id = window.setInterval(put, 500);
+    return () => window.clearInterval(id);
+  }, [tvCh]);
+  // cooking: you go to the worktop, the stove or the fridge and do each step (getting up from the table first)
+  const cookStep = (k: StepKind | null, wait: boolean) => {
+    if (k && pose) { setPose(null); setAtTable(false); setEating(null); setOnSofa(false); setTvCh(null); }
+    scene.current?.cook(k, wait);
+  };
   // a bite every so often, then the plate's empty
   useEffect(() => {
     if (!eating) { scene.current?.meal(null); return; }
@@ -169,6 +207,12 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
       case 'read': scene.current?.pose('sit'); setPose('sit'); if (!visitor) setPanel('read'); else setNote('You sit down with a good book.'); return;
       case 'sleep': scene.current?.pose('lie'); setPose('lie'); setNote('Zzz… a lovely nap. You feel ready for anything!'); return;
       case 'mirror': setNote('Looking good, chef!'); return;
+      case 'sofa': sitOnSofa(false); return;
+      case 'tv':
+        if (near.spot?.spot === 'sofa') { sitOnSofa(true); return; }
+        tvIntent.current = true;
+        if (scene.current?.walkToSpot('sofa') === false) { tvIntent.current = false; setNote('Sit on the sofa to watch TV.'); }
+        return;
       case 'eat': scene.current?.pose('sit'); setPose('sit'); setAtTable(true); setPanel('table'); return;
       case 'balcony': setNote(plan.flat ? `What a view from floor ${plan.flat.level}! You can see right across Slice Street.` : 'What a view! The street, the gardens and the sea far away.'); return;
       case 'out': if (visitor) { onSpot('out'); return; } saved = null; onSpot('out'); return;
@@ -193,7 +237,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
   // tap to walk (a drag is ignored)
   const tapStart = useRef<{ x: number; y: number } | null>(null);
   const lastX = useRef<number | null>(null);
-  const onDown = (e: RPointerEvent) => { tapStart.current = { x: e.clientX, y: e.clientY }; lastX.current = e.clientX; };
+  const onDown = (e: RPointerEvent) => { tvIntent.current = false; tapStart.current = { x: e.clientX, y: e.clientY }; lastX.current = e.clientX; };
   const onMove = (e: RPointerEvent) => {
     if (view !== 'eyes' || lastX.current === null || !tapStart.current) return;
     scene.current?.turn(-(e.clientX - lastX.current) * 0.006);
@@ -213,8 +257,9 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
   const mainSpot = (r: Room): SpotId | undefined => plan.furn.find((f) => f.room === r.id && f.spot && f.spot !== 'up' && f.spot !== 'down')?.spot;
   const walkTo = (v: string) => {
     if (!v) return;
-    setPanel(null); standUp();
+    setPanel(null); standUp(); tvIntent.current = false;
     if (near.outside) { scene.current?.goIn(); return; }
+    if (v === 'tv' || v === 'sofa') { use(v); return; }
     if (scene.current?.walkToSpot(v as SpotId) === false) setNote('Can’t get there from here.');
   };
   const here = town().walkers(sceneId(near.floor)).length + 1;
@@ -241,6 +286,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
             <option value="recipes">The recipe book</option>
             <option value="eat">The kitchen table</option>
             {plan.balcony && <option value="balcony">The balcony</option>}
+            <option value="tv">Watch TV on the sofa</option>
             <option value="read">A comfy chair to read in</option>
             <option value="sleep">Your bed</option>
             <option value="out">The front door</option>
@@ -277,7 +323,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
           <Pic id={view === 'eyes' ? 'house' : 'glasses'} size="1.2em" /> {view === 'eyes' ? 'From above' : 'Your eyes'}
         </button>
       )}
-      {!near.outside && myPets.length > 0 && !panel && (
+      {!near.outside && myPets.length > 0 && !panel && !onSofa && (
         <div className="hw-pets" role="group" aria-label="Your pets">
           {myPets.map((p, i) => (
             <button key={p.id} type="button" className="btn btn-soft btn-sm" onClick={() => feed(i)} disabled={!!feeding}
@@ -290,7 +336,25 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
       {!near.outside && <p className="hw-room" aria-hidden="true">{near.room?.name ?? ''}{plan.floors > 1 ? <small>{near.floor ? ' · upstairs' : ' · downstairs'}</small> : null}</p>}
 
       {(panel === 'book' || panel === 'pantry') && (
-        <Cooking mode={panel} visitor={visitor} onClose={() => setPanel(atTable ? 'table' : null)} onShop={() => { setPanel(null); standUp(); saved = null; onSpot('out'); }} />
+        <Cooking mode={panel} visitor={visitor} onStep={cookStep} onClose={() => setPanel(atTable ? 'table' : null)} onShop={() => { setPanel(null); standUp(); saved = null; onSpot('out'); }} />
+      )}
+      {onSofa && !panel && (
+        <section className="hw-remote" aria-label="The TV remote">
+          <p className="hw-remote-now">
+            {tvCh ? <><b>{CHANNEL_BY[tvCh].num} · {CHANNEL_BY[tvCh].name}</b><span>{tvLine}</span></> : <><b>The TV is off</b><span>Pick a channel to turn it on.</span></>}
+          </p>
+          <div className="hw-remote-ch" role="group" aria-label="Channels">
+            {CHANNELS.map((c) => (
+              <button key={c.id} type="button" aria-pressed={tvCh === c.id} onClick={() => setTvCh(c.id)} title={`${c.name}: ${c.blurb}`} aria-label={`${c.num}, ${c.name}`}>
+                <b>{c.num}</b><span>{c.short}</span>
+              </button>
+            ))}
+          </div>
+          <div className="hw-remote-row">
+            {tvCh && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTvCh(null)}>Turn the TV off</button>}
+            {!visitor && <button type="button" className="btn btn-soft btn-sm" onClick={() => { standUp(); onSpot('friends'); }}>Play games with friends</button>}
+          </div>
+        </section>
       )}
       {panel === 'table' && (
         <section className="mw-panel hw-table" role="dialog" aria-label="At the kitchen table" style={{ ['--ac' as string]: '#B07A45' }}>
@@ -335,7 +399,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
       )}
 
       <div className="mw-bottom">
-        <Stick move={(x, z) => { if (x || z) standUp(); scene.current?.setMove(x, z); }} />
+        <Stick move={(x, z) => { if (x || z) { standUp(); tvIntent.current = false; } scene.current?.setMove(x, z); }} />
         <div className="mw-act">
           {act && !panel && <button type="button" className="btn btn-primary btn-lg" onClick={act.run}>{act.label}</button>}
           {onWalkOut && !visitor && !panel && spot?.spot === 'out' && !near.busy && !pose && (
