@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HOUSES } from '../src/game/drive';
 import { PLANS, findSpot, floorOf, footprint, mirrored, planFor, roomAt, spotAt, standAt, tableSeats, withBalcony, type Plan, type SpotId } from '../src/game/home';
 
-const ALL_SPOTS: SpotId[] = ['out', 'cook', 'recipes', 'pantry', 'friends', 'reviews', 'menu', 'photos', 'challenges', 'maps', 'sleep', 'chefbook', 'decor', 'sound', 'books', 'read', 'mirror', 'eat'];
+const ALL_SPOTS: SpotId[] = ['out', 'cook', 'recipes', 'pantry', 'tv', 'sofa', 'reviews', 'menu', 'photos', 'challenges', 'maps', 'sleep', 'chefbook', 'decor', 'sound', 'books', 'read', 'mirror', 'eat'];
 
 describe('houses', () => {
   it('come in eight kinds, each either way round, spread over the town', () => {

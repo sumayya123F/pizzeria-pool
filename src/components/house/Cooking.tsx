@@ -22,7 +22,11 @@ function cookedCounts(): Record<string, number> {
   try { return JSON.parse(lsGet(COOKED_KEY) || '{}') ?? {}; } catch { return {}; }
 }
 
-export function Cooking({ mode, onClose, onShop, visitor }: { mode: 'book' | 'pantry'; onClose: () => void; onShop: () => void; visitor?: string }) {
+export function Cooking({ mode, onClose, onShop, visitor, onStep }: {
+  mode: 'book' | 'pantry'; onClose: () => void; onShop: () => void; visitor?: string;
+  /** what you're doing now, to see yourself doing it in the house (null: not cooking); `wait`: it's cooking */
+  onStep?: (step: StepKind | null, wait: boolean) => void;
+}) {
   const { s, store } = usePizzaBuilder();
   const shop = lastBusiness();
   const biz = BUSINESS_BY[shop];
@@ -47,6 +51,14 @@ export function Cooking({ mode, onClose, onShop, visitor }: { mode: 'book' | 'pa
     const id = window.setTimeout(() => setCooking((c) => (c ? { ...c, wait: Math.max(0, c.wait - 100) } : c)), 100);
     return () => window.clearTimeout(id);
   }, [cooking]);
+
+  // you, in the kitchen, doing this step (and holding up the plate at the end)
+  const nowKind: StepKind | null = done ? 'serve' : cooking ? cooking.r.steps[cooking.step].kind : null;
+  const waiting = !!cooking && cooking.wait > 0;
+  const stepRef = useRef(onStep);
+  stepRef.current = onStep;
+  useEffect(() => { stepRef.current?.(nowKind, waiting); }, [nowKind, waiting, cooking?.step]);
+  useEffect(() => () => stepRef.current?.(null, false), []);
 
   const start = (r: Recipe) => { setOpen(null); setDone(null); setCooking({ r, step: 0, wait: 0 }); };
   const next = () => {
@@ -167,7 +179,7 @@ export function Cooking({ mode, onClose, onShop, visitor }: { mode: 'book' | 'pa
   }
 
   return (
-    <section ref={box} className="mw-panel ck" role="dialog" aria-label={tab === 'book' ? 'The recipe book' : 'The fridge and cupboards'} style={{ ['--ac' as string]: '#C8321F' }}>
+    <section ref={box} className={'mw-panel ck' + (cooking || done ? ' ck-live' : '')} role="dialog" aria-label={tab === 'book' ? 'The recipe book' : 'The fridge and cupboards'} style={{ ['--ac' as string]: '#C8321F' }}>
       <div className="mw-panel-h">
         <h3>{cooking ? `Cooking ${cooking.r.name.toLowerCase()}` : tab === 'book' ? 'Recipe book' : 'Fridge & cupboards'}</h3>
         {!cooking && !done && (

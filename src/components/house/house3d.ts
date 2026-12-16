@@ -14,6 +14,10 @@ import { Merge, SHAPES, mix, rng, softDot, textSprite, toon } from '../drive/thr
 import { buildYou } from '../drive/three/walker';
 import { FEED_SECONDS, createPetPack } from '../pets/pet3d';
 import { bubble, createOthers } from '../walk/others3d';
+import type { StepKind } from '../../game/recipes';
+import type { ChannelId } from '../../game/tv';
+import { TV_H, TV_W, drawTv, type TvInfo } from './tvDraw';
+import { createCookKit, stationFor } from './cookKit';
 
 /** How high each floor is. */
 export const FLOOR_H = 2.8;
@@ -46,6 +50,11 @@ export interface HouseScene {
   feedPet(i: number): boolean;
   /** Sitting at the table: a plate of this in front of you (`left` of it, 1 down to 0), or none. */
   meal(food: string | null, left?: number): void;
+  /** Sitting on the sofa: the TV in front of it on this channel (what's being said along the bottom), or off. */
+  tv(show: (TvInfo & { ch: ChannelId }) | null): void;
+  /** Cooking: go to the right place in the kitchen for this step and do it (null: finished). `wait`: it's cooking
+   *  (in the oven, in the fridge, in the blender). */
+  cook(step: StepKind | null, wait?: boolean): void;
   where(): { floor: number; x: number; z: number; outside: boolean };
   resize(): void;
   dispose(): void;
@@ -917,18 +926,36 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
   plate.visible = false;
   scene.add(plate);
   let plateFood: { g: THREE.BufferGeometry; m: THREE.Material } | null = null;
+  // the TV: a screen in front of the TV's own, drawn on a canvas, showing whatever channel is on
+  const tvCv = document.createElement('canvas');
+  tvCv.width = TV_W; tvCv.height = TV_H;
+  const tvCtx = tvCv.getContext('2d');
+  const tvTex = new THREE.CanvasTexture(tvCv); tvTex.colorSpace = THREE.SRGBColorSpace; texs.push(tvTex);
+  const tvMat = new THREE.MeshBasicMaterial({ map: tvTex, toneMapped: false }); mats.push(tvMat);
+  const tvGeo = new THREE.PlaneGeometry(1, 1); geos.push(tvGeo);
+  const tvScreen = new THREE.Mesh(tvGeo, tvMat);
+  tvScreen.visible = false;
+  scene.add(tvScreen);
+  let tvShow: (TvInfo & { ch: ChannelId }) | null = null, tvT = 0, tvDrawn = -1;
+  // cooking: the pans, the bowl, the oven door…, and where you're doing this step
+  const kit = createCookKit(mat);
+  scene.add(kit.group);
+  me.arms[1].add(kit.hand);
+  let cookStep: StepKind | null = null, cookWait = false, cookAt: Furn | null = null, cookT = 0, cookSide = 1;
+  /** seeing through your eyes now (not outside, and not while cooking: then you see yourself at it) */
+  const eyesOn = () => eyes && !outside && !cookStep;
   let last = '';
   /** walking to something on the other floor: up (or down) the stairs first, then on to this */
   let pending: SpotId | null = null;
 
   const showFloors = () => {
     // through your eyes the floor above is your ceiling (and you see up the stairs)
-    floorGroups.forEach((g, i) => { g.visible = i <= floor || (script !== null && i === floor + 1) || (eyes && !outside && i === floor + 1); });
+    floorGroups.forEach((g, i) => { g.visible = i <= floor || (script !== null && i === floor + 1) || (eyesOn() && i === floor + 1); });
     facade.visible = outside;
-    const inEyes = eyes && !outside;
+    const inEyes = eyesOn();
     cutWalls.forEach((m) => { m.visible = !inEyes; });
     tallWalls.forEach((m) => { m.visible = inEyes; });
-    roomLabels.forEach((l) => { l.visible = !inEyes; });
+    roomLabels.forEach((l) => { l.visible = !inEyes && !tvShow && !cookStep; });
   };
   showFloors();
 
@@ -969,12 +996,13 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     renderer.setSize(w, h, false);
     aspect = w / h;
     camera.aspect = aspect;
-    camera.fov = eyes ? (aspect < 0.8 ? 80 : 68) : aspect < 0.8 ? 58 : 46;
-    camera.near = eyes ? 0.08 : 0.2;
+    camera.fov = eyesOn() ? (aspect < 0.8 ? 80 : 68) : aspect < 0.8 ? 58 : 46;
+    camera.near = eyesOn() ? 0.08 : 0.2;
     camera.updateProjectionMatrix();
   };
   resize();
 
+  const shot = new THREE.Vector3();
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), box3 = new THREE.Box3(), hit = new THREE.Vector3(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
   let raf = 0, lastT = performance.now(), t = 0, dead = false;
@@ -1029,6 +1057,9 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       }
     } else if (pose && (move.x || move.z)) setPose(null);
     const moving = Math.hypot(vx, vz) > 0.05;
+    // cooking: face the worktop (the stove, the fridge) you're at
+    const atStation = !!cookStep && !!cookAt && !moving && !script && !path.length && !pose;
+    if (atStation) { const want = Math.atan2(cookAt!.x - pos.x, cookAt!.z - pos.z); yaw += Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * (o.reduced ? 1 : Math.min(1, dt * 8)); }
     if (moving) {
       const was = pos;
       pos = floorOf(plan, floor).collide({ x: pos.x + vx * dt, z: pos.z + vz * dt });
@@ -1053,6 +1084,13 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       if (pose === 'lie') me.group.position.y = floor * FLOOR_H + 0.62;
       for (const l of me.legs) l.rotation.x = pose === 'sit' ? -1.4 : 0;
       for (const a of me.arms) a.rotation.x = pose === 'sit' ? -0.9 : 0;
+    } else if (atStation) {
+      // cooking: right up at the worktop, doing this step (chopping, stirring, crouching at the oven…)
+      cookT += dt;
+      const r = kit.update(cookT, me, o.reduced), c = r.crouch;
+      me.group.position.set(pos.x + Math.sin(yaw) * 0.2, y - 0.4 * c, pos.z + Math.cos(yaw) * 0.2);
+      me.group.rotation.set(r.lean + 0.25 * c, yaw, 0, 'YXZ');
+      if (c) { me.legs[0].rotation.x = -1.5 * c; me.legs[1].rotation.x = -0.9 * c; }
     } else if (pets.feeding > 0 && !moving && !script) {
       // feeding a pet: crouch down and put the bowl on the floor, then stay down to watch it eat
       const left = pets.feeding, done = FEED_SECONDS - left;
@@ -1070,6 +1108,14 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       const swing = o.reduced ? 0 : Math.sin(walkT) * 0.55;
       me.legs[0].rotation.x = swing; me.legs[1].rotation.x = -swing;
       me.arms[0].rotation.x = -swing * 0.8; me.arms[1].rotation.x = swing * 0.8;
+      me.arms[0].rotation.z = me.arms[1].rotation.z = 0;
+    }
+
+    // the TV, if it's on: a new picture now and then
+    if (tvShow && tvCtx) {
+      tvT += dt;
+      const fr = o.reduced ? 0 : Math.floor(tvT * 15);
+      if (fr !== tvDrawn) { tvDrawn = fr; drawTv(tvCtx, tvShow.ch, o.reduced ? 0 : tvT, tvShow); tvTex.needsUpdate = true; }
     }
     if (!script) y = outside ? groundY : floor * FLOOR_H;
 
@@ -1112,16 +1158,30 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     // the camera
     const k = o.reduced ? 1 : Math.min(1, dt * 5);
     cam.x += (pos.x - cam.x) * k; cam.z += (pos.z - cam.z) * k; cam.y += (y - cam.y) * k;
-    me.group.visible = !(eyes && !facade.visible);
-    if (eyes && !facade.visible) {
+    me.group.visible = !(eyesOn() && !facade.visible);
+    if (cookStep && !script && !outside) {
+      // cooking: from the side, a little behind you, so you see yourself at it (in either view)
+      const fx = Math.sin(yaw), fz = Math.cos(yaw), sx = fz * cookSide, sz = -fx * cookSide;
+      shot.set(pos.x - fx * 0.7 + sx * 2.5, y + 2.6, pos.z - fz * 0.7 + sz * 2.5);
+      camera.position.lerp(shot, k);
+      camera.lookAt(pos.x + fx * 0.45, y + 0.85, pos.z + fz * 0.45);
+    } else if (tvShow && pose === 'sit' && poseAt?.kind === 'sofa' && !eyes) {
+      // watching TV, seen from above: over the back of the sofa, at the screen
+      const f = poseAt, fx = Math.sin(f.yaw), fz = Math.cos(f.yaw);
+      shot.set(f.x - fx * 1.5 + fz * 1.1, floor * FLOOR_H + 2.7, f.z - fz * 1.5 - fx * 1.1);
+      camera.position.lerp(shot, k);
+      camera.lookAt(tvScreen.position.x, tvScreen.position.y - 0.25, tvScreen.position.z);
+    } else if (eyesOn() && !facade.visible) {
       // through your eyes: where your head is, looking where you face (sitting: at the table; lying: up at the ceiling)
       let ex = pos.x, ez = pos.z, ey = y + 1.55, look = yaw, down = 0.28;
       if (pose === 'sit' && seat) { ex = seat.x - Math.sin(seat.yaw) * 0.22; ez = seat.z - Math.cos(seat.yaw) * 0.22; ey = floor * FLOOR_H + 1.25; look = seat.yaw; down = 0.6; }
       else if (pose && poseAt) {
         ex = poseAt.x + Math.sin(poseAt.yaw) * (pose === 'lie' ? -0.6 : 0.05); ez = poseAt.z + Math.cos(poseAt.yaw) * (pose === 'lie' ? -0.6 : 0.05);
-        ey = floor * FLOOR_H + (pose === 'lie' ? 0.95 : 1.15); look = poseAt.yaw; down = pose === 'lie' ? -1.4 : 0.35;
+        ey = floor * FLOOR_H + (pose === 'lie' ? 0.95 : 1.15); look = poseAt.yaw; down = pose === 'lie' ? -1.4 : poseAt.kind === 'sofa' ? (aspect < 0.8 ? 0.55 : 0.12) : 0.35;
       }
       if (pose) look += headTurn;
+      // watching TV on a wide screen: the TV a little left of the middle, clear of the remote on the right
+      if (pose === 'sit' && poseAt?.kind === 'sofa' && tvShow && aspect > 1.1) look -= 0.14;
       camYaw += Math.atan2(Math.sin(look - camYaw), Math.cos(look - camYaw)) * (o.reduced ? 1 : Math.min(1, dt * 10));
       camera.position.set(ex, ey, ez);
       camera.lookAt(ex + Math.sin(camYaw) * 2, ey - down, ez + Math.cos(camYaw) * 2);
@@ -1290,6 +1350,56 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       }
       plate.visible = true;
     },
+    tv(show) {
+      const was = !!tvShow;
+      tvShow = show; tvDrawn = -1;
+      if (was !== !!show) showFloors();
+      if (!show) { tvScreen.visible = false; tvT = 0; return; }
+      // the TV in the room you're sitting in (or the nearest one)
+      const tvs = plan.furn.filter((f) => f.kind === 'tv' && f.floor === floor);
+      const f = tvs.find((v) => v.room === poseAt?.room) ?? tvs.sort((u, v) => Math.hypot(u.x - pos.x, u.z - pos.z) - Math.hypot(v.x - pos.x, v.z - pos.z))[0];
+      if (!f) { tvShow = null; return; }
+      // its screen, on whichever TV you have (the giant one, the old wooden one, or the flat one it came with)
+      const [lx, ly, lz, sw, sh] = dec.tv === 'tv-big' ? [0, 0.875, 0.006, f.w * 1.08, 0.75] : dec.tv === 'tv-retro' ? [0.05, 0.8, 0.208, 0.56, 0.44] : [0, 0.81, 0.025, f.w * 0.82, 0.52];
+      const c = Math.cos(f.yaw), sn = Math.sin(f.yaw);
+      tvScreen.position.set(f.x + lx * c + lz * sn, floor * FLOOR_H + f.y + ly, f.z - lx * sn + lz * c);
+      tvScreen.rotation.set(0, f.yaw, 0);
+      tvScreen.scale.set(sw, sh, 1);
+      tvScreen.visible = true;
+    },
+    cook(step, wait = false) {
+      if (!step) {
+        if (!cookStep) return;
+        cookStep = null; cookAt = null; cookWait = false;
+        kit.set(null, null, 0, false);
+        for (const a of me.arms) a.rotation.set(0, 0, 0);
+        showFloors(); resize();
+        return;
+      }
+      if (outside) return;
+      if (pose) setPose(null);
+      const was = cookStep;
+      cookStep = step; cookWait = wait;
+      // the right place in the kitchen for this step: the worktop by the stove, the stove, or the fridge
+      const kitchen = plan.furn.filter((f) => f.floor === floor && plan.rooms.find((r) => r.id === f.room)?.kind === 'kitchen');
+      const stove = kitchen.find((f) => f.kind === 'stove');
+      const from = stove ?? { x: pos.x, z: pos.z };
+      const want = stationFor(step);
+      const st = kitchen.filter((f) => f.kind === want).sort((u, v) => Math.hypot(u.x - from.x, u.z - from.z) - Math.hypot(v.x - from.x, v.z - from.z))[0] ?? stove ?? null;
+      if (st !== cookAt) {
+        cookAt = st;
+        if (st) {
+          const p = standAt(plan, st);
+          if (Math.hypot(p.x - pos.x, p.z - pos.z) > 0.12) walkTo(p, st);
+          // see it from whichever side has more room
+          const fy = st.yaw + Math.PI, sx = Math.cos(fy), sz = -Math.sin(fy);
+          const room = (sg: number) => { const q = floorOf(plan, floor).collide({ x: p.x + sx * sg * 1.4, z: p.z + sz * sg * 1.4 }); return Math.hypot(q.x - p.x, q.z - p.z); };
+          cookSide = room(1) >= room(-1) ? 1 : -1;
+        }
+      }
+      kit.set(step, cookAt, floor * FLOOR_H, cookWait);
+      if (!was) { cookT = 0; showFloors(); resize(); }
+    },
     where: () => ({ floor, x: pos.x, z: pos.z, outside }),
     feedPet(i) {
       if (outside || script || pets.feeding > 0) return false;
@@ -1309,6 +1419,7 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       document.removeEventListener('visibilitychange', onVis);
       others.dispose();
       pets.dispose();
+      kit.dispose();
       if (myBubble) { (myBubble.material as THREE.SpriteMaterial).map?.dispose(); myBubble.material.dispose(); }
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();
