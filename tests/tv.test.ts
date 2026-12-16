@@ -3,6 +3,8 @@ import { CHANNELS, LINE_MS, cookAlongRecipe, showLine, showLines } from '../src/
 import { eventsOn, townWeather } from '../src/game/today';
 import { PLANS, mirrored } from '../src/game/home';
 import { stationFor } from '../src/components/house/cookKit';
+import { nextChannel, setTvHere, tvHere } from '../src/state/tvRemote';
+import { PICS } from '../src/components/ui/pics';
 
 const WED = new Date(2026, 11, 16, 15, 0).getTime();   // a Wednesday afternoon (school sports day)
 const SAT = new Date(2026, 11, 19, 20, 0).getTime();   // a Saturday evening (market and fireworks)
@@ -80,5 +82,29 @@ describe('cooking at home', () => {
       const k = plan.rooms.find((r) => r.kind === 'kitchen')!;
       for (const kind of ['stove', 'fridge', 'counter']) expect(plan.furn.some((f) => f.room === k.id && f.kind === kind), `${plan.name} ${kind}`).toBe(true);
     }
+  });
+});
+
+describe('the Remote app', () => {
+  it('goes up and down the channels, round and round', () => {
+    expect(nextChannel(CHANNELS, 'news', 1)).toBe('cook');
+    expect(nextChannel(CHANNELS, 'traffic', 1)).toBe('news');
+    expect(nextChannel(CHANNELS, 'news', -1)).toBe('traffic');
+    // from off: up starts at 1, down at the last
+    expect(nextChannel(CHANNELS, null, 1)).toBe('news');
+    expect(nextChannel(CHANNELS, null, -1)).toBe('traffic');
+  });
+
+  it('points at the TV in the house you’re in, and at nothing once you leave', () => {
+    let on: string | null = null;
+    setTvHere({ where: 'Your living room', ch: null, onSofa: false, set: (c) => { on = c; }, watch: () => {} });
+    tvHere()!.set('beach');
+    expect(on).toBe('beach');
+    setTvHere(null);
+    expect(tvHere()).toBeNull();
+  });
+
+  it('has its own picture on the phone', () => {
+    expect(PICS.remote).toMatch(/^<rect/);
   });
 });

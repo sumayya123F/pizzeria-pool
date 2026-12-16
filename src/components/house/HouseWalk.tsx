@@ -33,6 +33,7 @@ import type { StepKind } from '../../game/recipes';
 import { CHANNELS, CHANNEL_BY, showLine, type ChannelId } from '../../game/tv';
 import { townWeather } from '../../game/today';
 import { BUSINESS_BY, lastBusiness } from '../../businesses';
+import { setTvHere } from '../../state/tvRemote';
 import '../market/market.css';
 import './house.css';
 
@@ -153,7 +154,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
 
   useEffect(() => { if (!note) return; const id = window.setTimeout(() => setNote(''), 3500); return () => window.clearTimeout(id); }, [note]);
 
-  const standUp = () => { if (pose) { scene.current?.pose(null); setPose(null); setAtTable(false); setEating(null); setOnSofa(false); setTvCh(null); } };
+  const standUp = () => { if (pose) { scene.current?.pose(null); setPose(null); setAtTable(false); setEating(null); setOnSofa(false); } };
   const sitOnSofa = (tv: boolean) => {
     tvIntent.current = false;
     scene.current?.pose('sit'); setPose('sit'); setOnSofa(true);
@@ -178,7 +179,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
   }, [tvCh]);
   // cooking: you go to the worktop, the stove or the fridge and do each step (getting up from the table first)
   const cookStep = (k: StepKind | null, wait: boolean) => {
-    if (k && pose) { setPose(null); setAtTable(false); setEating(null); setOnSofa(false); setTvCh(null); }
+    if (k && pose) { setPose(null); setAtTable(false); setEating(null); setOnSofa(false); }
     scene.current?.cook(k, wait);
   };
   // a bite every so often, then the plate's empty
@@ -219,6 +220,15 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
       default: onSpot(spot);
     }
   };
+
+  // the TV here, for the Remote app on your phone (inside the house; not on a viewing)
+  const useNow = useRef(use);
+  useNow.current = use;
+  useEffect(() => {
+    if (viewing || near.outside) { setTvHere(null); return; }
+    setTvHere({ where: guest ? `${guest}’s living room` : 'Your living room', ch: tvCh, onSofa, set: setTvCh, watch: () => useNow.current('tv') });
+  }, [tvCh, onSofa, near.outside, viewing, guest]);
+  useEffect(() => () => setTvHere(null), []);
 
   const spot: Furn | null = near.spot;
   let act: { label: string; run: () => void } | null = null;

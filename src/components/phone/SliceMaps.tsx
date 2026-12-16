@@ -41,18 +41,19 @@ export interface SliceMapsProps {
   chatHere?: number;
 }
 
-export type PhoneApp = 'maps' | 'homes' | 'today' | 'career' | 'search' | 'delivery' | 'chat';
+export type PhoneApp = 'maps' | 'homes' | 'today' | 'career' | 'search' | 'delivery' | 'chat' | 'remote';
 const HouseWalk = lazy(() => import('../house/HouseWalk'));
 const TodayApp = lazy(() => import('./TodayApp'));
 const CareerApp = lazy(() => import('./CareerApp'));
 const SearchApp = lazy(() => import('./SearchApp'));
 const DeliveryApp = lazy(() => import('./DeliveryApp'));
 const ChatApp = lazy(() => import('./ChatApp'));
+const RemoteApp = lazy(() => import('./RemoteApp'));
 
 /** The apps along the bottom of the phone: what it is, its name, its picture. Swipe the row when they don't all fit. */
 const DOCK: [PhoneApp, string, string][] = [
   ['maps', 'Maps', 'map'], ['homes', 'Homes', 'house'], ['today', 'Today', 'sun'], ['career', 'Career', 'briefcase'],
-  ['search', 'Search', 'magnifier'], ['delivery', 'Delivery', 'scooter'], ['chat', 'Chat', 'smile'],
+  ['search', 'Search', 'magnifier'], ['delivery', 'Delivery', 'scooter'], ['chat', 'Chat', 'smile'], ['remote', 'Remote', 'remote'],
 ];
 
 /** Quick searches under the search bar before you type. */
@@ -244,8 +245,8 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
           <span className="sm-notch" />
           <span className="sm-icons"><Signal /><Battery /></span>
         </div>
-        {app === 'today' || app === 'career' || app === 'search' || app === 'delivery' || app === 'chat' ? (
-          <Suspense fallback={<p className="hm-small" role="status">Opening…</p>}>{app === 'chat' ? <ChatApp onClose={onClose} here={chatHere} /> : app === 'today' ? <TodayApp onClose={onClose} /> : app === 'career' ? <CareerApp onClose={onClose} /> : app === 'delivery' ? <DeliveryApp onClose={onClose} /> : <SearchApp onClose={onClose} onFind={findOnMaps} />}</Suspense>
+        {app === 'today' || app === 'career' || app === 'search' || app === 'delivery' || app === 'chat' || app === 'remote' ? (
+          <Suspense fallback={<p className="hm-small" role="status">Opening…</p>}>{app === 'chat' ? <ChatApp onClose={onClose} here={chatHere} /> : app === 'remote' ? <RemoteApp onClose={onClose} /> : app === 'today' ? <TodayApp onClose={onClose} /> : app === 'career' ? <CareerApp onClose={onClose} /> : app === 'delivery' ? <DeliveryApp onClose={onClose} /> : <SearchApp onClose={onClose} onFind={findOnMaps} />}</Suspense>
         ) : app === 'homes' ? (
           <HomesApp onClose={onClose} sel={homesSel} setSel={(id) => { setHomesSel(id); setAskBuy(false); }} onTour={setTour} driving={!!car} askBuy={askBuy} />
         ) : (
