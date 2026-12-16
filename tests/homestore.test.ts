@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOUSES, HOUSE_BY, SHOP_STOPS, TOWN } from '../src/game/drive';
 import { CATS, DEFAULTS, FURNITURE, FURN_BY, SHIFT_CUSTOMERS, boughtItem, decorOf, freshHome, loadHome, makeAsk, owns, payFor, usedItem } from '../src/game/furniture';
-import { SELL_BACK, forSale, housePrice, listing, moveCost } from '../src/game/realestate';
+import { SELL_BACK, forSale, homeCost, housePrice, listing, moveCost } from '../src/game/realestate';
 import { PLACES, searchPlaces } from '../src/game/places';
 import { SAVE_KEYS } from '../src/lib/account';
 
@@ -105,5 +105,14 @@ describe('houses for sale', () => {
     expect(moveCost(id, 0)).toEqual({ price, back: 0, pay: price });
     expect(moveCost(id, 200)).toEqual({ price, back: Math.round(200 * SELL_BACK), pay: price - Math.round(200 * SELL_BACK) });
     expect(moveCost(id, 10000).pay).toBeLessThan(0);
+  });
+  it('your first house is free, and every one after that costs money', () => {
+    // nobody has a house yet: every house in town is for sale, and every one is free
+    expect(forSale('')).toHaveLength(HOUSES.length);
+    for (const h of HOUSES) expect(homeCost(h.id, true, 0)).toEqual({ price: 0, back: 0, pay: 0 });
+    // once you live somewhere, moving costs the house's price less what you sell yours for
+    const id = HOUSES[3].id;
+    expect(homeCost(id, false, 0)).toEqual(moveCost(id, 0));
+    expect(homeCost(id, false, 0).pay).toBeGreaterThan(0);
   });
 });

@@ -13,7 +13,6 @@ import { BUSINESS_BY, lastBusiness } from '../../businesses';
 import { Bookshelf } from './Bookshelf';
 import { useShelf } from '../../state/books';
 import { HomeButton } from './RoomButton';
-import { HousePickerDialog } from './HousePicker';
 import { HOUSE_BY } from '../../game/drive';
 import { useMyHouse } from '../../state/house';
 import { homeAt } from '../../mp/homes';
@@ -84,7 +83,6 @@ export function RoomHub() {
   const open = tab !== null;
   const [challenges, setChallenges] = useState(false);
   const [party, setParty] = useState(false);
-  const [moving, setMoving] = useState(false);
   const [maps, setMaps] = useState(false);
   // the reviews board and the trophy shelf show the shop you work in (pick another to see its)
   const [shop, setShop] = useState(lastBusiness);
@@ -140,7 +138,7 @@ export function RoomHub() {
   const goto = (t: RoomTab) => { if (tab === 'hub') lastTile.current = t; store.setRoomTab(t); };
   const fromTile = (id: string, fn: () => void) => () => { lastTile.current = id; fn(); };
   const back = () => (tab === 'hub' ? store.closeRoom() : store.setRoomTab('hub'));
-  const nested = challenges || party || moving || maps;
+  const nested = challenges || party || maps;
   const walking = tab === 'hub' && !!house && walk && !away;
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => { if (!nested && !(walking && e.key === 'Escape')) trapFocus(e, back); };
   const sum = reviewSummary(s.profile.reviews);
@@ -189,7 +187,6 @@ export function RoomHub() {
                   <>
                     <p className="eyebrow">{house.label}</p>
                     <h2 id="rm-h" ref={heading} tabIndex={-1}>Your house</h2>
-                    <button type="button" className="btn btn-soft btn-sm rm-move" onClick={() => setMoving(true)}>Move house</button>
                     {webglAvailable() && <button type="button" className="btn btn-primary btn-sm rm-move" onClick={() => pickView(true)}>Walk round your house</button>}
                   </>
                 ) : (
@@ -243,7 +240,6 @@ export function RoomHub() {
       {challenges && <ChallengesHub onClose={() => setChallenges(false)} />}
       {party && <Suspense fallback={null}><MultiplayerHub onClose={() => { setParty(false); setTimeout(() => box.current?.querySelector<HTMLElement>('[data-tile="friends"]')?.focus(), 0); }} /></Suspense>}
       {maps && <SliceMapsLayer onClose={() => { setMaps(false); setTimeout(() => box.current?.querySelector<HTMLElement>('[data-tile="maps"]')?.focus(), 0); }} />}
-      {moving && <HousePickerDialog onClose={() => setMoving(false)} onDone={() => setMoving(false)} />}
     </>
   );
 }

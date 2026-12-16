@@ -58,7 +58,7 @@ export interface HouseWalkProps {
   /** show the old list of tiles instead */
   onList?(): void;
   /** looking round a house that's for sale (from the Homes app on your phone) */
-  viewing?: { price: string; onBuy(): void; onClose(): void };
+  viewing?: { price: string; onBuy(): void; onClose(): void; /** the buy button, if not "Buy this house" */ buy?: string };
 }
 
 export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, viewing, onWalkOut }: HouseWalkProps) {
@@ -305,7 +305,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
         {onList && <button type="button" className="btn btn-ghost btn-sm" onClick={onList} aria-label="Show the rooms as a list"><span className="mw-long">Rooms list</span><span className="mw-short">List</span></button>}
         {viewing ? (
           <>
-            <button type="button" className="btn btn-sm hw-buy" onClick={viewing.onBuy}><span className="mw-long">Buy this house</span><span className="mw-short">Buy</span></button>
+            <button type="button" className="btn btn-sm hw-buy" onClick={viewing.onBuy}><span className="mw-long">{viewing.buy ?? 'Buy this house'}</span><span className="mw-short">{viewing.buy ? 'Move in' : 'Buy'}</span></button>
             <button type="button" className="btn btn-ghost btn-sm mw-home" onClick={viewing.onClose} aria-label="End the tour">✕<span className="mw-long"> End the tour</span><span className="mw-short"> End</span></button>
           </>
         ) : <HomeButton className="btn btn-ghost btn-sm mw-home" label="Home" />}

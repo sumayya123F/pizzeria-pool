@@ -1,11 +1,9 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { HOUSE_BY, TOWN } from '../../game/drive';
 import { useAccount } from '../../state/account';
-import { setMyHouse, useMyHouse } from '../../state/house';
+import { useMyHouse } from '../../state/house';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { trapFocus } from '../checkout/ReviewDialog';
-import { DriveMap } from '../drive/DriveMap';
 import './room.css';
 
 /** A little house with a heart in the window. */
@@ -18,56 +16,55 @@ export const HouseIcon = ({ size = 22 }: { size?: number }) => (
   </svg>
 );
 
-/** The town map with every house a button, and the chosen one pinned. Scrolls sideways on small screens. */
-export function HouseMap({ value, onPick }: { value: string; onPick: (id: string) => void }) {
-  const h = HOUSE_BY[value];
-  const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    // open with the chosen house (or the middle of town) in view
-    const el = scroller.current;
-    if (!el) return;
-    const at = HOUSE_BY[value] ? { x: HOUSE_BY[value].cx, y: HOUSE_BY[value].cy } : { x: TOWN.w / 2, y: TOWN.h / 2 };
-    el.scrollLeft = (at.x / TOWN.w) * el.scrollWidth - el.clientWidth / 2;
-    el.scrollTop = (at.y / TOWN.h) * el.scrollHeight - el.clientHeight / 2;
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <div className="hp-map">
-      <div className="hp-scroll" ref={scroller}><DriveMap houseId={value || undefined} onPickHouse={onPick} size={760} /></div>
-      <p className="hp-pick" aria-live="polite">{h ? <><strong>{h.label}</strong></> : 'Tap a house on the map (slide it around to see the whole town).'}</p>
-    </div>
-  );
-}
+const HomesApp = lazy(() => import('../phone/HomesApp').then((m) => ({ default: m.HomesApp })));
+const HouseWalk = lazy(() => import('../house/HouseWalk'));
 
-/** "Choose your house": pick a house on the town map and move in. */
+/**
+ * "Choose your house", the first time you go home: the Homes app from the phone, where every house says Free (your
+ * first house costs nothing). Look at each one's front, floor plan and what's in it, look round it in 3D, then move in.
+ * Moving again later costs money, in Homes on your phone.
+ */
 export function HousePickerDialog({ onClose, onDone }: { onClose: () => void; onDone: (id: string) => void }) {
-  const current = useMyHouse();
   const signedIn = !!useAccount().session;
-  const [id, setId] = useState(current);
-  const ok = useRef<HTMLButtonElement>(null);
+  const [sel, setSel] = useState<string | null>(null);
+  const [tour, setTour] = useState<string | null>(null);
+  const [askBuy, setAskBuy] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { box.current?.querySelector<HTMLElement>('h2')?.focus(); }, []);
+  // focus the heading when it opens, and again on each page (the list, a house)
+  useEffect(() => {
+    if (tour) return;
+    const t = setInterval(() => { const h = box.current?.querySelector<HTMLElement>('#hm-h'); if (h) { h.focus(); clearInterval(t); } }, 50);
+    return () => clearInterval(t);
+  }, [sel, tour]);
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => { e.stopPropagation(); if (e.key === 'Escape') onClose(); else trapFocus(e, onClose); };
-  const pick = (h: string) => { setId(h); requestAnimationFrame(() => ok.current?.scrollIntoView({ block: 'nearest' })); };
+  if (tour) {
+    const end = (buy: boolean) => { setTour(null); setAskBuy(buy); };
+    return createPortal(
+      <div className="hm-tour hp-tour">
+        <Suspense fallback={<div className="hm-tour-wait">Opening the front door…</div>}>
+          <HouseWalk houseId={tour} onSpot={() => end(false)} viewing={{ price: 'Free', buy: 'Move in here', onBuy: () => end(true), onClose: () => end(false) }} />
+        </Suspense>
+      </div>,
+      document.body,
+    );
+  }
   return createPortal(
     <div className="dlg-bd hp-bd" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="dlg hp-dlg" ref={box} role="dialog" aria-modal="true" aria-labelledby="hp-h" onKeyDown={onKey}>
-        <div className="dlg-h">
-          <div>
-            <p className="eyebrow">{current ? 'Moving house' : 'Welcome to Slice Street'}</p>
-            <h2 id="hp-h" tabIndex={-1}>Choose your house</h2>
+      <div className="dlg hp-dlg" ref={box} role="dialog" aria-modal="true" aria-label="Choose your house" onKeyDown={onKey}>
+        <Suspense fallback={<p className="hp-wait" role="status">Opening Homes…</p>}>
+          <div className="hp-homes">
+            <HomesApp
+              onClose={onClose}
+              closeLabel="Close"
+              sel={sel}
+              setSel={(id) => { setSel(id); setAskBuy(false); }}
+              onTour={setTour}
+              askBuy={askBuy}
+              note={<>Your room is in your house: your reviews, photos, menu, challenges and friends. {signedIn ? 'It’s saved with your account.' : 'Sign in to keep it on every device.'}</>}
+              onMoved={onDone}
+            />
           </div>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Close</button>
-        </div>
-        <p className="muted hp-why">
-          Your room is in your house: your reviews, photos, menu, challenges and friends.{' '}
-          {signedIn ? 'It’s saved with your account.' : 'You’re not signed in, so you choose it each time you open the game.'}
-        </p>
-        <HouseMap value={id} onPick={pick} />
-        <div className="hp-acts">
-          <button ref={ok} type="button" className="btn btn-primary btn-lg" disabled={!id} onClick={() => { setMyHouse(id); onDone(id); }}>
-            {id && id === current ? 'Stay here' : 'Move in here'}
-          </button>
-        </div>
+        </Suspense>
       </div>
     </div>,
     document.body,

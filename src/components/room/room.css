@@ -243,22 +243,20 @@
 .hero-ctas.hero-play{margin-top:12px}
 @media (max-width:767px){.home-bd{padding:16px}.home-dlg{height:auto;max-height:calc(100vh - 32px);border-radius:28px}}
 
-/* ---------- your house: choosing it on the town map ---------- */
+/* ---------- your house: choosing it the first time (the Homes app in a dialog) ---------- */
 .house-ic{flex:none}
 .hp-bd{z-index:80}
-.hp-dlg{width:min(560px,96vw);max-height:94vh;overflow:auto;padding-bottom:16px}
-.hp-dlg>.hp-why,.hp-dlg>.hp-map,.hp-dlg>.hp-acts{margin-left:16px;margin-right:16px}
-.hp-why{margin:.2rem 0 .8rem}
-.hp-map{display:grid;gap:.5rem}
-.hp-scroll{overflow:auto;border-radius:16px;border:2px solid var(--line);background:var(--surface-2);max-height:58vh;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
-.hp-scroll .dv-map{display:block;max-width:none}
-.hp-pick{margin:0;font-weight:700;min-height:1.4em}
-.hp-acts{display:flex;justify-content:flex-end;margin-top:.8rem}
+.hp-dlg{display:flex;flex-direction:column;width:min(520px,96vw);height:min(820px,94vh);max-height:94vh;overflow:hidden;padding:0}
+.hp-homes{flex:1;min-height:0}
+.hp-homes .hm-head{padding:10px 12px}
+.hp-wait{margin:auto;font:700 20px Fredoka,sans-serif}
+.hp-tour{z-index:130}
+@media (max-width:767px){.hp-dlg{width:100%;height:100%;max-height:none;border-radius:0}}
 .rm-move{margin-top:.4rem}
 .acc-house{border:0;padding:0;margin:0;min-width:0}
 .acc-house legend{font-weight:700;padding:0;margin-bottom:.2rem}
 .acc-house .muted{margin:0 0 .4rem;font-size:.9rem}
-.acc-house .hp-scroll{max-height:42vh}
+.acc-house-pick{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.6rem}
 .acc-home{margin:.2rem 0 .6rem}
 /* three buttons: house and car side by side, the third across the row below */
 .title-duo > :nth-child(3):last-child{grid-column:1/-1}

@@ -232,7 +232,7 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
     return createPortal(
       <div className="hm-tour">
         <Suspense fallback={<div className="hm-tour-wait">Opening the front door…</div>}>
-          <HouseWalk houseId={tour} onSpot={() => end(false)} viewing={{ price: fmt(moveCost(tour, getHome().paid).price), onBuy: () => end(true), onClose: () => end(false) }} />
+          <HouseWalk houseId={tour} onSpot={() => end(false)} viewing={home ? { price: fmt(moveCost(tour, getHome().paid).price), onBuy: () => end(true), onClose: () => end(false) } : { price: 'Free', buy: 'Move in here', onBuy: () => end(true), onClose: () => end(false) }} />
         </Suspense>
       </div>,
       document.body,
