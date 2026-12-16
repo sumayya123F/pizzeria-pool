@@ -1,15 +1,17 @@
 /* Slice Maps, the phone's maps app (SliceMaps.tsx, PhoneMap.tsx), and the buttons that open it.
    A phone in a frame on big screens; the whole screen on phones. Uses the palette in styles/app.css. */
 
-.sm-bd{
+.sm-bd,.hp-homes{
   --sm-blue:#2D7FF9;--sm-blue-deep:#1658C9;--sm-go:#2D7FF9;--sm-go-ink:#fff;--sm-card:#FFFFFF;--sm-chrome:#F4F6FB;--sm-ink:#1D2433;--sm-sub:#5B6577;
   --sm-line:rgba(29,36,51,.12);--sm-land:#8FD86B;--sm-hover:#EAF1FE;
   position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:20px;
   background:rgba(20,14,10,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:fade .2s ease;
   font-family:Nunito,system-ui,sans-serif;color:var(--sm-ink);text-align:left;touch-action:none
 }
+/* the first-time "Choose your house" window (room/HousePicker.tsx) is the Homes app in a dialog */
+.hp-homes{position:static;inset:auto;z-index:auto;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:0;background:var(--sm-chrome);backdrop-filter:none;-webkit-backdrop-filter:none;touch-action:auto;animation:rise .3s cubic-bezier(.3,1.3,.5,1)}
 @media (prefers-color-scheme: dark){
-  .sm-bd{--sm-blue:#5C9DFF;--sm-blue-deep:#3E7FE6;--sm-go:#5C9DFF;--sm-go-ink:#0B1A33;--sm-card:#1E2430;--sm-chrome:#151A23;--sm-ink:#EEF2FA;--sm-sub:#A9B3C6;--sm-line:rgba(238,242,250,.14);--sm-land:#4E8A3E;--sm-hover:#26324A}
+  .sm-bd,.hp-homes{--sm-blue:#5C9DFF;--sm-blue-deep:#3E7FE6;--sm-go:#5C9DFF;--sm-go-ink:#0B1A33;--sm-card:#1E2430;--sm-chrome:#151A23;--sm-ink:#EEF2FA;--sm-sub:#A9B3C6;--sm-line:rgba(238,242,250,.14);--sm-land:#4E8A3E;--sm-hover:#26324A}
 }
 
 /* the phone */
@@ -210,9 +212,14 @@
 .hm-moved-i{display:grid;place-items:center;width:64px;height:64px;margin:0 auto;border-radius:50%;background:#2FA36B;color:#FFF;font-size:34px;font-weight:800}
 .hm-moved h3{margin:0;font:700 28px Fredoka,sans-serif}
 .hm-moved p{margin:0 0 6px;font-weight:700;font-size:15px}
+.hm-free{color:#1F7A4D}
+.hm-free s{margin-right:4px;color:var(--sm-sub);font-weight:700;font-size:.85em}
+.hm-price.hm-free{background:#CFF3DC;color:#14532F}
+.hm-price.hm-free s{color:#3F6B52}
+.hm-note{font-size:13px}
 .hm-tour{position:fixed;inset:0;z-index:125}
 .hm-tour-wait{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#F3E9D6;font:700 22px Fredoka,sans-serif;color:#2B2118}
-@media (prefers-color-scheme: dark){.hm-plan-name{fill:#3A2A1A}.hm-price{background:#6B5410;color:#FFF3C4}}
+@media (prefers-color-scheme: dark){.hm-plan-name{fill:#3A2A1A}.hm-price{background:#6B5410;color:#FFF3C4}.hm-free{color:#7FE0A6}.hm-price.hm-free{background:#1D5236;color:#D8FBE6}.hm-price.hm-free s{color:#A8D9BC}}
 /* the apps in the dock: a picture over the name */
 .sm-dock button{flex-direction:column;gap:2px;font-size:15px;padding:4px 2px}
 .sm-dock button span{line-height:1.1;white-space:nowrap}

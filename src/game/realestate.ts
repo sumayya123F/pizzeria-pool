@@ -78,3 +78,8 @@ export function moveCost(newId: string, paidForMine: number): { price: number; b
   const price = housePrice(newId), back = Math.round(paidForMine * SELL_BACK);
   return { price, back, pay: price - back };
 }
+
+/** What moving to `newId` costs you: nothing at all for your first house (`first`: you haven't chosen one yet). */
+export function homeCost(newId: string, first: boolean, paidForMine: number): { price: number; back: number; pay: number } {
+  return first ? { price: 0, back: 0, pay: 0 } : moveCost(newId, paidForMine);
+}
