@@ -20,6 +20,7 @@ import { getHome } from '../../state/myHome';
 import { fmt } from '../../lib/svg';
 import './phone.css';
 import { Pic } from '../ui/Pic';
+import { setLastPhoneApp } from './lastApp';
 
 export const APP_NAME = 'Slice Maps';
 
@@ -78,6 +79,7 @@ const clockNow = () => new Date().toLocaleTimeString([], { hour: 'numeric', minu
 
 export function SliceMaps({ onClose, car, destination, onNavigate, navigating, onStopNav, reducedMotion = false, app: firstApp = 'maps', chatHere }: SliceMapsProps) {
   const [app, setApp] = useState<PhoneApp>(firstApp);
+  useEffect(() => { setLastPhoneApp(app); }, [app]);
   const [homesSel, setHomesSel] = useState<string | null>(null);
   const [tour, setTour] = useState<string | null>(null);
   const [askBuy, setAskBuy] = useState(false);

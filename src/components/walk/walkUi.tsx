@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { town, type ChatLine } from '../../mp/town';
 import { SliceMapsLayer } from '../phone/PhoneButton';
+import { lastPhoneApp } from '../phone/lastApp';
 import { Pic } from '../ui/Pic';
 import { playerLook } from '../drive/walkIn';
 import './walk.css';
@@ -108,12 +109,13 @@ let seenLines = -1;
 export const chatSeen = () => (seenLines < 0 ? (seenLines = town().chat().length) : seenLines);
 export const markChatSeen = (n: number) => { seenLines = n; };
 
-/** "Town chat": everyone out in town (driving, shopping, at home) can talk to each other. The button opens
- *  the phone on its Chat app; a new line peeks out beside the button for a few seconds. */
+/** The "Phone" button: opens your phone where you left it (on its Chat app when there are new messages: everyone
+ *  out in town, driving, shopping or at home, can talk to each other). A new chat line peeks out beside the
+ *  button for a few seconds. */
 export function TownChat({ here, className = '' }: { here?: number; className?: string }) {
   useTownChange(2000);
   const t = town();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<null | 'chat' | ReturnType<typeof lastPhoneApp>>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const lines = t.chat();
   const seen = Math.min(chatSeen(), lines.length);
@@ -124,10 +126,10 @@ export function TownChat({ here, className = '' }: { here?: number; className?: 
       {!open && latest && Date.now() - latest.at < BUBBLE_MS && (
         <p className="wk-chat-peek" aria-hidden="true"><strong>{latest.name}:</strong> {latest.text}</p>
       )}
-      <button ref={btn} type="button" className="btn btn-soft btn-sm wk-chat-btn" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <Pic id="phone" size="1.1em" /> Town chat{unread > 0 && <span className="wk-chat-n" aria-label={`${unread} new`}>{unread}</span>}
+      <button ref={btn} type="button" className="btn btn-soft btn-sm wk-chat-btn" aria-haspopup="dialog" onClick={() => setOpen(unread > 0 ? 'chat' : lastPhoneApp() ?? 'chat')}>
+        <Pic id="phone" size="1.1em" /> Phone{unread > 0 && <span className="wk-chat-n" aria-label={`${unread} new ${unread === 1 ? 'message' : 'messages'}`}>{unread}</span>}
       </button>
-      {open && <SliceMapsLayer app="chat" chatHere={here} onClose={() => { markChatSeen(t.chat().length); setOpen(false); requestAnimationFrame(() => btn.current?.focus()); }} />}
+      {open && <SliceMapsLayer app={open} chatHere={here} onClose={() => { markChatSeen(t.chat().length); setOpen(null); requestAnimationFrame(() => btn.current?.focus()); }} />}
     </div>
   );
 }

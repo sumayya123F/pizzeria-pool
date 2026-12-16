@@ -1,5 +1,5 @@
 // The phone's Chat app: the town chat, where everyone out in town (driving, shopping, at home) talks to each
-// other. The "Town chat" button out in town opens the phone on this app.
+// other. The "Phone" button out in town opens the phone on this app when there are new messages.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CHAT_MAX, town } from '../../mp/town';
 import { markChatSeen, useTownChange } from '../walk/walkUi';
