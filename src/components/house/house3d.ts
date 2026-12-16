@@ -936,7 +936,7 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
   const tvScreen = new THREE.Mesh(tvGeo, tvMat);
   tvScreen.visible = false;
   scene.add(tvScreen);
-  let tvShow: (TvInfo & { ch: ChannelId }) | null = null, tvT = 0, tvDrawn = -1;
+  let tvShow: (TvInfo & { ch: ChannelId }) | null = null, tvT = 0, tvDrawn = -1, tvFloor = 0;
   // cooking: the pans, the bowl, the oven door…, and where you're doing this step
   const kit = createCookKit(mat);
   scene.add(kit.group);
@@ -1112,6 +1112,7 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     }
 
     // the TV, if it's on: a new picture now and then
+    tvScreen.visible = !!tvShow && tvFloor <= floor && !outside;
     if (tvShow && tvCtx) {
       tvT += dt;
       const fr = o.reduced ? 0 : Math.floor(tvT * 15);
@@ -1355,14 +1356,15 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       tvShow = show; tvDrawn = -1;
       if (was !== !!show) showFloors();
       if (!show) { tvScreen.visible = false; tvT = 0; return; }
-      // the TV in the room you're sitting in (or the nearest one)
-      const tvs = plan.furn.filter((f) => f.kind === 'tv' && f.floor === floor);
-      const f = tvs.find((v) => v.room === poseAt?.room) ?? tvs.sort((u, v) => Math.hypot(u.x - pos.x, u.z - pos.z) - Math.hypot(v.x - pos.x, v.z - pos.z))[0];
+      // the TV in the room you're sitting in, or the living-room one (on from the remote, wherever you are)
+      const tvs = plan.furn.filter((f) => f.kind === 'tv');
+      const f = tvs.find((v) => v.room === poseAt?.room && v.floor === floor) ?? tvs.find((v) => v.spot === 'tv') ?? tvs[0];
       if (!f) { tvShow = null; return; }
       // its screen, on whichever TV you have (the giant one, the old wooden one, or the flat one it came with)
       const [lx, ly, lz, sw, sh] = dec.tv === 'tv-big' ? [0, 0.875, 0.006, f.w * 1.08, 0.75] : dec.tv === 'tv-retro' ? [0.05, 0.8, 0.208, 0.56, 0.44] : [0, 0.81, 0.025, f.w * 0.82, 0.52];
       const c = Math.cos(f.yaw), sn = Math.sin(f.yaw);
-      tvScreen.position.set(f.x + lx * c + lz * sn, floor * FLOOR_H + f.y + ly, f.z - lx * sn + lz * c);
+      tvScreen.position.set(f.x + lx * c + lz * sn, f.floor * FLOOR_H + f.y + ly, f.z - lx * sn + lz * c);
+      tvFloor = f.floor;
       tvScreen.rotation.set(0, f.yaw, 0);
       tvScreen.scale.set(sw, sh, 1);
       tvScreen.visible = true;

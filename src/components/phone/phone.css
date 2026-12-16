@@ -350,3 +350,32 @@
 .ch-send:disabled{opacity:.45;cursor:default}
 .ch-send:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .sm-bd .ch-list li strong{color:#7DE0A6}
+
+/* Remote: the TV remote on the phone (RemoteApp.tsx) */
+.tvr-logo{background:linear-gradient(135deg,#8F86B5,#2B2340)}
+.tvr-where{display:block;font:700 12.5px/1.2 Nunito,sans-serif;color:var(--sm-sub)}
+.tvr-body{flex:1;min-height:0;overflow-y:auto;padding:12px 14px 16px;display:flex;flex-direction:column;gap:10px;touch-action:pan-y}
+.tvr-screen{position:relative;border-radius:14px;border:6px solid #1E1E24;background:#14101F;overflow:hidden;aspect-ratio:8/5;flex:none}
+.tvr-screen canvas{display:block;width:100%;height:100%}
+.tvr-off-text{position:absolute;inset:0;display:grid;place-items:center;color:#8F86B5;font:800 15px Nunito,sans-serif}
+.tvr-now{margin:0;min-height:42px;display:flex;flex-direction:column;gap:1px;font:600 13.5px/1.3 Nunito,sans-serif;color:var(--sm-sub)}
+.tvr-now b{font:700 16px Fredoka,sans-serif;color:var(--sm-ink)}
+.tvr-top{display:flex;gap:10px;align-items:stretch}
+.tvr-power{flex:1;min-height:52px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:16px;background:#E5533D;color:#fff;font:800 16px Nunito,sans-serif;cursor:pointer}
+.tvr-power.on{background:#2B2340}
+.tvr-updown{display:flex;align-items:center;gap:4px;padding:4px;border-radius:16px;background:var(--sm-card);border:2px solid var(--sm-line)}
+.tvr-updown span{font:800 12px Nunito,sans-serif;color:var(--sm-sub);padding:0 2px}
+.tvr-updown button{width:44px;height:44px;border:0;border-radius:12px;background:var(--sm-hover);color:var(--sm-ink);display:grid;place-items:center;cursor:pointer}
+.tvr-pad{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.tvr-pad button{min-height:60px;border-radius:14px;border:2px solid var(--sm-line);background:var(--sm-card);color:var(--sm-ink);font:800 12.5px Nunito,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 2px;cursor:pointer}
+.tvr-pad button b{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#2B2340;color:#fff;font-size:13px}
+.tvr-pad button[aria-pressed="true"]{background:#FFC94A;border-color:#C98A12;color:#2B2118}
+.tvr-power:focus-visible,.tvr-updown button:focus-visible,.tvr-pad button:focus-visible,.tvr-watch:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.tvr-watch{min-height:50px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:16px;background:var(--sm-blue);color:#fff;font:800 16px Nunito,sans-serif;cursor:pointer}
+.tvr-hint{margin:0;font:700 14px/1.35 Nunito,sans-serif;color:var(--sm-sub)}
+.tvr-guide{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.tvr-guide li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:14px;background:var(--sm-card);border:1px solid var(--sm-line)}
+.tvr-num{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#2B2340;color:#fff;font:800 14px Nunito,sans-serif}
+.tvr-guide strong{display:block;font:700 16px Fredoka,sans-serif;color:var(--sm-ink)}
+.tvr-guide small{display:block;font:600 13.5px/1.3 Nunito,sans-serif;color:var(--sm-sub)}
+@media (prefers-color-scheme: dark){.tvr-pad button[aria-pressed="true"]{color:#2B2118}}
