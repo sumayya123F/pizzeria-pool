@@ -15,18 +15,44 @@ const SHELL = ['./', 'manifest.webmanifest', 'favicon.svg', 'icons/icon.svg', 'i
 /** how long a page load waits for the network before using the saved copy (for a weak signal) */
 const NET_WAIT_MS = 3500;
 
+/** A saved file must be the real thing: some servers answer a missing file with the home page instead of a 404. */
+const usable = (u, res) => res.ok && !(/\.(js|css|woff2?|png|svg)$/.test(u) && (res.headers.get('content-type') || '').includes('text/html'));
+
+async function save(cache, u) {
+  const old = u.includes('/assets/') ? await caches.match(u) : undefined;
+  if (old) return cache.put(u, old);
+  const res = await fetch(u, { cache: 'no-cache' });
+  if (!usable(u, res)) throw new Error(`${u}: ${res.status}`);
+  return cache.put(u, res);
+}
+
+/**
+ * Saves the game. The page and the icons must all save, or this version isn't installed (the last one keeps
+ * working). Every other file is saved if it can be: one that fails (a weak signal, say) doesn't stop the rest, and
+ * fill() tries it again later. Before, one failed file meant nothing at all was saved for offline.
+ */
 async function precache() {
   const cache = await caches.open(CACHE);
-  const urls = [...new Set([...SHELL, ...BUILD.files])].map((p) => new URL(p, BASE).href);
-  // reuse files the last version already saved (hashed files never change), fetch the rest
-  await Promise.all(urls.map(async (u) => {
-    const old = u.includes('/assets/') ? await caches.match(u) : undefined;
-    if (old) return cache.put(u, old);
-    const res = await fetch(u, { cache: 'no-cache' });
-    if (!res.ok) throw new Error(`${u}: ${res.status}`);
-    return cache.put(u, res);
-  }));
+  const abs = (p) => new URL(p, BASE).href;
+  await Promise.all(SHELL.map((p) => save(cache, abs(p))));
+  await Promise.allSettled(BUILD.files.filter((p) => !SHELL.includes(p)).map((p) => save(cache, abs(p))));
 }
+
+/** Saves whatever this version still hasn't (the page asks each time it opens online). */
+let filling = null;
+function fill() {
+  filling ??= (async () => {
+    const cache = await caches.open(CACHE);
+    const have = new Set((await cache.keys()).map((r) => r.url));
+    const missing = [...SHELL, ...BUILD.files].map((p) => new URL(p, BASE).href).filter((u) => !have.has(u));
+    await Promise.allSettled(missing.map((u) => save(cache, u)));
+  })().finally(() => { filling = null; });
+  return filling;
+}
+
+self.addEventListener('message', (e) => {
+  if (e.data === 'fill') e.waitUntil(fill());
+});
 
 self.addEventListener('install', (e) => {
   e.waitUntil(precache().then(() => self.skipWaiting()));
@@ -38,6 +64,7 @@ self.addEventListener('activate', (e) => {
     const ours = (await caches.keys()).filter((k) => k.startsWith('pizzeria-pool-') && k !== CACHE);
     await Promise.all(ours.slice(0, -1).map((k) => caches.delete(k)));
     await self.clients.claim();
+    await fill();
   })());
 });
 
@@ -72,7 +99,7 @@ self.addEventListener('fetch', (e) => {
   // Our own files (hashed JS/CSS, fonts, icons): saved copy first, else fetch and save.
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+      if (usable(url.pathname, res)) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
       return res;
     })),
   );
