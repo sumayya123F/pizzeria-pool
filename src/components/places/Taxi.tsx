@@ -1,7 +1,7 @@
-// Seagull Cabs, the taxi office: take a cab anywhere in town (you watch it drive you there on the map, the meter
-// ticking, and get out at the door; your own car is brought round for you), or work a shift as a cab driver:
+// Seagull Cabs, the taxi office: take a cab anywhere in town (you ride in the back while the driver takes you
+// there through the town, the meter ticking, and get out at the door; your own car is brought round for you), or work a shift as a cab driver:
 // drive to each passenger's house, pick them up, and drive them where they want to go, for the fare and a tip.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { HOUSES, SHOP_NAMES, SHOP_STOPS, TOWN, leaveFrom, myHomeStop, stopById, type House, type Pt } from '../../game/drive';
 import { routeBetween } from '../../game/directions';
 import { driverPay, fareFor } from '../../game/taxi';
@@ -12,7 +12,8 @@ import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { didDeed } from '../../state/today';
 import { fmt } from '../../lib/svg';
 import { DeliveryDrive, type DriveResult } from '../drive/DeliveryDrive';
-import { PhoneMap, type PhoneMapHandle } from '../phone/PhoneMap';
+import type { RideView } from '../drive/driveView';
+import { playerLook } from '../drive/walkIn';
 import type { PlaceApi } from './Civic';
 import { Card, L, Room, Says, Stage } from './kit';
 import { Pic } from '../ui/Pic';
@@ -57,7 +58,7 @@ export function TaxiOffice({ api, onLeave, onFoot }: { api: PlaceApi; onLeave: (
   });
   useEffect(() => { clearTaxiIntent(); }, []);
   const office = stopById('shop:Taxi');
-  if (mode.m === 'ride') return <Ride to={mode.to} fare={mode.fare} pts={mode.pts} secs={mode.secs} onFoot={onFoot} />;
+  if (mode.m === 'ride') return <Ride to={mode.to} fare={mode.fare} pts={mode.pts} onFoot={onFoot} />;
   if (mode.m === 'work' && office) return <Shift api={api} office={office} done={() => setMode({ m: 'choose' })} />;
   return (
     <>
@@ -146,66 +147,33 @@ function Pick({ api, back, go }: { api: PlaceApi; back: () => void; go: (to: Hou
   );
 }
 
-/** Along a polyline: the point and heading a fraction k of the way. */
-function along(pts: Pt[], k: number): { x: number; y: number; a: number } {
-  const seg: number[] = [];
-  let total = 0;
-  for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); seg.push(d); total += d; }
-  let want = Math.max(0, Math.min(1, k)) * total;
-  for (let i = 0; i < seg.length; i++) {
-    if (want <= seg[i] || i === seg.length - 1) {
-      const t = seg[i] ? Math.min(1, want / seg[i]) : 0, a = pts[i], b = pts[i + 1];
-      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, a: Math.atan2(b.y - a.y, b.x - a.x) };
-    }
-    want -= seg[i];
-  }
-  return { x: pts[0].x, y: pts[0].y, a: 0 };
-}
-
-/** In the back of the cab: the map with your cab moving along the way, the meter, and the driver chatting. */
-function Ride({ to, fare, pts, secs, onFoot }: { to: House; fare: number; pts: Pt[]; secs: number; onFoot?: boolean }) {
+/** In the back of the cab, in the town: Gus drives you there (you can see him at the wheel through the glass, and
+ *  yourself in the back), the meter ticks, and you get out at the door. */
+function Ride({ to, fare, pts, onFoot }: { to: House; fare: number; pts: Pt[]; onFoot?: boolean }) {
   const { store } = usePizzaBuilder();
-  const reduced = store.reduced();
-  const dur = reduced ? 3 : Math.max(9, Math.min(22, secs * 0.35));
-  const [k, setK] = useState(0);
-  const map = useRef<PhoneMapHandle>(null);
   const name = stopName(to);
-  useEffect(() => {
-    requestAnimationFrame(() => map.current?.fit(pts, { pad: 40 }));
-    const t0 = performance.now();
-    let raf = 0;
-    const tick = (now: number) => {
-      const v = Math.min(1, (now - t0) / 1000 / dur);
-      setK(v);
-      if (v < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [dur, pts]);
-  const car = along(pts, k);
+  const [k, setK] = useState(0);
+  const view = useMemo<RideView>(() => ({ key: 'taxi', paint: CAB.color, model: CAB.model, sign: 'taxi', driver: DRIVER, hat: 'cab', me: playerLook(), back: true }), []);
+  const from = useMemo(() => {
+    const [a, b] = [pts[0], pts[Math.min(1, pts.length - 1)]];
+    return { x: a.x, y: a.y, a: Math.atan2(b.y - a.y, b.x - a.x) || 0 };
+  }, [pts]);
+  // the meter moves in tenths: no need to draw every frame
+  const chauffeur = useMemo(() => ({ pts, view, top: 100, onStep: (v: number) => setK((old) => (Math.floor(v * 100) === Math.floor(old * 100) ? old : v)) }), [pts, view]);
+  const there = k >= 0.999;
   const line = CHAT[Math.min(CHAT.length - 1, Math.floor(k * 4) + (to.id.length % 3))];
-  const there = k >= 1;
   return (
-    <div className="tx-ride">
-      <div className="tx-map">
-        <PhoneMap ref={map} car={car} route={pts.slice(Math.max(0, Math.floor(k * (pts.length - 1))))} destination={{ name, at: to.curb }} reducedMotion={reduced} label={`Your taxi driving to ${name}`} />
-      </div>
-      <div className="tx-panel">
-        <div className="tx-meter" aria-label={`Meter ${fmt(fare * k)}`}><small>Meter</small><strong>{fmt(Math.round(fare * k * 10) / 10)}</strong></div>
-        <Stage label="In the back of the cab" people={[{ look: DRIVER, x: 20, size: 54, label: 'Your driver, Gus' }, { look: ME, x: 64, size: 50, label: 'You' }]} className="tx-inside">
-          <rect width="800" height="320" fill="#3A3330" />
-          <rect x="40" y="30" width="720" height="140" rx="30" fill="#BFE3F2" />
-          <rect x="60" y={150 - (k * 60) % 40} width="120" height="40" fill="#8FD86B" opacity=".7" />
-          <rect x="0" y="236" width="800" height="84" fill="#2B2420" />
-        </Stage>
-        <Says who="Gus">{there ? `Here we are: ${name}! That’s ${fmt(fare)}, paid.${onFoot ? '' : ' Your car will be waiting outside.'}` : line}</Says>
-        <div className="pl-row">
+    <DeliveryDrive purpose="cab" customerName={name} houseId="" stop={to} from={from} car={CAB} reducedMotion={store.reduced()} sfx={store.sfx.bind(store)}
+      chauffeur={chauffeur} onDone={() => store.taxiTo(to.id)}
+      hud={
+        <div className="tx-cabhud" role="group" aria-label="In the taxi">
+          <div className="tx-meter" aria-label={`Meter ${fmt(fare * k)}`}><small>Meter</small><strong>{fmt(Math.round(fare * k * 10) / 10)}</strong></div>
+          <p className="tx-gus"><b>Gus</b> {there ? `Here we are: ${name}! That’s ${fmt(fare)}, paid.${onFoot ? '' : ' Your car will be waiting outside.'}` : line}</p>
           {there
             ? <button type="button" className="pl-btn go" onClick={() => { store.sfx('bell'); store.taxiTo(to.id); }}>Get out at {name}</button>
-            : <p className="pl-note" role="status"><Pic name={name} /> Taking you to {name}…</p>}
+            : <p className="tx-to" role="status"><Pic name={name} /> Taking you to {name}…</p>}
         </div>
-      </div>
-    </div>
+      } />
   );
 }
 

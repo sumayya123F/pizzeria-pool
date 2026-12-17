@@ -2,9 +2,10 @@ import { isOn, townWeather, weatherRoad } from '../../game/today';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import {
   ARRIVE_R, ARRIVE_SPEED, BOOST_SECONDS, FOOT_TOP_SPEED, type Goods, BUMP_MIN, HOUSES, HOUSE_BY, TOWN, arrived, boostPadAt, boostTop, carOpts, createTraffic, driveScore,
-  NPC_HL, PRISON_STOP, inBay, kickCar, leaveFrom, parFor, parkedIn, speedOf, startCar, stepCar, stepTraffic, walkFrom, asksFirst, doorAsk, type CarState, type House, type Npc,
+  NPC_HL, PRISON_STOP, inBay, type Pt, kickCar, leaveFrom, parFor, parkedIn, speedOf, startCar, stepCar, stepTraffic, walkFrom, asksFirst, doorAsk, type CarState, type House, type Npc,
 } from '../../game/drive';
-import { FINE, chaseOffence, policeNews, policeOut, startChase, stepChase, type Chase } from '../../game/police';
+import { startAutopilot, stepAutopilot, type Autopilot } from '../../game/autopilot';
+import { FINE, chaseOffence, policeNews, policeOut, roadWay, startChase, stationExit, stepChase, type Chase } from '../../game/police';
 import { Jail } from './Jail';
 import { lightClock, ranRed, stopAhead } from '../../game/lights';
 import { clockLabel, dayPart, skyFor, townHour } from '../../game/clock';
@@ -13,7 +14,8 @@ import { CAR_BY, CRAWL_SPEED, FUEL_PER_UNIT, drove, fuelOf, getGarage, updateGar
 import { recordDrive } from '../../state/townlife';
 import { trapFocus } from '../checkout/ReviewDialog';
 import { drawMinimap, paintMiniTown } from './minimap';
-import { WALK_IN_SECONDS, type CameraView, type CreateRenderer, type DriveEvent, type DriveRenderer, type OtherCar, type VanView } from './driveView';
+import { WALK_IN_SECONDS, type CameraView, type CreateRenderer, type DriveEvent, type DriveRenderer, type OtherCar, type RideView, type VanView } from './driveView';
+import { playerLook } from './walkIn';
 import { drawHomesMini, drawOthersMini } from './others2d';
 import { bumpOthers, type DriveTogether } from './together';
 import { NO_WEBGL_REASON, WORLD_STYLE_LABEL, loadWorldStyle, otherWorldStyle, saveWorldStyle, webglAvailable, type WorldStyle } from './worldStyle';
@@ -61,7 +63,7 @@ export interface DeliveryDriveProps {
    * to your house, an ice cream van round (needs `van`), or a free drive round town with friends (`roam`: give
    * `stop={ROAM_STOP}` from together.ts and `together`).
    */
-  purpose?: 'delivery' | 'market' | 'home' | 'house' | 'friend' | 'place' | 'van' | 'roam' | 'pickup' | 'fare' | 'ride';
+  purpose?: 'delivery' | 'market' | 'home' | 'house' | 'friend' | 'place' | 'van' | 'roam' | 'pickup' | 'fare' | 'ride' | 'cab';
   /** what's in the car on a delivery (the words at the end: "Hot and perfect!" for a pizza) */
   goods?: Goods;
   /** Other places you may pull up at on the way (shops in town). Stopping at one ends the drive there. */
@@ -78,7 +80,14 @@ export interface DeliveryDriveProps {
    * (`pose`, null while it can't be seen), their car isn't drawn twice, and nothing of yours is sent to town.
    * Use with purpose="ride", `stop={ROAM_STOP}` and `car` in their car's look.
    */
-  ride?: { id: string; pose(): { x: number; y: number; a: number; v: number } | null };
+  ride?: { id: string; pose(): { x: number; y: number; a: number; v: number } | null; /** who's in the car (the 3D view shows them) */ view?: RideView };
+  /**
+   * Someone else drives you along `pts` (a taxi): you sit in the back and watch. `onStep` hears how far along you
+   * are (0 … 1) every frame. Use with purpose="cab" and a `stop` at the end of the way.
+   */
+  chauffeur?: { pts: Pt[]; view: RideView; top?: number; onStep?(k: number): void };
+  /** More on screen over the drive (the taxi's meter and its "Get out" button). */
+  hud?: ReactNode;
 }
 
 /**
@@ -111,6 +120,7 @@ const WORDS = {
   place: { title: (n: string) => `Drive to ${n}`, there: 'You’re here!', live: (n: string) => `You’re at ${n}!`, skip: (n: string) => `You still get to ${n}.`, help: 'Drive to', stop: 'to park' },
   ride: { title: (n: string) => `Riding with ${n}`, there: 'Out!', live: (n: string) => `Riding with ${n}.`, skip: () => 'You stay in the car.', help: 'You’re a passenger: sit back and ride. Your friend drives; get out when the car has stopped. There is no house to reach', stop: 'to park' },
   roam: { title: () => 'Driving around town', there: 'Done!', live: () => 'Done driving.', skip: () => 'You can drive around town together again any time.', help: 'Drive anywhere you like with your friends. There is no house to reach', stop: 'to park' },
+  cab: { title: (n: string) => `Taxi to ${n}`, there: 'Here!', live: (n: string) => `In a taxi to ${n}.`, skip: () => 'You stay in the taxi.', help: 'You’re in the back of a taxi: sit back and ride. The driver takes you there', stop: 'to get out' },
   pickup: { title: (n: string) => `Pick up ${n}`, there: 'Picked up!', live: (n: string) => `${n} hops in the back.`, skip: (n: string) => `${n} still gets picked up.`, help: 'Drive the taxi to pick up your passenger at', stop: 'to pick up' },
   fare: { title: (n: string) => `Take ${n} there`, there: 'Dropped off!', live: (n: string) => `${n} pays the fare and hops out.`, skip: (n: string) => `${n} still gets there.`, help: 'Drive your passenger to', stop: 'to drop off' },
   van: { title: () => 'Ice cream van', there: 'Round over!', live: () => 'Round over!', skip: () => 'You keep what you’ve earned so far.', help: 'Drive the ice cream van round town. Start near', stop: 'to park' },
@@ -213,6 +223,8 @@ interface Game {
   chase: Chase | null;
   siren: number;
   copStay: { car: OtherCar; t: number } | null;
+  /** someone else is driving (the police taking you to prison, a taxi): the way, who's in the car, and what happens at the end */
+  auto: { ap: Autopilot; view: RideView; there(): void } | null;
 }
 
 /** The police car as the renderers draw other cars. */
@@ -220,9 +232,17 @@ const copCar = (c: { x: number; y: number; a: number; v: number }): OtherCar => 
   id: 'police', name: 'Police', x: c.x, y: c.y, a: c.a, v: c.v, color: '#1E3A8A', model: 'hatch', roofSign: false, horn: 0, work: 'none', police: true,
 });
 
-export function DeliveryDrive({ customerName, houseId, car: carLook, weather = 'clear', reducedMotion = false, sfx, onCar, onDone, stop, from, purpose = 'delivery', goods = 'pizza', stops, van, together, onFoot: footProp, pets, ride }: DeliveryDriveProps) {
+/** The police car that takes you to prison: the officer at the wheel, you in the back. */
+const OFFICER = { skin: '#C98E64', hair: '#2B2118', hairStyle: 0 as const, shirt: '#1E3A8A' };
+const escortView = (): RideView => ({ key: 'police', paint: '#F5F7FB', model: 'hatch', sign: 'police', driver: OFFICER, hat: 'police', me: playerLook(), back: true });
+/** How fast the police drive you there (a little under the town's top speed). */
+const ESCORT_SPEED = 105;
+
+export function DeliveryDrive({ customerName, houseId, car: carLook, weather = 'clear', reducedMotion = false, sfx, onCar, onDone, stop, from, purpose = 'delivery', goods = 'pizza', stops, van, together, onFoot: footProp, pets, ride, chauffeur, hud }: DeliveryDriveProps) {
   const isVan = purpose === 'van' && !!van;
-  const passenger = !!ride && !isVan;
+  const passenger = (!!ride || !!chauffeur) && !isVan;
+  const chauffeurRef = useRef(chauffeur);
+  chauffeurRef.current = chauffeur;
   const onFoot = !!footProp && !isVan && !passenger;
   const roam = purpose === 'roam' || passenger;
   const rideRef = useRef(ride);
@@ -284,8 +304,10 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   const [ticket, setTicket] = useState(0);
   const [flash, setFlash] = useState(0);
   const [jailed, setJailed] = useState(false);
+  /** riding in the back of the police car to the prison */
+  const [escort, setEscort] = useState(false);
   const jailedRef = useRef(false);
-  jailedRef.current = jailed;
+  jailedRef.current = jailed || escort;
   useEffect(() => {
     if (cop !== 'camera' && cop !== 'ticket') return;
     const id = setTimeout(() => setCop((c) => (c === 'camera' ? 'coming' : c === 'ticket' ? '' : c)), cop === 'camera' ? 2600 : 5000);
@@ -338,6 +360,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
       time: 0, count: COUNT_STEP * 3, phase: 'count', arrivedAt: 0, shake: 0, horn: 0, bumpText: 0, boost: 0, emit: 0, hudTick: 0, clock: 0,
       paused: false, goHidden: false, view: savedView(), events: [], side: null, parked: null, notNow: '', noCard: false, walk: 0,
       dist: 0, lx: car.x, ly: car.y, out: fuelLeft(0) <= 0, others: [], friendBump: -9, reds: 0, redAt: -9, chase: null, siren: 0, copStay: null,
+      auto: chauffeur ? { ap: startAutopilot(chauffeur.pts, chauffeur.top ?? 95), view: chauffeur.view, there: () => { /* the taxi's own screen says what's next */ } } : null,
     };
   }
 
@@ -407,16 +430,38 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
       ? `The traffic camera's ticket caught up with you: a ${amount} dollar fine for running a red light.`
       : `You pulled over. The police officer writes you a ticket: a ${amount} dollar fine for running a red light. Drive on carefully.`);
   };
-  /** You didn't stop: arrested and taken to the Town Prison. The drive waits until you're out. */
+  /** You didn't stop: arrested. You ride in the back of the police car to the Town Prison (the officer drives), and
+   *  the drive waits there until you're out. */
   const arrest = () => {
     const G = g.current!;
-    G.chase = null; G.copStay = null; G.car.vx = 0; G.car.vy = 0; G.boost = 0; G.paused = true;
+    const way = roadWay(G.car, PRISON_STOP.curb) ?? [{ x: G.car.x, y: G.car.y }, PRISON_STOP.curb];
+    // the police car pulls up where you stopped; you get in the back, and it drives off with you
+    G.auto = { ap: startAutopilot([{ x: G.car.x, y: G.car.y }, ...way], ESCORT_SPEED), view: escortView(), there: toPrison };
+    G.chase = null; G.copStay = null; G.car.vx = 0; G.car.vy = 0; G.boost = 0;
     (Object.keys(G.keys) as Key[]).forEach((k) => { G.keys[k] = false; G.touch[k] = false; });
-    setPressed({}); setCop(''); setRedFlash(false); setJailed(true);
+    setPressed({}); setCop(''); setRedFlash(false); setEscort(true);
     policeNews({ kind: 'arrest' });
     cb.current.sfx?.('siren');
-    setLive('You did not stop for the police. You are arrested and taken to the Town Prison.');
+    setLive('You did not stop for the police. You are arrested: you sit in the back of the police car, and the officer drives you to the Town Prison.');
   };
+  /** At the prison gate: in you go. */
+  const toPrison = () => {
+    const G = g.current!;
+    G.auto = null; G.paused = true; G.car.vx = 0; G.car.vy = 0;
+    setEscort(false); setJailed(true);
+    setLive('Here is the Town Prison. The officer walks you inside.');
+  };
+  /** "Skip to the prison": the rest of the ride in a blink. */
+  const skipEscort = () => {
+    const G = g.current!;
+    if (!G.auto || G.auto.view.key !== 'police') return;
+    const end = G.auto.ap.pts[G.auto.ap.pts.length - 1];
+    Object.assign(G.car, { x: end.x, y: end.y, vx: 0, vy: 0, steer: 0 });
+    G.lx = end.x; G.ly = end.y;
+    toPrison();
+  };
+  /** The police car is still driving over from the station. */
+  const G_route = () => !!g.current?.chase?.route;
   const giveTicketRef = useRef(giveTicket);
   giveTicketRef.current = giveTicket;
   /** Out of prison (time served, or bail paid): your car is waiting outside the gate. */
@@ -572,6 +617,10 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         Object.assign(G.car, { x: shop.bay.x, y: shop.bay.y, a: shop.bay.a, vx: 0, vy: 0, steer: 0 });
         return shop.kind;
       };
+      // browser checks only: a traffic camera calls the police on you, or you're arrested on the spot
+      const w = window as unknown as { __ppCallCops?: () => void; __ppArrest?: () => void };
+      w.__ppCallCops = () => { G.chase = startChase(G.car, G.car, { out: stationExit(), plan: (a, b) => roadWay(a, b) }); G.siren = 1.2; setCop('camera'); };
+      w.__ppArrest = () => arrest();
     }
     let dpr = 1, MW = 0, MH = 0, ms = 1;
 
@@ -610,13 +659,23 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
       };
       if (G.phase === 'count') {
         const before = Math.ceil(G.count / COUNT_STEP);
-        G.count -= rideRef.current ? G.count : dt;
+        G.count -= rideRef.current || chauffeurRef.current ? G.count : dt;
         const now = Math.ceil(G.count / COUNT_STEP);
         if (G.count <= 0) {
           G.phase = 'drive'; setPhase('drive'); setCountLabel('Go!'); setLive('Go!');
           G.events.push({ kind: 'go' });
-          if (!onFoot && !rideRef.current) cb.current.sfx?.('start');
+          if (!onFoot && !rideRef.current && !chauffeurRef.current) cb.current.sfx?.('start');
         } else if (now !== before) { setCountLabel(String(now)); setLive(String(now)); }
+      } else if (G.phase === 'drive' && G.auto) {
+        // someone else is driving: the police to the prison, a taxi to where you're going
+        G.time += dt;
+        const A = G.auto;
+        const there = stepAutopilot(A.ap, G.car, dt);
+        G.dist += Math.hypot(G.car.x - G.lx, G.car.y - G.ly);
+        G.lx = G.car.x; G.ly = G.car.y;
+        chauffeurRef.current?.onStep?.(A.ap.len > 0 ? A.ap.s / A.ap.len : 1);
+        if (A.view.key === 'police' && (G.siren -= dt) <= 0) { G.siren = 2.4; cb.current.sfx?.('siren'); }
+        if (there) { const t = A.there; t(); }
       } else if (G.phase === 'drive' && rideRef.current) {
         // a passenger: the car is wherever the driver's is (their smoothed position from town)
         G.time += dt;
@@ -649,10 +708,10 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
             setLive('You drove through a red light! That counts as a bump. Stop at red lights.');
           } else if (!G.chase) {
             // the junction's camera flashes, and calls the police
-            G.chase = startChase(ap, G.car); G.siren = 1.2; G.copStay = null;
+            G.chase = startChase(ap, G.car, { out: stationExit(), plan: (a, b) => roadWay(a, b) }); G.siren = 1.2; G.copStay = null;
             cb.current.sfx?.('shutter');
             setFlash((f) => f + 1); setCop('camera');
-            setLive('Flash! A traffic camera caught you driving through a red light. The police are coming: when they get behind you, pull over and stop.');
+            setLive('Flash! A traffic camera caught you driving through a red light. A police car is leaving the police station to come after you: when it gets behind you, pull over and stop.');
           } else if (chaseOffence(G.chase) === 'arrest') arrest();
           else { cb.current.sfx?.('shutter'); setFlash((f) => f + 1); setLive('Another red light, with the police right after you! Stop now, or you will be arrested.'); }
         }
@@ -802,6 +861,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
       renderer.render({
         car: G.car, npcs: G.npcs, phase: G.phase, clock: G.clock, time: G.time, dt: run ? dt : 0,
         horn: G.horn, bumpText: G.bumpText, shake: G.shake, boost: G.boost, braking: G.keys.down || G.touch.down, view: G.view, look: look.yaw(), van: vv,
+        ride: G.auto?.view ?? rideRef.current?.view,
         ...(tg ? { others: G.others, guide: fol ?? (roam ? null : undefined) } : G.others.length ? { others: G.others } : {}),
       }, events);
       const mv = renderer.mapView();
@@ -883,7 +943,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
               {!onFoot && <div className={'dv-fuel' + (fuel.current!.start / fuel.current!.tank < 0.2 ? ' low' : '')}><dt>Fuel</dt><dd><span ref={fuelRef}>{litres(fuel.current!.start)}</span></dd></div>}
             </dl>
           )}
-          {!passenger && <button type="button" className="btn btn-sm dv-skip" onClick={isVan ? askSkip : skip} disabled={phase === 'arrived' || phase === 'result'}>{isVan ? 'End round' : roam ? 'Stop driving' : onFoot ? 'Skip the walk' : 'Skip drive'}</button>}
+          {!passenger && <button type="button" className="btn btn-sm dv-skip" onClick={isVan ? askSkip : skip} disabled={phase === 'arrived' || phase === 'result' || escort}>{isVan ? 'End round' : roam ? 'Stop driving' : onFoot ? 'Skip the walk' : 'Skip drive'}</button>}
         </header>
 
         <canvas ref={miniRef} className="dv-mini" role="img" aria-label={isVan ? 'Town map: your van, busy spots in pink and phone orders in yellow' : roam ? 'Town map: your car, and your friends as coloured dots with their names' : `Town map: your car and ${house.label}, marked in yellow`} />
@@ -919,7 +979,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           </div>
         )}
 
-        {phase !== 'result' && phase !== 'arrived' && !passenger && (
+        {phase !== 'result' && phase !== 'arrived' && !passenger && !escort && (
           <button type="button" className="dv-phone" onClick={openPhone} aria-haspopup="dialog" aria-label="Open Slice Maps on your phone: search the town and get directions (M)">
             <span>Maps</span>
           </button>
@@ -951,17 +1011,23 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           </div>
         )}
         {loaded && countLabel && <div className={'dv-count' + (reducedMotion ? '' : ' anim')} key={countLabel} aria-hidden="true">{countLabel}</div>}
-        {hint && phase === 'drive' && !parkedAt && !redFlash && !cop && <div className="dv-hint" aria-live="polite">{hint}</div>}
+        {hint && phase === 'drive' && !parkedAt && !redFlash && !cop && !escort && !chauffeur && <div className="dv-hint" aria-live="polite">{hint}</div>}
         {flash > 0 && !reducedMotion && <div key={flash} className="dv-flash" aria-hidden="true" />}
         {phase === 'drive' && !jailed && (cop === 'camera' || cop === 'coming' || cop === 'pullover'
           ? <div className={'dv-hint dv-cop' + (cop === 'pullover' ? ' now' : '')} aria-hidden="true">
               {cop === 'camera' ? <>Caught on camera! <small>You ran a red light. The police are coming.</small></>
-                : cop === 'coming' ? <>The police are after you <small>When they get behind you, pull over and stop.</small></>
+                : cop === 'coming' ? <>{G_route() ? 'Police on the way' : 'The police are after you'} <small>{G_route() ? 'from the police station. When they reach you, pull over.' : 'When they get behind you, pull over and stop.'}</small></>
                 : <>Pull over! <small>Stop the car now, or you’ll be arrested.</small></>}
             </div>
           : cop === 'ticket'
             ? <div className="dv-hint dv-ticket" aria-hidden="true">Ticket: ${ticket} fine <small>for running a red light. Paid from your wallet.</small></div>
             : redFlash && <div className="dv-hint dv-red" aria-hidden="true">You ran a red light! <small>That counts as a bump.</small></div>)}
+        {escort && phase === 'drive' && (
+          <div className="dv-escort" role="group" aria-label="Arrested">
+            <p><b>Arrested</b><small>You sit in the back of the police car. The officer is driving you to the Town Prison.</small></p>
+            <button type="button" onClick={skipEscort}>Skip to the prison</button>
+          </div>
+        )}
         {jailed && <Jail reducedMotion={reducedMotion} onRelease={release} />}
         {parkedAt && phase === 'drive' && (parkedAt.bay
           ? <button type="button" className="dv-goin" onClick={goIn} aria-keyshortcuts="Enter E">
@@ -977,7 +1043,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         {phase === 'arrived' && (walkingInto
           ? <div className="dv-walking" aria-hidden="true">{walkingInto}</div>
           : <div className={'dv-delivered' + (reducedMotion ? '' : ' anim')} aria-hidden="true">{sideName || words.there}</div>)}
-        {!touch && phase !== 'result' && !passenger && (
+        {!touch && phase !== 'result' && !passenger && !escort && (
           <p className="dv-keys" aria-hidden="true">
             <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd> {onFoot ? 'to walk' : 'to drive'} · {!onFoot && <><kbd>Space</kbd> {isVan ? 'beep' : 'honk'} · </>}<kbd>V</kbd> {style === 'satellite' ? 'cartoon' : 'satellite'}{is3d && <> · <kbd>C</kbd> camera</>}{is3d && view === 'driver' && <> · <kbd>Q</kbd><kbd>E</kbd> look</>} · <kbd>Esc</kbd> {isVan ? 'end' : roam ? 'stop' : 'skip'}
           </p>
@@ -986,13 +1052,14 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         {look.bar}
         {isVan && van!.hud}
         {together?.hud}
+        {hud}
         {isVan && !touch && phase === 'drive' && !van!.busy && (
           <button type="button" className={'dv-vanhorn' + (pressed.horn ? ' on' : '')} aria-label="Beep the horn (Space): people nearby come out for ice cream"
             onPointerDown={press('horn', true)} onPointerUp={press('horn', false)} onPointerCancel={press('horn', false)} onLostPointerCapture={press('horn', false)}
             onContextMenu={(e) => e.preventDefault()}><small>Beep</small></button>
         )}
 
-        {touch && phase !== 'result' && !passenger && !(isVan && van!.busy) && (
+        {touch && phase !== 'result' && !passenger && !escort && !(isVan && van!.busy) && (
           <div className="dv-touch" aria-hidden="true">
             <div className="dv-steer">
               {pedal('left', 'Steer left', 'dv-left', <Chevron dir="left" />)}

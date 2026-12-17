@@ -26,6 +26,8 @@ import { myCar } from '../../state/garage';
 import { TOWN_SHOPS, kindOfStop } from '../../game/town';
 import { InTown, placeStop, useTownStay } from '../drive/TownTogether';
 import { ROAM_STOP } from '../drive/together';
+import type { RideView } from '../drive/driveView';
+import { playerLook } from '../drive/walkIn';
 
 // Bakery Bay's website, and the town's buildings: only loaded when you go in.
 const ShopVisit = lazy(() => import('./ShopVisit'));
@@ -49,8 +51,16 @@ function RideAlong({ driver }: { driver: string }) {
   const [first] = useState(() => town().cars().find((c) => c.id === driver));
   const [name] = useState(() => first?.name ?? town().nameOf(driver) ?? 'your friend');
   const car = { color: first?.color ?? '#C42F20', roofSign: !!first?.roof, fast: false, model: first?.model, work: first?.work as 'pizza' | undefined };
+  // who's in the car: your friend at the wheel (in their car's colour), you beside them
+  const [view] = useState<RideView>(() => {
+    let h = 0;
+    for (const ch of driver) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const skins = ['#F2CBA8', '#E8B48F', '#C98E62', '#B5835A', '#7A4B2C'], hairs = ['#2B2118', '#6B3A1E', '#D9A441', '#5A3A22', '#C9C9C9'];
+    return { key: 'friend:' + driver, paint: car.color, model: car.model, driver: { skin: skins[h % 5], hair: hairs[(h >> 3) % 5], hairStyle: ((h >> 6) % 4) as 0 | 1 | 2 | 3, shirt: car.color }, me: playerLook(), back: false };
+  });
   const [ride] = useState(() => ({
     id: driver,
+    view,
     pose() {
       const c = town().cars().find((x) => x.id === driver);
       return c ? { x: c.x, y: c.y, a: c.a, v: c.v } : null;

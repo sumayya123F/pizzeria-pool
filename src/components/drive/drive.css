@@ -260,6 +260,15 @@
 .dv-hint.dv-ticket small{font-weight:700;opacity:.8}
 @media (prefers-reduced-motion: reduce){.dv-hint.dv-cop.now{animation:none}}
 
+/* arrested: riding in the back of the police car to the prison */
+.dv-escort{position:absolute;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:14px;max-width:calc(100% - 24px);padding:10px 10px 10px 18px;border-radius:20px;background:#1E3A8A;color:#fff;box-shadow:0 0 0 4px rgba(255,42,58,.5),0 10px 30px rgba(0,0,0,.3)}
+.dv-escort p{display:flex;flex-direction:column;margin:0;font-weight:800;font-size:17px}
+.dv-escort small{font-weight:700;font-size:13px;opacity:.9}
+.dv-escort button{flex:none;min-height:44px;padding:0 16px;border:3px solid #fff;border-radius:999px;background:#fff;color:#1E3A8A;font:800 15px Nunito,sans-serif;cursor:pointer}
+.dv-escort button:hover{background:#E6ECFA}
+.dv-dlg:has(.dv-look) .dv-escort{bottom:calc(96px + env(safe-area-inset-bottom))}
+.dv-escort button:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+
 /* the Town Prison */
 .dv-jail-bd{z-index:8;background:rgba(17,24,39,.72)}
 .dv-jail{max-width:460px;padding:18px 20px 20px}

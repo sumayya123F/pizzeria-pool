@@ -121,6 +121,8 @@ export interface Town {
   carPark: Footprint;
   /** The town prison, out on Cliff Road: where you end up if the police catch you driving off. */
   prison: Footprint & Rect & { door: Pt; curb: Pt; edge: number; street: string };
+  /** The police station, near the middle of town: police cars drive out of it when a traffic camera calls them. */
+  police: Footprint & Rect & { door: Pt; curb: Pt; edge: number; street: string };
   /** "Welcome to Slice Street" signs by the slip roads into town. */
   signs: { x: number; y: number; a: number }[];
   /** The highway's junction signs. */
@@ -161,6 +163,8 @@ export const CAR_HW = 10;
 /** Parking bays: half their length and width, and how far their middle line is past the road's edge. */
 /** The prison's half width and depth. */
 export const PRISON_HW = 60, PRISON_HD = 50;
+/** The police station's half width and depth, and its front yard (where the police cars wait). */
+export const POLICE_HW = 44, POLICE_HD = 32, POLICE_YARD = 34;
 export const BAY_HL = 44;
 export const BAY_HW = 16;
 const BAY_OUT = 8;
@@ -808,6 +812,7 @@ export function buildTown(seed = TOWN_SEED): Town {
     pizzeria: { cx: 0, cy: 0, facing: 0, hw: 0, hd: 0, x: 0, y: 0, w: 0, h: 0, door: { x: 0, y: 0 } },
     carPark: { cx: 0, cy: 0, facing: 0, hw: 0, hd: 0 },
     prison: { cx: 0, cy: 0, facing: 0, hw: 0, hd: 0, x: 0, y: 0, w: 0, h: 0, door: { x: 0, y: 0 }, curb: { x: 0, y: 0 }, edge: -1, street: '' },
+    police: { cx: 0, cy: 0, facing: 0, hw: 0, hd: 0, x: 0, y: 0, w: 0, h: 0, door: { x: 0, y: 0 }, curb: { x: 0, y: 0 }, edge: -1, street: '' },
     signs: [], exits: [], tails, coast, sea, start: { x: 0, y: 0, a: 0 }, solids: [], circles,
   };
   GEO.delete(town);
@@ -1030,6 +1035,31 @@ export function buildTown(seed = TOWN_SEED): Town {
     if (!ok(42, 12) && !ok(38, 8, wide) && !ok(32, 6, wide) && !ok(38, 8, wide, false)) noRoom(`the ${kind}`);
   }
 
+  // ----- the police station: the free spot nearest the middle of town, last of all (and with no dice), so nothing
+  // else moves -----
+  let cops: Town['police'] | null = null;
+  {
+    const mid = { x: W / 2, y: H / 2 };
+    find: for (const [hw, hd, yard, gap] of [[POLICE_HW, POLICE_HD, POLICE_YARD, 10], [36, 28, 28, 8], [32, 26, 22, 6]]) {
+      {
+        let best: { sp: ReturnType<typeof front>; e: RoadEdge; d: number } | null = null;
+        for (const e of edges) {
+          if (e.kind !== 'street') continue;
+          const need = endClear(e) - 12 + hw;
+          for (let st = need; st <= e.len - need; st += 6) for (const side of [1, -1] as const) {
+            const sp = front(e, st, side, hw, hd, yard);
+            if (!fits(sp.foot, gap) || padsNow.some((p) => Math.hypot(p.cx - sp.at.x, p.cy - sp.at.y) < PAD_CLEAR + 40)) continue;
+            const d = Math.hypot(sp.foot.cx - mid.x, sp.foot.cy - mid.y);
+            if (!best || d < best.d) best = { sp, e, d };
+          }
+        }
+        if (best) { cops = { ...aabb(best.sp.foot), ...best.sp.foot, door: best.sp.door, curb: best.sp.curb, edge: best.e.id, street: best.e.name }; break find; }
+      }
+    }
+  }
+  if (!cops) noRoom('the police station');
+  solids.push(cops!);
+
   // ----- trees: back gardens, the orchard, empty corners, the countryside; bushes by the doors -----
   const treeOk = (p: Pt, r: number, gap = 10) =>
     roadSD(town, p.x, p.y).d > r + (WALK + 4) && !solids.some((f) => inFoot(p, f, r + gap)) && !inFoot(p, carPark, r + 6) &&
@@ -1107,7 +1137,7 @@ export function buildTown(seed = TOWN_SEED): Town {
     }
   });
 
-  Object.assign(town, { houses, shops, trees, deco, school, pizzeria, carPark, prison: jail, start, solids: solids.filter((f) => f.cx !== carPark.cx || f.cy !== carPark.cy), signs, exits });
+  Object.assign(town, { houses, shops, trees, deco, school, pizzeria, carPark, prison: jail, police: cops, start, solids: solids.filter((f) => f.cx !== carPark.cx || f.cy !== carPark.cy), signs, exits });
   GEO.delete(town);
   return town;
 }
@@ -1259,6 +1289,15 @@ export function prisonStop(town: Town = TOWN): House {
   };
 }
 export const PRISON_STOP: House = prisonStop();
+/** The police station's kerb: where its police cars come out onto the road. */
+export function policeStop(town: Town = TOWN): House {
+  const p = town.police;
+  return {
+    id: 'police', label: `Police Station, ${p.street}`, num: 0, street: p.street, x: p.x, y: p.y, w: p.w, h: p.h, cx: p.cx, cy: p.cy, facing: p.facing, hw: p.hw, hd: p.hd,
+    door: p.door, curb: p.curb, color: '#2F5DA8', trim: '#1E3F7A', wall: '#EEF2F8', lot: aabb(p, 24), edge: p.edge,
+  };
+}
+export const POLICE_STOP: House = policeStop();
 /** Pizzeria Pool's car park, as a stop on any drive (and where a trip back to the pizzeria ends). */
 export const PIZZERIA_PARK: House = pizzeriaPark();
 

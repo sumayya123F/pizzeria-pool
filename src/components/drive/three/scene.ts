@@ -24,6 +24,7 @@ import { buildSignals3D } from './lights3d';
 import { lightClock } from '../../../game/lights';
 import { VAN, VAN_HEAD, buildIceVan, buildVanPeople, createVanFx, type VanModel } from './van';
 import { createWalkInFx, type WalkInFx } from './walker';
+import { buildRideCar, type RideCar } from './riders';
 import { getGear } from '../../../state/gear';
 
 interface Look {
@@ -180,13 +181,35 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   head.target.position.set(0, 0, 14);
   player.root.add(head, head.target);
   head.visible = (lit || rain) && !onFoot;
-  const rig = new CameraRig(camera, player.root, new THREE.Vector3(...(onFoot ? FOOT_EYE : shape.eye)), new THREE.Vector3(...(onFoot ? FOOT_LOOK : shape.look)));
+  const seatEye = new THREE.Vector3(...(onFoot ? FOOT_EYE : shape.eye)), seatLook = new THREE.Vector3(...(onFoot ? FOOT_LOOK : shape.look));
+  const rig = new CameraRig(camera, player.root, seatEye, seatLook);
   rig.walls = town.walls;
   // the van is taller: the chase camera sits higher and further back
   if (isVan) rig.cfg = { back: 8.2, height: 3.9, lookY: 1.7 };
   // on foot: closer behind you, at about head height
   if (onFoot) rig.cfg = { back: 3.6, height: 2.2, lookY: 1.2 };
   rig.intro = reduced ? 0 : 1;
+  // riding in someone else's car (police, taxi, a friend's): their car stands in for yours, with see-through
+  // glass so the camera above and behind looks in at the driver in front and you in your seat
+  const ownSeat = { eye: seatEye.clone(), look: seatLook.clone(), cfg: rig.cfg };
+  let ride: { key: string; car: RideCar } | null = null;
+  const ownParts = () => player.root.children.filter((c) => c !== head && c !== head.target);
+  const setRide = (v: DriveFrame['ride']) => {
+    if ((v?.key ?? '') === (ride?.key ?? '')) return;
+    if (ride) { scene.remove(ride.car.model.root); ride.car.dispose(); ride = null; }
+    for (const c of ownParts()) c.visible = !v;
+    if (v) {
+      const car = buildRideCar(v);
+      castShadows(car.model.root);
+      scene.add(car.model.root);
+      ride = { key: v.key, car };
+      seatEye.copy(car.eye); seatLook.copy(car.look);
+      rig.cfg = { back: 4.2, height: 3.9, lookY: 0.9 };
+    } else {
+      seatEye.copy(ownSeat.eye); seatLook.copy(ownSeat.look);
+      rig.cfg = ownSeat.cfg;
+    }
+  };
   // looking round from the seat (look.ts): each stop's eye position and tilt, blended between neighbours
   const lookStops = stopsFor(isVan);
   const heads = isVan ? VAN_HEAD : onFoot ? FOOT_HEAD : carHeadPoses(shape);
@@ -340,6 +363,15 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     player.root.rotation.y = yawOf(C.a);
     player.pose(dt, C.steer, vF * S, reduced ? 0 : THREE.MathUtils.clamp(-latAcc * 0.012, -0.07, 0.07), reduced ? 0 : THREE.MathUtils.clamp(-longAcc * 0.006, -0.05, 0.05));
     player.lights(lit || rain, f.braking && vF > 1, false);
+    setRide(f.ride);
+    if (ride) {
+      const m = ride.car.model;
+      m.root.position.copy(player.root.position);
+      m.root.rotation.y = player.root.rotation.y;
+      m.pose(dt, C.steer, vF * S, reduced ? 0 : THREE.MathUtils.clamp(-latAcc * 0.012, -0.07, 0.07), reduced ? 0 : THREE.MathUtils.clamp(-longAcc * 0.006, -0.05, 0.05));
+      m.lights(lit || rain, f.braking && vF > 1, false);
+      ride.car.flash(reduced ? 0 : t);
+    }
     if (pets && footModel) pets.step(dt, { x: C.x * S, z: C.y * S, yaw: yawOf(C.a) }, 0, { reduced, speed: Math.abs(vF) * S, hand: footModel.hand(handAt) });
 
     // skids: sliding sideways, braking hard, or spinning up off the line
@@ -433,11 +465,13 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
     rig.update(dt > 0 ? dt : 1 / 60, { x: C.x * S, z: C.y * S, heading: yawOf(C.a), yawRate, speed: vF * S, top: (TOP_SPEED * S) * (fast ? 1.28 : 1) },
       { reduced, aspect: W / H, boost: f.boost > 0 ? Math.min(1, f.boost) * Math.max(0, 1 - (t - lastBoost) * 0.4) : 0 });
     const inside = rig.inside;
-    cockpit.group.visible = rig.blend > 0.35;
+    cockpit.group.visible = rig.blend > 0.35 && !ride;
     cockpit.update(dt, { steer: C.steer, kmh: Math.abs(vF) * S * 3.6, horn: f.horn > 0.25, lat: latAcc, bump: sinceBump, wipers: rain, t, reduced });
     head.visible = (lit || rain) && !onFoot;
     // from inside, the roof sign and the outline would get in the way
     player.setInside(inside);
+    ride?.car.model.setInside(inside);
+    ride?.car.inside(inside);
 
     // night lamps: move the few real lights to the lamps closest to the car
     if (lampLights.length) {
@@ -474,7 +508,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
       canvas.removeEventListener('webglcontextlost', lost);
       customer?.dispose(); walkers.dispose(); beacon?.dispose(); vanPeople?.dispose(); vanFx?.dispose();
       for (const b of calls.values()) b.dispose(); skids.dispose(); puffs.dispose(); confetti.dispose(); rainFx?.dispose(); snowFx?.dispose(); fireFx?.dispose();
-      walkIn?.dispose(); cockpit.dispose(); player.dispose(); pets?.dispose(); petMat.dispose(); remotes.dispose();
+      walkIn?.dispose(); cockpit.dispose(); player.dispose(); ride?.car.dispose(); pets?.dispose(); petMat.dispose(); remotes.dispose();
       for (const o of npcModels.values()) o.model.dispose();
       for (const s of [beep, bump]) { (s.material as THREE.SpriteMaterial).map?.dispose(); s.material.dispose(); }
       disposeTree(town.group); disposeTree(signals.group); disposeTree(sky);

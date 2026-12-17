@@ -702,6 +702,15 @@ function drawSatPrison(ctx: Ctx) {
   inFootFrame(ctx, block, () => flatRoof(ctx, block, '#8F959C', 3, 77));
 }
 
+function drawSatPolice(ctx: Ctx) {
+  const P = TOWN.police;
+  shadowOf(ctx, P, H_SHOP);
+  inFootFrame(ctx, P, () => {
+    flatRoof(ctx, P, '#E6EAF1', 0, 41);
+    ctx.fillStyle = '#2F5DA8'; ctx.fillRect(-P.hw, P.hd - 6, P.hw * 2, 6);
+  });
+}
+
 function drawSatSchool(ctx: Ctx) {
   const S = TOWN.school;
   inFootFrame(ctx, S, () => {
@@ -823,7 +832,7 @@ export function paintSatellite(ctx: Ctx, r: Rect) {
   paintCarPark(ctx, r);
   const houses = T.houses.filter((h) => hits(footBox(h, 40), r));
   const shops = T.shops.filter((s) => s.kind !== 'School' && hits(footBox(s, 60), r));
-  const pz = hits(footBox(T.pizzeria, 50), r), sc = hits(footBox(T.school, 60), r), pr = T.prison.hw > 0 && hits(footBox(T.prison, 60), r);
+  const pz = hits(footBox(T.pizzeria, 50), r), sc = hits(footBox(T.school, 60), r), pr = T.prison.hw > 0 && hits(footBox(T.prison, 60), r), po = T.police.hw > 0 && hits(footBox(T.police, 60), r);
   ctx.lineJoin = 'miter';
   for (const h of houses) houseGround(ctx, h);
   for (const h of houses) shadowOf(ctx, h, planFor(h.id).flat ? H_HOUSE * ((planFor(h.id).flat?.storeys ?? 4) / 1.6) : H_HOUSE);
@@ -831,6 +840,7 @@ export function paintSatellite(ctx: Ctx, r: Rect) {
   if (pz) shadowOf(ctx, T.pizzeria, H_SHOP);
   if (sc) shadowOf(ctx, T.school, H_BIG);
   if (pr) drawSatPrison(ctx);
+  if (po) drawSatPolice(ctx);
   for (const s of shops) drawSatShop(ctx, s);
   for (const h of houses) drawSatHouse(ctx, h);
   if (pz) drawSatPizzeria(ctx);
@@ -849,6 +859,7 @@ export function paintSatellite(ctx: Ctx, r: Rect) {
   if (pz) label(ctx, 'Pizzeria Pool', T.pizzeria.cx, T.pizzeria.cy + 30, 13, 200);
   if (sc) label(ctx, 'School', T.school.cx, T.school.cy - 34, 13, 200);
   if (pr) label(ctx, 'Town Prison', T.prison.cx, T.prison.cy, 13, 200);
+  if (po) label(ctx, 'Police Station', T.police.cx, T.police.cy, 12, 160);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
