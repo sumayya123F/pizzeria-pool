@@ -4,6 +4,7 @@
 
 import type { CarState, House, Npc } from '../../game/drive';
 import type { SkyWeather } from '../../game/clock';
+import type { Look } from '../../game/shop';
 
 export type DrivePhase = 'count' | 'drive' | 'arrived' | 'result';
 export type DriveWeather = SkyWeather;
@@ -120,6 +121,24 @@ export interface DriveFrame {
   others?: readonly OtherCar[];
   /** Where the guide arrow points instead of the house (a friend you follow); null: nowhere. Absent: the house. */
   guide?: { x: number; y: number } | null;
+  /** Riding in someone else's car (police, taxi, a friend): it's drawn with see-through glass, them at the wheel, you in your seat. */
+  ride?: RideView;
+}
+
+/** Who's driving whom, in what. `key` changes when any of it does (the car is built again). */
+export interface RideView {
+  key: string;
+  paint: string;
+  /** the garage's car id (the shape), else the round City Pod */
+  model?: string;
+  /** a light bar (police) or a TAXI sign on the roof */
+  sign?: 'police' | 'taxi';
+  driver: Look;
+  /** the driver's hat: a police cap, or a cabbie's flat cap */
+  hat?: 'police' | 'cab';
+  me: Look;
+  /** you sit in the back (police, taxi), or beside the driver (a friend's car) */
+  back: boolean;
 }
 
 /** What the minimap shows of the camera: the 2D view's rectangle, or where the 3D camera stands and looks. */

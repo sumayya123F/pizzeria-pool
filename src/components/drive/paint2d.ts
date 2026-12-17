@@ -386,6 +386,7 @@ export function paintTown(ctx: Ctx, v: Rect | null, o: { detail: boolean; t?: nu
   drawPizzeria(ctx, o.detail);
   drawSchool(ctx, o.detail);
   drawPrison(ctx, o.detail);
+  drawPolice(ctx, o.detail);
   const tv = (c: Pt & { r: number }) => !v || (c.x > v.x - 60 && c.x < v.x + v.w + 60 && c.y > v.y - 60 && c.y < v.y + v.h + 60);
   for (const c of T.deco) if (tv(c)) drawTree(ctx, c);
   for (const c of T.trees) if (tv(c)) drawTree(ctx, { ...c, k: 'round' });
@@ -472,6 +473,21 @@ function drawPrison(ctx: Ctx, detail: boolean) {
     if (detail) {
       ctx.fillStyle = '#FFFFFF'; ctx.font = `700 13px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('PRISON', 0, -P.hd * 0.35 + 2);
+    }
+  });
+}
+
+function drawPolice(ctx: Ctx, detail: boolean) {
+  const P = TOWN.police;
+  if (!(P.hw > 0)) return;
+  inFootFrame(ctx, P, () => {
+    // a white block with a blue band round the roof
+    ctx.fillStyle = '#2F5DA8'; rr(ctx, -P.hw, -P.hd, P.hw * 2, P.hd * 2, 6); ctx.fill();
+    ctx.fillStyle = '#F2F5FA'; rr(ctx, -P.hw + 5, -P.hd + 5, P.hw * 2 - 10, P.hd * 2 - 10, 4); ctx.fill();
+    ctx.fillStyle = '#4C8DFF'; ctx.beginPath(); ctx.arc(P.hw * 0.45, P.hd - 8, 5, 0, TAU); ctx.fill();
+    if (detail) {
+      ctx.fillStyle = '#1E3F7A'; ctx.font = `700 12px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('POLICE', 0, 0);
     }
   });
 }

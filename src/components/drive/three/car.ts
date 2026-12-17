@@ -110,6 +110,15 @@ function bubbleColor(paint: string | null, glass: string | null, roofStripe: boo
   };
 }
 
+/** See-through: only the bubble's pillars and its bottom edge (the glass, roof and all, is a mesh of its own). */
+const isFrame = (x: number, y: number, z: number) => {
+  const { fwd, round } = blobAngles(x, y, z);
+  // thin hoops (the windscreen's edge, one pillar), so the people inside show
+  return Math.abs(round) >= 112 || (fwd >= 66 && fwd < 71) || (fwd >= 104 && fwd < 108);
+};
+function frameColor(paint: string): TriColor { return (x, y, z) => (isFrame(x, y, z) ? paint : null); }
+const glassOnly: TriColor = (x, y, z) => (isFrame(x, y, z) ? null : GLASS);
+
 /** Colours of a body: cream bumpers front and back, a cream rub strip round the middle, dark underneath, optional stripes. */
 function bodyColor(paint: string, stripes: boolean, van: boolean): TriColor {
   return (x, y, z) => {
@@ -147,7 +156,7 @@ export interface CarModel {
 
 /** Whose logo a car carries: see Work in src/state/garage.ts. */
 export type CarWork = 'none' | 'pizza' | 'icecream' | 'bakery' | 'salon' | 'cafe';
-export interface CarLook { paint: string; /** the logo on the doors (default on) */ logo?: boolean; /** whose logo (default the pizza) */ work?: CarWork; roofSign?: boolean; stripes?: boolean; wing?: boolean; scale?: number; shadow?: boolean; outline?: boolean; detail?: 'full' | 'low' | 'tiny'; model?: number }
+export interface CarLook { /** a see-through glass roof and windows (riding along: you can see who's inside) */ see?: boolean; paint: string; /** the logo on the doors (default on) */ logo?: boolean; /** whose logo (default the pizza) */ work?: CarWork; roofSign?: boolean; stripes?: boolean; wing?: boolean; scale?: number; shadow?: boolean; outline?: boolean; detail?: 'full' | 'low' | 'tiny'; model?: number }
 
 const blobTex = (() => { let t: THREE.Texture | null = null; return () => (t ??= softRect(64, 0.36)); })();
 
@@ -248,7 +257,7 @@ function bodyInto(m: Merge, shape: CarShape, look: CarLook, segs: [number, numbe
   const b = shape.body, B = shape.bubble;
   const van = !B;
   m.add(blob(b.plan, b.side, segs[0], segs[1]), 0, b.y, b.z, b.hx, b.hy, b.hz, bodyColor(paint, !!look.stripes, van));
-  if (B) m.add(blob(B.plan, B.side, segs[0], segs[1]), 0, B.y, B.z, B.hx, B.hy, B.hz, bubbleColor(paint, GLASS, !!look.stripes));
+  if (B) m.add(blob(B.plan, B.side, segs[0], segs[1]), 0, B.y, B.z, B.hx, B.hy, B.hz, look.see ? frameColor(paint) : bubbleColor(paint, GLASS, !!look.stripes));
   // the smile under the lights
   const sy = b.y - b.hy * 0.25, sz = surfZ(b, 0, sy) - 0.01;
   m.geo(new THREE.TorusGeometry(0.26, 0.035, 6, 14, Math.PI).rotateZ(Math.PI), new THREE.Matrix4().makeTranslation(0, sy + 0.12, sz - 0.02), SMILE);
@@ -312,9 +321,20 @@ export function buildCar(shape: CarShape, look: CarLook): CarModel {
     const om = new Merge();
     const b = shape.body, B = shape.bubble;
     om.add(blob(b.plan, b.side, 24, 18), 0, b.y, b.z, b.hx + 0.035, b.hy + 0.035, b.hz + 0.035, '#000000');
-    if (B) om.add(blob(B.plan, B.side, 24, 18), 0, B.y, B.z, B.hx + 0.035, B.hy + 0.035, B.hz + 0.035, '#000000');
+    if (B && !look.see) om.add(blob(B.plan, B.side, 24, 18), 0, B.y, B.z, B.hx + 0.035, B.hy + 0.035, B.hz + 0.035, '#000000');
     outline = new THREE.Mesh(om.build(), new THREE.MeshBasicMaterial({ color: mix(look.paint, '#2A1E3A', 0.78), side: THREE.BackSide }));
     chassis.add(outline);
+  }
+
+  // see-through glass (riding along)
+  let glassMat: THREE.Material | null = null;
+  if (look.see && shape.bubble) {
+    const B = shape.bubble, gm = new Merge();
+    gm.add(blob(B.plan, B.side, segs[0], segs[1]), 0, B.y, B.z, B.hx * 1.003, B.hy * 1.003, B.hz * 1.003, glassOnly);
+    glassMat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false });
+    const glass = new THREE.Mesh(gm.build(), glassMat);
+    glass.renderOrder = 2;
+    chassis.add(glass);
   }
 
   // the pizza sign on the roof
@@ -398,6 +418,7 @@ export function buildCar(shape: CarShape, look: CarLook): CarModel {
     dispose() {
       root.traverse((o) => { const mm = o as THREE.Mesh; if (mm.geometry) mm.geometry.dispose(); });
       wheelGeo.dispose();
+      glassMat?.dispose();
       headMat.dispose(); tailMat.dispose(); signMat?.dispose(); signLit?.dispose(); wheelMat?.dispose(); bodyMat.dispose();
       if (outline) (outline.material as THREE.Material).dispose();
     },

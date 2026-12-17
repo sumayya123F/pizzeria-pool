@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PRISON_STOP, TOWN, leaveFrom, roadSD } from '../src/game/drive';
-import { BEHIND, CATCH, PULL_SECONDS, STOPPED_SECONDS, chaseOffence, onPolice, policeNews, policeOut, startChase, stepChase, type PoliceNews } from '../src/game/police';
+import { POLICE_STOP, PRISON_STOP, TOWN, leaveFrom, roadSD } from '../src/game/drive';
+import { BEHIND, CATCH, PULL_SECONDS, STOPPED_SECONDS, chaseOffence, onPolice, policeNews, policeOut, roadWay, startChase, stationExit, stepChase, type PoliceNews } from '../src/game/police';
 
 const DT = 1 / 60;
 /** You drive east at `v` along y = 0 for `secs`, the police following; returns what happened, in order. */
@@ -90,5 +90,42 @@ describe('the Town Prison', () => {
   it('lets you out onto the road outside the gate', () => {
     const p = leaveFrom(PRISON_STOP);
     expect(roadSD(TOWN, p.x, p.y).d).toBeLessThan(0);
+  });
+});
+
+describe('the police station', () => {
+  it('is in town, near the middle, clear of the roads', () => {
+    const P = TOWN.police;
+    expect(P.hw).toBeGreaterThan(0);
+    expect(Math.hypot(P.cx - TOWN.w / 2, P.cy - TOWN.h / 2)).toBeLessThan(900);
+    expect(roadSD(TOWN, P.cx, P.cy).d).toBeGreaterThan(P.hd);
+    expect(POLICE_STOP.id).toBe('police');
+    // its police cars come out of the garage, across the yard, onto the road
+    const out = stationExit();
+    expect(out).toHaveLength(3);
+    expect(roadSD(TOWN, out[0].x, out[0].y).d).toBeGreaterThan(20);
+    expect(roadSD(TOWN, out[2].x, out[2].y).d).toBeLessThan(0);
+  });
+
+  it('sends a police car out of the station, along the roads to you, then onto your tail', () => {
+    const car = { ...leaveFrom(PRISON_STOP) };
+    const c = startChase({ x: car.x, y: car.y }, car, { out: stationExit(), plan: (a, b) => roadWay(a, b) });
+    expect(c.route).not.toBeNull();
+    const start = stationExit()[0];
+    expect(Math.hypot(c.x - start.x, c.y - start.y)).toBeLessThan(1);
+    // waits a moment for the call, then drives
+    stepChase(c, car, 0, 0.5);
+    expect(Math.hypot(c.x - start.x, c.y - start.y)).toBeLessThan(1);
+    let evs: string[] = [], off = 0;
+    for (let t = 0; t < 60 && !evs.length; t += DT) {
+      const e = stepChase(c, car, 0, DT);
+      if (e) evs.push(e);
+      // it keeps to the roads once it's out of the yard
+      if (c.route && c.route.s > c.route.yard + 10 && roadSD(TOWN, c.x, c.y).d > 12) off++;
+    }
+    expect(off).toBe(0);
+    expect(c.route).toBeNull();
+    expect(evs[0]).toBe('pullover');
+    expect(Math.hypot(car.x - c.x, car.y - c.y)).toBeLessThan(CATCH + 40);
   });
 });

@@ -864,6 +864,46 @@ export function buildTown(weather: DriveWeather, lowPower: boolean): Town3D {
     walls.push({ cx: F.cx, cz: F.cz, ux: F.Ux, uz: F.Uz, hw: F.hw, hd: F.hd, h: 6 });
   }
 
+  // --- the police station on Coin Street: a white two-storey block with a blue band, a blue lamp over the door, a
+  // garage the police cars come out of and a police car parked out front ---
+  if (T.police.hw > 0) {
+    const Po = T.police, F = frameOf(Po), m = tileAt(F.cx, F.cz);
+    const W = F.hw * 1.8, D = F.hd * 1.7, H = 6.4, bz = -F.hd * 0.1, fz = bz + D / 2;
+    // the yard in front, down to the pavement (where the police cars come out)
+    const yEnd = F.local(Po.door).lz;
+    F.add(m, roundBox(W, H, D, 0.3), 0, 0, bz, 1, 1, 1, '#F2F5FA');
+    F.add(m, roundBox(W * 1.01, 0.9, D * 1.01, 0.15), 0, H * 0.46, bz, 1, 1, 1, '#2F5DA8');
+    F.add(m, roundBox(W * 1.04, 0.4, D * 1.05, 0.15), 0, H - 0.05, bz, 1, 1, 1, '#1E3F7A');
+    // windows up and down, the front door, and the garage on the left
+    const gx = -W * 0.27, dx = W * 0.22;
+    for (const y of [1.2, 4.0]) for (let k = 0; k < 6; k++) {
+      const lx = -W / 2 + ((k + 0.5) / 6) * W;
+      if (y < 2 && (lx < 0 || Math.abs(lx - dx) < 1.2)) continue;
+      F.add(m, roundBox(1.0, 1.1, 0.12, 0.1), lx, y, fz, 1, 1, 1, '#9CC6EA');
+    }
+    F.add(m, roundBox(W * 0.4, 2.9, 0.16, 0.1), gx, 0, fz + 0.02, 1, 1, 1, '#D5DBE5');
+    for (let k = 1; k < 6; k++) F.add(m, SHAPES.box, gx, k * 0.5, fz + 0.12, W * 0.38, 0.05, 0.04, '#B5BDCA');
+    F.add(m, roundBox(1.4, 2.4, 0.2, 0.1), dx, 0, fz + 0.02, 1, 1, 1, '#1E3F7A');
+    F.add(m, SHAPES.ballLo, dx, 2.85, fz + 0.3, 0.34, 0.34, 0.34, '#4C8DFF');
+    F.add(m, SHAPES.box, dx, 2.7, fz + 0.18, 0.12, 0.3, 0.2, '#1E3F7A');
+    F.add(m, SHAPES.box, 0, 0.02, (fz + yEnd) / 2, W, 0.04, Math.max(0.5, yEnd - fz), '#C9CFD8');
+    // a police car parked in the yard, by the door
+    const pz = (fz + yEnd) / 2, pc = F.at(W * 0.25, pz), pg = parkedCarGeometry(0, '#F5F7FB');
+    m.copy(pg, new THREE.Matrix4().compose(V(pc.x, 0, pc.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, F.r + Math.PI / 2, 0)), V(0.92, 0.92, 0.92)));
+    pg.dispose();
+    F.add(m, SHAPES.box, W * 0.25 - 0.25, 1.45, pz, 0.4, 0.18, 0.3, '#E0302B');
+    F.add(m, SHAPES.box, W * 0.25 + 0.25, 1.45, pz, 0.4, 0.18, 0.3, '#2F6FE0');
+    const sign = atlas.cell(256, 64, (c, w, hh) => {
+      c.fillStyle = '#FFFFFF'; roundRectPath(c, 0, 0, w, hh, hh * 0.3); c.fill();
+      c.fillStyle = '#2F5DA8'; roundRectPath(c, 5, 5, w - 10, hh - 10, hh * 0.25); c.fill();
+      c.fillStyle = '#FFFFFF'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 38px ${FONT}`;
+      c.fillText('POLICE', w / 2, hh / 2 + 2);
+    });
+    F.board(signs, dx, H * 0.46 + 0.06, fz + 0.1, 3.6, 0.9, sign);
+    blobShadow(F.cx + F.Fx * bz, F.cz + F.Fz * bz, W * 0.6, D * 0.62, -F.r);
+    walls.push({ cx: F.cx + F.Fx * bz, cz: F.cz + F.Fz * bz, ux: F.Ux, uz: F.Uz, hw: W / 2 + 0.3, hd: D / 2 + 0.3, h: H + 1 });
+  }
+
   // --- trees and bushes ---
   const crown = lowPower ? BALL_PHONE : BALL_MID;
   const tree = (t: Tree, big = false) => {
