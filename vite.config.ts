@@ -16,7 +16,10 @@ function offlineList(): Plugin {
     name: 'offline-list',
     apply: 'build',
     configResolved(c) { outDir = c.build.outDir; },
-    generateBundle(_, bundle) {
+    // writeBundle, not generateBundle: Vite drops CSS-only chunks (a JS file that would just load a .css) late in
+    // generateBundle, so only the bundle as written is the real list. A file named here that isn't on the server
+    // would stop the whole game being saved for offline.
+    writeBundle(_, bundle) {
       files = Object.keys(bundle)
         .filter((f) => f !== 'index.html' && !f.endsWith('.map'))
         .filter((f) => !f.endsWith('.woff') || !bundle[f + '2']) // every browser that runs the game reads .woff2
@@ -25,7 +28,7 @@ function offlineList(): Plugin {
     closeBundle() {
       const sw = join(outDir, 'sw.js');
       if (!existsSync(sw)) return;
-      const all = [...files, 'privacy.html', 'support.html'].filter((f) => f.includes('/') || existsSync(join(outDir, f)));
+      const all = [...files, 'privacy.html', 'support.html'].filter((f) => existsSync(join(outDir, f)));
       const version = createHash('sha256').update(all.join('\n')).digest('hex').slice(0, 10);
       const src = readFileSync(sw, 'utf8');
       const out = src.replace("const BUILD = { version: 'dev', files: [] };", `const BUILD = ${JSON.stringify({ version, files: all })};`);

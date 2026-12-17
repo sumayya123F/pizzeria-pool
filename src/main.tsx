@@ -61,7 +61,9 @@ if (import.meta.env.PROD && !IS_APP && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => { /* offline mode unavailable */ });
     // Say so once, the first time the whole game has been saved for offline play.
-    navigator.serviceWorker.ready.then(() => {
+    navigator.serviceWorker.ready.then((reg) => {
+      // top up anything the last save missed (a weak signal), so offline play has the whole game
+      if (navigator.onLine) reg.active?.postMessage('fill');
       try {
         if (localStorage.getItem('pp-offline-ready')) return;
         localStorage.setItem('pp-offline-ready', '1');
