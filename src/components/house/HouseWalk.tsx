@@ -123,7 +123,9 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
     let sc: HouseScene;
     try {
       const lowPower = (navigator.hardwareConcurrency || 8) <= 4 || matchMedia('(max-width: 560px)').matches;
-      const back = !viewing && saved && saved.house === houseId ? saved : null;
+      // a visitor always rings the bell and walks in (to a free spot, not on top of anyone): only your own house
+      // remembers where you were
+      const back = !visitor && saved && saved.house === houseId ? saved : null;
       sc = createHouse(cv, {
         plan, style: houseStyle(houseId), decor: visitor ? undefined : decorOf(getHome()), wall: house.wall, roof: house.color, label: house.label.split(',')[0], car: myCar(s.owned).color,
         look: playerLook(), reduced: store.reduced(), lowPower,
@@ -149,7 +151,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
     ro.observe(cv);
     return () => {
       const w = sc.where();
-      if (!viewing) saved = w.outside ? null : { house: houseId, floor: w.floor, x: w.x, z: w.z };
+      if (!visitor) saved = w.outside ? null : { house: houseId, floor: w.floor, x: w.x, z: w.z };
       ro.disconnect(); sc.dispose(); scene.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
