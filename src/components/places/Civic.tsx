@@ -5,8 +5,9 @@ import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 
 import type { Sfx } from '../../lib/sound';
 import { fmt } from '../../lib/svg';
 import {
-  COMPANIES, ILLNESS, INTEREST, addInterest, pick, sentPostcard, testQuestions, updateLife, useLife, type Gift, type Question,
+  COMPANIES, ILLNESS, INTEREST, pick, sentPostcard, testQuestions, updateLife, useLife, type Gift, type Question,
 } from '../../state/townlife';
+import { absorbOldSavings, bankInterest, deposit as putIn, getBank, saveBank, updateBank, useBank, withdraw as takeOut } from '../../state/coinBank';
 import { Card, L, Room, Says, Stage, type Person } from './kit';
 
 export interface PlaceApi {
@@ -107,29 +108,30 @@ export function Hospital({ api }: { api: PlaceApi }) {
 
 const TELLER = L('#7A4B2C', '#2B2118', 1, '#B8860B');
 export function Bank({ api }: { api: PlaceApi }) {
-  const life = useLife();
+  const bank = useBank();
   const told = useRef(false);
   useEffect(() => {
     if (told.current) return;
     told.current = true;
-    const { l, gained } = addInterest(life);
-    if (gained > 0) { updateLife(() => l); api.say(`The bank added ${fmt(gained)} of interest to your savings.`); }
+    absorbOldSavings();
+    const { b, gained } = bankInterest(getBank());
+    if (gained > 0) { saveBank(b); api.say(`The bank added ${fmt(gained)} of interest to your savings.`); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const amounts = [5, 10, 20];
   const deposit = (n: number) => {
     const amt = Math.min(n, api.wallet);
     if (amt <= 0) { api.say('Your wallet is empty.'); return; }
     if (!api.spend(amt, 'your savings')) return;
-    updateLife((l) => ({ ...l, savings: Math.round((l.savings + amt) * 100) / 100 }));
+    updateBank((b) => putIn(b, amt));
     api.sfx('chaching');
   };
   const withdraw = (n: number) => {
-    const amt = Math.min(n, life.savings);
-    if (amt <= 0) { api.say('There’s nothing in your savings yet.'); return; }
-    updateLife((l) => ({ ...l, savings: Math.round((l.savings - amt) * 100) / 100 }));
-    api.earn(amt);
+    const { b, out } = takeOut(getBank(), n);
+    if (out <= 0) { api.say('There’s nothing in your savings yet.'); return; }
+    saveBank(b);
+    api.earn(out);
     api.sfx('chaching');
-    api.say(`You took out ${fmt(amt)}.`);
+    api.say(`You took out ${fmt(out)}.`);
   };
   return (
     <>
@@ -143,8 +145,9 @@ export function Bank({ api }: { api: PlaceApi }) {
         <text x="230" y="60" textAnchor="middle" fontSize="28" fontWeight="800" fill="#8E6608" fontFamily="Fredoka, sans-serif">GOLDEN COIN BANK</text>
       </Stage>
       <Card title="Your savings">
-        <p className="pl-big">{fmt(life.savings)}</p>
+        <p className="pl-big">{fmt(bank.coins)}</p>
         <p className="pl-note">The bank adds {Math.round(INTEREST * 100)}% to your savings every day. Money in the bank is safe until you take it out.</p>
+        <p className="pl-note pl-safe">Kept on this device, not in your account. If you sign out, switch accounts or lose your account, your savings are still here, even with no account at all.</p>
         <div className="pl-two">
           <div>
             <h3>Put money in</h3>
@@ -152,7 +155,7 @@ export function Bank({ api }: { api: PlaceApi }) {
           </div>
           <div>
             <h3>Take money out</h3>
-            <div className="pl-row">{amounts.map((n) => <button key={n} type="button" className="pl-btn" disabled={life.savings <= 0} onClick={() => withdraw(n)}>− {fmt(n)}</button>)}<button type="button" className="pl-btn" disabled={life.savings <= 0} onClick={() => withdraw(life.savings)}>All</button></div>
+            <div className="pl-row">{amounts.map((n) => <button key={n} type="button" className="pl-btn" disabled={bank.coins <= 0} onClick={() => withdraw(n)}>− {fmt(n)}</button>)}<button type="button" className="pl-btn" disabled={bank.coins <= 0} onClick={() => withdraw(bank.coins)}>All</button></div>
           </div>
         </div>
       </Card>
