@@ -343,6 +343,10 @@
 /* Chat: the town chat on the phone (ChatApp.tsx) */
 .ch-logo{background:linear-gradient(135deg,#7DE0A6,#1F9D63)}
 .ch-who{display:block;font:700 12.5px/1.2 Nunito,sans-serif;color:var(--sm-sub)}
+.ch-off{flex:none;display:flex;align-items:flex-start;gap:10px;margin:10px 12px 0;padding:10px 12px;border-radius:14px;background:#FFF1D6;color:#5A3B00;font:600 14px/1.4 Nunito,sans-serif}
+.ch-off strong{font-weight:900}
+.ch-off svg{flex:none}
+@media (prefers-color-scheme: dark){.ch-off{background:#3A3220;color:#FFF3D6}}
 .ch-list{flex:1;min-height:0;overflow-y:auto;list-style:none;margin:0;padding:12px 12px 6px;display:flex;flex-direction:column;gap:3px}
 .ch-list li{position:relative;align-self:flex-start;max-width:80%;padding:7px 12px 6px;border-radius:18px 18px 18px 6px;background:var(--sm-card);color:var(--sm-ink);font:600 15px/1.35 Nunito,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.08);overflow-wrap:anywhere}
 .ch-list li.first{margin-top:8px}
@@ -356,7 +360,7 @@
 .ch-send{min-height:42px;padding:0 16px;border:0;border-radius:999px;background:#1F9D63;color:#fff;font:800 15px Nunito,sans-serif;cursor:pointer}
 .ch-send:disabled{opacity:.45;cursor:default}
 .ch-send:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.sm-bd .ch-list li strong{color:#7DE0A6}
+@media (prefers-color-scheme: dark){.sm-bd .ch-list li strong{color:#7DE0A6}}
 
 /* Remote: the TV remote on the phone (RemoteApp.tsx) */
 .tvr-logo{background:linear-gradient(135deg,#8F86B5,#2B2340)}

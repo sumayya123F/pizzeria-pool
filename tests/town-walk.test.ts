@@ -74,6 +74,15 @@ describe('walking about together, and the town chat', () => {
     await off();
   });
 
+  it('counts everyone who can hear the chat, out driving or not', async () => {
+    const { ana, leo, off } = await two();
+    // nobody is driving, so no cars, but they can still chat (with no internet, that's a friend linked up nearby)
+    expect(ana.count()).toBe(0);
+    expect(ana.people()).toBe(1);
+    expect(leo.people()).toBe(1);
+    await off();
+  });
+
   it('chats with everyone in town: kind words only, not too fast, not too long', async () => {
     const { ana, leo, off } = await two();
     const heard: string[] = [];
