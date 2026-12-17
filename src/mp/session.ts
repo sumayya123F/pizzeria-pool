@@ -476,6 +476,7 @@ export function createRoomSession(o: RoomSessionOptions): RoomSession {
       case 'wlk': // the public town's: not for kitchen rooms
       case 'tsay':
       case 'cls':
+      case 'ride':
         return;
       default:
         handleRequest(msg, from);

@@ -25,6 +25,7 @@ import { homeAt, homeStop, useHomes } from '../../mp/homes';
 import { myCar } from '../../state/garage';
 import { TOWN_SHOPS, kindOfStop } from '../../game/town';
 import { InTown, placeStop, useTownStay } from '../drive/TownTogether';
+import { ROAM_STOP } from '../drive/together';
 
 // Bakery Bay's website, and the town's buildings: only loaded when you go in.
 const ShopVisit = lazy(() => import('./ShopVisit'));
@@ -35,6 +36,35 @@ const HouseWalk = lazy(() => import('../house/HouseWalk'));
 
 /** The name of whoever lives in a house, while they're in town (else "your friend"). */
 const goName = (hid: string) => town().cars().find((c) => c.place === homeAt(hid))?.name ?? 'your friend';
+
+/** Where you got out of a friend's car ('at:<x>,<y>,<heading>', the trip's `tripAt`), or null. */
+export function tripPoint(at: string): { x: number; y: number; a: number } | null {
+  const m = /^at:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(at);
+  return m ? { x: Number(m[1]), y: Number(m[2]), a: Number(m[3]) } : null;
+}
+
+/** Riding in another player's car: the town from their car, wherever they drive (src/mp/rides.ts). */
+function RideAlong({ driver }: { driver: string }) {
+  const { store } = usePizzaBuilder();
+  const [first] = useState(() => town().cars().find((c) => c.id === driver));
+  const [name] = useState(() => first?.name ?? town().nameOf(driver) ?? 'your friend');
+  const car = { color: first?.color ?? '#C42F20', roofSign: !!first?.roof, fast: false, model: first?.model, work: first?.work as 'pizza' | undefined };
+  const [ride] = useState(() => ({
+    id: driver,
+    pose() {
+      const c = town().cars().find((x) => x.id === driver);
+      return c ? { x: c.x, y: c.y, a: c.a, v: c.v } : null;
+    },
+  }));
+  return (
+    <InTown car={car} sfx={store.sfx.bind(store)}>
+      {(together) => (
+        <DeliveryDrive purpose="ride" ride={ride} customerName={name} houseId="" stop={ROAM_STOP} from={first ? { x: first.x, y: first.y, a: first.a } : undefined} car={car}
+          reducedMotion={store.reduced()} sfx={store.sfx.bind(store)} onDone={() => {}} together={together} />
+      )}
+    </InTown>
+  );
+}
 
 /** 'walk' (3D, you walk the shop floor) or 'list' (the shelves as a list). */
 export const MARKET_VIEW_KEY = 'pp-market-view';
@@ -137,11 +167,14 @@ export function MarketTrip() {
     const kind = kindOfStop(s.tripAt);
     return <Suspense fallback={<ShopLoading />}>{TOWN_SHOPS[kind] ? <ShopVisit /> : <PlaceVisit key={kind} kind={kind} onLeave={store.leaveVisit} />}</Suspense>;
   }
+  if (s.trip !== 'market' && s.tripRide) return <RideAlong key={s.tripRide} driver={s.tripRide} />;
   if (s.trip !== 'market') {
     // you drive there and back yourself, the same as a delivery, and can pull up at any shop on the way
     const back = s.trip === 'back';
     const car = myCar(s.owned);
-    const parked = placeStop(s.tripAt || (back ? 'market' : '')) ?? (!back ? home : undefined);
+    // out of a friend's car: on foot from where it stopped
+    const dropped = tripPoint(s.tripAt);
+    const parked = dropped ? undefined : placeStop(s.tripAt || (back ? 'market' : '')) ?? (!back ? home : undefined);
     // on the way to see a player at home: their house is where this drive goes
     const goHid = back && s.tripTo.startsWith('house:') ? s.tripTo.slice(6) : '';
     const friend = goHid ? homes.find((h) => h.house.id === goHid) : undefined;
@@ -160,10 +193,10 @@ export function MarketTrip() {
     const mine = HOUSE_BY[houseId];
     const homeStops = mine && !(back && home && !goal) ? [myHomeStop(mine)] : [];
     return (
-      <InTown key={s.trip + s.tripAt} car={car} sfx={store.sfx.bind(store)}>
+      <InTown key={s.trip + s.tripAt} car={car} sfx={store.sfx.bind(store)} onFoot={s.tripOnFoot}>
         {(together) => (
           <DeliveryDrive purpose={place ? 'place' : goal ? 'friend' : back ? (home ? 'house' : 'home') : 'market'} customerName={place ? placeName : goal ? friendName : back ? (home ? 'Home' : 'Your team') : 'The shopkeeper'} houseId=""
-            stop={goal ?? (back ? home ?? PIZZERIA_PARK : MARKET_STOP)} from={parked ? leaveFrom(parked) : undefined} car={car} stops={[PIZZERIA_PARK, ...SHOP_STOPS, ...friends, ...homeStops]}
+            stop={goal ?? (back ? home ?? PIZZERIA_PARK : MARKET_STOP)} from={dropped ?? (parked ? leaveFrom(parked) : undefined)} car={car} stops={[PIZZERIA_PARK, ...SHOP_STOPS, ...friends, ...homeStops]}
             reducedMotion={store.reduced()} sfx={store.sfx.bind(store)} onDone={done} together={together} onFoot={s.tripOnFoot} pets={pets} />
         )}
       </InTown>

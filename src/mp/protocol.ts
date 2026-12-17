@@ -171,6 +171,16 @@ export interface TownSayMsg { k: 'tsay'; text: string }
  */
 export interface ClassMsg { k: 'cls'; g?: string; s?: number; r?: string; c?: number; d?: 1; off?: 1 }
 
+/**
+ * Rides between players in town (src/mp/rides.ts). Everyone hears it; only `to` (a player id) acts on it.
+ * `offer`: I'll drive you. `ask`: will you drive me? `yes` / `no`: the answer. `in`: (driver) you're in my car now.
+ * `drop`: (driver) we're there: get out at `p` (a place id, or none: here on the street). `out`: (passenger) I got
+ * out. `cancel`: called off.
+ */
+export interface RideMsg { k: 'ride'; t: RideWord; to: string; p?: string }
+export type RideWord = 'offer' | 'ask' | 'yes' | 'no' | 'in' | 'drop' | 'out' | 'cancel';
+export const RIDE_WORDS: readonly RideWord[] = ['offer', 'ask', 'yes', 'no', 'in', 'drop', 'out', 'cancel'];
+
 /* ---------- host → all ---------- */
 
 export type TicketMeta = Omit<RoomTicket, 'pizza'>;
@@ -209,11 +219,11 @@ export interface CxMsg {
 }
 
 /** Anything on the wire. */
-export type WireMsg = ClientMsg | StateMsg | CxMsg | WalkMsg | TownSayMsg | ClassMsg;
+export type WireMsg = ClientMsg | StateMsg | CxMsg | WalkMsg | TownSayMsg | ClassMsg | RideMsg;
 
 export type TransportStatus = 'connecting' | 'online' | 'offline' | 'full';
 
-const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'bots', 'sync', 'car', 'drv', 'emote', 'say', 'st', 'cx', 'wlk', 'tsay', 'cls']);
+const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'bots', 'sync', 'car', 'drv', 'emote', 'say', 'st', 'cx', 'wlk', 'tsay', 'cls', 'ride']);
 const NEEDS_TID = new Set<WireMsg['k']>(['cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'car']);
 
 /** Cheap shape check for anything received; deep validation happens in the reducer. */
@@ -229,6 +239,8 @@ export function parseWire(x: unknown): WireMsg | null {
     || (m.r !== undefined && (typeof m.r !== 'string' || !m.r || m.r.length > 24)) || (m.c !== undefined && (typeof m.c !== 'number' || !(m.c >= 0 && m.c <= 15000))) || (m.d !== undefined && m.d !== 1))) return null;
   if (m.k === 'tsay' && (typeof m.text !== 'string' || !m.text.trim() || m.text.length > 200)) return null;
   if (m.k === 'wlk' && m.off !== 1 && (typeof m.s !== 'string' || m.s.length > 40 || !Array.isArray(m.p) || m.p.length !== 4 || !m.p.every((v) => typeof v === 'number' && Number.isFinite(v)))) return null;
+  if (m.k === 'ride' && (typeof m.t !== 'string' || !RIDE_WORDS.includes(m.t as RideWord) || typeof m.to !== 'string' || !m.to || m.to.length > 64
+    || (m.p !== undefined && (typeof m.p !== 'string' || m.p.length > 40)))) return null;
   if (m.k === 'cx' && ((m.t !== 'go' && m.t !== 'done') || typeof m.r !== 'number')) return null;
   return m as unknown as WireMsg;
 }

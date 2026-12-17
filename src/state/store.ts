@@ -239,6 +239,8 @@ export interface BuilderState {
   tripFromRoom: boolean;
   /** out in town on foot (no car), for this whole trip */
   tripOnFoot: boolean;
+  /** riding in another player's car (their id in town): you see the drive from their car (src/mp/rides.ts) */
+  tripRide: string;
   /** stickers just earned, shown one after another */
   stickers: string[];
   levelUp: Level | null;
@@ -302,7 +304,7 @@ export class BuilderStore {
       pizza, past: [], future: [], drag: null, pdrag: null, poofs: [], confetti: [], badge: '', toast: '', announce: '',
       spread: false, bump: false, bumped: false, shownTotal: this.lastTotal, hintSeen: lsGet(HINT_KEY) === '1',
       soundOn: profile.sound ?? IS_APP, menuOpen: false, sheetOpen: false, confirmClear: false, drinksOpen: false, sidesOpen: false, online: navigator.onLine, shop: null, shopBest: Number(lsGet(SHOP_BEST_KEY)) || 0, shopEarned: Number(lsGet(SHOP_EARNED_KEY)) || 0, registerOpen: false, firstOrder: !lsGet(FIRST_ORDER_KEY),
-      wallet: Number(lsGet(WALLET_KEY) ?? lsGet(SHOP_EARNED_KEY)) || 0, owned: loadOwned(), trip: null, tripAt: '', tripTo: '', tripWas: 'there', tripOnFoot: false, openBiz: null, openBizAt: null, tripDone: [],
+      wallet: Number(lsGet(WALLET_KEY) ?? lsGet(SHOP_EARNED_KEY)) || 0, owned: loadOwned(), trip: null, tripAt: '', tripTo: '', tripWas: 'there', tripOnFoot: false, tripRide: '', openBiz: null, openBizAt: null, tripDone: [],
       marketPhase: 'aisles', cart: {}, shopperAt: '', scanned: 0, lastReceipt: null, stock: loadStock(), supplies: loadSupplies(), pantry: loadPantry(), deliveries: loadOrders(lsGet(DELIVERY_KEY)), candies: Number(lsGet(CANDY_KEY)) || 0, checkout: null, form: defaultForm(),
       touched: {}, submitted: false, submitting: false, submitError: '', slots: [], order: null, orderDrive: false,
       profile, prep: null, book: null, decorOpen: false, photoOpen: false, stickers: [], levelUp: null, room: null, tripFromRoom: false,
@@ -1100,6 +1102,28 @@ export class BuilderStore {
     const mine = myHouse();
     this.setState({ trip: 'back', tripAt: mine ? 'home:' + mine.id : '', tripTo: '', tripDone: [], tripFromRoom: true, tripOnFoot: false, registerOpen: false });
     this.pullUpAt(id);
+  };
+  /** Picked up by another player (src/mp/rides.ts): whatever you were doing in town, you're in their car now. */
+  rideAlong = (driver: string, name: string) => {
+    document.body.style.overflow = 'hidden';
+    this.setState({ trip: 'back', tripAt: '', tripTo: '', tripDone: [], tripFromRoom: true, tripOnFoot: true, tripRide: driver, registerOpen: false, cart: {}, marketPhase: 'aisles', shopperAt: '', scanned: 0, lastReceipt: null });
+    this.say(`You’re in ${name}’s car. Sit back and enjoy the ride!`);
+  };
+  /**
+   * Out of their car: into the place they went into with you (a shop, the market, a house; their house is a visit,
+   * yours is home), or on foot from where the car stopped (`x`, `y`, `a`).
+   */
+  rideDrop = (d: { place: string; x?: number; y?: number; a?: number }) => {
+    if (!this.state.trip && !this.state.tripRide) return;
+    const mine = myHouse();
+    let place = d.place.startsWith('home:') ? 'house:' + d.place.slice(5) : d.place;
+    if (mine && place === 'house:' + mine.id) place = MY_HOME_STOP;
+    if (place === 'pizzeria') place = '';
+    const at = d.x !== undefined && d.y !== undefined && Number.isFinite(d.x) && Number.isFinite(d.y) ? `at:${Math.round(d.x)},${Math.round(d.y)},${(d.a ?? 0).toFixed(2)}` : '';
+    document.body.style.overflow = 'hidden';
+    this.setState({ trip: 'back', tripAt: at, tripTo: '', tripDone: [], tripFromRoom: true, tripOnFoot: true, tripRide: '', registerOpen: false });
+    if (place) this.pullUpAt(place);
+    if (!place || this.state.trip === 'back') this.say('Out of the car, on foot. Walk anywhere you like, or follow the arrow home.');
   };
   /** You parked at Pizzeria Pool on a drive and went in: the trip's over, and the shop opens for the day. */
   enterPizzeria = () => {

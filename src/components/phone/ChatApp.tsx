@@ -6,6 +6,9 @@ import { useOnline } from '../../lib/useOnline';
 import { CHAT_MAX, town } from '../../mp/town';
 import { markChatSeen, useTownChange } from '../walk/walkUi';
 import { Pic } from '../ui/Pic';
+import { rides, ridePose } from '../../mp/rides';
+import { placeLabel } from '../drive/TownTogether';
+import '../drive/ride.css';
 
 const timeOf = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
@@ -47,6 +50,7 @@ export default function ChatApp({ onClose, here }: { onClose: () => void; here?:
           </span>
         </p>
       )}
+      <RideList canSay={canSay} />
       <ol ref={list} className="ch-list" aria-live="polite" aria-label="Messages">
         {lines.map((l, i) => {
           const first = i === 0 || lines[i - 1].name !== l.name || lines[i - 1].me !== l.me;
@@ -72,5 +76,29 @@ export default function ChatApp({ onClose, here }: { onClose: () => void; here?:
         <button type="submit" className="ch-send" disabled={!canSay || !text.trim()}>Send</button>
       </form>
     </div>
+  );
+}
+
+/** Rides: ask someone out driving for a lift (or, at the wheel yourself, offer anyone one). */
+function RideList({ canSay }: { canSay: boolean }) {
+  const t = town();
+  const st = rides().get();
+  const me = ridePose();
+  if (!canSay || st.ride || st.sent || st.invite) return null;
+  const driving = !!me?.driving;
+  const cars = t.cars(Date.now(), me ?? undefined).filter((c) => driving || !c.place);
+  if (!cars.length) return null;
+  return (
+    <details className="ch-rides">
+      <summary>{driving ? 'Give someone a ride' : `Get a ride · ${cars.length} driving`}</summary>
+      <ul>
+        {cars.map((c) => (
+          <li key={c.id}>
+            <span>{c.name} <small>{c.place ? `in ${placeLabel(c.place)}` : me ? `${Math.round(Math.hypot(c.x - me.x, c.y - me.y) / 10)} m away` : 'driving'}</small></span>
+            <button type="button" className="dt-ride" onClick={() => (driving ? rides().offer(c.id) : rides().ask(c.id))}>{driving ? 'Offer a ride' : 'Ask for a ride'}</button>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

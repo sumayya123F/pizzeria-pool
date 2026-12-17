@@ -61,7 +61,7 @@ export interface DeliveryDriveProps {
    * to your house, an ice cream van round (needs `van`), or a free drive round town with friends (`roam`: give
    * `stop={ROAM_STOP}` from together.ts and `together`).
    */
-  purpose?: 'delivery' | 'market' | 'home' | 'house' | 'friend' | 'place' | 'van' | 'roam' | 'pickup' | 'fare';
+  purpose?: 'delivery' | 'market' | 'home' | 'house' | 'friend' | 'place' | 'van' | 'roam' | 'pickup' | 'fare' | 'ride';
   /** what's in the car on a delivery (the words at the end: "Hot and perfect!" for a pizza) */
   goods?: Goods;
   /** Other places you may pull up at on the way (shops in town). Stopping at one ends the drive there. */
@@ -73,6 +73,12 @@ export interface DeliveryDriveProps {
   /** On foot, no car: you walk (no fuel, no traffic cameras), and these pets come along. */
   onFoot?: boolean;
   pets?: readonly { kind: string; name: string }[];
+  /**
+   * Riding in another player's car (src/mp/rides.ts): you don't drive. Each frame the car goes where theirs is
+   * (`pose`, null while it can't be seen), their car isn't drawn twice, and nothing of yours is sent to town.
+   * Use with purpose="ride", `stop={ROAM_STOP}` and `car` in their car's look.
+   */
+  ride?: { id: string; pose(): { x: number; y: number; a: number; v: number } | null };
 }
 
 /**
@@ -103,6 +109,7 @@ const WORDS = {
   home: { title: () => 'Drive back to the pizzeria', there: 'Home!', live: () => 'You’re back at Pizzeria Pool!', skip: () => 'You still get back to the pizzeria.', help: 'Drive back to', stop: 'to park' },
   friend: { title: (n: string) => `Drive to ${n}’s house`, there: 'You’re here!', live: (n: string) => `You’re at ${n}’s house!`, skip: (n: string) => `You still get to ${n}’s house.`, help: 'Drive to', stop: 'to visit' },
   place: { title: (n: string) => `Drive to ${n}`, there: 'You’re here!', live: (n: string) => `You’re at ${n}!`, skip: (n: string) => `You still get to ${n}.`, help: 'Drive to', stop: 'to park' },
+  ride: { title: (n: string) => `Riding with ${n}`, there: 'Out!', live: (n: string) => `Riding with ${n}.`, skip: () => 'You stay in the car.', help: 'You’re a passenger: sit back and ride. Your friend drives; get out when the car has stopped. There is no house to reach', stop: 'to park' },
   roam: { title: () => 'Driving around town', there: 'Done!', live: () => 'Done driving.', skip: () => 'You can drive around town together again any time.', help: 'Drive anywhere you like with your friends. There is no house to reach', stop: 'to park' },
   pickup: { title: (n: string) => `Pick up ${n}`, there: 'Picked up!', live: (n: string) => `${n} hops in the back.`, skip: (n: string) => `${n} still gets picked up.`, help: 'Drive the taxi to pick up your passenger at', stop: 'to pick up' },
   fare: { title: (n: string) => `Take ${n} there`, there: 'Dropped off!', live: (n: string) => `${n} pays the fare and hops out.`, skip: (n: string) => `${n} still gets there.`, help: 'Drive your passenger to', stop: 'to drop off' },
@@ -213,10 +220,13 @@ const copCar = (c: { x: number; y: number; a: number; v: number }): OtherCar => 
   id: 'police', name: 'Police', x: c.x, y: c.y, a: c.a, v: c.v, color: '#1E3A8A', model: 'hatch', roofSign: false, horn: 0, work: 'none', police: true,
 });
 
-export function DeliveryDrive({ customerName, houseId, car: carLook, weather = 'clear', reducedMotion = false, sfx, onCar, onDone, stop, from, purpose = 'delivery', goods = 'pizza', stops, van, together, onFoot: footProp, pets }: DeliveryDriveProps) {
+export function DeliveryDrive({ customerName, houseId, car: carLook, weather = 'clear', reducedMotion = false, sfx, onCar, onDone, stop, from, purpose = 'delivery', goods = 'pizza', stops, van, together, onFoot: footProp, pets, ride }: DeliveryDriveProps) {
   const isVan = purpose === 'van' && !!van;
-  const onFoot = !!footProp && !isVan;
-  const roam = purpose === 'roam';
+  const passenger = !!ride && !isVan;
+  const onFoot = !!footProp && !isVan && !passenger;
+  const roam = purpose === 'roam' || passenger;
+  const rideRef = useRef(ride);
+  rideRef.current = ride;
   const vanRef = useRef(van);
   vanRef.current = van;
   const togetherRef = useRef(together);
@@ -249,7 +259,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   const fuel = useRef<{ start: number; use: number; tank: number } | null>(null);
   if (!fuel.current) {
     const gar = getGarage();
-    fuel.current = isVan || onFoot ? { start: Infinity, use: 0, tank: 1 } : { start: fuelOf(gar), use: CAR_BY[gar.active].use, tank: CAR_BY[gar.active].tank };
+    fuel.current = isVan || onFoot || passenger ? { start: Infinity, use: 0, tank: 1 } : { start: fuelOf(gar), use: CAR_BY[gar.active].use, tank: CAR_BY[gar.active].tank };
   }
   /** Litres, as the gauge shows them: tenths when the tank is nearly dry. */
   const litres = (l: number) => `${l < 10 ? Math.floor(l * 10) / 10 : Math.round(l)} L`;
@@ -336,10 +346,10 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     const G = g.current;
     // the drive ended with the police still after you: the camera's ticket comes in the post
     if (G?.chase) { policeNews({ kind: 'fine', amount: FINE * G.chase.strikes }); G.chase = null; }
-    if (isVan || onFoot || !G || G.dist < 30) return;
+    if (isVan || onFoot || passenger || !G || G.dist < 30) return;
     updateGarage((x) => drove(x, G.dist, G.car.bumps));
     recordDrive();
-  }, [isVan, onFoot]);
+  }, [isVan, onFoot, passenger]);
 
   // fetch three.js (once per app run); fall back to the 2D drive if it fails or takes too long
   useEffect(() => {
@@ -368,7 +378,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
 
   const honk = useCallback(() => {
     const G = g.current!;
-    if (G.horn > 0.15 || G.phase === 'result') return;
+    if (G.horn > 0.15 || G.phase === 'result' || rideRef.current) return;
     G.horn = 0.5;
     G.events.push({ kind: 'honk' });
     cb.current.sfx?.('horn');
@@ -600,13 +610,22 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
       };
       if (G.phase === 'count') {
         const before = Math.ceil(G.count / COUNT_STEP);
-        G.count -= dt;
+        G.count -= rideRef.current ? G.count : dt;
         const now = Math.ceil(G.count / COUNT_STEP);
         if (G.count <= 0) {
           G.phase = 'drive'; setPhase('drive'); setCountLabel('Go!'); setLive('Go!');
           G.events.push({ kind: 'go' });
-          if (!onFoot) cb.current.sfx?.('start');
+          if (!onFoot && !rideRef.current) cb.current.sfx?.('start');
         } else if (now !== before) { setCountLabel(String(now)); setLive(String(now)); }
+      } else if (G.phase === 'drive' && rideRef.current) {
+        // a passenger: the car is wherever the driver's is (their smoothed position from town)
+        G.time += dt;
+        const p = rideRef.current.pose();
+        if (p) {
+          Object.assign(G.car, { x: p.x, y: p.y, a: p.a, vx: p.v * Math.cos(p.a), vy: p.v * Math.sin(p.a), steer: 0 });
+          G.dist += Math.hypot(G.car.x - G.lx, G.car.y - G.ly);
+          G.lx = G.car.x; G.ly = G.car.y;
+        }
       } else if (G.phase === 'drive') {
         G.time += dt;
         // boost pads: a push forwards and a higher top speed for a moment
@@ -760,18 +779,20 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         G.emit = 0.2;
         cb.current.onCar?.({ x: Math.round(G.car.x), y: Math.round(G.car.y), a: Math.round(G.car.a * 100) / 100 });
       }
-      if (G.phase !== 'result') togetherRef.current?.report(G.car);
+      if (G.phase !== 'result' && !rideRef.current) togetherRef.current?.report(G.car);
     };
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       if (document.hidden) return;
       const run = !G.paused;
       const tg = togetherRef.current;
       const cops = G.chase && policeOut(G.chase) ? [copCar(G.chase)] : G.copStay ? [G.copStay.car] : [];
-      G.others = tg ? (cops.length ? [...tg.cars(), ...cops] : tg.cars()) : cops;
+      const rid = rideRef.current?.id;
+      const theirs = tg ? (rid ? tg.cars().filter((c) => c.id !== rid) : tg.cars()) : [];
+      G.others = tg ? (cops.length ? [...theirs, ...cops] : theirs) : cops;
       const fol = tg?.follow() ?? null;
       if (run) update(dt);
       const events = G.events;
@@ -817,7 +838,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Escape' && phase === 'result') { e.preventDefault(); onContinue(); return; }
-    trapFocus(e, confirm ? keepDriving : askSkip);
+    trapFocus(e, confirm ? keepDriving : passenger ? () => {} : askSkip);
   };
   const onContinue = () => { if (result) finish(result); };
 
@@ -843,7 +864,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
   return (
     <div className="dv-bd" onPointerDown={(e) => { if (e.pointerType === 'touch' && !touch) setTouch(true); }}>
       <div className={'dv-dlg dv-' + sky + (is3d ? ' dv-3d' : '')} role="dialog" aria-modal="true" aria-labelledby="dv-title" aria-describedby="dv-help" onKeyDown={onKey}>
-        <div ref={stageRef} className="dv-stage" tabIndex={0} role="application" aria-roledescription="driving game" aria-label={`Drive to ${house.label}`} aria-describedby="dv-help" {...look.stage}>
+        <div ref={stageRef} className="dv-stage" tabIndex={0} role="application" aria-roledescription="driving game" aria-label={passenger ? `Riding with ${customerName}` : `Drive to ${house.label}`} aria-describedby="dv-help" {...look.stage}>
           <canvas key={mode} ref={canvasRef} className="dv-canvas" aria-hidden="true" />
         </div>
 
@@ -853,7 +874,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
             {!isVan && !roam && <p className="dv-addr"><PinIcon /> {house.label}</p>}
             <p className="dv-clock" title="The time in town: a day here lasts 24 minutes">Town time <span ref={clockRef}>{`${clockLabel(hourNow())}`}</span>{town.road && town.road.sky !== 'clear' && <span className="dv-wx"> · {town.road.snow ? 'Snow: icy roads' : 'Rain: slippery roads'}</span>}{town.fireworks && <span className="dv-wx"> · Fireworks tonight</span>}</p>
           </div>
-          {isVan ? van!.stats : (
+          {isVan ? van!.stats : passenger ? null : (
             <dl className="dv-stats">
               <div><dt>Time</dt><dd><span ref={timeRef}>0:00</span></dd></div>
               {!roam && !onFoot && <div><dt>Par</dt><dd>{fmtTime(par)}</dd></div>}
@@ -862,7 +883,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
               {!onFoot && <div className={'dv-fuel' + (fuel.current!.start / fuel.current!.tank < 0.2 ? ' low' : '')}><dt>Fuel</dt><dd><span ref={fuelRef}>{litres(fuel.current!.start)}</span></dd></div>}
             </dl>
           )}
-          <button type="button" className="btn btn-sm dv-skip" onClick={isVan ? askSkip : skip} disabled={phase === 'arrived' || phase === 'result'}>{isVan ? 'End round' : roam ? 'Stop driving' : onFoot ? 'Skip the walk' : 'Skip drive'}</button>
+          {!passenger && <button type="button" className="btn btn-sm dv-skip" onClick={isVan ? askSkip : skip} disabled={phase === 'arrived' || phase === 'result'}>{isVan ? 'End round' : roam ? 'Stop driving' : onFoot ? 'Skip the walk' : 'Skip drive'}</button>}
         </header>
 
         <canvas ref={miniRef} className="dv-mini" role="img" aria-label={isVan ? 'Town map: your van, busy spots in pink and phone orders in yellow' : roam ? 'Town map: your car, and your friends as coloured dots with their names' : `Town map: your car and ${house.label}, marked in yellow`} />
@@ -898,7 +919,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
           </div>
         )}
 
-        {phase !== 'result' && phase !== 'arrived' && (
+        {phase !== 'result' && phase !== 'arrived' && !passenger && (
           <button type="button" className="dv-phone" onClick={openPhone} aria-haspopup="dialog" aria-label="Open Slice Maps on your phone: search the town and get directions (M)">
             <span>Maps</span>
           </button>
@@ -917,7 +938,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         )}
 
         <p id="dv-help" className="vh">
-          {roam ? <>Drive anywhere you like with your friends: their cars show with their names over them. Tap Follow next to a friend and the yellow arrow points to them. Arrow keys or W A S D to drive, Space to honk, V to switch between the satellite view and the cartoon town, M to open Slice Maps. Press Escape to stop driving.</> : <>{isVan ? <>Drive the ice cream van round town. Stop and press Space or the horn button to beep: people come out of nearby houses and queue at the hatch. Busy spots are on the map in pink; phone orders in yellow. In the driver’s seat, look right (E, or swipe) to stand at the serving hatch and see the queue. Arrow keys or W A S D to drive.</> : <>{words.help} {house.label}</>}, marked with a big yellow arrow and a red pin. Arrow keys or W A S D to drive, Space to honk, V to switch between the satellite view and the cartoon town{is3d ? ', C to switch between the view behind the car and the driver’s seat; in the driver’s seat, swipe or drag sideways, or press Q and E, to look out of the side windows and back, and R to look ahead again' : ''}.
+          {passenger ? <>{words.help}. The other cars in town show with their names over them. V switches between the satellite view and the cartoon town{is3d ? ', C between the view behind the car and the front seat' : ''}.</> : roam ? <>Drive anywhere you like with your friends: their cars show with their names over them. Tap Follow next to a friend and the yellow arrow points to them. Arrow keys or W A S D to drive, Space to honk, V to switch between the satellite view and the cartoon town, M to open Slice Maps. Press Escape to stop driving.</> : <>{isVan ? <>Drive the ice cream van round town. Stop and press Space or the horn button to beep: people come out of nearby houses and queue at the hatch. Busy spots are on the map in pink; phone orders in yellow. In the driver’s seat, look right (E, or swipe) to stand at the serving hatch and see the queue. Arrow keys or W A S D to drive.</> : <>{words.help} {house.label}</>}, marked with a big yellow arrow and a red pin. Arrow keys or W A S D to drive, Space to honk, V to switch between the satellite view and the cartoon town{is3d ? ', C to switch between the view behind the car and the driver’s seat; in the driver’s seat, swipe or drag sideways, or press Q and E, to look out of the side windows and back, and R to look ahead again' : ''}.
           {house.bay ? 'Park in the marked bay in front of it, then press Enter or the Go in button to walk in.' : <>Stop in the yellow circle by the door {words.stop}.</>}
           {sides.length > 0 && ' You can also park in the bay outside any shop on the way and go in.'} Blue pads on the road give you a burst of speed. Press M to open Slice Maps on your phone: search for any place in town and get directions. Press Escape to skip the drive.</>}
         </p>
@@ -956,7 +977,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
         {phase === 'arrived' && (walkingInto
           ? <div className="dv-walking" aria-hidden="true">{walkingInto}</div>
           : <div className={'dv-delivered' + (reducedMotion ? '' : ' anim')} aria-hidden="true">{sideName || words.there}</div>)}
-        {!touch && phase !== 'result' && (
+        {!touch && phase !== 'result' && !passenger && (
           <p className="dv-keys" aria-hidden="true">
             <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd> {onFoot ? 'to walk' : 'to drive'} · {!onFoot && <><kbd>Space</kbd> {isVan ? 'beep' : 'honk'} · </>}<kbd>V</kbd> {style === 'satellite' ? 'cartoon' : 'satellite'}{is3d && <> · <kbd>C</kbd> camera</>}{is3d && view === 'driver' && <> · <kbd>Q</kbd><kbd>E</kbd> look</>} · <kbd>Esc</kbd> {isVan ? 'end' : roam ? 'stop' : 'skip'}
           </p>
@@ -971,7 +992,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
             onContextMenu={(e) => e.preventDefault()}><small>Beep</small></button>
         )}
 
-        {touch && phase !== 'result' && !(isVan && van!.busy) && (
+        {touch && phase !== 'result' && !passenger && !(isVan && van!.busy) && (
           <div className="dv-touch" aria-hidden="true">
             <div className="dv-steer">
               {pedal('left', 'Steer left', 'dv-left', <Chevron dir="left" />)}
