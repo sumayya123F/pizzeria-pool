@@ -9,6 +9,9 @@ import { fmt } from '../../lib/svg';
 import { levelOf } from '../../game/kitchen';
 import { account, useAccount } from '../../state/account';
 import { trapFocus } from '../checkout/ReviewDialog';
+import { LOOK_KEY, LookPicker, lookFor, randomLooks, readLooks, saveLooks, type MyLooks } from '../mp/LookPicker';
+import { CustomerBody } from '../shop/Customer';
+import { lsGet } from '../../lib/storage';
 import './account.css';
 import { SITE_URL } from '../../lib/site';
 
@@ -67,6 +70,10 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
   const myHouse = HOUSE_BY[useMyHouse()];
   const [moving, setMoving] = useState(false);
   const [sure, setSure] = useState(false);
+  // your character (optional): the one on this device to start with; nothing changes unless you pick something
+  const [looks, setLooks] = useState<MyLooks>(() => readLooks(lsGet(LOOK_KEY)) ?? randomLooks());
+  const [lookOpen, setLookOpen] = useState(false);
+  const [lookPicked, setLookPicked] = useState(false);
   useEffect(() => () => account.clearMessages(), []);
   const pick = (m: typeof mode) => { setMode(m); account.clearMessages(); };
 
@@ -101,11 +108,12 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (mode === 'in') void account.signIn(who, password);
+    if (mode === 'in') void account.signIn(who, password, lookPicked ? { [LOOK_KEY]: JSON.stringify(looks) } : undefined);
     else if (mode === 'up') {
       if (!USERNAME_RE.test(cleanUsername(username))) { setUErr('Use 3 to 20 letters or numbers (dots and _ are OK too).'); return; }
       if (!house) { setHErr('Choose your house first: it’s free.'); document.getElementById('acc-house')?.scrollIntoView({ block: 'center' }); return; }
       rememberHouseForAccount(house);
+      if (lookPicked) saveLooks(looks);
       void account.signUp(username, password, name, email);
     } else void account.resetPassword(email);
   };
@@ -161,6 +169,23 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
               {hErr && <p className="acc-err" role="alert">{hErr}</p>}
             </fieldset>
           </>
+        )}
+        {mode !== 'reset' && (
+          <div className={'acc-look' + (lookOpen ? ' open' : '')}>
+            <button type="button" className="acc-look-btn" aria-expanded={lookOpen} aria-controls="acc-look-pick" onClick={() => setLookOpen((o) => !o)}>
+              <span className="acc-look-mini" aria-hidden="true"><CustomerBody look={lookFor(looks, 'customer')} mood="happy" /></span>
+              <span className="acc-look-t">
+                <strong>Choose your character <small>(optional)</small></strong>
+                <small>{lookPicked ? 'This is you in town, at home and at school.' : mode === 'in' ? 'Skip it to keep the character saved with your account.' : 'Skip it and you can change it later in Play with friends.'}</small>
+              </span>
+              <span className="acc-look-arrow" aria-hidden="true">{lookOpen ? '▴' : '▾'}</span>
+            </button>
+            {lookOpen && (
+              <div id="acc-look-pick">
+                <LookPicker looks={looks} title="Your character" onChange={(l) => { setLooks(l); setLookPicked(true); }} />
+              </div>
+            )}
+          </div>
         )}
         {mode === 'reset' && (
           <>

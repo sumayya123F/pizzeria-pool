@@ -5,7 +5,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Customer } from '../components/shop/Customer';
 import { InviteNearby, JoinNearby, useNearbyCount } from '../components/mp/Nearby';
-import { myId, myLook } from '../components/mp/Multiplayer';
+import { myId } from '../components/mp/Multiplayer';
+import { myLook } from '../components/mp/LookPicker';
 import { canPlayNearby, nearbyHub } from '../mp/nearby';
 import type { CxMsg, Player, TransportStatus } from '../mp/protocol';
 import { electHost, joinOrder, makeRoomCode, normalizeRoomCode, uniqueNames } from '../mp/room';

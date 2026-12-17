@@ -5,6 +5,7 @@ import {
   AccountError, applySave, changedSinceSync, fetchAccount, isFresh, loadSession, markSynced, pushSave, refreshSession,
   sendReset, setNewCode, signIn, signOutRemote, signUp, snapshot, storeSession, takeLinkSession, type GameSave, type Session,
 } from '../lib/account';
+import { lsSet } from '../lib/storage';
 
 export interface AccountState {
   session: Session | null;
@@ -78,6 +79,7 @@ export class AccountStore {
 
   private forget() {
     this.checked = false;
+    this.keep = null;
     storeSession(null);
     this.set({ session: null, sync: 'idle', choose: null });
   }
@@ -89,11 +91,27 @@ export class AccountStore {
     } finally { this.set({ busy: false }); }
   }
 
-  signIn = (email: string, password: string) => this.run(async () => {
+  /**
+   * Things you chose while signing in (your character, say: { 'pp-mp-look': … }). They win over the account's saved
+   * game, which otherwise replaces this device's: they're put back after it and saved to the account.
+   */
+  private keep: Record<string, string> | null = null;
+  private putKept(): boolean {
+    const k = this.keep;
+    if (!k) return false;
+    this.keep = null;
+    for (const [key, v] of Object.entries(k)) lsSet(key, v);
+    return true;
+  }
+
+  signIn = (email: string, password: string, keep?: Record<string, string>) => this.run(async () => {
     const s = await signIn(email, password);
     storeSession(s);
     this.set({ session: s });
+    this.keep = keep && Object.keys(keep).length ? keep : null;
     await this.afterSignIn(s, true);
+    // no "which game?" question waiting: put them back now (else when you answer it)
+    if (!this.state.choose && this.putKept()) await this.save(true);
   });
 
   /** A new account: a username and a secret code you make up, a chef name, and an email only if you want one. */
@@ -159,6 +177,7 @@ export class AccountStore {
 
   private useSave(save: GameSave) {
     applySave(save);
+    this.putKept(); // differs from the account's game now, so it's saved after the reload
     this.set({ choose: null, sync: 'saved', savedAt: save.at });
     this.reload();
   }
@@ -166,7 +185,7 @@ export class AccountStore {
   /** Keep the account's game (this device's is replaced). */
   useCloud = () => { if (this.state.choose) this.useSave(this.state.choose.cloud); };
   /** Keep this device's game (the account's is replaced). */
-  keepLocal = () => { this.set({ choose: null }); void this.save(true); };
+  keepLocal = () => { this.set({ choose: null }); this.putKept(); void this.save(true); };
 
   /** Saves the game to the account if it changed (or always with `force`). */
   save = async (force = false, keepalive = false) => {

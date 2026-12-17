@@ -133,6 +133,51 @@ describe('accounts', () => {
     expect((srv.users[loginFor('sam')].meta.pp_save as GameSave).data['pp-shop-day']).toBe('2');
   });
 
+  it('the character you choose while signing in wins over the account’s, and is saved to it', async () => {
+    const OLD = JSON.stringify({ skin: '#F6D3B3', hair: '#2B2118', hairStyle: 0, shirt: '#C42F20', coat: '#FFFFFF' });
+    const NEW = JSON.stringify({ skin: '#7A4B2C', hair: '#B23A2A', hairStyle: 3, shirt: '#7A4FB5', coat: '#FFFFFF' });
+    play(5, 300);
+    ls['pp-mp-look'] = OLD;
+    const { a } = newStore();
+    await a.signUp('sam', 'pizza123', 'Sam');
+    const cloud = () => (srv.users[loginFor('sam')].meta.pp_save as GameSave).data;
+    expect(cloud()['pp-mp-look']).toBe(OLD);
+
+    // wrong code: nothing changes
+    ls = {};
+    const x = newStore();
+    await x.a.signIn('sam', 'nope', { 'pp-mp-look': NEW });
+    expect(x.a.state.error).not.toBe('');
+    expect(ls['pp-mp-look']).toBeUndefined();
+
+    // a brand-new device: the account's game comes over, with the character picked here
+    const b = newStore();
+    await b.a.signIn('sam', 'pizza123', { 'pp-mp-look': NEW });
+    expect(b.reloads()).toBe(1);
+    expect(ls['pp-shop-day']).toBe('5');
+    expect(ls['pp-mp-look']).toBe(NEW);
+    await b.a.save(); // after the reload, the next save takes it to the account
+    expect(cloud()['pp-mp-look']).toBe(NEW);
+
+    // the same game on both: saved to the account straight away
+    const OTHER = JSON.stringify({ skin: '#C68A5E', hair: '#D9A84A', hairStyle: 1, shirt: '#2F8F46', coat: '#FFFFFF' });
+    const c = newStore();
+    await c.a.signIn('sam', 'pizza123', { 'pp-mp-look': OTHER });
+    expect(c.reloads()).toBe(0);
+    expect(cloud()['pp-mp-look']).toBe(OTHER);
+
+    // both have a game: kept whichever you choose
+    ls = {};
+    play(2, 40);
+    const d = newStore();
+    await d.a.signIn('sam', 'pizza123', { 'pp-mp-look': NEW });
+    expect(d.a.state.choose).toBeTruthy();
+    expect(ls['pp-mp-look']).toBeUndefined(); // not until you answer
+    d.a.useCloud();
+    expect(ls['pp-shop-day']).toBe('5');
+    expect(ls['pp-mp-look']).toBe(NEW);
+  });
+
   it('saves only when something changed', async () => {
     play(3, 50);
     const { a } = newStore();
