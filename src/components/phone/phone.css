@@ -390,3 +390,5 @@
 .tvr-guide strong{display:block;font:700 16px Fredoka,sans-serif;color:var(--sm-ink)}
 .tvr-guide small{display:block;font:600 13.5px/1.3 Nunito,sans-serif;color:var(--sm-sub)}
 @media (prefers-color-scheme: dark){.tvr-pad button[aria-pressed="true"]{color:#2B2118}}
+.td-weather .td-gear{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:8px;padding:6px 8px;border-radius:12px;background:rgba(255,255,255,.55);font-size:14px}
+.td-weather .td-gear span{flex:1 1 100%}

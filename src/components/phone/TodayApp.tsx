@@ -5,6 +5,7 @@ import { fmt } from '../../lib/svg';
 import { collectJob, useJobs } from '../../state/today';
 import { usePizzaBuilder } from '../../state/usePizzaBuilder';
 import { Pic } from '../ui/Pic';
+import { GEAR_BY, gearFor, gearTip, isWinter } from '../../game/gear';
 
 const DAY = 24 * 60 * 60 * 1000;
 const WEEKDAY = (t: number) => new Date(t).toLocaleDateString(undefined, { weekday: 'long' });
@@ -43,6 +44,10 @@ export default function TodayApp({ onClose }: { onClose: () => void }) {
           <div>
             <h3>{w.name} in Slice Street</h3>
             <p>{w.blurb}</p>
+            <p className="td-gear">
+              {gearFor(w.id, isWinter(now)).map((g) => <Pic key={g} id={GEAR_BY[g].pic} size="1.4em" />)}
+              <span>{gearTip(w.id, isWinter(now))} {gearFor(w.id, isWinter(now)).length ? 'It’s all in the drawer in your bedroom.' : ''}</span>
+            </p>
             <p className="hm-small">It may change in about {hoursLeft} {hoursLeft === 1 ? 'hour' : 'hours'}.</p>
           </div>
         </section>

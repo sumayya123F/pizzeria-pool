@@ -18,6 +18,8 @@ import type { StepKind } from '../../game/recipes';
 import type { ChannelId } from '../../game/tv';
 import { TV_H, TV_W, drawTv, type TvInfo } from './tvDraw';
 import { createCookKit, stationFor } from './cookKit';
+import { umbrellaUp, type GearId } from '../../game/gear';
+import type { WeatherId } from '../../game/today';
 
 /** How high each floor is. */
 export const FLOOR_H = 2.8;
@@ -55,6 +57,10 @@ export interface HouseScene {
   /** Cooking: go to the right place in the kitchen for this step and do it (null: finished). `wait`: it's cooking
    *  (in the oven, in the fridge, in the blender). */
   cook(step: StepKind | null, wait?: boolean): void;
+  /** Wear this for the weather (taken from the drawer in your bedroom). */
+  wear(gear: readonly GearId[]): void;
+  /** The bottom drawer of the wardrobe you're at: pulled open (showing what's still in it), or shut. */
+  drawer(open: boolean): void;
   where(): { floor: number; x: number; z: number; outside: boolean };
   resize(): void;
   dispose(): void;
@@ -80,6 +86,9 @@ export interface HouseOptions {
   link?: HouseLink;
   /** your pets that walk about with you (from Paws & Whiskers): a puppy, a kitten or a bunny, and its name */
   pets?: { kind: string; name: string }[];
+  /** what you're wearing for the weather, and the weather (the umbrella goes up outside when it rains) */
+  gear?: readonly GearId[];
+  weather?: WeatherId;
 }
 
 
@@ -370,8 +379,15 @@ function furnInto(m: Merge, f: Furn, y0: number, r: () => number, trim: string, 
       break;
     case 'wardrobe':
       a(B, 0, 0, 0, w, h, d, '#B07A45'); a(B, 0, h, 0, w + 0.04, 0.05, d + 0.04, '#8B5A2B');
-      a(B, 0, 0.05, d / 2, 0.02, h - 0.1, 0.02, '#8B5A2B');
-      for (const x of [-0.06, 0.06]) a(O, x, 1.05, d / 2 + 0.02, 0.03, 0.03, 0.03, '#E0A02A');
+      // two doors on top, and two drawers underneath (the bottom one is where your umbrella, sunglasses, hat and
+      // scarf live)
+      a(B, 0, 0.62, d / 2, 0.02, h - 0.72, 0.02, '#8B5A2B');
+      for (const x of [-0.06, 0.06]) a(O, x, 1.15, d / 2 + 0.02, 0.03, 0.03, 0.03, '#E0A02A');
+      for (const y of [0.06, 0.33]) {
+        a(B, 0, y, d / 2, w - 0.08, 0.25, 0.025, '#C28B55');
+        a(O, 0, y + 0.11, d / 2 + 0.025, 0.06, 0.015, 0.015, '#E0A02A');
+      }
+      a(B, 0, 0.6, d / 2, w, 0.02, 0.025, '#8B5A2B');
       break;
     case 'arcade':
       a(B, 0, 0, 0, w, h, d, '#3B6FB6'); a(B, 0, 0.95, d / 2 - 0.15, w - 0.1, 0.5, 0.05, '#1E1E24', 0, -0.25);
@@ -889,7 +905,9 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
   const shadowTex = softDot(64, 0.1); texs.push(shadowTex);
   const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, color: '#000000', transparent: true, opacity: 0.22, depthWrite: false }); mats.push(shadowMat);
   const shadowGeo = new THREE.PlaneGeometry(0.8, 0.8).rotateX(-Math.PI / 2); geos.push(shadowGeo);
-  const me = buildYou(o.look, mat);
+  let gear: readonly GearId[] = o.gear ?? [];
+  const weather: WeatherId = o.weather ?? 'cloudy';
+  const me = buildYou(o.look, mat, { gear, open: umbrellaUp(gear, o.start === 'outside', weather) });
   geos.push(...me.geos);
   const myShadow = new THREE.Mesh(shadowGeo, shadowMat); myShadow.position.y = 0.01;
   me.group.add(myShadow);
@@ -937,13 +955,46 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
   tvScreen.visible = false;
   scene.add(tvScreen);
   let tvShow: (TvInfo & { ch: ChannelId }) | null = null, tvT = 0, tvDrawn = -1, tvFloor = 0;
+  // the wardrobe's bottom drawer, pulled out: a dark gap where it was, the drawer, and what's still in it
+  const drawerBox = new THREE.Group(), drawerSlide = new THREE.Group();
+  drawerBox.add(drawerSlide); drawerBox.visible = false; scene.add(drawerBox);
+  let drawerGeos: THREE.BufferGeometry[] = [], drawerK = 0, drawerWant = 0, drawerAt: Furn | null = null;
+  const fillDrawer = () => {
+    for (const c of [...drawerBox.children, ...drawerSlide.children]) if (c !== drawerSlide) c.removeFromParent();
+    for (const g of drawerGeos) g.dispose();
+    drawerGeos = [];
+    const f = drawerAt;
+    if (!f) return;
+    const B = SHAPES.box, dw = f.w - 0.08, dd = Math.min(0.42, f.d - 0.1);
+    const gap = new Merge();
+    gap.add(B, 0, 0.06, f.d / 2 + 0.004, dw, 0.25, 0.02, '#2A1E14');
+    const m = new Merge();
+    // the front (with its handle), the sides, the back and the bottom: it slides out towards you
+    m.add(B, 0, 0, 0, dw, 0.25, 0.025, '#C28B55');
+    m.add(SHAPES.ball, 0, 0.11, 0.025, 0.06, 0.015, 0.015, '#E0A02A');
+    for (const x of [-dw / 2 + 0.015, dw / 2 - 0.015]) m.add(B, x, 0.02, -dd / 2, 0.02, 0.17, dd, '#B07A45');
+    m.add(B, 0, 0.02, -dd, dw, 0.17, 0.02, '#B07A45');
+    m.add(B, 0, 0.02, -dd / 2, dw, 0.015, dd, '#9A6A3C');
+    // what you haven't taken: the folded umbrella, the sunglasses, the woolly hat, the scarf
+    const z = -dd / 2, step = dw / 4.4, at = (i: number) => -dw / 2 + step * (i + 0.7);
+    if (!gear.includes('umbrella')) { m.add(SHAPES.cyl12, at(0), 0.075, -dd * 0.9, 0.07, dd * 0.8, 0.07, '#9B6BD3', 0, Math.PI / 2); }
+    if (!gear.includes('sunglasses')) for (const x of [-0.045, 0.045]) m.add(SHAPES.cyl16, at(1) + x, 0.04, z, 0.075, 0.015, 0.065, '#1F2233');
+    if (!gear.includes('hat')) { m.add(SHAPES.ball, at(2), 0.06, z, 0.075, 0.05, 0.075, '#3B6FB6'); m.add(SHAPES.ball, at(2), 0.12, z, 0.025, 0.025, 0.025, '#F2F0EA'); }
+    if (!gear.includes('scarf')) { m.add(B, at(3), 0.03, z, 0.14, 0.05, dd * 0.7, '#D6453A'); m.add(B, at(3), 0.035, z + dd * 0.25, 0.145, 0.05, 0.03, '#F2F0EA'); }
+    const gg = gap.build(), mg = m.build();
+    drawerGeos = [gg, mg];
+    drawerBox.add(new THREE.Mesh(gg, mat));
+    drawerSlide.add(new THREE.Mesh(mg, mat));
+    drawerBox.position.set(f.x, f.floor * FLOOR_H + f.y, f.z);
+    drawerBox.rotation.set(0, f.yaw, 0);
+  };
   // cooking: the pans, the bowl, the oven door…, and where you're doing this step
   const kit = createCookKit(mat);
   scene.add(kit.group);
   me.arms[1].add(kit.hand);
   let cookStep: StepKind | null = null, cookWait = false, cookAt: Furn | null = null, cookT = 0, cookSide = 1;
   /** seeing through your eyes now (not outside, and not while cooking: then you see yourself at it) */
-  const eyesOn = () => eyes && !outside && !cookStep;
+  const eyesOn = () => eyes && !outside && !cookStep && !drawerWant;
   let last = '';
   /** walking to something on the other floor: up (or down) the stairs first, then on to this */
   let pending: SpotId | null = null;
@@ -1113,6 +1164,9 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
 
     // the TV, if it's on: a new picture now and then
     tvScreen.visible = !!tvShow && tvFloor <= floor && !outside;
+    drawerK += (drawerWant - drawerK) * (o.reduced ? 1 : Math.min(1, dt * 7));
+    drawerBox.visible = !!drawerAt && drawerK > 0.01 && !outside;
+    if (drawerAt) drawerSlide.position.set(0, 0.06, drawerAt.d / 2 + 0.03 + 0.34 * drawerK);
     if (tvShow && tvCtx) {
       tvT += dt;
       const fr = o.reduced ? 0 : Math.floor(tvT * 15);
@@ -1160,7 +1214,15 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     const k = o.reduced ? 1 : Math.min(1, dt * 5);
     cam.x += (pos.x - cam.x) * k; cam.z += (pos.z - cam.z) * k; cam.y += (y - cam.y) * k;
     me.group.visible = !(eyesOn() && !facade.visible);
-    if (cookStep && !script && !outside) {
+    if (drawerWant && drawerAt && !script && !outside) {
+      // at the drawer: from in front of the wardrobe and a little to the side, so you see yourself and what's in it
+      const f = drawerAt, fx = Math.sin(f.yaw), fz = Math.cos(f.yaw);
+      const sideOk = (sg: number) => { const q = floorOf(plan, floor).collide({ x: f.x + fx * 1.6 + fz * sg * 1.6, z: f.z + fz * 1.6 - fx * sg * 1.6 }); return Math.hypot(q.x - f.x, q.z - f.z); };
+      const sg = sideOk(1) >= sideOk(-1) ? 1 : -1;
+      shot.set(f.x + fx * 2.1 + fz * sg * 2.1, y + 2.6, f.z + fz * 2.1 - fx * sg * 2.1);
+      camera.position.lerp(shot, k);
+      camera.lookAt(f.x + fx * 0.55 + fz * sg * 0.2, y + 0.7, f.z + fz * 0.55 - fx * sg * 0.2);
+    } else if (cookStep && !script && !outside) {
       // cooking: from the side, a little behind you, so you see yourself at it (in either view)
       const fx = Math.sin(yaw), fz = Math.cos(yaw), sx = fz * cookSide, sz = -fx * cookSide;
       shot.set(pos.x - fx * 0.7 + sx * 2.5, y + 2.6, pos.z - fz * 0.7 + sz * 2.5);
@@ -1263,6 +1325,7 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
         doorWant = 1;
         runScript([...from, { x: 0, y: 0, z: doorZ + 0.6 }, { x: 0, y: 0, z: doorZ - 0.4 }, { x: inside.x, y: 0, z: inside.z - 0.4 }], 1.6, () => {
           outside = false; yaw = Math.PI; doorWant = 0;
+          me.dress(gear, false);
           pos = floorOf(plan, 0).nearestWalkable({ x: inside.x, z: inside.z - 0.4 });
         });
         // the door opens first, then in you go
@@ -1369,11 +1432,26 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       tvScreen.scale.set(sw, sh, 1);
       tvScreen.visible = true;
     },
+    wear(g) {
+      gear = [...g];
+      me.dress(gear, umbrellaUp(gear, outside, weather));
+      if (cookStep) me.hideUmbrella(true);
+      if (drawerWant) fillDrawer();
+    },
+    drawer(open) {
+      if (!open) { if (drawerWant) { drawerWant = 0; showFloors(); } return; }
+      const here = plan.furn.filter((f) => f.spot === 'drawer' && f.floor === floor);
+      drawerAt = here.sort((u, v) => Math.hypot(u.x - pos.x, u.z - pos.z) - Math.hypot(v.x - pos.x, v.z - pos.z))[0] ?? null;
+      drawerWant = drawerAt ? 1 : 0;
+      fillDrawer();
+      showFloors();
+    },
     cook(step, wait = false) {
       if (!step) {
         if (!cookStep) return;
         cookStep = null; cookAt = null; cookWait = false;
         kit.set(null, null, 0, false);
+        me.hideUmbrella(false);
         for (const a of me.arms) a.rotation.set(0, 0, 0);
         showFloors(); resize();
         return;
@@ -1382,6 +1460,7 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       if (pose) setPose(null);
       const was = cookStep;
       cookStep = step; cookWait = wait;
+      me.hideUmbrella(true);
       // the right place in the kitchen for this step: the worktop by the stove, the stove, or the fridge
       const kitchen = plan.furn.filter((f) => f.floor === floor && plan.rooms.find((r) => r.id === f.room)?.kind === 'kitchen');
       const stove = kitchen.find((f) => f.kind === 'stove');
@@ -1422,6 +1501,8 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       others.dispose();
       pets.dispose();
       kit.dispose();
+      me.dispose();
+      for (const g of drawerGeos) g.dispose();
       if (myBubble) { (myBubble.material as THREE.SpriteMaterial).map?.dispose(); myBubble.material.dispose(); }
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();

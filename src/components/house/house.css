@@ -106,3 +106,18 @@
   .hw-remote{left:10px;right:10px;width:auto;bottom:150px;padding:8px}
   .hw-remote-now{min-height:0}
 }
+/* the drawer in your bedroom: things to wear for the weather */
+.mw-panel.hw-drawer{left:auto;right:12px;transform:none;width:min(390px,calc(100% - 24px));max-height:min(64vh,560px);animation:none}
+@media (max-width:640px){.mw-panel.hw-drawer{left:10px;right:10px;width:auto;bottom:8px;max-height:48vh}}
+.hw-drawer-body{overflow:auto;padding:12px 14px;display:grid;gap:10px}
+.hw-drawer-tip{display:flex;gap:10px;align-items:center;margin:0;padding:10px 12px;border-radius:14px;background:#EAF3FB;font-weight:700;color:#1D2B3A}
+.hw-drawer-tip span{display:grid;gap:2px}
+.hw-drawer-tip strong{font:700 17px Fredoka,sans-serif}
+.hw-drawer-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hw-drawer-list li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:14px;border:2px solid #EFE4D2;background:#fff}
+.hw-drawer-list li.hw-drawer-want{border-color:#7FB2E5;background:#F4F9FE}
+.hw-drawer-list span{display:grid;gap:1px;color:#2B2118}
+.hw-drawer-list strong{font:700 16px Fredoka,sans-serif}
+.hw-drawer-list small{color:#6B5D50;font-weight:600}
+.hw-drawer-list em{font-style:normal;font-weight:800;font-size:12px;color:#2E6FB3}
+.hw-drawer-note{margin:0;font-size:13px}

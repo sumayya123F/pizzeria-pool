@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import type { Look } from '../../game/shop';
 import { lsGet, lsSet } from '../../lib/storage';
 import type { Role } from '../../mp/protocol';
-import { CustomerBody } from '../shop/Customer';
+import LookPreview3D from './LookPreview3D';
 import './looks.css';
 
 export const LOOK_KEY = 'pp-mp-look';
@@ -48,7 +48,7 @@ export function myLook(role: Role): Look {
   return lookFor(loadLooks(), role);
 }
 
-/** Choose what you look like, with a full-body preview (or `preview`, e.g. the chef in their hat and coat). */
+/** Choose what you look like, with yourself in 3D as you are at home and in town (or `preview`, e.g. the chef in their hat and coat). */
 export function LookPicker({ looks, role = 'customer', onChange, preview, title }: { looks: MyLooks; role?: Role; onChange: (l: MyLooks) => void; preview?: ReactNode; title?: string }) {
   const set = (patch: Partial<MyLooks>) => onChange({ ...looks, ...patch });
   const chef = role === 'chef';
@@ -66,7 +66,7 @@ export function LookPicker({ looks, role = 'customer', onChange, preview, title 
   return (
     <section className="mp-look" aria-labelledby="mp-look-h">
       <div className="mp-look-pre" aria-hidden="true">
-        {preview ?? <div className="mp-look-body"><CustomerBody look={lookFor(looks, 'customer')} mood="happy" /></div>}
+        {preview ?? <LookPreview3D look={lookFor(looks, 'customer')} />}
       </div>
       <div className="mp-look-opts">
         <div className="mp-look-h">

@@ -4,6 +4,7 @@
 // browsing. The floor plan and the walking rules are in game/grocery.ts; this file only draws them and moves you.
 
 import * as THREE from 'three';
+import type { GearId } from '../../game/gear';
 import {
   DEPT_BY, DOOR, FIXTURES, START, STORE, TILLS, atDoor, collide, deptKeys, faceAt, lookOf, nearestWalkable, pathTo, standFor, tillAt,
   type Face, type Fixture, type Look, type P2,
@@ -425,7 +426,7 @@ export interface WalkLink {
   said(): ReadonlyMap<string, string>;
 }
 
-export function createMarket(canvas: HTMLCanvasElement, o: { look: PersonLook; reduced: boolean; lowPower: boolean; from?: P2; onNear: (n: Near) => void; onArrive: (face: Face | null) => void; link?: WalkLink }): MarketScene {
+export function createMarket(canvas: HTMLCanvasElement, o: { look: PersonLook; reduced: boolean; lowPower: boolean; from?: P2; gear?: readonly GearId[]; onNear: (n: Near) => void; onArrive: (face: Face | null) => void; link?: WalkLink }): MarketScene {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !o.lowPower, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, o.lowPower ? 1.25 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -477,7 +478,7 @@ export function createMarket(canvas: HTMLCanvasElement, o: { look: PersonLook; r
   const shadow = (w: number, d: number) => { const s = new THREE.Mesh(shadowGeo, shadowMat); s.scale.set(w, 1, d); s.position.y = 0.01; return s; };
 
   // you, and your trolley
-  const me = buildYou(o.look, mat);
+  const me = buildYou(o.look, mat, { gear: o.gear });
   geos.push(...me.geos);
   me.group.add(shadow(0.8, 0.8));
   scene.add(me.group);
@@ -719,6 +720,7 @@ export function createMarket(canvas: HTMLCanvasElement, o: { look: PersonLook; r
     dispose() {
       dead = true;
       cancelAnimationFrame(raf);
+      me.dispose();
       document.removeEventListener('visibilitychange', onVis);
       basket.geometry.dispose();
       others.dispose();

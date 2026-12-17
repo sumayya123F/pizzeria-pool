@@ -11,6 +11,7 @@ import { account, useAccount } from '../../state/account';
 import { trapFocus } from '../checkout/ReviewDialog';
 import { LOOK_KEY, LookPicker, lookFor, randomLooks, readLooks, saveLooks, type MyLooks } from '../mp/LookPicker';
 import { CustomerBody } from '../shop/Customer';
+import LookPreview3D from '../mp/LookPreview3D';
 import { lsGet } from '../../lib/storage';
 import './account.css';
 import { SITE_URL } from '../../lib/site';
@@ -173,7 +174,7 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
         {mode !== 'reset' && (
           <div className={'acc-look' + (lookOpen ? ' open' : '')}>
             <button type="button" className="acc-look-btn" aria-expanded={lookOpen} aria-controls="acc-look-pick" onClick={() => setLookOpen((o) => !o)}>
-              <span className="acc-look-mini" aria-hidden="true"><CustomerBody look={lookFor(looks, 'customer')} mood="happy" /></span>
+              <span className="acc-look-mini" aria-hidden="true">{lookOpen ? <CustomerBody look={lookFor(looks, 'customer')} mood="happy" /> : <LookPreview3D look={lookFor(looks, 'customer')} close />}</span>
               <span className="acc-look-t">
                 <strong>Choose your character <small>(optional)</small></strong>
                 <small>{lookPicked ? 'This is you in town, at home and at school.' : mode === 'in' ? 'Skip it to keep the character saved with your account.' : 'Skip it and you can change it later in Play with friends.'}</small>

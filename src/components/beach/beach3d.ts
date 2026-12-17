@@ -6,6 +6,7 @@
 // The camera stands behind you, up on the promenade side, looking out to sea (+z is out to sea, x along the beach).
 
 import * as THREE from 'three';
+import type { GearId } from '../../game/gear';
 import { Merge, SHAPES, rng, softDot, textSprite, toon } from '../drive/three/kit';
 import { lookFrom, personGeometry } from '../drive/three/people';
 import { buildYou } from '../drive/three/walker';
@@ -107,7 +108,7 @@ function castleGeometry(stage: number) {
   return m.build();
 }
 
-export function createBeach(canvas: HTMLCanvasElement, o: { look: Look; reduced: boolean; lowPower: boolean; castle: number; shellsTaken: number[]; onNear: (n: BeachNear) => void; link?: BeachLink }): BeachScene {
+export function createBeach(canvas: HTMLCanvasElement, o: { look: Look; reduced: boolean; lowPower: boolean; castle: number; shellsTaken: number[]; gear?: readonly GearId[]; onNear: (n: BeachNear) => void; link?: BeachLink }): BeachScene {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !o.lowPower, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, o.lowPower ? 1.25 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -381,7 +382,7 @@ export function createBeach(canvas: HTMLCanvasElement, o: { look: Look; reduced:
   }
 
   /* ----- you ----- */
-  const me = buildYou(o.look, mat, { hat: false });
+  const me = buildYou(o.look, mat, { hat: false, gear: o.gear });
   geos.push(...me.geos);
   me.group.rotation.order = 'YXZ';
   const myShadow = new THREE.Mesh(shadowGeo, shadowMat); myShadow.scale.set(0.8, 1, 0.8);
@@ -654,6 +655,7 @@ export function createBeach(canvas: HTMLCanvasElement, o: { look: Look; reduced:
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', onVis);
       others.dispose();
+      me.dispose();
       castle.geometry.dispose();
       for (const rg of rings) rg.m.material.dispose();
       if (myBubble) { (myBubble.material as THREE.SpriteMaterial).map?.dispose(); myBubble.material.dispose(); }

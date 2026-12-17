@@ -14,7 +14,7 @@ export type RoomKind = 'hall' | 'landing' | 'kitchen' | 'living' | 'bedroom' | '
 /** Things you can do: each piece of furniture with a spot has a button when you stand in front of it. */
 export type SpotId =
   | 'out' | 'up' | 'down' | 'cook' | 'recipes' | 'pantry' | 'friends' | 'reviews' | 'menu' | 'photos' | 'challenges' | 'maps'
-  | 'sleep' | 'chefbook' | 'decor' | 'sound' | 'books' | 'read' | 'mirror' | 'eat' | 'balcony' | 'sofa' | 'tv';
+  | 'sleep' | 'chefbook' | 'decor' | 'sound' | 'books' | 'read' | 'mirror' | 'eat' | 'balcony' | 'sofa' | 'tv' | 'drawer';
 export type FurnKind =
   | 'frontdoor' | 'stairs' | 'stove' | 'cupboard' | 'fridge' | 'counter' | 'table' | 'sofa' | 'tv' | 'corkboard' | 'chalkboard'
   | 'photowall' | 'trophies' | 'sidetable' | 'bed' | 'desk' | 'easel' | 'radio' | 'bookcase' | 'armchair' | 'bath' | 'toilet'
@@ -76,7 +76,7 @@ const SPOT_LABEL: Record<SpotId, string> = {
   photos: 'Look at your photos', challenges: 'Chef Challenges', maps: 'Slice Maps', sleep: 'Have a nap',
   chefbook: 'Your Chef’s book', decor: 'Decorate your shop', sound: 'Radio: sound on or off', books: 'Your bookshelf',
   read: 'Sit and read', mirror: 'Look in the mirror', eat: 'Sit at the table', balcony: 'Lean on the railing',
-  sofa: 'Sit on the sofa', tv: 'Watch TV',
+  sofa: 'Sit on the sofa', tv: 'Watch TV', drawer: 'Open the drawer',
 };
 export const spotLabel = (s: SpotId) => SPOT_LABEL[s];
 
@@ -230,7 +230,7 @@ function cottage(): Plan {
   b.wall(Ba, 'w', 0.45, 'toilet', 0.45, 0.65, 0.75);
   b.wall(Bd, 'n', 0.55, 'bed', 1.6, 2.1, 0.55, 'sleep');
   b.wall(Bd, 'e', 0.72, 'desk', 1.2, 0.6, 0.75, 'chefbook');
-  b.wall(Bd, 'w', 0.32, 'wardrobe', 1.2, 0.6, 2);
+  b.wall(Bd, 'w', 0.32, 'wardrobe', 1.2, 0.6, 2, 'drawer');
   b.wall(Bd, 's', 0.62, 'easel', 0.7, 0.5, 1.4, 'decor');
   b.wall(Bd, 'n', 0.13, 'radio', 0.5, 0.4, 0.7, 'sound');
   return finish('cottage', 'Cottage', 'All on one floor: kitchen, living room, library, bedroom and bathroom.', 1, { x0: -6, z0: -4.5, x1: 6, z1: 4.5 }, b);
@@ -265,7 +265,7 @@ function townhouse(): Plan {
   b.wall(U, 'e', 0.2, 'plant', 0.5, 0.5, 1.1);
   b.wall(Bd, 'e', 0.4, 'bed', 1.6, 2.1, 0.55, 'sleep');
   b.wall(Bd, 'n', 0.5, 'desk', 1.2, 0.6, 0.75, 'chefbook');
-  b.wall(Bd, 's', 0.62, 'wardrobe', 1.2, 0.6, 2);
+  b.wall(Bd, 's', 0.62, 'wardrobe', 1.2, 0.6, 2, 'drawer');
   b.wall(Bd, 's', 0.2, 'easel', 0.7, 0.5, 1.4, 'decor');
   b.wall(Lb, 'w', 0.22, 'bookcase', 1.4, 0.45, 2.1, 'books');
   b.wall(Lb, 'w', 0.62, 'bookcase', 1.4, 0.45, 2.1, 'books');
@@ -309,7 +309,7 @@ function villa(): Plan {
   b.wall(U, 'e', 0.2, 'plant', 0.5, 0.5, 1.1);
   b.wall(Bd, 'e', 0.35, 'bed', 1.8, 2.1, 0.55, 'sleep');
   b.wall(Bd, 'n', 0.45, 'desk', 1.2, 0.6, 0.75, 'chefbook');
-  b.wall(Bd, 's', 0.55, 'wardrobe', 1.4, 0.6, 2);
+  b.wall(Bd, 's', 0.55, 'wardrobe', 1.4, 0.6, 2, 'drawer');
   b.wall(Bd, 'n', 0.12, 'radio', 0.5, 0.4, 0.7, 'sound');
   b.mid(Bd, 0.3, 0.75, 'easel', 0.7, 0.5, 1.4, 'n', 'decor');
   b.wall(Ba, 'n', 0.5, 'bath', 1.6, 0.75, 0.6);
@@ -355,7 +355,7 @@ function bungalow(): Plan {
   b.wall(Ba, 's', 0.25, 'toilet', 0.45, 0.65, 0.75);
   b.wall(Bd, 'e', 0.5, 'bed', 1.6, 2.1, 0.55, 'sleep');
   b.wall(Bd, 'n', 0.4, 'desk', 1.2, 0.6, 0.75, 'chefbook');
-  b.wall(Bd, 's', 0.2, 'wardrobe', 1.2, 0.6, 2);
+  b.wall(Bd, 's', 0.2, 'wardrobe', 1.2, 0.6, 2, 'drawer');
   b.wall(Bd, 's', 0.45, 'easel', 0.7, 0.5, 1.4, 'decor');
   b.wall(Bd, 'n', 0.13, 'radio', 0.5, 0.4, 0.7, 'sound');
   return finish('bungalow', 'Bungalow', 'A long house all on one floor: a hall from front to back, with the kitchen, library and bathroom on one side and the living room and bedroom on the other.', 1, { x0: -8, z0: -3.5, x1: 8, z1: 3.5 }, b);
@@ -393,7 +393,7 @@ function loft(): Plan {
   b.wall(U, 'e', 0.9, 'plant', 0.5, 0.5, 1.1);
   b.wall(Bd, 'e', 0.3, 'bed', 1.6, 2.1, 0.55, 'sleep');
   b.wall(Bd, 'n', 0.5, 'desk', 1.2, 0.6, 0.75, 'chefbook');
-  b.wall(Bd, 's', 0.7, 'wardrobe', 1.2, 0.6, 2);
+  b.wall(Bd, 's', 0.7, 'wardrobe', 1.2, 0.6, 2, 'drawer');
   b.wall(Bd, 's', 0.25, 'easel', 0.7, 0.5, 1.4, 'decor');
   b.wall(Bd, 'e', 0.85, 'radio', 0.5, 0.4, 0.7, 'sound');
   b.wall(Lb, 'n', 0.3, 'bookcase', 1.4, 0.45, 2.1, 'books');
@@ -451,7 +451,7 @@ function manor(): Plan {
   b.wall(U, 'w', 0.05, 'plant', 0.5, 0.5, 1.1);
   b.wall(Bd, 'e', 0.35, 'bed', 1.8, 2.1, 0.55, 'sleep');
   b.wall(Bd, 'n', 0.45, 'desk', 1.2, 0.6, 0.75, 'chefbook');
-  b.wall(Bd, 's', 0.55, 'wardrobe', 1.4, 0.6, 2);
+  b.wall(Bd, 's', 0.55, 'wardrobe', 1.4, 0.6, 2, 'drawer');
   b.mid(Bd, 0.3, 0.75, 'easel', 0.7, 0.5, 1.4, 'n', 'decor');
   b.wall(Ba, 'n', 0.5, 'bath', 1.6, 0.75, 0.6);
   b.wall(Ba, 'w', 0.5, 'basin', 0.6, 0.45, 0.85, 'mirror');
@@ -506,7 +506,7 @@ function family(): Plan {
   b.mid(Kd, 0.6, 0.45, 'rug', 1.8, 1.4, 0.02, 'n', undefined, false);
   b.wall(Bd, 'n', 0.6, 'bed', 1.4, 2.0, 0.55, 'sleep');
   b.wall(Bd, 'e', 0.5, 'desk', 1.2, 0.6, 0.75, 'chefbook');
-  b.wall(Bd, 'w', 0.3, 'wardrobe', 1.0, 0.55, 1.8);
+  b.wall(Bd, 'w', 0.3, 'wardrobe', 1.0, 0.55, 1.8, 'drawer');
   b.wall(Bd, 's', 0.8, 'easel', 0.7, 0.5, 1.4, 'decor');
   b.wall(P, 'e', 0.5, 'bed', 1.8, 2.1, 0.55);
   b.wall(P, 's', 0.2, 'plant', 0.5, 0.5, 1.1);
@@ -551,7 +551,7 @@ function flat(): Plan {
   b.wall(Ba, 'e', 0.55, 'toilet', 0.45, 0.65, 0.75);
   b.wall(Bd, 'w', 0.45, 'bed', 1.6, 2.1, 0.55, 'sleep');
   b.wall(Bd, 's', 0.3, 'desk', 1.2, 0.6, 0.75, 'chefbook');
-  b.wall(Bd, 'e', 0.25, 'wardrobe', 1.2, 0.6, 2);
+  b.wall(Bd, 'e', 0.25, 'wardrobe', 1.2, 0.6, 2, 'drawer');
   b.wall(Bd, 's', 0.78, 'easel', 0.7, 0.5, 1.4, 'decor');
   return finish('flat', 'Flat', 'A flat in a block of flats, all on one floor: kitchen, living room, a reading room, bedroom and bathroom. Higher up, you take the lift.', 1, { x0: -5.5, z0: -4, x1: 5.5, z1: 4 }, b);
 }

@@ -7,6 +7,7 @@ import type { Look } from '../../../game/shop';
 import { HATCH, type CarModel } from './car';
 import { buildYou } from './walker';
 import { toon } from './kit';
+import type { GearId } from '../../../game/gear';
 
 /** Where your eyes are (you-local metres) and where they look, for the first-person view on foot. */
 export const FOOT_EYE: [number, number, number] = [0, 1.5, 0.12];
@@ -17,9 +18,10 @@ export interface FootModel extends CarModel {
   hand(out: THREE.Vector3): THREE.Vector3;
 }
 
-export function buildFootModel(look: Look): FootModel {
+/** `gear`: what you took from the drawer at home; `wet`: it's raining or snowing (up goes the umbrella). */
+export function buildFootModel(look: Look, gear: readonly GearId[] = [], wet = false): FootModel {
   const mat = toon();
-  const you = buildYou(look, mat, { hat: false });
+  const you = buildYou(look, mat, { hat: false, gear, open: wet && gear.includes('umbrella') });
   const root = new THREE.Group();
   const chassis = new THREE.Group();
   root.add(chassis);
@@ -52,6 +54,7 @@ export function buildFootModel(look: Look): FootModel {
     hand(out) { return chassis.localToWorld(out.copy(handLocal)); },
     dispose() {
       you.geos.forEach((g) => g.dispose());
+      you.dispose();
       shadow.geometry.dispose(); (shadow.material as THREE.Material).dispose();
       mat.dispose();
     },
