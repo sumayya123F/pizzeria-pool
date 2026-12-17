@@ -107,6 +107,8 @@ export interface TownLink {
   cars(now?: number, near?: { x: number; y: number }): TownCar[];
   /** How many others are in town. */
   count(): number;
+  /** How many others can hear the town chat: everyone connected, out driving or not. */
+  people(): number;
   status(): TransportStatus | 'hidden';
   /** "Show me in town" */
   setShown(on: boolean): void;
@@ -280,6 +282,7 @@ export function createTown(o: TownOptions = {}): TownLink {
       return out.sort((a, b) => far(a) - far(b)).slice(0, TOWN_SHOWN);
     },
     count() { return link.cars().length; },
+    people() { let n = 0; for (const id of names.keys()) if (id !== meId) n++; return n; },
     status: () => (townShown() ? status : 'hidden'),
     setShown(on) {
       lsSet(SHOW_KEY, on ? '1' : '0');
