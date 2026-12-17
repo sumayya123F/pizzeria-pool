@@ -34,6 +34,8 @@ import { CHANNELS, CHANNEL_BY, showLine, type ChannelId } from '../../game/tv';
 import { townWeather } from '../../game/today';
 import { BUSINESS_BY, lastBusiness } from '../../businesses';
 import { setTvHere } from '../../state/tvRemote';
+import { getGear, toggleGear, useGear } from '../../state/gear';
+import { GEAR, gearFor, gearTip, isWinter } from '../../game/gear';
 import '../market/market.css';
 import './house.css';
 
@@ -45,7 +47,7 @@ export const leftHouse = () => { saved = null; };
 const VIEW_KEY = 'pp-house-view';
 
 /** Things only the owner can use. */
-const OWNER_ONLY = new Set<SpotId>(['cook', 'pantry', 'friends', 'reviews', 'menu', 'photos', 'challenges', 'maps', 'sleep', 'chefbook', 'decor', 'sound', 'books', 'mirror']);
+const OWNER_ONLY = new Set<SpotId>(['cook', 'pantry', 'friends', 'reviews', 'menu', 'photos', 'challenges', 'maps', 'sleep', 'chefbook', 'decor', 'sound', 'books', 'mirror', 'drawer']);
 
 export interface HouseWalkProps {
   houseId: string;
@@ -70,7 +72,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<HouseScene | null>(null);
   const [near, setNear] = useState<HouseNear>({ floor: 0, outside: true, spot: null, room: undefined, walking: false, busy: false });
-  const [panel, setPanel] = useState<null | 'book' | 'pantry' | 'read' | 'table'>(null);
+  const [panel, setPanel] = useState<null | 'book' | 'pantry' | 'read' | 'table' | 'drawer'>(null);
   /** at the kitchen table: what you're eating, and how much is left (1 → 0) */
   const [eating, setEating] = useState<{ name: string; left: number } | null>(null);
   const [atTable, setAtTable] = useState(false);
@@ -130,6 +132,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
         onArrive: (f) => arrive.current(f),
         onLift: setLift,
         pets: visitor || viewing ? [] : getPets(),
+        gear: visitor ? [] : getGear(), weather: townWeather().id,
         link: viewing ? undefined : {
           report: (fl, p) => presence.report(sceneId(fl), p),
           people: (fl) => presence.people(sceneId(fl)),
@@ -208,6 +211,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
       case 'read': scene.current?.pose('sit'); setPose('sit'); if (!visitor) setPanel('read'); else setNote('You sit down with a good book.'); return;
       case 'sleep': scene.current?.pose('lie'); setPose('lie'); setNote('Zzz… a lovely nap. You feel ready for anything!'); return;
       case 'mirror': setNote('Looking good, chef!'); return;
+      case 'drawer': scene.current?.drawer(true); setPanel('drawer'); return;
       case 'sofa': sitOnSofa(false); return;
       case 'tv':
         if (near.spot?.spot === 'sofa') { sitOnSofa(true); return; }
@@ -220,6 +224,11 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
       default: onSpot(spot);
     }
   };
+
+  // what you're wearing for the weather (from the drawer), and the drawer shut again when you're done
+  const gear = useGear();
+  useEffect(() => { if (!visitor) scene.current?.wear(gear); }, [gear, visitor]);
+  useEffect(() => { if (panel !== 'drawer') scene.current?.drawer(false); }, [panel]);
 
   // the TV here, for the Remote app on your phone (inside the house; not on a viewing)
   const useNow = useRef(use);
@@ -299,6 +308,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
             <option value="tv">Watch TV on the sofa</option>
             <option value="read">A comfy chair to read in</option>
             <option value="sleep">Your bed</option>
+            {!visitor && <option value="drawer">The drawer (umbrella, sunglasses, hat, scarf)</option>}
             <option value="out">The front door</option>
           </select>
         </label>
@@ -398,6 +408,35 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
           </div>
         </section>
       )}
+      {panel === 'drawer' && (() => {
+        const w = townWeather(), winter = isWinter(), want = gearFor(w.id, winter);
+        return (
+          <section className="mw-panel hw-drawer" role="dialog" aria-label="The drawer" style={{ ['--ac' as string]: '#3B6FB6' }}>
+            <div className="mw-panel-h">
+              <h3>The drawer</h3>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPanel(null)}>✕ Close</button>
+            </div>
+            <div className="hw-drawer-body">
+              <p className="hw-drawer-tip"><Pic name={w.name} size="2em" /><span><strong>{w.name} today</strong>{gearTip(w.id, winter)}</span></p>
+              <ul className="hw-drawer-list">
+                {GEAR.map((g) => {
+                  const on = gear.includes(g.id);
+                  return (
+                    <li key={g.id} className={want.includes(g.id) ? 'hw-drawer-want' : undefined}>
+                      <Pic id={g.pic} size="2.2em" />
+                      <span><strong>{g.name}</strong><small>{on ? 'You’re wearing it.' : g.why}</small>{want.includes(g.id) && !on && <em>Good for today</em>}</span>
+                      <button type="button" className={on ? 'btn btn-ghost btn-sm' : 'btn btn-primary btn-sm'} onClick={() => toggleGear(g.id)} aria-pressed={on}>
+                        {on ? 'Put back' : 'Take'}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="muted hw-drawer-note">What you take, you wear everywhere you walk: round the house, round town and at the beach.</p>
+            </div>
+          </section>
+        );
+      })()}
       {panel === 'read' && (
         <section className="mw-panel hw-read" role="dialog" aria-label="Your books" style={{ ['--ac' as string]: '#7A5230' }}>
           <div className="mw-panel-h">

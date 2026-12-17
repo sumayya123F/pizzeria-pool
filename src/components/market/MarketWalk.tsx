@@ -18,6 +18,7 @@ import { createMarket, type MarketScene, type Near } from './market3d';
 import { TownChat, recentSaid, useWalkPresence } from '../walk/walkUi';
 import { town } from '../../mp/town';
 import './market.css';
+import { getGear } from '../../state/gear';
 
 const TOPPING_IDS = ING.map((i) => i.id);
 /** Where you were standing (so after the till, "keep shopping" carries on from there). */
@@ -51,7 +52,7 @@ export default function MarketWalk({ onList }: { onList: () => void }) {
     try {
       const lowPower = (navigator.hardwareConcurrency || 8) <= 4 || matchMedia('(max-width: 560px)').matches;
       sc = createMarket(cv, {
-        look: playerLook(), reduced: store.reduced(), lowPower, from: lastPos,
+        look: playerLook(), reduced: store.reduced(), lowPower, from: lastPos, gear: getGear(),
         onNear: setNear,
         onArrive: (face) => { if (face) setPanel(face.dept); },
         link: { report: (p) => presence.report('market', p), people: () => presence.people('market'), said: () => recentSaid() },

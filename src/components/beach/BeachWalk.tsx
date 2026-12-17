@@ -13,6 +13,7 @@ import { Pic } from '../ui/Pic';
 import type { PlaceApi } from '../places/Civic';
 import { CASTLE_MAX, createBeach, type BeachNear, type BeachScene, type BeachSpot } from './beach3d';
 import '../market/market.css';
+import { getGear } from '../../state/gear';
 import './beach.css';
 
 /** What you've done at the beach today (the castle you built, the shells you took), and every shell you've found. */
@@ -52,7 +53,7 @@ export default function BeachWalk({ api, onLeave }: { api: PlaceApi; onLeave: ()
       const lowPower = (navigator.hardwareConcurrency || 8) <= 4 || matchMedia('(max-width: 560px)').matches;
       sc = createBeach(cv, {
         look: playerLook(), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, lowPower,
-        castle: saveRef.current.castle, shellsTaken: saveRef.current.shells, onNear: setNear,
+        castle: saveRef.current.castle, shellsTaken: saveRef.current.shells, gear: getGear(), onNear: setNear,
         link: { report: (p) => presence.report('beach', p), people: () => presence.people('beach'), said: () => recentSaid() },
       });
     } catch {

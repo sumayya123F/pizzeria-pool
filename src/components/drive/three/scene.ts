@@ -24,6 +24,7 @@ import { buildSignals3D } from './lights3d';
 import { lightClock } from '../../../game/lights';
 import { VAN, VAN_HEAD, buildIceVan, buildVanPeople, createVanFx, type VanModel } from './van';
 import { createWalkInFx, type WalkInFx } from './walker';
+import { getGear } from '../../../state/gear';
 
 interface Look {
   sky: string; horizon: string; fog: string; fogNear: number; fogFar: number;
@@ -160,7 +161,7 @@ export const createRenderer3D: CreateRenderer = (canvas: HTMLCanvasElement, setu
   const fast = setup.car.fast && !isVan && !onFoot;
   const shape = isVan ? VAN : PLAYER_SHAPES[setup.car.model ?? ''] ?? (fast ? SPORT : HATCH);
   const vanModel: VanModel | null = isVan ? buildIceVan() : null;
-  const footModel: FootModel | null = onFoot ? buildFootModel(playerLook()) : null;
+  const footModel: FootModel | null = onFoot ? buildFootModel(playerLook(), getGear(), rain) : null;
   const player: CarModel = vanModel ?? footModel ?? buildCar(shape, { paint: setup.car.color, roofSign: setup.car.roofSign, work: setup.car.work, stripes: fast, wing: fast, scale: fast ? 0.98 : 1, outline: true });
   castShadows(player.root);
   scene.add(player.root);

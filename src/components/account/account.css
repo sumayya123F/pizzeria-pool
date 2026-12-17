@@ -33,7 +33,7 @@
 .acc-look.open{border-color:var(--tomato)}
 .acc-look-btn{display:flex;align-items:center;gap:12px;width:100%;padding:8px 14px 8px 8px;border:0;border-radius:16px;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
 .acc-look-btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.acc-look-mini{flex:none;display:grid;place-items:start center;padding-top:6px;width:54px;height:64px;overflow:hidden;border-radius:12px;background:linear-gradient(#DCEEF0 72%,#C9B79C 72%)}
+.acc-look-mini{flex:none;display:grid;place-items:start center;padding-top:6px;position:relative;width:54px;height:64px;overflow:hidden;border-radius:12px;background:linear-gradient(#DCEEF0 72%,#C9B79C 72%)}
 .acc-look-mini svg{width:38px;height:auto;display:block}
 .acc-look-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .acc-look-t strong{font-weight:800}
@@ -41,3 +41,4 @@
 .acc-look-t>small{color:var(--muted);font-weight:600}
 .acc-look-arrow{flex:none;font-size:18px;color:var(--muted)}
 .acc-look .mp-look{margin:0 8px 8px;max-width:none;box-shadow:none;background:var(--surface-2,var(--surface))}
+.acc-look-mini .mp-look3d.close{position:absolute;inset:0}
