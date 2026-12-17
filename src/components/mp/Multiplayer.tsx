@@ -364,6 +364,17 @@ function CustomerView({ room, state }: { room: Room; state: RoomState }) {
   const here = (t: RoomTicket) => {
     if (room.send({ k: 'here', tid: t.id })) { room.say('That’s me!'); store.sfx('pop'); }
   };
+  // your pizza box on the counter: take it, open it, then say how it was
+  const [taken, setTaken] = useState<ReadonlySet<string>>(() => new Set());
+  const take = (t: RoomTicket) => {
+    setTaken((s) => new Set(s).add(t.id));
+    store.sfx('whoosh');
+    requestAnimationFrame(() => {
+      const card = document.getElementById(`rate-${t.id}`)?.closest('.mp-mine');
+      card?.scrollIntoView({ behavior: store.reduced() ? 'auto' : 'smooth', block: 'center' });
+      card?.querySelector<HTMLButtonElement>('.mp-rate-stars button')?.focus({ preventScroll: true });
+    });
+  };
   const place = (spec: OrderSpec) => {
     if (room.send({ k: 'order', spec })) {
       store.sfx('bell');
@@ -374,7 +385,7 @@ function CustomerView({ room, state }: { room: Room; state: RoomState }) {
   return (
     <div className="mp-cust">
       <div className="mps">
-        <CustomerStage state={state} roster={room.roster} me={room.me?.id ?? ''} says={room.says} onHere={here} />
+        <CustomerStage state={state} roster={room.roster} me={room.me?.id ?? ''} says={room.says} onHere={here} taken={taken} onTake={take} />
         <SayBar says={room.says} roster={room.roster} me={room.me?.id ?? ''} onSay={room.say} />
       </div>
       {!chefs && <p className="mp-note">No chefs here yet. Share the room code with a friend who wants to cook!</p>}

@@ -94,3 +94,12 @@
 .cpov-other.l .mps-tag{left:0;transform:none;align-items:flex-start}
 .cpov-other.r .mps-tag{left:auto;right:0;transform:none;align-items:flex-end}
 .cpov-other .mps-say::after{display:none}
+/* your box on the counter: tap it to take it, then it's open in front of you */
+.cpov-take{border:0;background:none;padding:0;cursor:pointer;font:inherit;animation:cpov-bob 1.4s ease-in-out infinite}
+.cpov-take:focus-visible{outline:4px solid #FFC94A;outline-offset:6px;border-radius:12px}
+.cpov-take-tag{position:absolute;left:50%;top:-1.6em;transform:translateX(-50%);white-space:nowrap;padding:4px 12px;border-radius:999px;background:#C42F20;color:#fff;font-weight:800;font-size:clamp(12px,2.2cqw,16px);box-shadow:0 4px 12px rgba(0,0,0,.25)}
+@keyframes cpov-bob{50%{transform:translateX(-50%) translateY(-4%)}}
+.cpov-open{bottom:6%;width:22cqw;animation:cpov-up .5s ease-out}
+.cpov-open .cpov-take-tag{background:#2F8F46;top:-1.2em}
+@keyframes cpov-up{from{transform:translateX(-50%) translateY(20%) scale(.8)}}
+@media (prefers-reduced-motion:reduce){.cpov-take,.cpov-open{animation:none}}

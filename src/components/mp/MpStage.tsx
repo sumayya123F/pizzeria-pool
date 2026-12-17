@@ -124,7 +124,11 @@ export function ChefFace({ look, size }: { look: Look; size: number }) {
 }
 
 /** Customers: you stand at the counter and watch the chefs make your pizza. */
-export function CustomerStage({ state, roster, me, says, onHere }: { state: RoomState; roster: RosterPlayer[]; me: string; says: SayLine[]; onHere?: (t: RoomTicket) => void }) {
+export function CustomerStage({ state, roster, me, says, onHere, taken, onTake }: {
+  state: RoomState; roster: RosterPlayer[]; me: string; says: SayLine[]; onHere?: (t: RoomTicket) => void;
+  /** tickets whose box you've taken off the counter (and opened), and taking one */
+  taken?: ReadonlySet<string>; onTake?: (t: RoomTicket) => void;
+}) {
   const bubbles = useBubbles(says);
   const chefs = roster.filter((p) => p.role === 'chef');
   const others = roster.filter((p) => p.role === 'customer' && p.id !== me);
@@ -157,7 +161,19 @@ export function CustomerStage({ state, roster, me, says, onHere }: { state: Room
           ))}
         </div>
         <div className="cpov-counter" aria-hidden="true"><span className="cpov-counter-top" /></div>
-        {cur && (
+        {cur && (cur.stage === 'served' || cur.stage === 'rated') && cur.spec.kind !== 'delivery' && (taken?.has(cur.id) || cur.stage === 'rated') ? (
+          // you took the box and opened it: there's your pizza
+          <div className="cpov-mine cpov-open" aria-hidden="true">
+            <BakedPizza pizza={cur.pizza} heat={cur.bakeHeat === undefined ? null : cur.bakeHeat * 100} cuts={cutsFor(cur.slices?.count)} label="" />
+            <span className="cpov-take-tag">Enjoy!</span>
+          </div>
+        ) : cur && cur.stage === 'served' && cur.spec.kind !== 'delivery' && onTake ? (
+          // it's on the counter for you: take it
+          <button type="button" className="cpov-mine cpov-take" onClick={() => onTake(cur)}>
+            <PizzaBox size={140} />
+            <span className="cpov-take-tag">Take your pizza</span>
+          </button>
+        ) : cur && (
           <div className={'cpov-mine' + (cur.stage === 'served' || cur.stage === 'rated' || cur.stage === 'delivering' ? '' : ' flat')} aria-hidden="true">
             {cur.stage === 'served' || cur.stage === 'rated' ? <PizzaBox size={140} />
               : cur.stage === 'delivering' ? <span className="cpov-away">On its way to your house!</span>
