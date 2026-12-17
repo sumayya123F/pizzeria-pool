@@ -54,3 +54,6 @@ export const rememberBusiness = (id: string) => lsSet(PICK_KEY, id);
 /** "None": you don't run a shop (you can still explore town, go to school and visit friends). */
 export const NO_WORK = 'none';
 export const hasNoWork = () => lsGet(PICK_KEY) === NO_WORK;
+/** "Taxi driver": you work at Seagull Cabs, driving a yellow cab round town and picking up fares. */
+export const TAXI_JOB = 'taxi';
+export const isTaxiJob = () => lsGet(PICK_KEY) === TAXI_JOB;

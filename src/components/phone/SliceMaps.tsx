@@ -21,6 +21,9 @@ import { fmt } from '../../lib/svg';
 import './phone.css';
 import { Pic } from '../ui/Pic';
 import { setLastPhoneApp } from './lastApp';
+import { canVisit } from '../../game/town';
+import { fareFor } from '../../game/taxi';
+import { wantTaxi } from '../../state/taxiIntent';
 
 export const APP_NAME = 'Slice Maps';
 
@@ -224,6 +227,20 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
   const navHere = !!navigating && !!sel && navigating.id === sel.id;
   // a player at home, and you're not driving: drive there from your house to visit
   const visitable = !!sel && sel.kind === 'player' && !onNavigate && !game.trip && !game.shop && !!sel.ref;
+  // a place in town, and you're not out already: go there now (drive yourself, or take a taxi to the door)
+  const goable = !!sel && sel.kind === 'shop' && !!sel.ref && canVisit(sel.ref) && !onNavigate && !game.trip && !game.shop;
+  const taxiFare = goable && sel!.ref !== 'Taxi' && sel!.ref !== 'Market' ? fareFor(dist) : 0;
+  const goThere = () => {
+    if (!sel?.ref) return;
+    onClose();
+    if (sel.ref === 'Market') store.openRoomMarket(); else store.driveToPlace(sel.id);
+  };
+  const takeTaxi = () => {
+    if (!sel || !taxiFare || !store.spendWallet(taxiFare, `Taxi to ${sel.name}`)) return;
+    wantTaxi({ m: 'ride', to: sel.id, from: { x: ox, y: oy }, fare: taxiFare });
+    onClose();
+    store.visitPlace('shop:Taxi');
+  };
   const status = sel ? `${sel.name}. ${sel.what}, ${sel.address}. ${fmtDistance(dist)} ${fromWhat}, about ${fmtDriveTime(secs)} by car.` : miss ? `${miss.note ?? 'Nothing found.'}${miss.didYouMean.length ? ' Did you mean ' + miss.didYouMean.map((h) => h.place.name).join(', or ') + '?' : ''}` : '';
 
   // looking round a house for sale: the phone's put away while you do
@@ -356,6 +373,15 @@ export function SliceMaps({ onClose, car, destination, onNavigate, navigating, o
                   {visitable && (
                     <button type="button" className="sm-btn sm-btn-visit" onClick={() => { const h = homes.find((x) => x.house.id === sel.ref); onClose(); store.driveToFriend(sel.ref!, h?.name ?? sel.name); }}>
                       Go visit
+                    </button>
+                  )}
+                  {goable && (
+                    <button type="button" className="sm-btn sm-btn-visit" onClick={goThere}>{sel.ref === 'Taxi' ? 'Go to the taxi office' : 'Go there'}</button>
+                  )}
+                  {taxiFare > 0 && (
+                    <button type="button" className="sm-btn sm-btn-taxi" onClick={takeTaxi} disabled={game.wallet < taxiFare}
+                      title={game.wallet < taxiFare ? `A taxi costs ${fmt(taxiFare)}: you have ${fmt(game.wallet)}` : undefined}>
+                      <Pic id="taxi" /> Taxi · {fmt(taxiFare)}
                     </button>
                   )}
                   {sel.info && (

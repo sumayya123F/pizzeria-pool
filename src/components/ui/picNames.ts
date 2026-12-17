@@ -6,6 +6,8 @@ export const PIC_OF: Record<string, string> = {
   "Beach": "beach",
   "Seagull Cabs": "taxi",
   "Taxi": "taxi",
+  "Taxi office": "taxi",
+  "Taxi driver": "taxi",
   "Paws & Whiskers": "paws",
   "Pets": "paws",
   "Pet shop": "paws",

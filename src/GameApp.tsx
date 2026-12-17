@@ -32,7 +32,8 @@ import { StoreContext, usePizzaBuilder } from './state/usePizzaBuilder';
 import { SITE_URL } from './lib/site';
 import { PIZZERIA_PATH, linkTo } from './lib/nav';
 import { IS_APP } from './lib/env';
-import { BUSINESSES, BUSINESS_BY, NO_WORK, hasNoWork, lastBusiness, rememberBusiness } from './businesses';
+import { BUSINESSES, BUSINESS_BY, NO_WORK, TAXI_JOB, hasNoWork, isTaxiJob, lastBusiness, rememberBusiness } from './businesses';
+import { wantTaxi } from './state/taxiIntent';
 import { NO_WEBGL_REASON, WORLD_STYLE_LABEL, effectiveWorldStyle, loadWorldStyle, otherWorldStyle, saveWorldStyle, webglAvailable } from './components/drive/worldStyle';
 import { onTownNews } from './state/townlife';
 import { MyCarButton } from './components/places/MyCar';
@@ -62,9 +63,9 @@ function WorldStyleButton({ onPick }: { onPick: () => void }) {
 /** The title screen: play (or continue), and a link to order real pizza on the website. */
 function TitleScreen({ onRun }: { onRun: (id: string) => void }) {
   const { s, store } = usePizzaBuilder();
-  const [biz, setBiz] = useState(() => (hasNoWork() ? NO_WORK : lastBusiness()));
-  const none = biz === NO_WORK;
-  const pick = BUSINESS_BY[none ? lastBusiness() : biz];
+  const [biz, setBiz] = useState(() => (hasNoWork() ? NO_WORK : isTaxiJob() ? TAXI_JOB : lastBusiness()));
+  const none = biz === NO_WORK, taxi = biz === TAXI_JOB;
+  const pick = BUSINESS_BY[none || taxi ? lastBusiness() : biz];
   const day = pick.day();
   const returning = day > 1 || s.shopEarned > 0;
   const [challenges, setChallenges] = useState(false);
@@ -89,6 +90,12 @@ function TitleScreen({ onRun }: { onRun: (id: string) => void }) {
             <small>{b.tagline} · Day {b.day()}</small>
           </button>
         ))}
+        <button type="button" role="radio" aria-checked={taxi} className={'title-biz-b' + (taxi ? ' on' : '')}
+          onClick={() => { setBiz(TAXI_JOB); rememberBusiness(TAXI_JOB); store.sfx('pop'); }}>
+          <Pic className="title-biz-i" name="Seagull Cabs" />
+          <strong>Taxi driver</strong>
+          <small>Drive a yellow cab for Seagull Cabs and pick up fares</small>
+        </button>
         <button type="button" role="radio" aria-checked={none} className={'title-biz-b' + (none ? ' on' : '')}
           onClick={() => { setBiz(NO_WORK); rememberBusiness(NO_WORK); store.sfx('pop'); }}>
           <Pic className="title-biz-i" name="None" />
@@ -98,6 +105,10 @@ function TitleScreen({ onRun }: { onRun: (id: string) => void }) {
       </div>
       {none ? (
         <MyHouseButton className="btn btn-primary btn-lg title-play">Go home and explore</MyHouseButton>
+      ) : taxi ? (
+        <button type="button" className="btn btn-primary btn-lg title-play" onClick={() => { wantTaxi({ m: 'work' }); store.visitPlace('shop:Taxi'); }}>
+          <Pic id="taxi" size="1.4em" /> Start a taxi shift
+        </button>
       ) : (
         <button type="button" className="btn btn-primary btn-lg title-play" onClick={() => (pick.component ? onRun(pick.id) : store.startShift(day))}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>

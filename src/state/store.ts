@@ -1065,7 +1065,8 @@ export class BuilderStore {
     const kind = kindOfStop(id);
     if (!canVisit(kind)) return;
     didDeed({ kind: 'visit', place: kind });
-    this.setState({ trip: 'visit', tripAt: id, tripWas: was });
+    // got where you were going (a place from your phone): after this, home
+    this.setState({ trip: 'visit', tripAt: id, tripWas: was, ...(this.state.tripTo === id ? { tripTo: '' } : {}) });
     this.sfx('bell');
     const shop = TOWN_SHOPS[kind];
     const name = SHOP_NAMES[kind] ?? kind;
@@ -1081,6 +1082,24 @@ export class BuilderStore {
     document.body.style.overflow = 'hidden';
     this.setState({ trip: 'back', tripAt: mine ? 'home:' + mine.id : '', tripTo: 'house:' + houseId, tripDone: [], tripFromRoom: true, tripOnFoot: false, registerOpen: false });
     this.say(`Drive to ${name}’s house: follow the yellow arrow, and stop by their door.`);
+  };
+  /** Go to a place in town (Slice Maps: "Go there"): out to your car and drive there, from your house (or the
+   *  pizzeria). After that, the drive goes home. */
+  driveToPlace = (id: string) => {
+    if (this.state.trip || !kindOfStop(id) || !canVisit(kindOfStop(id))) return;
+    const mine = myHouse();
+    const name = SHOP_NAMES[kindOfStop(id)] ?? 'there';
+    document.body.style.overflow = 'hidden';
+    this.setState({ trip: 'back', tripAt: mine ? 'home:' + mine.id : '', tripTo: id, tripDone: [], tripFromRoom: true, tripOnFoot: false, registerOpen: false });
+    this.say(`Drive to ${name}: follow the yellow arrow, and park in the bay outside.`);
+  };
+  /** Straight in at a place in town, without the drive (a taxi drops you at the door, or you start work there). Leaving,
+   *  you drive home from there. */
+  visitPlace = (id: string) => {
+    if (this.state.trip || !kindOfStop(id) || !canVisit(kindOfStop(id))) return;
+    const mine = myHouse();
+    this.setState({ trip: 'back', tripAt: mine ? 'home:' + mine.id : '', tripTo: '', tripDone: [], tripFromRoom: true, tripOnFoot: false, registerOpen: false });
+    this.pullUpAt(id);
   };
   /** You parked at Pizzeria Pool on a drive and went in: the trip's over, and the shop opens for the day. */
   enterPizzeria = () => {
