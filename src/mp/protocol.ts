@@ -181,6 +181,15 @@ export interface RideMsg { k: 'ride'; t: RideWord; to: string; p?: string }
 export type RideWord = 'offer' | 'ask' | 'yes' | 'no' | 'in' | 'drop' | 'out' | 'cancel';
 export const RIDE_WORDS: readonly RideWord[] = ['offer', 'ask', 'yes', 'no', 'in', 'drop', 'out', 'cancel'];
 
+/**
+ * Using something in a friend's house, for one player (`to`): `s` is the thing (a SpotId, e.g. 'drawer').
+ * `ask`: (guest) can I use it? `yes`: (owner) go ahead, just this once. `mine`: (owner) I'll open it for you (they walk
+ * over to it). `open`: (owner) there, I've opened it. `no`: no. `cancel`: (guest) never mind.
+ */
+export interface UseMsg { k: 'use'; t: UseWord; to: string; s: string }
+export type UseWord = 'ask' | 'yes' | 'mine' | 'open' | 'no' | 'cancel';
+export const USE_WORDS: readonly UseWord[] = ['ask', 'yes', 'mine', 'open', 'no', 'cancel'];
+
 /* ---------- host → all ---------- */
 
 export type TicketMeta = Omit<RoomTicket, 'pizza'>;
@@ -219,11 +228,11 @@ export interface CxMsg {
 }
 
 /** Anything on the wire. */
-export type WireMsg = ClientMsg | StateMsg | CxMsg | WalkMsg | TownSayMsg | ClassMsg | RideMsg;
+export type WireMsg = ClientMsg | StateMsg | CxMsg | WalkMsg | TownSayMsg | ClassMsg | RideMsg | UseMsg;
 
 export type TransportStatus = 'connecting' | 'online' | 'offline' | 'full';
 
-const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'bots', 'sync', 'car', 'drv', 'emote', 'say', 'st', 'cx', 'wlk', 'tsay', 'cls', 'ride']);
+const KINDS = new Set<WireMsg['k']>(['order', 'cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'bots', 'sync', 'car', 'drv', 'emote', 'say', 'st', 'cx', 'wlk', 'tsay', 'cls', 'ride', 'use']);
 const NEEDS_TID = new Set<WireMsg['k']>(['cancel', 'claim', 'unclaim', 'edit', 'stage', 'serve', 'rate', 'call', 'here', 'car']);
 
 /** Cheap shape check for anything received; deep validation happens in the reducer. */
@@ -241,6 +250,8 @@ export function parseWire(x: unknown): WireMsg | null {
   if (m.k === 'wlk' && m.off !== 1 && (typeof m.s !== 'string' || m.s.length > 40 || !Array.isArray(m.p) || m.p.length !== 4 || !m.p.every((v) => typeof v === 'number' && Number.isFinite(v)))) return null;
   if (m.k === 'ride' && (typeof m.t !== 'string' || !RIDE_WORDS.includes(m.t as RideWord) || typeof m.to !== 'string' || !m.to || m.to.length > 64
     || (m.p !== undefined && (typeof m.p !== 'string' || m.p.length > 40)))) return null;
+  if (m.k === 'use' && (typeof m.t !== 'string' || !USE_WORDS.includes(m.t as UseWord) || typeof m.to !== 'string' || !m.to || m.to.length > 64
+    || typeof m.s !== 'string' || !m.s || m.s.length > 20)) return null;
   if (m.k === 'cx' && ((m.t !== 'go' && m.t !== 'done') || typeof m.r !== 'number')) return null;
   return m as unknown as WireMsg;
 }

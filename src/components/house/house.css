@@ -121,3 +121,9 @@
 .hw-drawer-list small{color:#6B5D50;font-weight:600}
 .hw-drawer-list em{font-style:normal;font-weight:800;font-size:12px;color:#2E6FB3}
 .hw-drawer-note{margin:0;font-size:13px}
+/* asking to use a friend's things, and being asked */
+.hw-ask{position:absolute;left:50%;top:186px;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin:0;padding:10px 14px;border-radius:16px;background:#FFFDF7;border:2px solid #7A5230;box-shadow:0 8px 22px rgba(0,0,0,.22);z-index:4;max-width:calc(100% - 24px);text-align:center}
+.hw-ask > span:first-child{display:flex;flex-direction:column;gap:2px}
+.hw-ask small{color:#6B5B4B;font-weight:700}
+.hw-ask-in{border-color:#C42F20}
+.hw-ask-btns{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}

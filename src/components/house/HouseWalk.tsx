@@ -14,6 +14,8 @@ import { myCar } from '../../state/garage';
 import { fmt } from '../../lib/svg';
 import { lsGet, lsSet } from '../../lib/storage';
 import { town } from '../../mp/town';
+import { homeAt } from '../../mp/homes';
+import { SliceMapsLayer } from '../phone/PhoneButton';
 import { HomeButton } from '../room/RoomButton';
 import { Bookshelf } from '../room/Bookshelf';
 import { playerLook } from '../drive/walkIn';
@@ -48,6 +50,13 @@ const VIEW_KEY = 'pp-house-view';
 
 /** Things only the owner can use. */
 const OWNER_ONLY = new Set<SpotId>(['cook', 'pantry', 'friends', 'reviews', 'menu', 'photos', 'challenges', 'maps', 'sleep', 'chefbook', 'decor', 'sound', 'books', 'mirror', 'drawer']);
+/** The owner's things a visitor can ask to use ("Can I …?"), once the owner says yes (just that once). */
+const ASK: Partial<Record<SpotId, string>> = {
+  cook: 'cook in your kitchen', pantry: 'open your fridge', maps: 'use your phone', sleep: 'have a nap on your bed',
+  sound: 'switch your radio on or off', mirror: 'look in your mirror', drawer: 'open your drawer',
+};
+/** How long an ask waits for an answer. */
+const ASK_MS = 45_000;
 
 export interface HouseWalkProps {
   houseId: string;
@@ -86,6 +95,18 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
   const tvIntent = useRef(false);
   const arrive = useRef<(f: Furn | null) => void>(() => {});
   const [note, setNote] = useState('');
+  // visiting: asking the owner to use one of their things (and waiting for the answer), and the one thing they said
+  // yes to (it's used straight away, just that once)
+  const [asking, setAsking] = useState<{ spot: SpotId; to: string; mine?: boolean } | null>(null);
+  const askRef = useRef(asking);
+  askRef.current = asking;
+  const lent = useRef<SpotId | null>(null);
+  /** a panel opened with the owner's yes (cooking, the drawer): you can use it like they would */
+  const [borrowed, setBorrowed] = useState(false);
+  const [phone, setPhone] = useState(false);
+  // at home: friends asking to use your things, and the one you're walking over to open for them
+  const [asks, setAsks] = useState<{ from: string; name: string; spot: SpotId; at: number }[]>([]);
+  const openFor = useRef<{ from: string; spot: SpotId } | null>(null);
   // your pets that walk about the house with you (the ones in the scene, in its order)
   const allPets = usePets();
   const myPets = visitor || viewing ? [] : walkers(allPets);
@@ -165,7 +186,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
     scene.current?.pose('sit'); setPose('sit'); setOnSofa(true);
     if (tv) setTvCh((c) => c ?? 'news');
   };
-  arrive.current = (f) => { if (tvIntent.current) { tvIntent.current = false; if (f?.kind === 'sofa') sitOnSofa(true); } };
+  arrive.current = (f) => { if (openFor.current && f?.spot === openFor.current.spot) opened(); if (tvIntent.current) { tvIntent.current = false; if (f?.kind === 'sofa') sitOnSofa(true); } };
   // the TV: what's on, and the line being said (it changes every few seconds)
   useEffect(() => {
     if (!tvCh) { scene.current?.tv(null); setTvLine(''); return; }
@@ -205,7 +226,14 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
   const use = (spot: SpotId) => {
     if (viewing && (OWNER_ONLY.has(spot) || spot === 'recipes')) { setNote('Buy the house and it’s all yours!'); return; }
     if (viewing && spot === 'out') { viewing.onClose(); return; }
-    if (visitor && OWNER_ONLY.has(spot)) { setNote(`That's ${visitor}'s. Ask them!`); return; }
+    if (visitor && OWNER_ONLY.has(spot)) {
+      if (lent.current !== spot) { askFor(spot); return; }
+      // they said yes: use it now (and next time, ask again)
+      lent.current = null;
+      if (spot === 'cook' || spot === 'pantry' || spot === 'drawer') setBorrowed(true);
+      if (spot === 'maps') { setPhone(true); return; }
+      if (spot === 'sound') { store.toggleSound(); store.toast(s.soundOn ? 'Radio off' : 'Radio on'); return; }
+    }
     switch (spot) {
       case 'up': case 'down': standUp(); scene.current?.climb(); return;
       case 'cook': case 'recipes': setPanel('book'); return;
@@ -225,6 +253,78 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
       case 'out': if (visitor) { onSpot('out'); return; } saved = null; onSpot('out'); return;
       default: onSpot(spot);
     }
+  };
+
+  // visiting: ask the owner (they're at home: their car is parked at this house)
+  const askFor = (spot: SpotId) => {
+    const what = ASK[spot];
+    if (!what) { setNote(`That's ${visitor}'s. Only ${visitor} can open it.`); return; }
+    if (askRef.current) { setNote(`Wait for ${visitor} to answer first.`); return; }
+    const to = town().cars().find((c) => c.place === homeAt(houseId))?.id;
+    if (!to || !town().useSend(to, 'ask', spot)) { setNote(`${visitor} can’t hear you right now. Try again in a moment.`); return; }
+    setNote('');
+    setAsking({ spot, to });
+  };
+  const cancelAsk = () => {
+    const a = askRef.current;
+    if (a) town().useSend(a.to, 'cancel', a.spot);
+    setAsking(null);
+  };
+  useEffect(() => {
+    if (!asking) return;
+    const id = window.setTimeout(() => { setAsking(null); setNote(`${visitor} didn’t answer. Ask again?`); }, ASK_MS);
+    return () => window.clearTimeout(id);
+  }, [asking, visitor]);
+  useEffect(() => { if (!panel) setBorrowed(false); }, [panel]);
+  useEffect(() => {
+    if (!visitor || viewing) return;
+    return town().onUse((from, m) => {
+      const a = askRef.current;
+      if (!a || from !== a.to || m.s !== a.spot) return;
+      if (m.t === 'no') { setAsking(null); setNote(`${visitor} said no. Maybe next time!`); return; }
+      if (m.t === 'mine') { setAsking({ ...a, mine: true }); return; }
+      if (m.t === 'yes' || m.t === 'open') {
+        setAsking(null);
+        setNote(m.t === 'open' ? `${visitor} opened it for you.` : `${visitor} said yes!`);
+        lent.current = a.spot;
+        useNow.current(a.spot);
+      }
+    });
+  }, [visitor, viewing]);
+
+  // at home: a friend in your house asks to use something
+  useEffect(() => {
+    if (visitor || viewing) return;
+    const inHouse = (id: string) => Array.from({ length: plan.floors }, (_, fl) => fl).some((fl) => town().walkers(sceneId(fl)).some((w) => w.id === id));
+    return town().onUse((from, m) => {
+      const spot = m.s as SpotId;
+      if (m.t === 'cancel') { setAsks((l) => l.filter((x) => x.from !== from)); return; }
+      if (m.t !== 'ask' || !ASK[spot] || !inHouse(from)) return;
+      store.sfx('pop');
+      setAsks((l) => [...l.filter((x) => x.from !== from), { from, name: town().nameOf(from) ?? 'Your friend', spot, at: Date.now() }]);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visitor, viewing, houseId]);
+  useEffect(() => {
+    if (!asks.length) return;
+    const id = window.setInterval(() => setAsks((l) => { const t = Date.now(), k = l.filter((x) => t - x.at < ASK_MS); return k.length === l.length ? l : k; }), 1000);
+    return () => window.clearInterval(id);
+  }, [asks.length]);
+  const answer = (a: { from: string; name: string; spot: SpotId }, t: 'yes' | 'mine' | 'no') => {
+    setAsks((l) => l.filter((x) => x.from !== a.from));
+    if (!town().useSend(a.from, t, a.spot) || t !== 'mine') return;
+    // walk over and open it for them; they get it when you're there
+    setPanel(null); standUp(); tvIntent.current = false;
+    openFor.current = { from: a.from, spot: a.spot };
+    if (!scene.current?.walkToSpot(a.spot)) opened();
+  };
+  const opened = () => {
+    const o = openFor.current;
+    if (!o) return;
+    openFor.current = null;
+    town().useSend(o.from, 'open', o.spot);
+    if (o.spot === 'drawer') { scene.current?.drawer(true); window.setTimeout(() => scene.current?.drawer(false), 2500); }
+    setNote(`You opened it for ${town().nameOf(o.from) ?? 'your friend'}.`);
   };
 
   // what you're wearing for the weather (from the drawer), and the drawer shut again when you're done
@@ -249,7 +349,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
   else if (pose) act = { label: pose === 'lie' ? 'Get up' : 'Stand up', run: () => { standUp(); setPanel(null); } };
   else if (spot?.spot) {
     const sp = spot.spot;
-    act = { label: sp === 'out' && viewing ? 'End the tour' : sp === 'out' && visitor ? `Leave ${visitor}'s house` : spotLabel(sp), run: () => use(sp) };
+    act = { label: sp === 'out' && viewing ? 'End the tour' : sp === 'out' && visitor ? `Leave ${visitor}'s house` : visitor && !viewing && ASK[sp] ? `${spotLabel(sp)} (ask ${visitor})` : spotLabel(sp), run: () => use(sp) };
   }
   const actRef = useRef<() => void>(() => {});
   actRef.current = act?.run ?? (() => {});
@@ -333,6 +433,26 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
       </p>
       <p className="vh" aria-live="polite">{where}</p>
       {note && <p className="hw-note" role="status">{note}</p>}
+      {asking && (
+        <div className="hw-ask" role="status">
+          <span><strong>{asking.mine ? `${visitor} is coming to open it for you…` : `You asked ${visitor}: “Can I ${ASK[asking.spot]}?”`}</strong>{!asking.mine && <small>Waiting for them to answer…</small>}</span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={cancelAsk}>Never mind</button>
+        </div>
+      )}
+      {asks.length > 0 && (() => {
+        const a = asks[0];
+        return (
+          <div className="hw-ask hw-ask-in" role="alertdialog" aria-labelledby="hw-ask-h">
+            <span><strong id="hw-ask-h">{a.name} asks: “Can I {ASK[a.spot]}?”</strong>{asks.length > 1 && <small>{asks.length - 1} more waiting</small>}</span>
+            <span className="hw-ask-btns">
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => answer(a, 'yes')}>Yes, go ahead</button>
+              <button type="button" className="btn btn-soft btn-sm" onClick={() => answer(a, 'mine')}>I’ll open it for you</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => answer(a, 'no')}>No</button>
+            </span>
+          </div>
+        );
+      })()}
+      {phone && <SliceMapsLayer app="maps" onClose={() => setPhone(false)} />}
       {lift !== null && plan.flat && (
         <p className="hw-lift" role="status" aria-label={`In the lift: floor ${lift}`}>
           <span className="hw-lift-arrow" aria-hidden="true">▲</span>
@@ -358,7 +478,7 @@ export default function HouseWalk({ houseId, visitor: guest, onSpot, onList, vie
       {!near.outside && <p className="hw-room" aria-hidden="true">{near.room?.name ?? ''}{plan.floors > 1 ? <small>{near.floor ? ' · upstairs' : ' · downstairs'}</small> : null}</p>}
 
       {(panel === 'book' || panel === 'pantry') && (
-        <Cooking mode={panel} visitor={visitor} onStep={cookStep} onClose={() => setPanel(atTable ? 'table' : null)} onShop={() => { setPanel(null); standUp(); saved = null; onSpot('out'); }} />
+        <Cooking mode={panel} visitor={borrowed ? undefined : visitor} onStep={cookStep} onClose={() => setPanel(atTable ? 'table' : null)} onShop={() => { setPanel(null); standUp(); saved = null; onSpot('out'); }} />
       )}
       {onSofa && !panel && (
         <section className="hw-remote" aria-label="The TV remote">

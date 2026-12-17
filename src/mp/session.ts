@@ -477,6 +477,7 @@ export function createRoomSession(o: RoomSessionOptions): RoomSession {
       case 'tsay':
       case 'cls':
       case 'ride':
+      case 'use':
         return;
       default:
         handleRequest(msg, from);

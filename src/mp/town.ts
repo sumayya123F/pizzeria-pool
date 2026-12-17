@@ -10,7 +10,7 @@ import { starRude } from '../lib/rude';
 import { account } from '../state/account';
 import { NAME_MAX } from './config';
 import { createDriverBook, packDrive, unpackDrive, type DriveState, type RemoteDriver } from './drivers';
-import type { ClassMsg, Player, RideMsg, RideWord, TransportStatus, WalkMsg, WireMsg } from './protocol';
+import type { ClassMsg, Player, RideMsg, RideWord, TransportStatus, UseMsg, UseWord, WalkMsg, WireMsg } from './protocol';
 import type { Look } from '../game/shop';
 import { sanitizeName, uniqueNames } from './room';
 import { createMeshTransport, createMultiTransport, createSupabaseTransport, type Transport } from './transport';
@@ -143,6 +143,10 @@ export interface TownLink {
   rideSend(to: string, t: RideWord, place?: string): boolean;
   /** Someone sent me a ride message. */
   onRide(cb: (from: string, m: RideMsg) => void): () => void;
+  /** Asking to use something in a friend's house, or answering (one player). False if it couldn't go. */
+  useSend(to: string, t: UseWord, spot: string): boolean;
+  /** Someone sent me a message about using something in a house. */
+  onUse(cb: (from: string, m: UseMsg) => void): () => void;
 }
 
 export interface TownOptions {
@@ -160,6 +164,7 @@ export function createTown(o: TownOptions = {}): TownLink {
   const honkCbs = new Set<(id: string) => void>();
   const chatCbs = new Set<(l: ChatLine) => void>();
   const rideCbs = new Set<(from: string, m: RideMsg) => void>();
+  const useCbs = new Set<(from: string, m: UseMsg) => void>();
   let lines: ChatLine[] = [];
   let lastSaid = -Infinity;
   let walkers = new Map<string, TownWalker>();
@@ -210,6 +215,10 @@ export function createTown(o: TownOptions = {}): TownLink {
       }
       if (msg.k === 'ride') {
         if (msg.to === meId) rideCbs.forEach((f) => f(from, msg));
+        return;
+      }
+      if (msg.k === 'use') {
+        if (msg.to === meId) useCbs.forEach((f) => f(from, msg));
         return;
       }
       if (msg.k === 'cls') {
@@ -368,6 +377,12 @@ export function createTown(o: TownOptions = {}): TownLink {
       return true;
     },
     onRide(cb) { rideCbs.add(cb); return () => { rideCbs.delete(cb); }; },
+    useSend(to, t, spot) {
+      if (!tr || status !== 'online' || !to || to === meId) return false;
+      tr.send({ k: 'use', t, to, s: spot.slice(0, 20) });
+      return true;
+    },
+    onUse(cb) { useCbs.add(cb); return () => { useCbs.delete(cb); }; },
   };
   return link;
 }
