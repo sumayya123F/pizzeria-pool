@@ -16,6 +16,7 @@ import { Footer } from './components/Footer';
 import { RoomHub } from './components/room';
 import { ChooseSave } from './components/account/Account';
 import { account } from './state/account';
+import { absorbOldSavings } from './state/coinBank';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { HowItWorks } from './components/HowItWorks';
@@ -65,6 +66,7 @@ export default function App() {
     // dev builds only: lets browser checks reach the game (stripped from real builds)
     if (import.meta.env.DEV) (window as unknown as { __ppStore?: BuilderStore }).__ppStore = store;
     account.start();
+    absorbOldSavings(); // the bank's savings live on this device, out of the account's reach
     return () => store.unmount();
   }, [store]);
 

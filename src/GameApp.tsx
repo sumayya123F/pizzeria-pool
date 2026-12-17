@@ -24,6 +24,7 @@ import { ChallengesHub } from './challenges/Challenges';
 import { AccountButton, ChooseSave } from './components/account/Account';
 import { FeedbackButton } from './components/feedback/Feedback';
 import { account } from './state/account';
+import { absorbOldSavings } from './state/coinBank';
 import { HomeButton, MyHouseButton, RoomHub } from './components/room';
 import { PhoneButton } from './components/phone/PhoneButton';
 import { fmt } from './lib/svg';
@@ -219,6 +220,7 @@ export default function GameApp() {
     document.documentElement.classList.add('is-app');
     store.mount();
     account.start();
+    absorbOldSavings(); // the bank's savings live on this device, out of the account's reach
     // dev builds only: lets browser checks reach the game (stripped from real builds)
     if (import.meta.env.DEV) (window as unknown as { __ppStore?: BuilderStore }).__ppStore = store;
     // on the website the game is #play: leaving it goes back to the website, which doesn't use the app look

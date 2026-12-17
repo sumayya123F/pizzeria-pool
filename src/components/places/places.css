@@ -350,3 +350,4 @@
 @keyframes pt-pop{from{transform:scale(.7);opacity:0}to{transform:none;opacity:1}}
 @keyframes pt-shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 @media (prefers-reduced-motion: reduce){.pt-job{animation:none}}
+.pl-note.pl-safe{margin-top:8px;padding:8px 12px;border-radius:10px;background:#FFF3CF;border:1px solid #E8C766;color:#6B4E08}
