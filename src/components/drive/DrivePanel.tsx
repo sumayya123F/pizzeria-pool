@@ -6,7 +6,7 @@ export interface PanelDriver { id: string; name: string; color: string; x: numbe
 
 const metres = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.round(Math.hypot(a.x - b.x, a.y - b.y) / 10);
 
-export function DrivePanel({ head, drivers, me, follow, onFollow, empty, extra, startOpen = true, chip = false }: {
+export function DrivePanel({ head, drivers, me, follow, onFollow, empty, extra, startOpen = true, chip = false, ride }: {
   /** the header button's text */
   head: ReactNode;
   drivers: readonly PanelDriver[];
@@ -21,6 +21,8 @@ export function DrivePanel({ head, drivers, me, follow, onFollow, empty, extra, 
   startOpen?: boolean;
   /** a small chip when closed */
   chip?: boolean;
+  /** a ride button for this one ("Offer a ride"), or none */
+  ride?: (d: PanelDriver) => { label: string; act: () => void; off?: boolean } | null;
 }) {
   const [open, setOpen] = useState(startOpen);
   const list = [...drivers].sort((a, b) => (me ? metres(a, me) - metres(b, me) : 0));
@@ -46,6 +48,10 @@ export function DrivePanel({ head, drivers, me, follow, onFollow, empty, extra, 
                 aria-label={follow === d.id ? `Stop following ${d.name}` : `${d.place ? 'Go to' : 'Follow'} ${d.name}: the yellow arrow points to them`}>
                 {follow === d.id ? (d.place ? 'Going' : 'Following') : d.place ? 'Go' : 'Follow'}
               </button>
+              {(() => {
+                const b = ride?.(d);
+                return b ? <button type="button" className="dt-ride" disabled={b.off} onClick={b.act} aria-label={`${b.label}: ${d.name}`}>{b.label}</button> : null;
+              })()}
             </li>
           ))}
         </ul>

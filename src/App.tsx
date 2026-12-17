@@ -7,6 +7,7 @@ import { DrinksPicker } from './components/drinks/DrinksPicker';
 import { SidesPicker } from './components/drinks/SidesPicker';
 import { CashRegister } from './components/shop/CashRegister';
 import { MarketTrip } from './components/shop/MarketTrip';
+import { RideBar } from './components/drive/RideBar';
 import { ShopKitchen } from './components/kitchen/ShopKitchen';
 import { PhotoMode } from './components/PhotoMode';
 import { ChefBook, DecorateDialog, ProgressPopups } from './components/progress/ChefBook';
@@ -87,6 +88,7 @@ export default function App() {
         <ShiftResults />
         <CashRegister />
         <MarketTrip />
+        <RideBar />
       <ShopKitchen />
       <PhotoMode />
       <ChefBook />

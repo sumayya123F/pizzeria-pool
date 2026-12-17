@@ -10,7 +10,7 @@ import { starRude } from '../lib/rude';
 import { account } from '../state/account';
 import { NAME_MAX } from './config';
 import { createDriverBook, packDrive, unpackDrive, type DriveState, type RemoteDriver } from './drivers';
-import type { ClassMsg, Player, TransportStatus, WalkMsg, WireMsg } from './protocol';
+import type { ClassMsg, Player, RideMsg, RideWord, TransportStatus, WalkMsg, WireMsg } from './protocol';
 import type { Look } from '../game/shop';
 import { sanitizeName, uniqueNames } from './room';
 import { createMeshTransport, createMultiTransport, createSupabaseTransport, type Transport } from './transport';
@@ -135,6 +135,14 @@ export interface TownLink {
   classOff(): void;
   /** Everyone else in this class game. */
   classmates(game: string, now?: number): ClassRacer[];
+  /** My id in town ('' before I've joined). */
+  id(): string;
+  /** Their name, while they're in town (driving, in a shop, at home or just connected). */
+  nameOf(id: string): string | undefined;
+  /** A ride message for one player (src/mp/rides.ts). False if it couldn't go. */
+  rideSend(to: string, t: RideWord, place?: string): boolean;
+  /** Someone sent me a ride message. */
+  onRide(cb: (from: string, m: RideMsg) => void): () => void;
 }
 
 export interface TownOptions {
@@ -151,6 +159,7 @@ export function createTown(o: TownOptions = {}): TownLink {
   const subs = new Set<() => void>();
   const honkCbs = new Set<(id: string) => void>();
   const chatCbs = new Set<(l: ChatLine) => void>();
+  const rideCbs = new Set<(from: string, m: RideMsg) => void>();
   let lines: ChatLine[] = [];
   let lastSaid = -Infinity;
   let walkers = new Map<string, TownWalker>();
@@ -197,6 +206,10 @@ export function createTown(o: TownOptions = {}): TownLink {
       if (msg.k === 'tsay') {
         const text = starRude(msg.text.replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX));
         if (text) addLine({ id: uid('c'), from, name: names.get(from) ?? 'Someone', text, at: now(), me: false });
+        return;
+      }
+      if (msg.k === 'ride') {
+        if (msg.to === meId) rideCbs.forEach((f) => f(from, msg));
         return;
       }
       if (msg.k === 'cls') {
@@ -345,6 +358,16 @@ export function createTown(o: TownOptions = {}): TownLink {
       return out;
     },
     onChat(cb) { chatCbs.add(cb); return () => { chatCbs.delete(cb); }; },
+    id: () => (tr ? meId : ''),
+    nameOf: (id) => (id === meId ? undefined : names.get(id)),
+    rideSend(to, t, place) {
+      if (!tr || status !== 'online' || !to || to === meId) return false;
+      const m: RideMsg = { k: 'ride', t, to };
+      if (place) m.p = place.slice(0, 40);
+      tr.send(m);
+      return true;
+    },
+    onRide(cb) { rideCbs.add(cb); return () => { rideCbs.delete(cb); }; },
   };
   return link;
 }

@@ -12,6 +12,7 @@ import { TitleTown, TownBadge } from './components/TownArt';
 import { CashRegister } from './components/shop/CashRegister';
 import { Customer } from './components/shop/Customer';
 import { MarketTrip } from './components/shop/MarketTrip';
+import { RideBar } from './components/drive/RideBar';
 import { ShopKitchen } from './components/kitchen/ShopKitchen';
 import { VanRoundHost } from './components/van/VanRoundHost';
 import { addVanFlavours } from './game/vanServe';
@@ -199,6 +200,7 @@ function Game() {
       <ShiftResults />
       <CashRegister />
       <MarketTrip />
+      <RideBar />
       <ShopKitchen />
       <VanRoundHost />
       <PhotoMode />

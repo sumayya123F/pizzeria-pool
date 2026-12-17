@@ -7,6 +7,8 @@ import { HONK_MOD } from '../../mp/drivers';
 import { homeOf, homesOf } from '../../mp/homes';
 import { TOWN_CODE, town, type TownCar, type TownLook } from '../../mp/town';
 import { canPlayNearby, nearbyHub } from '../../mp/nearby';
+import { rides, setRidePose } from '../../mp/rides';
+import { RideCard, useRideCardInDrive } from './RideBar';
 import type { DriveSfx } from './DeliveryDrive';
 import { DrivePanel } from './DrivePanel';
 import { TownChat } from '../walk/walkUi';
@@ -67,7 +69,12 @@ function useTownTick() {
 }
 
 /** DeliveryDrive's `together` for a drive in town on your own: you're in the public town while it lasts. */
-export function useTownDrive(car: CarLook, o: { sfx?: (n: DriveSfx) => void } = {}): DriveTogether {
+export function useTownDrive(car: CarLook, o: { sfx?: (n: DriveSfx) => void; onFoot?: boolean } = {}): DriveTogether {
+  const onFoot = !!o.onFoot;
+  const footRef = useRef(onFoot);
+  footRef.current = onFoot;
+  useRideCardInDrive();
+  useEffect(() => () => setRidePose(null), []);
   const [look] = useState(() => lookOf(car));
   const [follow, setFollow] = useState<string | null>(null);
   const followRef = useRef(follow);
@@ -93,6 +100,8 @@ export function useTownDrive(car: CarLook, o: { sfx?: (n: DriveSfx) => void } = 
     },
     report(c) {
       mine.current = c;
+      const v = c.vx * Math.cos(c.a) + c.vy * Math.sin(c.a);
+      setRidePose({ x: c.x, y: c.y, a: c.a, v, driving: !footRef.current });
       town().report({ x: c.x, y: c.y, a: c.a, v: c.vx * Math.cos(c.a) + c.vy * Math.sin(c.a), look, honk: honks.current });
     },
     honk() { honks.current = (honks.current + 1) % HONK_MOD; },
@@ -100,7 +109,9 @@ export function useTownDrive(car: CarLook, o: { sfx?: (n: DriveSfx) => void } = 
       return homesOf(town().cars()).map((h) => ({ name: h.name, x: h.house.cx, y: h.house.cy }));
     },
     follow() {
-      const id = followRef.current;
+      // picking someone up: the arrow points at them
+      const r = rides().get().ride;
+      const id = r && r.role === 'driver' && r.phase === 'pickup' ? r.id : followRef.current;
       const c = id ? frame.current.find((x) => x.id === id) : undefined;
       return c ? { id: c.id, x: c.x, y: c.y } : null;
     },
@@ -117,9 +128,14 @@ export function useTownDrive(car: CarLook, o: { sfx?: (n: DriveSfx) => void } = 
   useEffect(() => { if (gone) setFollow(null); }, [gone]);
   const head = !shown ? <>Town: hidden</>
     : <>{all ? `${all} in town` : t.status() === 'online' ? 'Just you in town' : 'Town'}</>;
+  // a ride: in a car, offer anyone one; on foot, ask someone who's driving
+  const rideBusy = (() => { const r = rides().get(); return !!(r.ride || r.sent || r.invite); })();
+  const rideBtn = (d: OtherCar) => (rideBusy || t.status() !== 'online' ? null
+    : onFoot ? (d.place ? null : { label: 'Ask for a ride', act: () => { rides().ask(d.id); } })
+    : { label: 'Offer a ride', act: () => { rides().offer(d.id); } });
   const hud = (
     <>
-    <DrivePanel chip startOpen={false} head={head} drivers={list} me={m} follow={follow} onFollow={setFollow}
+    <DrivePanel chip startOpen={false} head={head} drivers={list} me={m} follow={follow} onFollow={setFollow} ride={(d) => rideBtn(d as OtherCar)}
       empty={!shown ? 'You’re hidden: nobody sees your car, and you don’t see theirs.' : t.status() === 'online' ? 'Nobody else is out in town right now.' : 'Can’t reach the town right now.'}
       extra={(
         <>
@@ -136,14 +152,15 @@ export function useTownDrive(car: CarLook, o: { sfx?: (n: DriveSfx) => void } = 
       )} />
     {nearby && <Suspense fallback={null}><TownNearby onClose={() => setNearby(false)} /></Suspense>}
     {shown && <TownChat className="dt-chat" />}
+    <RideCard inDrive />
     </>
   );
   return { ...base, hud };
 }
 
 /** A drive on your own, in the public town (render prop: hooks need a component of their own). */
-export function InTown({ car, sfx, children }: { car: CarLook; sfx?: (n: DriveSfx) => void; children: (together: DriveTogether) => ReactElement }) {
-  const together = useTownDrive(car, { sfx });
+export function InTown({ car, sfx, onFoot, children }: { car: CarLook; sfx?: (n: DriveSfx) => void; onFoot?: boolean; children: (together: DriveTogether) => ReactElement }) {
+  const together = useTownDrive(car, { sfx, onFoot });
   return children(together);
 }
 
@@ -161,9 +178,9 @@ export function useTownStay(place: string | null, car: CarLook) {
     const stop = placeStop(place);
     if (!stop) return;
     const at = stop.bay ? { x: stop.bay.x, y: stop.bay.y, a: stop.bay.a } : leaveFrom(stop);
-    const send = () => town().report({ ...at, v: 0, look: lookRef.current, place });
+    const send = () => { town().report({ ...at, v: 0, look: lookRef.current, place }); setRidePose({ ...at, v: 0, driving: false }); };
     send();
     const id = window.setInterval(send, 1000);
-    return () => window.clearInterval(id);
+    return () => { window.clearInterval(id); setRidePose(null); };
   }, [place]);
 }
