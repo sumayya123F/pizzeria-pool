@@ -31,7 +31,7 @@ export default function PlaceVisit({ kind, onLeave }: { kind: string; onLeave: (
   };
   // one of your own shops: work a shift there, or go in as a customer
   if (kind === 'Beach') return <Suspense fallback={<p className="pl-note" role="status">Walking down to the beach…</p>}><BeachWalk api={api} onLeave={onLeave} /></Suspense>;
-  if (!isPlace(kind)) return <PlaceShell kind={kind} wallet={s.wallet} onLeave={onLeave}><OwnShop kind={kind} api={api} run={() => store.runBusiness(OWN_SHOPS[kind])} /></PlaceShell>;
+  if (!isPlace(kind)) return <PlaceShell kind={kind} wallet={s.wallet} onLeave={onLeave} onFoot={s.tripOnFoot}><OwnShop kind={kind} api={api} run={() => store.runBusiness(OWN_SHOPS[kind])} /></PlaceShell>;
   const body = {
     Hospital: <Hospital api={api} />,
     Bank: <Bank api={api} />,
@@ -43,8 +43,8 @@ export default function PlaceVisit({ kind, onLeave }: { kind: string; onLeave: (
     Library: <Library api={api} />,
     Homes: <HomeStore api={api} />,
     School: <School api={api} />,
-    Taxi: <TaxiOffice api={api} onLeave={onLeave} />,
+    Taxi: <TaxiOffice api={api} onLeave={onLeave} onFoot={s.tripOnFoot} />,
     Pets: <PetShop api={api} />,
   }[kind as Exclude<typeof kind, 'Beach'>];
-  return <PlaceShell kind={kind} wallet={s.wallet} onLeave={onLeave}>{body}</PlaceShell>;
+  return <PlaceShell kind={kind} wallet={s.wallet} onLeave={onLeave} onFoot={s.tripOnFoot}>{body}</PlaceShell>;
 }

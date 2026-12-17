@@ -61,7 +61,7 @@ export interface DeliveryDriveProps {
    * to your house, an ice cream van round (needs `van`), or a free drive round town with friends (`roam`: give
    * `stop={ROAM_STOP}` from together.ts and `together`).
    */
-  purpose?: 'delivery' | 'market' | 'home' | 'house' | 'friend' | 'van' | 'roam' | 'pickup' | 'fare';
+  purpose?: 'delivery' | 'market' | 'home' | 'house' | 'friend' | 'place' | 'van' | 'roam' | 'pickup' | 'fare';
   /** what's in the car on a delivery (the words at the end: "Hot and perfect!" for a pizza) */
   goods?: Goods;
   /** Other places you may pull up at on the way (shops in town). Stopping at one ends the drive there. */
@@ -102,6 +102,7 @@ const WORDS = {
   house: { title: () => 'Drive home', there: 'Home!', live: () => 'You’re home!', skip: () => 'You still get home.', help: 'Drive home to', stop: 'to park' },
   home: { title: () => 'Drive back to the pizzeria', there: 'Home!', live: () => 'You’re back at Pizzeria Pool!', skip: () => 'You still get back to the pizzeria.', help: 'Drive back to', stop: 'to park' },
   friend: { title: (n: string) => `Drive to ${n}’s house`, there: 'You’re here!', live: (n: string) => `You’re at ${n}’s house!`, skip: (n: string) => `You still get to ${n}’s house.`, help: 'Drive to', stop: 'to visit' },
+  place: { title: (n: string) => `Drive to ${n}`, there: 'You’re here!', live: (n: string) => `You’re at ${n}!`, skip: (n: string) => `You still get to ${n}.`, help: 'Drive to', stop: 'to park' },
   roam: { title: () => 'Driving around town', there: 'Done!', live: () => 'Done driving.', skip: () => 'You can drive around town together again any time.', help: 'Drive anywhere you like with your friends. There is no house to reach', stop: 'to park' },
   pickup: { title: (n: string) => `Pick up ${n}`, there: 'Picked up!', live: (n: string) => `${n} hops in the back.`, skip: (n: string) => `${n} still gets picked up.`, help: 'Drive the taxi to pick up your passenger at', stop: 'to pick up' },
   fare: { title: (n: string) => `Take ${n} there`, there: 'Dropped off!', live: (n: string) => `${n} pays the fare and hops out.`, skip: (n: string) => `${n} still gets there.`, help: 'Drive your passenger to', stop: 'to drop off' },
@@ -439,7 +440,7 @@ export function DeliveryDrive({ customerName, houseId, car: carLook, weather = '
     G.phase = 'arrived'; G.arrivedAt = G.clock; G.car.vx = 0; G.car.vy = 0; G.boost = 0;
     G.walk = reducedMotion || onFoot ? 0.5 : WALK_IN_SECONDS;
     G.parked = null; setParkedAt(null);
-    if (s.id !== house.id || purpose === 'friend') { G.side = s; setSideName(placeName(s)); }
+    if (s.id !== house.id || purpose === 'friend' || purpose === 'place') { G.side = s; setSideName(placeName(s)); }
     else if (purpose === 'house') G.noCard = true;
     setPhase('arrived');
     setWalkingInto(placeName(s));

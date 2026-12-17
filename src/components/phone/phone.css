@@ -151,6 +151,9 @@
 .sm-friends-h{font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.04em;color:#166534;background:#fff;border-radius:999px;padding:4px 8px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .sm-chip.sm-chip-home{background:#DCFCE7;color:#166534;border-color:#86EFAC}
 .sm-btn.sm-btn-visit{background:#16A34A;color:#fff}
+.sm-btn.sm-btn-taxi{background:#FFC21A;color:#2B2118}
+.sm-btn.sm-btn-taxi:disabled{opacity:.55}
+.sm-btn.sm-btn-taxi .pic{width:1.2em;height:1.2em}
 .sm-quick.sm-friends{top:114px}
 
 /* the apps along the bottom of the phone: Maps and Homes */

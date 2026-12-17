@@ -17,7 +17,7 @@ import { trapFocus } from '../checkout/ReviewDialog';
 import { CoinIcon } from './ShopCounter';
 import { HomeButton } from '../room/RoomButton';
 import { DeliveryDrive, type DriveResult } from '../drive/DeliveryDrive';
-import { MARKET_STOP, PIZZERIA_PARK, SHOP_STOPS, leaveFrom, myHomeStop } from '../../game/drive';
+import { MARKET_STOP, PIZZERIA_PARK, SHOP_NAMES, SHOP_STOPS, leaveFrom, myHomeStop, stopById } from '../../game/drive';
 import { useMyHouse } from '../../state/house';
 import { HOUSE_BY } from '../../game/drive';
 import { town } from '../../mp/town';
@@ -146,7 +146,10 @@ export function MarketTrip() {
     const goHid = back && s.tripTo.startsWith('house:') ? s.tripTo.slice(6) : '';
     const friend = goHid ? homes.find((h) => h.house.id === goHid) : undefined;
     const friendName = friend?.name ?? goName(goHid);
-    const goal = goHid && HOUSE_BY[goHid] ? { ...HOUSE_BY[goHid], id: s.tripTo, label: `${friendName}’s house, ${HOUSE_BY[goHid].label}` } : null;
+    // or to a place in town you picked on your phone (Slice Maps: Go there)
+    const place = back && s.tripTo.startsWith('shop:') ? stopById(s.tripTo) ?? null : null;
+    const placeName = place ? SHOP_NAMES[kindOfStop(place.id)] ?? place.label : '';
+    const goal = goHid && HOUSE_BY[goHid] ? { ...HOUSE_BY[goHid], id: s.tripTo, label: `${friendName}’s house, ${HOUSE_BY[goHid].label}` } : place;
     const done = (r: DriveResult) => {
       // a walk with your pets: a heart each (once a day)
       if (pets.length && !r.skipped) walkedPets(pets.map((p) => p.id));
@@ -159,7 +162,7 @@ export function MarketTrip() {
     return (
       <InTown key={s.trip + s.tripAt} car={car} sfx={store.sfx.bind(store)}>
         {(together) => (
-          <DeliveryDrive purpose={goal ? 'friend' : back ? (home ? 'house' : 'home') : 'market'} customerName={goal ? friendName : back ? (home ? 'Home' : 'Your team') : 'The shopkeeper'} houseId=""
+          <DeliveryDrive purpose={place ? 'place' : goal ? 'friend' : back ? (home ? 'house' : 'home') : 'market'} customerName={place ? placeName : goal ? friendName : back ? (home ? 'Home' : 'Your team') : 'The shopkeeper'} houseId=""
             stop={goal ?? (back ? home ?? PIZZERIA_PARK : MARKET_STOP)} from={parked ? leaveFrom(parked) : undefined} car={car} stops={[PIZZERIA_PARK, ...SHOP_STOPS, ...friends, ...homeStops]}
             reducedMotion={store.reduced()} sfx={store.sfx.bind(store)} onDone={done} together={together} onFoot={s.tripOnFoot} pets={pets} />
         )}

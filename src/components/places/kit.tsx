@@ -38,14 +38,15 @@ export const L = (skin: string, hair: string, hairStyle: 0 | 1 | 2 | 3, shirt: s
 export const soonInfo = (kind: string) => ({ name: (SHOP_NAMES as Record<string, string>)[kind] ?? 'This shop', colour: '#7A4A2E', tagline: 'Opening soon' });
 
 /** The frame round a place: its sign, your wallet and the way back to your car. */
-export function PlaceShell({ kind, wallet, onLeave, children }: { kind: string; wallet: number; onLeave: () => void; children: ReactNode }) {
+export function PlaceShell({ kind, wallet, onLeave, children, onFoot }: { kind: string; wallet: number; onLeave: () => void; children: ReactNode; /** you walked here: out of the door, not back to a car */ onFoot?: boolean }) {
   const p = PLACE_INFO[kind as PlaceKind] ?? OWN_INFO[kind] ?? soonInfo(kind);
+  const back = onFoot ? 'Back outside' : 'Back to the car';
   return (
     <div className="pl-root" role="dialog" aria-modal="true" aria-labelledby="pl-h" style={{ ['--pl-c' as string]: p.colour }}>
       <header className="pl-bar">
         <span className="pl-sign"><span id="pl-h">{p.name}</span></span>
         <span className="pl-wallet" aria-label={`Wallet ${fmt(wallet)}`}>{fmt(wallet)}</span>
-        <button type="button" className="pl-btn sm dark" onClick={onLeave} aria-label="Back to the car"><span className="pl-long"> Back to the car</span><span className="pl-short" aria-hidden="true"> Car</span></button>
+        <button type="button" className="pl-btn sm dark" onClick={onLeave} aria-label={back}><span className="pl-long"> {back}</span><span className="pl-short" aria-hidden="true"> {onFoot ? 'Out' : 'Car'}</span></button>
       </header>
       <main className="pl-main">{children}</main>
     </div>

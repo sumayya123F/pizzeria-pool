@@ -16,6 +16,7 @@ import { PhoneMap, type PhoneMapHandle } from '../phone/PhoneMap';
 import type { PlaceApi } from './Civic';
 import { Card, L, Room, Says, Stage } from './kit';
 import { Pic } from '../ui/Pic';
+import { clearTaxiIntent, peekTaxiIntent } from '../../state/taxiIntent';
 import '../phone/phone.css';
 
 const DISPATCH = L('#C68B5E', '#2B2118', 3, '#FFC21A');
@@ -42,10 +43,21 @@ const goalOf = (h: House) => ({ pt: h.curb, edge: h.edge });
 
 type Mode = { m: 'choose' } | { m: 'pick' } | { m: 'ride'; to: House; fare: number; pts: Pt[]; secs: number } | { m: 'work' };
 
-export function TaxiOffice({ api, onLeave }: { api: PlaceApi; onLeave: () => void }) {
-  const [mode, setMode] = useState<Mode>({ m: 'choose' });
+export function TaxiOffice({ api, onLeave, onFoot }: { api: PlaceApi; onLeave: () => void; onFoot?: boolean }) {
+  // straight into a shift (the Taxi driver job), or a ride you paid for on your phone's map
+  const [mode, setMode] = useState<Mode>(() => {
+    const m = peekTaxiIntent();
+    if (m?.m === 'work') return { m: 'work' };
+    const to = m?.m === 'ride' ? stopById(m.to) : undefined;
+    if (m?.m === 'ride' && to) {
+      const r = routeBetween(m.from, goalOf(to));
+      return { m: 'ride', to, fare: m.fare, pts: r?.pts ?? [m.from, to.curb], secs: r?.seconds ?? 30 };
+    }
+    return { m: 'choose' };
+  });
+  useEffect(() => { clearTaxiIntent(); }, []);
   const office = stopById('shop:Taxi');
-  if (mode.m === 'ride') return <Ride to={mode.to} fare={mode.fare} pts={mode.pts} secs={mode.secs} />;
+  if (mode.m === 'ride') return <Ride to={mode.to} fare={mode.fare} pts={mode.pts} secs={mode.secs} onFoot={onFoot} />;
   if (mode.m === 'work' && office) return <Shift api={api} office={office} done={() => setMode({ m: 'choose' })} />;
   return (
     <>
@@ -69,7 +81,7 @@ export function TaxiOffice({ api, onLeave }: { api: PlaceApi; onLeave: () => voi
               <button type="button" className="ow-opt" onClick={() => { setMode({ m: 'pick' }); api.sfx('tap'); }}>
                 <Pic className="ow-opt-e" id="taxi" />
                 <strong>Take a taxi</strong>
-                <span>Sit back and ride anywhere in town. Pay the fare and get out at the door. Your car is brought round for you.</span>
+                <span>Sit back and ride anywhere in town. Pay the fare and get out at the door.{onFoot ? '' : ' Your car is brought round for you.'}</span>
               </button>
               <button type="button" className="ow-opt" onClick={() => { setMode({ m: 'work' }); api.sfx('bell'); }}>
                 <Pic className="ow-opt-e" id="apron" />
@@ -77,7 +89,7 @@ export function TaxiOffice({ api, onLeave }: { api: PlaceApi; onLeave: () => voi
                 <span>Work a shift in a yellow cab: drive to each passenger, pick them up and take them where they’re going. Keep the fare and the tips.</span>
               </button>
             </div>
-            <div className="pl-row"><button type="button" className="pl-btn" onClick={onLeave}>Back to the car</button></div>
+            <div className="pl-row"><button type="button" className="pl-btn" onClick={onLeave}>{onFoot ? 'Back outside' : 'Back to the car'}</button></div>
           </Card>
         )}
     </>
@@ -151,7 +163,7 @@ function along(pts: Pt[], k: number): { x: number; y: number; a: number } {
 }
 
 /** In the back of the cab: the map with your cab moving along the way, the meter, and the driver chatting. */
-function Ride({ to, fare, pts, secs }: { to: House; fare: number; pts: Pt[]; secs: number }) {
+function Ride({ to, fare, pts, secs, onFoot }: { to: House; fare: number; pts: Pt[]; secs: number; onFoot?: boolean }) {
   const { store } = usePizzaBuilder();
   const reduced = store.reduced();
   const dur = reduced ? 3 : Math.max(9, Math.min(22, secs * 0.35));
@@ -186,7 +198,7 @@ function Ride({ to, fare, pts, secs }: { to: House; fare: number; pts: Pt[]; sec
           <rect x="60" y={150 - (k * 60) % 40} width="120" height="40" fill="#8FD86B" opacity=".7" />
           <rect x="0" y="236" width="800" height="84" fill="#2B2420" />
         </Stage>
-        <Says who="Gus">{there ? `Here we are: ${name}! That’s ${fmt(fare)}, paid. Your car will be waiting outside.` : line}</Says>
+        <Says who="Gus">{there ? `Here we are: ${name}! That’s ${fmt(fare)}, paid.${onFoot ? '' : ' Your car will be waiting outside.'}` : line}</Says>
         <div className="pl-row">
           {there
             ? <button type="button" className="pl-btn go" onClick={() => { store.sfx('bell'); store.taxiTo(to.id); }}>Get out at {name}</button>
