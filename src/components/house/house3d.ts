@@ -24,6 +24,8 @@ import type { WeatherId } from '../../game/today';
 /** How high each floor is. */
 export const FLOOR_H = 2.8;
 const SPEED = 2.4;
+/** How far apart two people stand at least, coming in through the front door (metres). */
+const SPACE = 0.8;
 
 export interface HouseNear { floor: number; outside: boolean; spot: Furn | null; room: Room | undefined; walking: boolean; busy: boolean }
 
@@ -1289,6 +1291,27 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
     return { furn: best, floor: floorHit };
   };
 
+  /**
+   * Where you stop coming in through the front door: the hall, or a free spot beside whoever is already standing
+   * there (a friend visiting, or the friend you're visiting), so you don't end up inside each other.
+   */
+  const arrivalSpot = (hall: { x: number; z: number }): { x: number; z: number } => {
+    const others = o.link ? o.link.people(0) : [];
+    const clear = (p: { x: number; z: number }) => others.every((w) => Math.hypot(w.x - p.x, w.z - p.z) > SPACE);
+    if (clear(hall)) return hall;
+    const fl = floorOf(plan, 0);
+    for (const r of [1.0, 1.6, 2.2]) {
+      for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI, (3 * Math.PI) / 4, (-3 * Math.PI) / 4, Math.PI / 4, -Math.PI / 4]) {
+        const want = { x: hall.x + Math.sin(a) * r, z: hall.z + Math.cos(a) * r };
+        const p = fl.nearestWalkable(want);
+        // pushed somewhere else (a wall in the way): not this one
+        if (Math.hypot(p.x - want.x, p.z - want.z) > 0.25) continue;
+        if (clear(p)) return p;
+      }
+    }
+    return hall;
+  };
+
   const api: HouseScene = {
     setMove(x, z) { const l = Math.hypot(x, z); move = l > 1 ? { x: x / l, z: z / l } : { x, z }; },
     tap(cx, cy) {
@@ -1323,10 +1346,12 @@ export function createHouse(canvas: HTMLCanvasElement, o: HouseOptions): HouseSc
       const inside = plan.inside;
       const inDoor = (from: { x: number; y: number; z: number }[]) => {
         doorWant = 1;
-        runScript([...from, { x: 0, y: 0, z: doorZ + 0.6 }, { x: 0, y: 0, z: doorZ - 0.4 }, { x: inside.x, y: 0, z: inside.z - 0.4 }], 1.6, () => {
+        const hall = { x: inside.x, z: inside.z - 0.4 }, at = arrivalSpot(hall);
+        const last = at === hall ? [] : [{ x: at.x, y: 0, z: at.z }];
+        runScript([...from, { x: 0, y: 0, z: doorZ + 0.6 }, { x: 0, y: 0, z: doorZ - 0.4 }, { x: hall.x, y: 0, z: hall.z }, ...last], 1.6, () => {
           outside = false; yaw = Math.PI; doorWant = 0;
           me.dress(gear, false);
-          pos = floorOf(plan, 0).nearestWalkable({ x: inside.x, z: inside.z - 0.4 });
+          pos = floorOf(plan, 0).nearestWalkable(at);
         });
         // the door opens first, then in you go
         script!.t = o.reduced ? 0 : -0.5;
