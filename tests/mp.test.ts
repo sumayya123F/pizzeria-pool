@@ -605,6 +605,118 @@ describe('Supabase transport (fake Realtime)', () => {
     expect(seen).toEqual(['connecting', 'offline', 'connecting', 'online']);
     t.leave();
   });
+
+  describe('coming back to the page', () => {
+    const page = Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState });
+    const show = (state: DocumentVisibilityState) => { page.visibilityState = state; page.dispatchEvent(new Event('visibilitychange')); };
+    beforeEach(() => { (globalThis as { document?: unknown }).document = page; page.visibilityState = 'visible'; });
+    afterEach(() => { delete (globalThis as { document?: unknown }).document; });
+
+    it('joins again at once when the socket closed while the game was in the background', async () => {
+      const srv = new FakeRealtime();
+      let up = true;
+      let made = 0;
+      const t = createSupabaseTransport('TOWN', {
+        client: async () => { const c = srv.client(); return { ...c, isConnected: () => up, connect: () => { up = true; }, channel: (a, b) => { made++; return c.channel(a, b); } }; },
+      });
+      const seen: TransportStatus[] = [];
+      t.onStatus((s) => seen.push(s));
+      void t.join(player('haru', 'Haru', 'customer', 1));
+      await tick(2000);
+      expect(seen).toEqual(['connecting', 'online']);
+      show('hidden');
+      up = false; // the phone closed the socket; realtime-js hasn't noticed yet
+      await tick(60_000);
+      show('visible'); // the game opens the socket again as it rejoins
+      await tick(2000);
+      expect(made).toBe(2);
+      expect(seen).toEqual(['connecting', 'online', 'connecting', 'online']);
+      expect(srv.peers('pp-room-TOWN')).toHaveLength(1);
+      t.leave();
+    });
+
+    it('opens a new socket when the old one looks open but its heartbeat goes unanswered', async () => {
+      const srv = new FakeRealtime();
+      let made = 0;
+      let beats = 0;
+      let pending: string | null = null;
+      let deaf = false;
+      const t = createSupabaseTransport('TOWN', {
+        probeMs: 3000,
+        client: async () => {
+          const c = srv.client();
+          return {
+            ...c,
+            isConnected: () => true,
+            get pendingHeartbeatRef() { return pending; },
+            sendHeartbeat: () => {
+              beats++;
+              if (pending) { pending = null; deaf = false; return; } // realtime-js: timeout, new socket
+              pending = String(beats);
+              if (!deaf) setTimeout(() => { pending = null; }, 100); // answered
+            },
+            channel: (a, b) => { made++; return c.channel(a, b); },
+          };
+        },
+      });
+      void t.join(player('haru', 'Haru', 'customer', 1));
+      await tick(2000);
+      show('hidden'); await tick(30_000); show('visible'); // the socket answers: nothing changes
+      await tick(5000);
+      expect([beats, made]).toEqual([1, 1]);
+      deaf = true;
+      show('hidden'); await tick(30_000); show('visible');
+      await tick(2000);
+      expect([beats, made]).toEqual([2, 1]);
+      await tick(3000);
+      expect([beats, made]).toEqual([3, 2]); // a second heartbeat gave the socket up, and the room is joined again
+      expect(srv.peers('pp-room-TOWN')).toHaveLength(1);
+      t.leave();
+    });
+
+    it('rejoins when Presence does not answer after a long time away, and not after a quick look', async () => {
+      const srv = new FakeRealtime();
+      let deaf = false;
+      let made = 0;
+      const t = createSupabaseTransport('TOWN', {
+        probeMs: 3000,
+        client: async () => {
+          const c = srv.client();
+          return {
+            ...c,
+            isConnected: () => true,
+            channel: (a, b) => {
+              made++;
+              const ch = c.channel(a, b) as FakeChannel;
+              const track = ch.track.bind(ch);
+              ch.track = (p) => (deaf ? new Promise(() => {}) : track(p));
+              return ch;
+            },
+          };
+        },
+      });
+      void t.join(player('haru', 'Haru', 'customer', 1));
+      await tick(2000);
+      show('hidden'); await tick(1000); show('visible'); // a quick look away: no check
+      await tick(5000);
+      expect(made).toBe(1);
+      show('hidden'); await tick(30_000); show('visible'); // the room answers: stays put
+      await tick(5000);
+      expect(made).toBe(1);
+      deaf = true;
+      show('hidden'); await tick(30_000); show('visible'); // silent socket: rejoin after probeMs
+      deaf = false;
+      await tick(2000);
+      expect(made).toBe(1);
+      await tick(3000);
+      expect(made).toBe(2);
+      expect(srv.peers('pp-room-TOWN')).toHaveLength(1);
+      t.leave();
+      show('hidden'); await tick(30_000); show('visible'); // gone: no more listening
+      await tick(5000);
+      expect(made).toBe(2);
+    });
+  });
 });
 
 /* ======================= BroadcastChannel transport (real timers) ======================= */

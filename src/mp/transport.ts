@@ -81,6 +81,12 @@ export interface RealtimeLike {
   channel(topic: string, opts: { config: { broadcast: { self: boolean }; presence: { key: string } } }): ChannelLike;
   removeChannel(ch: ChannelLike): Promise<unknown>;
   connect?(): void;
+  /** whether the socket is open (realtime-js has it; fakes may leave it out) */
+  isConnected?(): boolean;
+  /** realtime-js: a second call while one is unanswered drops the socket and opens a new one */
+  sendHeartbeat?(): unknown;
+  /** realtime-js: the heartbeat still waiting for its answer, if any */
+  readonly pendingHeartbeatRef?: string | null;
 }
 
 export interface SupabaseTransportOptions {
@@ -90,7 +96,14 @@ export interface SupabaseTransportOptions {
   reconnectMs?: number;
   /** more players than this and the newest is told 'full' (default MAX_PLAYERS; the public town allows more) */
   maxPlayers?: number;
+  /** how long a liveness check may wait for its answer before the room is joined again (default WAKE_PROBE_MS) */
+  probeMs?: number;
 }
+
+/** After the page comes back, a heartbeat or Presence check gets this long to be answered before you rejoin. */
+export const WAKE_PROBE_MS = 5000;
+/** Hidden at least this long (a phone app switch) and the room is checked when the page shows again. */
+export const WAKE_AFTER_HIDDEN_MS = 4000;
 
 let sharedClient: Promise<RealtimeLike> | null = null;
 
@@ -125,6 +138,11 @@ export function createSupabaseTransport(code: string, opts: SupabaseTransportOpt
   let settled = false;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let settle: ReturnType<typeof setTimeout> | undefined;
+  const probeMs = opts.probeMs ?? WAKE_PROBE_MS;
+  let busy = 0; // connect() calls under way
+  let probing = false;
+  let sockCheck: ReturnType<typeof setTimeout> | undefined;
+  let hiddenAt = 0;
 
   const readRoster = (): Player[] => {
     if (!channel || !me) return [];
@@ -152,6 +170,11 @@ export function createSupabaseTransport(code: string, opts: SupabaseTransportOpt
   };
 
   async function connect(): Promise<void> {
+    busy++;
+    try { await connectOnce(); } finally { busy--; }
+  }
+
+  async function connectOnce(): Promise<void> {
     const my = ++token;
     clearTimeout(retry);
     await drop();
@@ -188,6 +211,7 @@ export function createSupabaseTransport(code: string, opts: SupabaseTransportOpt
               const roster = readRoster();
               if (rankIn(roster, self.id) > (opts.maxPlayers ?? MAX_PLAYERS)) {
                 h.status('full');
+                watch(false);
                 me = null;
                 void drop();
               } else {
@@ -211,8 +235,71 @@ export function createSupabaseTransport(code: string, opts: SupabaseTransportOpt
     });
   }
 
+  /**
+   * A phone that put the game in the background (to answer a chat, say) comes back with a socket that still
+   * looks open, but the server closed it long ago; realtime-js only notices when a heartbeat goes unanswered,
+   * up to half a minute later, and until then every join is lost. So when the page shows again after a while,
+   * or the network returns: send a heartbeat, and if no answer comes in time open a new socket and join again.
+   * Rejoin at once if the channel is already down, and ask Presence to take you again in case the room
+   * forgot you while the socket lived.
+   */
+  const checkSocket = () => {
+    const c = client;
+    if (!c?.sendHeartbeat || sockCheck !== undefined) return;
+    if (c.isConnected && !c.isConnected()) return; // closed: realtime-js is already opening a new one
+    if (c.pendingHeartbeatRef == null) c.sendHeartbeat();
+    const ref = c.pendingHeartbeatRef;
+    if (ref == null) return;
+    sockCheck = setTimeout(() => {
+      sockCheck = undefined;
+      if (!me || client !== c || c.pendingHeartbeatRef !== ref) return; // answered
+      try { c.sendHeartbeat?.(); } catch { /* already closing */ } // unanswered twice: a new socket
+      void connect();
+    }, probeMs);
+  };
+  const probeRoom = () => {
+    const ch = channel;
+    if (!ch || !me || probing) return;
+    probing = true;
+    const my = token;
+    let answered = false;
+    const late = setTimeout(() => {
+      probing = false;
+      if (!answered && my === token && channel === ch && me) void connect();
+    }, probeMs);
+    ch.track({ ...me }).then((r) => {
+      if (r !== 'ok') return; // 'timed out' or an error: the timer rejoins
+      answered = true;
+      clearTimeout(late);
+      probing = false;
+    }, () => { /* the timer rejoins */ });
+  };
+  const wake = (force: boolean) => {
+    if (!me) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (force) checkSocket();
+    if (busy > 0) return;
+    if (!channel || !settled || (client?.isConnected && !client.isConnected())) { void connect(); return; }
+    if (force) probeRoom();
+  };
+  const onVisibility = () => {
+    if (typeof document === 'undefined') return;
+    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+    const away = hiddenAt ? Date.now() - hiddenAt : 0;
+    hiddenAt = 0;
+    wake(away >= WAKE_AFTER_HIDDEN_MS);
+  };
+  const onOnline = () => wake(true);
+  const onPageShow = (e: Event) => wake(!!(e as PageTransitionEvent).persisted);
+  const watch = (on: boolean) => {
+    const f = on ? 'addEventListener' : 'removeEventListener';
+    if (typeof document !== 'undefined') document[f]('visibilitychange', onVisibility);
+    if (typeof window !== 'undefined') { window[f]('online', onOnline); window[f]('pageshow', onPageShow); }
+  };
+
   return {
     async join(p) {
+      if (!me) watch(true);
       me = p;
       await connect();
     },
@@ -226,9 +313,12 @@ export function createSupabaseTransport(code: string, opts: SupabaseTransportOpt
     onRoster: h.onRoster,
     onStatus: h.onStatus,
     leave() {
+      if (me) watch(false);
       me = null;
       token++;
       clearTimeout(retry);
+      clearTimeout(sockCheck);
+      sockCheck = undefined;
       h.off();
       void drop();
     },
